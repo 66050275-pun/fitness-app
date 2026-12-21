@@ -63,7 +63,7 @@ export function renderPlannerDateDetailModal(passedState?: any): string {
     case 'unplanned':
     default:
       statusBadge = `
-        <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-surface-container text-on-surface-variant text-xs font-extrabold uppercase tracking-wider">
+        <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-surface-container dark:bg-dark-surface-card-high text-on-surface-variant dark:text-gray-300 text-xs font-extrabold uppercase tracking-wider">
           ${trHtml("Unplanned")}
         </span>
       `;

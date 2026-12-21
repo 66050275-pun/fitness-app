@@ -56,7 +56,7 @@ export function renderPersonalRecordDetailScreen(): string {
       <main class="px-screen-gutter flex flex-col gap-4 pt-4">
         
         <!-- Hero PR Highlight Card -->
-        <section class="p-5 rounded-2xl bg-gradient-to-br from-amber-500/20 via-primary/15 to-[#004d24]/20 dark:bg-dark-surface-card border border-amber-500/30 shadow-ambient flex flex-col items-center text-center relative overflow-hidden">
+        <section class="personal-record-hero p-5 rounded-2xl bg-gradient-to-br from-amber-500/20 via-primary/15 to-[#004d24]/20 dark:bg-dark-surface-card border border-amber-500/30 shadow-ambient flex flex-col items-center text-center relative overflow-hidden">
           
           <div class="w-14 h-14 rounded-full bg-amber-500 text-white flex items-center justify-center shadow-lg mb-2">
             <span class="material-symbols-outlined text-[28px]" aria-hidden="true" style="font-variation-settings: 'FILL' 1;">emoji_events</span>

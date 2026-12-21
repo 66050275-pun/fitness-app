@@ -281,7 +281,7 @@ export function renderTodaysWorkoutCard(passedState?: TodaysWorkoutCardState): s
     case 'unplanned':
     default: {
       statusBadge = `
-        <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-surface-container-high text-on-surface-variant text-xs font-extrabold uppercase tracking-wider">
+        <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-surface-container-high dark:bg-dark-surface-card-high text-on-surface-variant dark:text-gray-300 text-xs font-extrabold uppercase tracking-wider">
           <span class="material-symbols-outlined text-[14px]">calendar_today</span>
           ${trHtml("No Plan")}
         </span>

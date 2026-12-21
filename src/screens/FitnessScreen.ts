@@ -54,7 +54,7 @@ function renderWorkoutHomeView(state: AppState): string {
       <main class="px-screen-gutter flex flex-col gap-4 pt-3">
         
         <!-- Segmented Control: Nutrition vs Fitness -->
-        <div class="w-full bg-surface-container-low dark:bg-dark-surface-card p-1 rounded-2xl flex items-center border border-outline-variant/30 shadow-sm" role="group" aria-label="${trHtml('App sections')}">
+        <div class="glass-panel w-full bg-surface-container-low dark:bg-dark-surface-card p-1 rounded-2xl flex items-center border border-outline-variant/30 shadow-sm" role="group" aria-label="${trHtml('App sections')}">
           <button type="button" aria-pressed="false" onclick="window.navigateApp('dashboard')" class="min-h-12 flex-1 flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-on-surface-variant dark:text-gray-400 hover:text-primary font-heading text-sm font-medium transition-all">
             <span class="material-symbols-outlined text-[16px]" aria-hidden="true">restaurant</span>
             <span>${trHtml("Nutrition")}</span>
@@ -66,7 +66,7 @@ function renderWorkoutHomeView(state: AppState): string {
         </div>
 
         <!-- Fitness Planner Sub-Mode Switcher -->
-        <div class="w-full bg-surface-container-low dark:bg-dark-surface-card p-1 rounded-2xl flex items-center border border-outline-variant/30 shadow-sm" role="group" aria-label="${trHtml('Fitness planning')}">
+        <div class="glass-panel w-full bg-surface-container-low dark:bg-dark-surface-card p-1 rounded-2xl flex items-center border border-outline-variant/30 shadow-sm" role="group" aria-label="${trHtml('Fitness planning')}">
           <!-- 1. My Program (Left) -->
           <button 
             type="button" id="fitness-mode-program" aria-pressed="${state.fitnessPlannerMode === 'program'}"
@@ -247,7 +247,7 @@ function renderWorkoutHomeView(state: AppState): string {
       </main>
 
       ${state.plannerToastMessage ? `
-        <div class="fixed bottom-24 left-1/2 -translate-x-1/2 z-50 bg-on-surface text-surface dark:bg-white dark:text-dark-surface px-4 py-2 rounded-full text-xs font-bold shadow-lg animate-fade-in flex items-center gap-1.5">
+        <div class="planner-toast fixed bottom-24 left-1/2 -translate-x-1/2 z-50 bg-on-surface text-surface dark:bg-white dark:text-dark-surface px-4 py-2 rounded-full text-xs font-bold shadow-lg animate-fade-in flex items-center gap-1.5">
           <span class="material-symbols-outlined text-[16px] text-primary">check_circle</span>
           <span>${escapeHtml(state.plannerToastMessage)}</span>
         </div>
@@ -355,7 +355,7 @@ function renderWorkoutSetupView(state: AppState): string {
       <main class="px-screen-gutter flex flex-col gap-3.5 pt-3">
         
         <!-- Information Banner -->
-        <div class="p-3 rounded-xl bg-surface-container-low dark:bg-dark-surface-card border border-outline-variant/30 flex items-center gap-2.5 text-xs text-on-surface-variant dark:text-gray-300">
+        <div class="glass-panel p-3 rounded-xl bg-surface-container-low dark:bg-dark-surface-card border border-outline-variant/30 flex items-center gap-2.5 text-xs text-on-surface-variant dark:text-gray-300">
           <span class="material-symbols-outlined text-primary text-[18px]">info</span>
           <span>${trHtml("Adjust your sets & target reps below, or add exercises before starting.")}</span>
         </div>
@@ -507,7 +507,7 @@ function renderActiveWorkoutView(activeWorkout: ActiveWorkoutSessionState | null
 
         <!-- The clock can keep running while the user views their workout. -->
         ${restTimerSeconds !== null ? `
-          <div class="p-3 rounded-2xl bg-primary/5 dark:bg-dark-surface-card border border-primary/25 flex items-center gap-3 animate-fade-in">
+          <div class="glass-note p-3 rounded-2xl bg-primary/5 dark:bg-dark-surface-card border border-primary/25 flex items-center gap-3 animate-fade-in">
             <button type="button" onclick="window.openRestTimer()" class="min-w-0 min-h-12 flex-1 flex items-center gap-2.5 text-left" aria-label="${trHtml('Open rest timer')}">
               <span class="material-symbols-outlined text-primary dark:text-primary-fixed text-[24px]" aria-hidden="true">timer</span>
               <span class="min-w-0 flex-1">

@@ -30,6 +30,7 @@
   --lg-panel: rgb(233 247 238 / 0.55);
   --lg-panel-high: rgb(216 230 221 / 0.62);
   --lg-chrome: rgb(239 253 244 / 0.62);        /* headers, status bar */
+  --lg-inverse: rgb(18 30 25 / 0.82);          /* toast */
   --lg-edge: rgb(255 255 255 / 0.70);          /* bright rim */
   --lg-edge-soft: rgb(255 255 255 / 0.38);
   --lg-highlight: inset 0 1px 0 rgb(255 255 255 / 0.90), inset 0 -1px 0 rgb(255 255 255 / 0.25);
@@ -60,6 +61,7 @@
   --lg-panel: rgb(35 57 48 / 0.50);
   --lg-panel-high: rgb(46 72 61 / 0.60);
   --lg-chrome: rgb(18 30 25 / 0.60);
+  --lg-inverse: rgb(255 255 255 / 0.86);
   --lg-edge: rgb(178 246 199 / 0.20);
   --lg-edge-soft: rgb(178 246 199 / 0.10);
   --lg-highlight: inset 0 1px 0 rgb(255 255 255 / 0.12), inset 0 -1px 0 rgb(0 0 0 / 0.20);
@@ -96,8 +98,8 @@
   .workout-muscle-map, .dashboard-widget-panel, .food-online-disclosure, .scan-consent,
   .food-scan-layout .phasic-tool-card, .exercise-catalog #add-exercise-accordion
 ),
-:root:not(.dark):not(.no-glass) .bg-surface-container-lowest,
-:root.dark:not(.no-glass) .dark\:bg-dark-surface-card {
+:root:not(.dark):not(.no-glass) .bg-surface-container-lowest:not(:where(input, select, textarea)),
+:root.dark:not(.no-glass) .dark\:bg-dark-surface-card:not(:where(input, select, textarea)) {
   background: var(--lg-sheen), var(--lg-card);
   border: 1px solid var(--lg-edge);
   box-shadow: var(--lg-highlight), var(--lg-shadow);
@@ -157,7 +159,7 @@
 /* ---------------------------------------------------- dialogs and sheets */
 :root:not(.no-glass) :is(.ui-dialog-panel, .ui-bottom-sheet-panel, .phasic-tool-dialog-panel, .rest-timer-panel),
 :root:not(.dark):not(.no-glass) .ui-dialog-panel.bg-surface-container-lowest,
-:root.dark:not(.no-glass) .ui-dialog-panel.dark\:bg-dark-surface-card {
+:root.dark:not(.no-glass) .ui-dialog-panel:is(.dark\:bg-dark-surface-card, .dark\:bg-dark-surface) {
   background: var(--lg-sheen), var(--lg-card-strong);
   border: 1px solid var(--lg-edge);
   box-shadow: var(--lg-highlight), 0 24px 60px -12px rgb(0 40 20 / 0.35);
@@ -200,11 +202,11 @@
 :root:not(.no-glass) .dashboard-water-add { background: linear-gradient(180deg, rgb(255 255 255 / 0.28), rgb(255 255 255 / 0) 60%), var(--ui-action); }
 
 /* Inputs keep their contrast border; only the fill becomes glass. */
-:root:not(.no-glass) :is(.ui-field, .phasic-tool-input, .vault-input) {
+:root:not(.no-glass) :is(.ui-field, .phasic-tool-input, .vault-input, :where(input, select, textarea).bg-surface-container-lowest) {
   background: rgb(255 255 255 / 0.55);
   box-shadow: inset 0 1px 2px rgb(0 40 20 / 0.06);
 }
-:root.dark:not(.no-glass) :is(.ui-field, .phasic-tool-input, .vault-input) { background: rgb(18 30 25 / 0.55); }
+:root.dark:not(.no-glass) :is(.ui-field, .phasic-tool-input, .vault-input, :where(input, select, textarea).bg-surface-container-lowest) { background: rgb(18 30 25 / 0.55); }
 
 /* Focus rings must stay solid on glass. */
 :root:not(.no-glass) :is(.ui-primary-button, .ui-icon-button, .ui-field):focus-visible {
@@ -216,24 +218,23 @@
 
 /* ------------------------------------------------------- fallbacks / a11y */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  :root:not(.no-glass) { --lg-card: rgb(255 255 255 / 0.88); --lg-card-strong: rgb(255 255 255 / 0.95); --lg-chrome: rgb(239 253 244 / 0.94); }
-  :root.dark:not(.no-glass) { --lg-card: rgb(26 44 36 / 0.92); --lg-card-strong: rgb(26 44 36 / 0.96); --lg-chrome: rgb(18 30 25 / 0.94); }
+  :root:not(.no-glass) { --lg-card: rgb(255 255 255 / 0.88); --lg-card-strong: rgb(255 255 255 / 0.95); --lg-chrome: rgb(239 253 244 / 0.94); --lg-inverse: #121e19; }
+  :root.dark:not(.no-glass) { --lg-card: rgb(26 44 36 / 0.92); --lg-card-strong: rgb(26 44 36 / 0.96); --lg-chrome: rgb(18 30 25 / 0.94); --lg-inverse: #ffffff; }
 }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-  :root:not(.no-glass) { --lg-card: #ffffff; --lg-card-strong: #ffffff; --lg-panel: #e9f7ee; --lg-panel-high: #e3f1e8; --lg-chrome: #effdf4; --ui-border: #bccabb; }
-  :root.dark:not(.no-glass) { --lg-card: #1a2c24; --lg-card-strong: #1a2c24; --lg-panel: #233930; --lg-panel-high: #2e483d; --lg-chrome: #121e19; --ui-border: #2e483d; }
+  :root:not(.no-glass) { --lg-card: #ffffff; --lg-card-strong: #ffffff; --lg-panel: #e9f7ee; --lg-panel-high: #e3f1e8; --lg-chrome: #effdf4; --lg-inverse: #121e19; --ui-border: #bccabb; }
+  :root.dark:not(.no-glass) { --lg-card: #1a2c24; --lg-card-strong: #1a2c24; --lg-panel: #233930; --lg-panel-high: #2e483d; --lg-chrome: #121e19; --lg-inverse: #ffffff; --ui-border: #2e483d; }
 }
 
 /* ------------------------------------------- coverage additions (audit) */
-/* Segmented switches and strips that sit directly on the light field. */
-:root:not(.no-glass) :is(
-  .dashboard-tracking-nav, .diary-week, .food-search-collections, .insights-range,
-  .food-scan-photo, .phasic-tool-note
-),
-:root:not(.no-glass) :is(
-  .bg-surface-container-low.rounded-2xl.p-1,
-  .bg-surface-container-low.rounded-xl.border,
-  .bg-surface-container-low.rounded-2xl.border
+/*
+ * Panels that sit directly on the light field. A panel built only from utility
+ * classes opts in with .glass-panel (neutral) or .glass-note (green tint), so
+ * insets inside a card keep the quiet tint above. #app outranks those utilities.
+ */
+:root:not(.no-glass) #app :is(
+  .glass-panel, .glass-note, .dashboard-tracking-nav, .diary-week, .food-search-collections, .insights-range,
+  .food-scan-photo, .scan-queue-summary, .food-scan-layout .phasic-tool-note, .onboarding-card, .onboarding-intro-features > li
 ) {
   background: var(--lg-sheen), var(--lg-card);
   border: 1px solid var(--lg-edge);
@@ -241,32 +242,44 @@
   -webkit-backdrop-filter: var(--lg-blur);
   backdrop-filter: var(--lg-blur);
 }
-/* Notes keep their green tint, as frosted glass. */
-:root:not(.no-glass) .phasic-tool-note,
-:root:not(.no-glass) .bg-primary\/5.border {
+:root:not(.no-glass) #app :is(.glass-note, .food-scan-layout .phasic-tool-note) {
   background: var(--lg-sheen), linear-gradient(rgb(53 199 111 / 0.14), rgb(53 199 111 / 0.14)), var(--lg-card);
   border-color: rgb(53 199 111 / 0.35);
+}
+:root.dark:not(.no-glass) #app :is(.glass-note, .food-scan-layout .phasic-tool-note) {
+  background: var(--lg-sheen), linear-gradient(rgb(114 253 158 / 0.08), rgb(114 253 158 / 0.08)), var(--lg-card);
+  border-color: rgb(114 253 158 / 0.22);
+}
+/* These keep their own color or selected state and only gain the glass finish. */
+:root:not(.no-glass) :is(
+  .onboarding-choice:not(:has(input:checked)), .onboarding-target-card, .onboarding-program-card, .onboarding-intro-art,
+  .personal-record-hero, form:has(> #chat-input)
+) {
   box-shadow: var(--lg-highlight), var(--lg-shadow);
   -webkit-backdrop-filter: var(--lg-blur);
   backdrop-filter: var(--lg-blur);
 }
-:root.dark:not(.no-glass) :is(.phasic-tool-note, .bg-primary\/5.border) {
-  background: var(--lg-sheen), linear-gradient(rgb(114 253 158 / 0.08), rgb(114 253 158 / 0.08)), var(--lg-card);
-  border-color: rgb(114 253 158 / 0.22);
+/* Secondary buttons are controls: glass sheen, but the contrast border stays. */
+:root:not(.no-glass) :is(.phasic-tool-secondary, .nutrition-secondary-button, .food-scan-modes > button, .exercise-catalog-toggle) {
+  background-image: var(--lg-sheen);
+  box-shadow: var(--lg-highlight);
 }
-/* Secondary buttons on the field get a glass fill and rim. */
-:root:not(.no-glass) :is(.phasic-tool-secondary, .food-scan-modes > button:not([aria-pressed="true"])) {
-  background: var(--lg-sheen), var(--lg-card);
-  border-color: var(--lg-edge);
-  box-shadow: var(--lg-highlight), 0 4px 14px -6px rgb(0 77 36 / 0.18);
-  -webkit-backdrop-filter: var(--lg-blur);
-  backdrop-filter: var(--lg-blur);
+:root:not(.no-glass) .exercise-catalog-toggle { background-color: var(--lg-card); }
+/* Small fills the markup leaves solid become tints. Switch tracks (.bg-gray-300) stay solid so on/off stays clear. */
+:root:not(.dark):not(.no-glass) .bg-\[\#EAF9F0\] { background-color: var(--ui-primary-soft); }
+:root:not(.dark):not(.no-glass) button.bg-white { background: var(--lg-sheen), var(--lg-card-strong); }
+:root:not(.dark):not(.no-glass) .bg-surface-container-highest,
+:root.dark:not(.no-glass) :is(.dark\:bg-gray-700, .dark\:bg-gray-800):not(.bg-gray-300) { background-color: var(--lg-panel-high); }
+/* The toast stays inverse (dark on light, light on dark) so it reads over anything. */
+:root:not(.no-glass) .planner-toast {
+  background: var(--lg-inverse);
+  -webkit-backdrop-filter: var(--lg-blur-strong);
+  backdrop-filter: var(--lg-blur-strong);
 }
-/* Never blur twice: anything glass inside these already-frosted surfaces stays a plain tint. */
+/* One blur per stack: anything inside a glass surface inherits "no blur". */
 :root:not(.no-glass) :is(
-  .dashboard-tracking-nav, .diary-week, .food-search-collections, .insights-range, .food-scan-photo, .phasic-tool-note,
-  .bg-primary\/5.border, .bg-surface-container-low.rounded-2xl.p-1, .bg-surface-container-low.rounded-xl.border, .bg-surface-container-low.rounded-2xl.border
-) :is(*) {
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-}
+  .ui-dialog-panel, .app-header, .nutrition-header, .onboarding-header, .bg-surface\/90, .bg-surface\/95,
+  .dashboard-card, .nutrition-card, .food-online-disclosure, .bg-surface-container-lowest, .dark\:bg-dark-surface-card,
+  .glass-panel, .glass-note, .food-scan-layout .phasic-tool-note, .food-scan-layout .phasic-tool-card, .onboarding-card,
+  .dashboard-tracking-nav, .diary-week, .food-search-collections, .insights-range
+) > * { --lg-blur: none; --lg-blur-strong: none; }

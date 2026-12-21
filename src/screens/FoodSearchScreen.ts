@@ -368,7 +368,7 @@ function renderMyFoodsTab(customFoods: FoodDefinition[]): string {
     <div class="flex flex-col gap-3.5">
       
       <!-- Create Custom Food CTA Header Banner -->
-      <div class="p-4 rounded-2xl bg-gradient-to-br from-primary/10 via-primary/5 to-transparent border border-primary/25 flex items-center justify-between">
+      <div class="glass-note p-4 rounded-2xl bg-gradient-to-br from-primary/10 via-primary/5 to-transparent border border-primary/25 flex items-center justify-between">
         <div>
           <h3 class="font-heading font-bold text-xs text-on-surface dark:text-white">${trHtml("Custom Foods & Recipes")}</h3>
           <p class="text-[10px] text-on-surface-variant dark:text-gray-400 mt-0.5">

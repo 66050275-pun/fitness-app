@@ -85,7 +85,7 @@ function renderIntroduction(): string {
       ${features.map(item => `<li class="flex items-start gap-3"><span class="onboarding-choice-icon inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl"><span class="material-symbols-outlined text-xl" aria-hidden="true">${item.icon}</span></span><div class="min-w-0 pt-0.5"><h2 class="text-sm font-bold leading-relaxed">${trHtml(item.title)}</h2><p class="onboarding-muted text-xs mt-0.5 leading-relaxed">${trHtml(item.description)}</p></div></li>`).join('')}
     </ul>
     <p class="onboarding-muted text-xs leading-relaxed mb-3">${trHtml('Four simple steps, one personal starting plan.')}</p>
-    <div class="onboarding-info rounded-2xl p-3 flex items-start gap-2 mb-2"><span class="material-symbols-outlined text-lg shrink-0 mt-0.5" aria-hidden="true">encrypted</span><p class="text-xs leading-relaxed">${trHtml('Your setup stays encrypted in this browser.')}</p></div>`, 0);
+    <div class="onboarding-info glass-note rounded-2xl p-3 flex items-start gap-2 mb-2"><span class="material-symbols-outlined text-lg shrink-0 mt-0.5" aria-hidden="true">encrypted</span><p class="text-xs leading-relaxed">${trHtml('Your setup stays encrypted in this browser.')}</p></div>`, 0);
 }
 
 function renderObjective(): string {

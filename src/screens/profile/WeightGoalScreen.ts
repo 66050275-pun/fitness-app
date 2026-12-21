@@ -134,7 +134,7 @@ export function renderWeightGoalScreen(): string {
           </div>
 
           <!-- Special selections change the draft; saving activates the tools. -->
-          <section aria-labelledby="special-program-heading" class="rounded-2xl p-4 border border-primary/30 bg-primary/5 dark:bg-dark-surface-card shadow-ambient flex flex-col gap-3">
+          <section aria-labelledby="special-program-heading" class="glass-note rounded-2xl p-4 border border-primary/30 bg-primary/5 dark:bg-dark-surface-card shadow-ambient flex flex-col gap-3">
             <div class="flex items-start gap-2.5">
               <span class="material-symbols-outlined text-primary dark:text-primary-container text-[24px] shrink-0" aria-hidden="true">auto_awesome</span>
               <div class="min-w-0">
@@ -164,7 +164,7 @@ export function renderWeightGoalScreen(): string {
             <p class="text-xs leading-relaxed text-on-surface-variant dark:text-gray-300">${trHtml('Save to unlock Phasic Recomp tools from More in Quick Add.')}</p>
           </section>
 
-          <div class="rounded-xl px-3.5 py-3 bg-surface-container-low dark:bg-dark-surface-card-high border border-outline-variant/30 flex flex-col gap-1" role="status" aria-live="polite">
+          <div class="glass-panel rounded-xl px-3.5 py-3 bg-surface-container-low dark:bg-dark-surface-card-high border border-outline-variant/30 flex flex-col gap-1" role="status" aria-live="polite">
             <p class="text-xs font-bold text-on-surface dark:text-white">${trHtml('Selected: {0}', selectedLabel)}</p>
             <p class="text-xs leading-relaxed text-on-surface-variant dark:text-gray-300">${savedSpecialProgram
               ? trHtml('Active program: {0}', tr(profile.dietProgram === 'mini_cut' ? 'Mini Cut' : 'Lean Bulk'))
