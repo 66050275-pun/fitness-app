@@ -1,5 +1,6 @@
 import { sanitizeDayContextMap } from './dayContext.ts';
 import { sanitizeWeeklyFocusMap } from './weeklyFocus.ts';
+import { sanitizeActiveTrainingPlaceId, sanitizeTrainingPlaces } from './trainingPlaces.ts';
 import { privateStorage } from './privateStorage.ts';
 /**
  * Storage Persistence & Data Migration Service
@@ -705,6 +706,7 @@ export function loadPersistedAppData(_initialDefaultMeals: MealItem[] = []): Per
           : [];
         const eatingSchedule = sanitizeEatingSchedule(parsed.eatingSchedule);
         const nutritionGoals = sanitizeNutritionGoals(parsed.nutritionGoals);
+        const trainingPlaces = sanitizeTrainingPlaces(parsed.trainingPlaces);
 
         // Migrate workout history from separate key if present
         let workoutHistory: WorkoutHistoryEntry[] | undefined = Array.isArray(parsed.workoutHistory) ? parsed.workoutHistory : undefined;
@@ -739,7 +741,9 @@ export function loadPersistedAppData(_initialDefaultMeals: MealItem[] = []): Per
           onboardingState: sanitizeOnboardingState(parsed.onboardingState, userProfile),
           onboardingDraft: sanitizeOnboardingDraft(parsed.onboardingDraft, userPreferences, userProfile),
           weeklyFitnessTemplate: sanitizeWeeklyProgramTemplate(parsed.weeklyFitnessTemplate),
-          scheduledWorkouts: sanitizeScheduledWorkoutsMap(parsed.scheduledWorkouts)
+          scheduledWorkouts: sanitizeScheduledWorkoutsMap(parsed.scheduledWorkouts),
+          trainingPlaces,
+          activeTrainingPlaceId: sanitizeActiveTrainingPlaceId(parsed.activeTrainingPlaceId, trainingPlaces)
         };
       }
     }

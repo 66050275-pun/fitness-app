@@ -70,7 +70,7 @@ export const WORKOUT_PRESETS: WorkoutPreset[] = [
 // Keep the public export for callers while the catalog has its own metadata/artwork source.
 export { EXERCISE_CATALOG as AVAILABLE_EXERCISE_POOL } from './exerciseCatalog.ts';
 
-export function createWorkoutExercisesFromPreset(preset: WorkoutPreset): WorkoutExercise[] {
+export function createWorkoutExercisesFromPreset(preset: Pick<WorkoutPreset, 'id' | 'exercises'>): WorkoutExercise[] {
   return preset.exercises.map((ex, exIdx) => ({
     id: `ex-${preset.id}-${exIdx}-${Date.now()}`,
     name: ex.name,

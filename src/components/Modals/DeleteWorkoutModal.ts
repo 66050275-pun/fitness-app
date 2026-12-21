@@ -1,3 +1,4 @@
+import { workoutTitleLabel } from '../../i18n/fitnessLabels.ts';
 import { tr, trHtml } from '../../i18n/index.ts';
 import { escapeHtml } from '../../utils/sanitize.ts';
 import { store } from '../../store/appState';
@@ -12,7 +13,7 @@ export function renderDeleteWorkoutModal(): string {
   const title = isCancelActive ? tr("Cancel Active Workout?") : tr("Delete Workout Record?");
   const message = isCancelActive
     ? tr("You have logged completed sets in this session. If you cancel now, your active workout progress will not be saved.")
-    : tr("Are you sure you want to permanently delete \"{0}\"? All sets, volume, and associated personal records will be updated.", workout?.name || tr("this workout"));
+    : tr("Are you sure you want to permanently delete \"{0}\"? All sets, volume, and associated personal records will be updated.", workout ? workoutTitleLabel(workout.name) : tr("this workout"));
 
   return `
     <div 

@@ -1,5 +1,8 @@
 import { mergeWidgetOrder, sanitizeDayContextMap, withDayContext } from '../services/dayContext.ts';
 import { sanitizeWeeklyFocusMap, withWeeklyFocus } from '../services/weeklyFocus.ts';
+import { MAX_TRAINING_PLACES, activeTrainingPlace, sanitizeActiveTrainingPlaceId, sanitizeTrainingPlaces } from '../services/trainingPlaces.ts';
+import { FOCUS_LABELS, findDraftSwap, recommendWorkout } from '../utils/trainingRecommendation.ts';
+import { catalogExerciseById } from '../data/exerciseCatalog.ts';
 import { foodLabel, mealLabel } from '../i18n/foodLabels.ts';
 import { getMealMicronutrientsForDisplay, getMealNutrientForDisplay } from '../utils/mealNutritionDisplay.ts';
 import { tr, getLanguage, hasLanguageChoice, setLanguage, getLocale } from '../i18n/index.ts';
@@ -55,6 +58,7 @@ import type {
   WeekdayNumber
 } from '../types/index.ts';
 import type { DashboardWidgetId, DayContextId, WeeklyFocusId } from '../types/index.ts';
+import type { EquipmentId, RecommendationFocus, TrainingPlace, TrainingPlaceKind } from '../types/index.ts';
 import { expandWeeklyTemplateToMonth, expandWeeklyTemplateToWeek, resetFitnessPlannerState } from '../utils/fitnessPlannerCalculations.ts';
 import { FOOD_CATEGORIES } from '../data/foodCategories';
 import { 
@@ -480,6 +484,7 @@ class Store {
   constructor() {
     const persisted = loadPersistedAppData(INITIAL_MEALS);
     const dashboardLayout = loadDashboardWidgetLayout();
+    const trainingPlaces = sanitizeTrainingPlaces(persisted.trainingPlaces);
 
     this.state = {
       currentScreen: 'dashboard',
@@ -520,9 +525,16 @@ class Store {
       plannerToastMessage: null,
       selectedPresetId: null,
       draftWorkout: null,
+      draftWorkoutTitle: null,
       activeWorkout: null,
       lastWorkoutSummary: null,
       workoutHistory: loadSavedWorkoutHistory(),
+      trainingPlaces,
+      activeTrainingPlaceId: sanitizeActiveTrainingPlaceId(persisted.activeTrainingPlaceId, trainingPlaces),
+      trainingPlaceEditorOpen: false,
+      editingTrainingPlaceId: null,
+      recommendationFocus: 'full_body',
+      recommendationVariant: 0,
 
       // Detail navigation state
       selectedWorkoutHistoryId: null,
@@ -675,6 +687,8 @@ class Store {
     this.state.plannerWeeklyEditorOpen = false;
     this.state.plannerDetailModalOpen = false;
     this.state.plannerConfirmOverwriteMonth = null;
+    this.state.trainingPlaceEditorOpen = false;
+    this.state.editingTrainingPlaceId = null;
     this.state.profileConfirmModal = null;
     this.state.deleteConfirmationWorkoutId = null;
     if (this.state.activeWorkout) this.state.activeWorkout.restTimerOpen = false;
@@ -1333,6 +1347,9 @@ class Store {
       this.state.recentFoods = [];
       this.state.customFoods = [];
       this.state.workoutHistory = [];
+      this.state.trainingPlaces = [];
+      this.state.activeTrainingPlaceId = null;
+      this.state.draftWorkoutTitle = null;
       this.state.weightHistory = [];
       this.state.userProfile = { displayName: '' };
       this.state.weightGoalDraft = null;
@@ -1551,7 +1568,9 @@ class Store {
       onboardingState: this.state.onboardingState,
       onboardingDraft: this.state.onboardingState.status === 'completed' ? undefined : this.state.onboardingDraft,
       weeklyFitnessTemplate: this.state.weeklyFitnessTemplate,
-      scheduledWorkouts: this.state.scheduledWorkouts
+      scheduledWorkouts: this.state.scheduledWorkouts,
+      trainingPlaces: this.state.trainingPlaces,
+      activeTrainingPlaceId: this.state.activeTrainingPlaceId
     });
   }
 
@@ -2050,6 +2069,7 @@ class Store {
 
     this.state.selectedPresetId = presetId;
     this.state.draftWorkout = createWorkoutExercisesFromPreset(preset);
+    this.state.draftWorkoutTitle = null;
     this.state.selectedPlannerDate = dateKey;
     this.state.plannerDetailModalOpen = false;
     this.state.fitnessSubView = 'setup';
@@ -2080,8 +2100,115 @@ class Store {
     if (!preset) return;
     this.state.selectedPresetId = presetId;
     this.state.draftWorkout = createWorkoutExercisesFromPreset(preset);
+    this.state.draftWorkoutTitle = null;
     this.prepareStartingLoads(this.state.draftWorkout);
     this.state.fitnessSubView = 'setup';
+    this.notify();
+  }
+
+  // --- Training places ---
+
+  private saveTrainingPlaces(places: TrainingPlace[], activeId: string | null) {
+    this.state.trainingPlaces = places;
+    this.state.activeTrainingPlaceId = sanitizeActiveTrainingPlaceId(activeId, places);
+    this.state.recommendationVariant = 0;
+    this.persistState();
+    this.notify();
+  }
+
+  /** The new place becomes the active one. False when the name is empty or all eight places are taken. */
+  public addTrainingPlace(name: string, kind: TrainingPlaceKind, equipment: EquipmentId[]): boolean {
+    const now = new Date().toISOString();
+    const [place] = sanitizeTrainingPlaces([{ id: `place-${crypto.randomUUID()}`, name, kind, equipment, createdAt: now, updatedAt: now }]);
+    if (!place || this.state.trainingPlaces.length >= MAX_TRAINING_PLACES) return false;
+    this.saveTrainingPlaces([...this.state.trainingPlaces, place], place.id);
+    return true;
+  }
+
+  public updateTrainingPlace(id: string, patch: Partial<Pick<TrainingPlace, 'name' | 'kind' | 'equipment'>>): boolean {
+    const current = this.state.trainingPlaces.find(place => place.id === id);
+    const [next] = current ? sanitizeTrainingPlaces([{ ...current, ...patch, id, updatedAt: new Date().toISOString() }]) : [];
+    if (!next) return false;
+    this.saveTrainingPlaces(this.state.trainingPlaces.map(place => place.id === id ? next : place), this.state.activeTrainingPlaceId);
+    return true;
+  }
+
+  public deleteTrainingPlace(id: string) {
+    this.saveTrainingPlaces(this.state.trainingPlaces.filter(place => place.id !== id), this.state.activeTrainingPlaceId);
+  }
+
+  public setActiveTrainingPlace(id: string | null) {
+    this.saveTrainingPlaces(this.state.trainingPlaces, id);
+  }
+
+  /** Opens the form for a saved place, or for a new one when no id is given. */
+  public openTrainingPlaceEditor(id: string | null = null) {
+    if (!id && this.state.trainingPlaces.length >= MAX_TRAINING_PLACES) {
+      this.showPlannerToast(tr('You can save up to {0} places. Delete one to add another.', MAX_TRAINING_PLACES));
+      return;
+    }
+    this.state.trainingPlaceEditorOpen = true;
+    this.state.editingTrainingPlaceId = id;
+    this.notify();
+  }
+
+  public closeTrainingPlaceEditor() {
+    this.state.trainingPlaceEditorOpen = false;
+    this.state.editingTrainingPlaceId = null;
+    this.notify();
+  }
+
+  public setRecommendationFocus(focus: RecommendationFocus) {
+    this.state.recommendationFocus = focus;
+    this.state.recommendationVariant = 0;
+    this.notify();
+  }
+
+  public showOtherRecommendation() {
+    this.state.recommendationVariant += 1;
+    this.notify();
+  }
+
+  public startRecommendedWorkout(focus: RecommendationFocus, variant: number) {
+    const place = activeTrainingPlace(this.state);
+    if (!place) return;
+    const { exercises } = recommendWorkout({ place, focus, variant, workoutHistory: this.state.workoutHistory });
+    this.state.draftWorkout = createWorkoutExercisesFromPreset({
+      id: `place-${focus}`,
+      exercises: exercises.map(({ exerciseId, sets, reps, restSeconds }) => {
+        const { name, muscleGroup } = catalogExerciseById(exerciseId)!;
+        return { name, muscleGroup, defaultSets: sets, defaultReps: reps, restSeconds };
+      })
+    });
+    this.prepareStartingLoads(this.state.draftWorkout);
+    this.state.draftWorkoutTitle = `${FOCUS_LABELS[focus]} · ${place.name}`;
+    this.state.selectedPresetId = null;
+    this.state.selectedPlannerDate = null; // a date left over from the planner is not when this workout happens
+    this.state.fitnessSubView = 'setup';
+    this.notify();
+  }
+
+  /** Replaces an exercise the active place lacks equipment for. Sets, reps and rest stay as they are on screen. */
+  public swapDraftExercise(exerciseIndex: number) {
+    const draft = this.state.draftWorkout;
+    const current = draft?.[exerciseIndex];
+    const place = activeTrainingPlace(this.state);
+    if (!draft || !current || !place) return;
+    const swap = findDraftSwap(draft, exerciseIndex, place);
+    if (!swap) return;
+    const [next] = createWorkoutExercisesFromPreset({
+      id: `swap-${crypto.randomUUID()}`,
+      exercises: [{ name: swap.name, muscleGroup: swap.muscleGroup, defaultSets: current.targetSets, defaultReps: current.targetReps, restSeconds: current.restSeconds }]
+    });
+    this.prepareStartingLoads([next]);
+    // That may also raise the rep target; a swap only takes the weight from it.
+    next.targetReps = current.targetReps;
+    if (next.progressionHint) next.progressionHint.targetReps = current.targetReps;
+    for (const set of next.sets) {
+      set.targetReps = current.targetReps;
+      set.actualReps = current.targetReps;
+    }
+    draft[exerciseIndex] = next;
     this.notify();
   }
 
@@ -2129,6 +2256,7 @@ class Store {
   public cancelWorkoutSetup() {
     this.state.selectedPresetId = null;
     this.state.draftWorkout = null;
+    this.state.draftWorkoutTitle = null;
     this.state.fitnessSubView = 'home';
     this.notify();
   }
@@ -2208,7 +2336,7 @@ class Store {
 
     this.state.activeWorkout = {
       presetId: this.state.selectedPresetId || 'custom',
-      presetTitle: preset ? preset.title : 'Custom Routine',
+      presetTitle: preset ? preset.title : this.state.draftWorkoutTitle ?? 'Custom Routine',
       startTime: Date.now(),
       startedAt: new Date().toISOString(),
       elapsedSeconds: 0,
@@ -2654,6 +2782,7 @@ class Store {
     });
 
     this.prepareStartingLoads(this.state.draftWorkout, [workout]);
+    this.state.draftWorkoutTitle = null;
     this.state.selectedPresetId = null;
     this.state.fitnessSubView = 'setup';
     this.state.currentScreen = 'fitness';

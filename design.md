@@ -143,6 +143,14 @@ Use `src/ui/screenTransitions.ts` for screen changes, including profile subpages
 - Use lazy PNG loading so the initial JavaScript does not contain the whole illustration library. `scripts/generate_exercise_art.py` builds imports and per-frame credits from the pinned package. The server copies public build images to an ignored component asset folder. CSP permits same-origin images along with data/blob sources; keep third-party images blocked.
 - Bodyweight, assisted and resistance-band entries can log repetitions, with automatic load increases disabled. Keep ordinary loaded-movement progression/history behavior and the 19-region muscle schematic. The map shows reviewed major movers/common assists rather than every generic source stability tag.
 
+### Training places
+
+- A place is a name the user types, a kind and the equipment found there. Save up to eight, with at most one active, in the encrypted vault. Never store a location, an address or anything else that says where the user is.
+- The place bar sits under the program/workout switch in both views. With no places it is one dashed invitation and nothing else on the Fitness tab changes. Tapping the active chip turns the place off.
+- With an active place, Choose Workout opens with a recommendation for one focus, and each preset says how many of its exercises fit. Workout setup flags an exercise the place has no equipment for and offers a swap that keeps its sets and reps. The picker starts with only what fits; its checkbox can be cleared, and Clear filters leaves that checkbox alone.
+- `src/data/exerciseRequirements.ts` decides what fits. An exercise needs what its catalog equipment tag says unless the override table lists something else. Add an override when a movement also needs a bench, a bar or somewhere to anchor a band.
+- Recommendations are local and repeatable, and they never suggest a weight. A saved workout keeps the English focus in its name ("Full body · Home"); show it through `workoutTitleLabel`, which translates the focus and leaves the user's place name alone.
+
 ### Rest interval clock
 
 - Completing a set opens a focused, centered clock using the shared viewport and dialog infrastructure. Keep the privacy bar and Lock control visible.

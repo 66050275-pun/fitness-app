@@ -180,6 +180,8 @@ export interface PersistedAppData {
   onboardingDraft?: OnboardingDraft;
   weeklyFitnessTemplate?: WeeklyProgramTemplate | null;
   scheduledWorkouts?: Record<string, ScheduledWorkout>;
+  trainingPlaces?: TrainingPlace[];
+  activeTrainingPlaceId?: string | null;
 }
 
 export interface MealItem {
@@ -559,6 +561,13 @@ export interface WeeklyStoryCard { id: string; kind: WeeklyStoryKind; title: str
 export type WeeklyFocusId = 'protein_breakfast' | 'water_by_noon' | 'log_one_meal' | 'plan_eating_out' | 'one_extra_workout' | 'fiber_side';
 export type DashboardWidgetId = 'energy' | 'dayContext' | 'macros' | 'hydration' | 'coach' | 'meals';
 
+/** 'machine' includes the Smith machine. Bodyweight and a wall are always available, so they have no id. */
+export type EquipmentId = 'dumbbell' | 'barbell' | 'squat_rack' | 'kettlebell' | 'weight_plate' | 'resistance_band' | 'pull_up_bar' | 'dip_bars' | 'bench' | 'box_step' | 'stability_ball' | 'cable' | 'machine' | 'chair' | 'towel' | 'doorway';
+export type TrainingPlaceKind = 'gym' | 'condo_gym' | 'home' | 'outdoor' | 'other';
+/** The name is whatever the user typed. Never add GPS, an address or anything else that locates them. */
+export interface TrainingPlace { id: string; name: string; kind: TrainingPlaceKind; equipment: EquipmentId[]; createdAt: string; updatedAt: string }
+export type RecommendationFocus = 'full_body' | 'upper' | 'lower' | 'push' | 'pull' | 'core';
+
 export interface AppState {
   currentScreen: ActiveScreen;
   theme: 'light' | 'dark';
@@ -599,9 +608,19 @@ export interface AppState {
   plannerToastMessage: string | null;
   selectedPresetId: string | null;
   draftWorkout: WorkoutExercise[] | null;
+  /** Set when the draft came from a place recommendation, e.g. "Full body · Home". */
+  draftWorkoutTitle: string | null;
   activeWorkout: ActiveWorkoutSessionState | null;
   lastWorkoutSummary: WorkoutHistoryEntry | null;
   workoutHistory: WorkoutHistoryEntry[];
+
+  // Training places and the recommendation for the active one
+  trainingPlaces: TrainingPlace[];
+  activeTrainingPlaceId: string | null;
+  trainingPlaceEditorOpen: boolean;
+  editingTrainingPlaceId: string | null; // null while adding a new place
+  recommendationFocus: RecommendationFocus;
+  recommendationVariant: number;
 
   // Inspection Selection State
   selectedWorkoutHistoryId: string | null;

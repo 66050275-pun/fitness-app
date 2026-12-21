@@ -4,13 +4,16 @@
 .exercise-catalog #add-exercise-accordion > div:first-child p { font-size: 14px; line-height: 1.6; }
 .exercise-catalog label { display: block; font-size: 14px; line-height: 1.5; }
 .exercise-catalog :where(input, select) { min-height: 48px; padding: 10px 12px; border-color: var(--ui-control-border); font-size: 16px; }
+.exercise-catalog .exercise-catalog-place { display: flex; align-items: center; gap: 10px; min-height: 48px; cursor: pointer; }
+.exercise-catalog .exercise-catalog-place input { flex-shrink: 0; width: 20px; height: 20px; min-height: 0; padding: 0; accent-color: var(--ui-action); }
+.exercise-catalog .exercise-catalog-place span { min-width: 0; overflow-wrap: anywhere; }
 .exercise-catalog-filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .exercise-catalog .exercise-catalog-clear { min-height: 48px; padding: 8px 12px; border: 1px solid var(--ui-control-border); border-radius: 14px; background: var(--ui-primary-soft); color: var(--ui-primary-label); font-size: 14px; font-weight: 700; line-height: 1.5; text-decoration: none; }
 .exercise-catalog .exercise-catalog-count { font-size: 14px; line-height: 1.6; }
 .exercise-catalog .exercise-catalog-scroll { gap: 12px; padding-right: 4px; }
 .exercise-catalog .exercise-catalog-item { padding: 14px; }
-.exercise-catalog .exercise-catalog-item-heading { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; align-items: center; gap: 12px; }
-.exercise-catalog .exercise-catalog-item-heading:not(:has(.exercise-art-thumbnail)) { grid-template-columns: minmax(0, 1fr) auto; }
+.exercise-catalog .exercise-catalog-item-heading { display: grid; grid-template-columns: 56px minmax(0, 1fr) fit-content(34%); align-items: center; gap: 12px; }
+.exercise-catalog .exercise-catalog-item-heading:not(:has(.exercise-art-thumbnail)) { grid-template-columns: minmax(0, 1fr) fit-content(34%); }
 .exercise-catalog .exercise-catalog-item :where(h4,p,button,summary) { overflow-wrap: anywhere; }
 .exercise-catalog .exercise-catalog-item h4 { font: 700 16px/1.5 var(--ui-font-heading); }
 .exercise-catalog .exercise-catalog-item p { font-size: 14px; line-height: 1.6; }

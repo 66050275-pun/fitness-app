@@ -1,5 +1,5 @@
 import { formatDisplayNumber } from '../utils/safeNumbers.ts';
-import { exerciseLabel } from '../i18n/fitnessLabels.ts';
+import { exerciseLabel, workoutTitleLabel } from '../i18n/fitnessLabels.ts';
 import { tr, trHtml, getLocale, translatedLabel } from '../i18n/index.ts';
 import { store } from '../store/appState';
 import { 
@@ -239,7 +239,7 @@ export function renderInsightsScreen(): string {
                         <span class="material-symbols-outlined text-[16px]">fitness_center</span>
                       </div>
                       <div>
-                        <span class="font-heading font-bold text-xs text-on-surface dark:text-white group-hover:text-primary transition-colors">${escapeHtml(translatedLabel(w.name))}</span>
+                        <span class="font-heading font-bold text-xs text-on-surface dark:text-white group-hover:text-primary transition-colors">${escapeHtml(workoutTitleLabel(w.name))}</span>
                         <span class="text-[10px] text-on-surface-variant dark:text-gray-400 block">
                           ${new Date(w.startedAt).toLocaleDateString(getLocale(), { month: 'short', day: 'numeric' })} &bull; ${Math.round(w.durationSeconds / 60)} ${trHtml("min")}
                         </span>

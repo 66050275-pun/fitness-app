@@ -1,16 +1,20 @@
 import { formatDisplayNumber } from '../utils/safeNumbers.ts';
-import { translatedMuscles, exerciseLabel } from '../i18n/fitnessLabels.ts';
-import { tr, trHtml, getLocale, translatedLabel } from '../i18n/index.ts';
+import { translatedMuscles, exerciseLabel, workoutTitleLabel } from '../i18n/fitnessLabels.ts';
+import { tr, trHtml, getLocale } from '../i18n/index.ts';
 import { renderWorkoutMuscleMap } from '../components/Fitness/WorkoutMuscleMap';
 import { renderExerciseIllustration } from '../components/Fitness/ExerciseIllustration';
 import { store } from '../store/appState';
 import { WORKOUT_PRESETS } from '../data/workoutPresets';
 import { renderExerciseCatalog } from '../components/Fitness/ExerciseCatalog.ts';
-import type { WorkoutPreset, WorkoutExercise, ActiveWorkoutSessionState, WorkoutHistoryEntry, AppState } from '../types/index.ts';
+import { activeTrainingPlace } from '../services/trainingPlaces.ts';
+import { canDoAt, findDraftSwap } from '../utils/trainingRecommendation.ts';
+import type { WorkoutPreset, WorkoutExercise, ActiveWorkoutSessionState, WorkoutHistoryEntry, AppState, TrainingPlace } from '../types/index.ts';
 import { htmlJsArg, escapeHtml } from '../utils/sanitize';
 import { renderAppHeader } from '../components/Navigation/AppHeader';
 import { renderMonthlyFitnessCalendar } from '../components/Fitness/MonthlyFitnessCalendar';
 import { renderTodaysWorkoutCard } from '../components/Fitness/TodaysWorkoutCard';
+import { renderTrainingPlaceBar } from '../components/Fitness/TrainingPlaceBar.ts';
+import { renderPlaceRecommendationCard } from '../components/Fitness/PlaceRecommendationCard.ts';
 import { renderWorkoutAssistantMount, renderWorkoutProgressionHint } from '../components/Fitness/WorkoutAssistantTip';
 
 export function renderFitnessScreen(passedState?: AppState): string {
@@ -19,7 +23,7 @@ export function renderFitnessScreen(passedState?: AppState): string {
 
   switch (fitnessSubView) {
     case 'setup':
-      return renderWorkoutSetupView(state.selectedPresetId, state.draftWorkout);
+      return renderWorkoutSetupView(state);
     case 'active':
       return renderActiveWorkoutView(state.activeWorkout);
     case 'summary':
@@ -36,6 +40,7 @@ export function renderFitnessScreen(passedState?: AppState): string {
 function renderWorkoutHomeView(state: AppState): string {
   const history = state.workoutHistory;
   const prs = store.calculatePersonalRecords();
+  const place = activeTrainingPlace(state);
   return `
     <div class="flex flex-col min-h-screen pb-28 bg-surface dark:bg-dark-surface transition-colors">
       
@@ -87,6 +92,8 @@ function renderWorkoutHomeView(state: AppState): string {
           </button>
         </div>
 
+        ${renderTrainingPlaceBar(state)}
+
         ${state.fitnessPlannerMode === 'program' ? `
           <!-- Today's Workout Hero Card -->
           ${renderTodaysWorkoutCard(state)}
@@ -94,6 +101,8 @@ function renderWorkoutHomeView(state: AppState): string {
           <!-- Monthly Calendar & Program Controls -->
           ${renderMonthlyFitnessCalendar(state)}
         ` : `
+        ${place ? renderPlaceRecommendationCard(place, state) : ''}
+
         <!-- Section Title: Choose Your Workout -->
         <div class="flex items-center justify-between pt-1">
           <div>
@@ -104,7 +113,7 @@ function renderWorkoutHomeView(state: AppState): string {
 
         <!-- Workout Preset Cards Grid -->
         <div class="flex flex-col gap-3">
-          ${WORKOUT_PRESETS.map(preset => renderPresetCard(preset)).join('')}
+          ${WORKOUT_PRESETS.map(preset => renderPresetCard(preset, place)).join('')}
         </div>
 
         <!-- PRs & Personal Records Card -->
@@ -189,7 +198,7 @@ function renderWorkoutHomeView(state: AppState): string {
                 const fullDate = dateObj.toLocaleDateString(getLocale(), { month: 'long', day: 'numeric' });
                 const mins = item.durationSeconds > 0 ? Math.max(1, Math.round(item.durationSeconds / 60)) : 0;
                 const isIncomplete = item.status === 'incomplete' || item.completedSetCount === 0 || !item.finishedAt;
-                const safeName = escapeHtml(translatedLabel(item.name));
+                const safeName = escapeHtml(workoutTitleLabel(item.name));
 
                 return `
                   <button 
@@ -247,7 +256,7 @@ function renderWorkoutHomeView(state: AppState): string {
   `;
 }
 
-function renderPresetCard(preset: WorkoutPreset): string {
+function renderPresetCard(preset: WorkoutPreset, place: TrainingPlace | null): string {
   const intensityColor = 
     preset.intensity === 'Very High' 
       ? 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20' 
@@ -290,6 +299,10 @@ function renderPresetCard(preset: WorkoutPreset): string {
           <span class="material-symbols-outlined text-[14px]" aria-hidden="true">accessibility</span>
           <span class="break-words">${escapeHtml(translatedMuscles(preset.primaryMuscles))}</span>
         </span>
+        ${place ? `<span class="flex min-w-0 items-center gap-1">
+          <span class="material-symbols-outlined text-[14px]" aria-hidden="true">location_on</span>
+          <span class="break-words">${trHtml('{0} of {1} exercises fit {2}', preset.exercises.filter(exercise => canDoAt(place, exercise.name)).length, preset.exercises.length, place.name)}</span>
+        </span>` : ''}
       </span>
     </button>
   `;
@@ -298,10 +311,25 @@ function renderPresetCard(preset: WorkoutPreset): string {
 // ==========================================
 // 2. WORKOUT SETUP VIEW
 // ==========================================
-function renderWorkoutSetupView(presetId: string | null, draftExercises: WorkoutExercise[] | null): string {
-  const preset = WORKOUT_PRESETS.find(p => p.id === presetId);
-  const title = preset ? preset.title : tr("Custom Routine");
-  const exercises = draftExercises || [];
+/** Shown on an exercise the active place has no equipment for, with a replacement when there is one. */
+function renderMissingEquipment(draft: readonly WorkoutExercise[], index: number, place: TrainingPlace | null): string {
+  if (!place || canDoAt(place, draft[index]!.name)) return '';
+  const swap = findDraftSwap(draft, index, place);
+  return `
+              <div class="training-place-missing">
+                <p><span class="material-symbols-outlined" aria-hidden="true">info</span><span>${trHtml('Needs equipment not at {0}', place.name)}</span></p>
+                ${swap ? `<button type="button" id="workout-swap-${index}" class="training-place-secondary"
+                  onclick="window.swapDraftExercise(${index}); document.getElementById('workout-exercise-${index}')?.focus({preventScroll:true})">
+                  <span class="material-symbols-outlined" aria-hidden="true">swap_horiz</span><span>${trHtml('Swap for {0}', exerciseLabel(swap.name))}</span></button>` : ''}
+              </div>
+`;
+}
+
+function renderWorkoutSetupView(state: AppState): string {
+  const preset = WORKOUT_PRESETS.find(p => p.id === state.selectedPresetId);
+  const title = workoutTitleLabel(preset?.title ?? state.draftWorkoutTitle ?? 'Custom Routine');
+  const exercises = state.draftWorkout || [];
+  const place = activeTrainingPlace(state);
 
   return `
     <div class="flex flex-col min-h-screen pb-28 bg-surface dark:bg-dark-surface transition-colors">
@@ -313,7 +341,7 @@ function renderWorkoutSetupView(presetId: string | null, draftExercises: Workout
             <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>
           </button>
           <div class="min-w-0 break-words">
-            <h1 class="font-heading font-bold text-base text-on-surface dark:text-white leading-tight">${trHtml(title)}</h1>
+            <h1 class="font-heading font-bold text-base text-on-surface dark:text-white leading-tight">${escapeHtml(title)}</h1>
             <p class="text-sm text-on-surface-variant dark:text-gray-400">${trHtml("Customize sets, reps and exercises")}</p>
           </div>
         </div>
@@ -360,6 +388,7 @@ function renderWorkoutSetupView(presetId: string | null, draftExercises: Workout
                 </button>
               </div>
 
+              ${renderMissingEquipment(exercises, idx, place)}
               ${renderExerciseIllustration(ex.name)}
 
               ${renderWorkoutProgressionHint(ex)}
@@ -438,7 +467,7 @@ function renderActiveWorkoutView(activeWorkout: ActiveWorkoutSessionState | null
           </button>
           <div class="min-w-0">
             <span class="text-xs font-extrabold uppercase tracking-wider text-primary dark:text-primary-container block">${trHtml("Active Session")}</span>
-            <h2 class="font-heading font-bold text-base text-on-surface dark:text-white break-words">${escapeHtml(translatedLabel(activeWorkout.presetTitle))}</h2>
+            <h2 class="font-heading font-bold text-base text-on-surface dark:text-white break-words">${escapeHtml(workoutTitleLabel(activeWorkout.presetTitle))}</h2>
           </div>
         </div>
 
@@ -647,7 +676,7 @@ function renderWorkoutSummaryView(summary: WorkoutHistoryEntry | null): string {
         <span class="text-[11px] font-extrabold uppercase tracking-widest text-white/90">
           ${isIncomplete ? tr("Session Incomplete") : tr("Session Finished")}
         </span>
-        <h1 class="font-heading font-extrabold text-xl text-white mt-0.5">${escapeHtml(translatedLabel(summary.name))}</h1>
+        <h1 class="font-heading font-extrabold text-xl text-white mt-0.5">${escapeHtml(workoutTitleLabel(summary.name))}</h1>
         <p class="text-xs text-white/80">${formattedDate}</p>
       </div>
 

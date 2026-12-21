@@ -1,5 +1,5 @@
 import { formatDisplayNumber } from '../../utils/safeNumbers.ts';
-import { translatedMuscles } from '../../i18n/fitnessLabels.ts';
+import { translatedMuscles, workoutTitleLabel } from '../../i18n/fitnessLabels.ts';
 import { tr, trHtml, getLocale, translatedLabel } from '../../i18n/index.ts';
 import { getTodayKey } from '../../utils/dateUtils.ts';
 import { 
@@ -65,7 +65,7 @@ export function renderTodaysWorkoutCard(passedState?: TodaysWorkoutCardState): s
             </div>
             <div class="min-w-0">
               <h3 class="font-heading font-extrabold text-base text-on-surface dark:text-white leading-tight truncate">
-                ${escapeHtml(translatedLabel(workoutName))}
+                ${escapeHtml(workoutTitleLabel(workoutName))}
               </h3>
               <p class="text-xs text-emerald-600 dark:text-emerald-400 font-medium mt-0.5 truncate">
                 ${trHtml("Workout finished for today")}

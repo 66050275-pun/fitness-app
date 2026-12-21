@@ -1,5 +1,7 @@
 import { EXERCISE_CATALOG, catalogExerciseById, findCatalogExercise, type CatalogExercise } from '../../data/exerciseCatalog.ts';
 import { muscleLabels, type Muscle } from '../../data/exerciseMuscles.ts';
+import { isExerciseDoable } from '../../data/exerciseRequirements.ts';
+import { activeTrainingPlace } from '../../services/trainingPlaces.ts';
 import { exerciseLabel, translatedMuscles } from '../../i18n/fitnessLabels.ts';
 import { tr, trHtml, translatedLabel, labelSearchTerms } from '../../i18n/index.ts';
 import { store } from '../../store/appState.ts';
@@ -15,6 +17,7 @@ declare global {
     filterExerciseCatalog: (value: string) => void;
     filterExerciseMuscle: (value: string) => void;
     filterExerciseEquipment: (value: string) => void;
+    filterExercisePlace: (on: boolean) => void;
     clearExerciseCatalogFilters: () => void;
     exerciseCatalogPage: (delta: number) => void;
     addCatalogExercise: (id: string) => void;
@@ -26,12 +29,14 @@ const equipmentOptions = [...new Set(EXERCISE_CATALOG.map(exercise => exercise.e
 let query = '';
 let muscle: Muscle | '' = '';
 let equipment = '';
+/** Hide what the active training place has no equipment for. Does nothing without an active place. */
+let onlyAtPlace = true;
 let page = 0;
 let open = false;
 let lastAdded = '';
 
 /** Search/filter state is transient and never enters the health snapshot or network requests. */
-export function resetExerciseCatalog(): void { query = ''; muscle = ''; equipment = ''; page = 0; open = false; lastAdded = ''; }
+export function resetExerciseCatalog(): void { query = ''; muscle = ''; equipment = ''; onlyAtPlace = true; page = 0; open = false; lastAdded = ''; }
 
 function active(): boolean {
   return isVaultUnlocked() && store.getState().currentScreen === 'fitness' && store.getState().fitnessSubView === 'setup';
@@ -39,7 +44,10 @@ function active(): boolean {
 function normalized(value: string): string { return value.normalize('NFKC').toLowerCase().replace(/[-_]+/g, ' ').trim(); }
 function matches(): readonly CatalogExercise[] {
   const terms = normalized(query).split(/\s+/).filter(Boolean);
+  const place = onlyAtPlace ? activeTrainingPlace(store.getState()) : null;
+  const available = place && new Set(place.equipment);
   return EXERCISE_CATALOG.filter(exercise => {
+    if (available && !isExerciseDoable(exercise.id, available)) return false;
     if (muscle && !exercise.muscles.includes(muscle)) return false;
     if (equipment && exercise.equipment !== equipment) return false;
     const text = normalized([exercise.name, exercise.nameTh, exerciseLabel(exercise.name), ...exercise.aliases,
@@ -91,6 +99,7 @@ function renderResults(draft: readonly WorkoutExercise[]): string {
 }
 
 export function renderExerciseCatalog(draft: readonly WorkoutExercise[]): string {
+  const place = activeTrainingPlace(store.getState());
   return `<section class="pt-1 exercise-catalog">
     <div id="add-exercise-accordion" class="${open ? '' : 'hidden'} phasic-tool-card mb-3 flex flex-col gap-3">
       <div><h3 class="font-heading font-bold text-sm">${trHtml('Select from Exercise Catalog')}</h3>
@@ -110,6 +119,8 @@ export function renderExerciseCatalog(draft: readonly WorkoutExercise[]): string
             ${equipmentOptions.map(value => `<option value="${escapeHtml(value)}" ${equipment === value ? 'selected' : ''}>${escapeHtml(translatedLabel(value))}</option>`).join('')}
           </select></label>
       </div>
+      ${place ? `<label class="exercise-catalog-place"><input type="checkbox" id="exercise-catalog-place" onchange="window.filterExercisePlace(this.checked)"${onlyAtPlace ? ' checked' : ''} />
+        <span>${trHtml('Only exercises I can do at {0}', place.name)}</span></label>` : ''}
       <button type="button" id="exercise-catalog-clear" class="exercise-catalog-clear" onclick="window.clearExerciseCatalogFilters()">${trHtml('Clear filters')}</button>
       <p id="exercise-catalog-feedback" class="text-sm text-primary empty:hidden" role="status">${lastAdded ? trHtml('{0} added to your workout.', exerciseLabel(lastAdded)) : ''}</p>
       <div id="exercise-catalog-results">${renderResults(draft)}</div>
@@ -154,6 +165,7 @@ export function bindExerciseCatalogHandlers(): void {
   window.filterExerciseCatalog = value => { if (active()) { query = value.slice(0, 120); page = 0; refreshResults(); } };
   window.filterExerciseMuscle = value => { if (active() && (value === '' || Object.hasOwn(muscleLabels, value))) { muscle = value as Muscle | ''; page = 0; refreshResults(); } };
   window.filterExerciseEquipment = value => { if (active() && (value === '' || equipmentOptions.includes(value))) { equipment = value; page = 0; refreshResults(); } };
+  window.filterExercisePlace = on => { if (active()) { onlyAtPlace = on; page = 0; refreshResults(); } };
   window.clearExerciseCatalogFilters = () => {
     if (!active()) return;
     query = ''; muscle = ''; equipment = ''; page = 0;

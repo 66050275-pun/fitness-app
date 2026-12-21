@@ -20,16 +20,18 @@ import './components/FoodScan/foodScan.css';
 import './components/Fitness/fitnessPlanner.css';
 import './components/Fitness/restTimer.css';
 import './components/Fitness/workoutHistory.css';
+import './components/Fitness/trainingPlaces.css';
 import './components/PhasicTools/phasicTools.css';
 import './components/Insights/insightsProfile.css';
 // Liquid Glass layer: keep this import after every other stylesheet.
 import './ui/liquidGlass.css';
 import { store, initializeStore, disposeStore } from './store/appState';
-import { ActiveScreen, DashboardWidgetId, FitnessObjective, MealType } from './types/index.ts';
+import { ActiveScreen, DashboardWidgetId, FitnessObjective, MealType, RecommendationFocus, TrainingPlaceKind } from './types/index.ts';
 import { renderBottomNav } from './components/Navigation/BottomNav';
 import { renderDashboardWidgetDrawer } from './components/Modals/DashboardWidgetDrawer';
 import { renderWeeklyProgramEditorModal } from './components/Fitness/WeeklyProgramEditorModal';
 import { renderPlannerDateDetailModal } from './components/Fitness/PlannerDateDetailModal';
+import { readTrainingPlaceForm, renderTrainingPlaceModal, showTrainingPlaceNameError, tickStarterEquipment } from './components/Fitness/TrainingPlaceModal.ts';
 import { renderRestTimerDialog, updateRestTimerDisplay } from './components/Fitness/RestTimerDialog';
 import { updateWorkoutAssistantTip } from './components/Fitness/WorkoutAssistantTip';
 import { renderQuickAddBottomSheet } from './components/BottomSheets/QuickAddBottomSheet';
@@ -153,6 +155,18 @@ declare global {
     saveWorkoutSummary: () => void;
     discardWorkoutSummary: () => void;
     cancelActiveWorkout: (force?: boolean) => void;
+
+    // Training place handlers
+    selectTrainingPlace: (id: string | null) => void;
+    openTrainingPlaceEditor: (id?: string) => void;
+    closeTrainingPlaceEditor: () => void;
+    pickTrainingPlaceKind: (kind: TrainingPlaceKind) => void;
+    saveTrainingPlace: () => void;
+    deleteTrainingPlace: () => void;
+    setRecommendationFocus: (focus: RecommendationFocus) => void;
+    showOtherRecommendation: () => void;
+    useRecommendedWorkout: () => void;
+    swapDraftExercise: (exerciseIndex: number) => void;
 
     // Inspection & Personal Record Detail handlers
     openWorkoutDetail: (workoutId: string) => void;
@@ -599,6 +613,68 @@ window.discardWorkoutSummary = () => {
 
 window.cancelActiveWorkout = (force?: boolean) => {
   store.cancelActiveWorkout(force);
+};
+
+// ==========================================
+// TRAINING PLACE BINDINGS
+// ==========================================
+window.selectTrainingPlace = (id: string | null) => {
+  store.setActiveTrainingPlace(id);
+};
+
+window.openTrainingPlaceEditor = (id?: string) => {
+  store.openTrainingPlaceEditor(id);
+};
+
+window.closeTrainingPlaceEditor = () => {
+  store.closeTrainingPlaceEditor();
+};
+
+window.pickTrainingPlaceKind = tickStarterEquipment;
+
+window.saveTrainingPlace = () => {
+  const { name, kind, equipment } = readTrainingPlaceForm();
+  const id = store.getState().editingTrainingPlaceId;
+  const saved = id ? store.updateTrainingPlace(id, { name, kind, equipment }) : store.addTrainingPlace(name, kind, equipment);
+  if (saved) store.closeTrainingPlaceEditor();
+  else showTrainingPlaceNameError();
+};
+
+window.deleteTrainingPlace = () => {
+  const { trainingPlaces, editingTrainingPlaceId } = store.getState();
+  const place = trainingPlaces.find(item => item.id === editingTrainingPlaceId);
+  if (!place) return;
+  store.openProfileConfirmModal({
+    title: tr('Delete this place?'),
+    message: tr('"{0}" and its equipment list will be removed. Your workout history stays.', place.name),
+    confirmLabel: tr('Delete place'),
+    confirmColorClass: 'bg-rose-600 hover:bg-rose-700 text-white',
+    onConfirm: () => {
+      store.closeTrainingPlaceEditor();
+      store.deleteTrainingPlace(place.id);
+      store.closeProfileConfirmModal();
+      // The edit button that opened the form went away with the place.
+      document.getElementById('training-place-add')?.focus({ preventScroll: true });
+    }
+  });
+};
+
+window.setRecommendationFocus = (focus: RecommendationFocus) => {
+  store.setRecommendationFocus(focus);
+};
+
+window.showOtherRecommendation = () => {
+  store.showOtherRecommendation();
+};
+
+window.useRecommendedWorkout = () => {
+  const { recommendationFocus, recommendationVariant } = store.getState();
+  resetExerciseCatalog();
+  store.startRecommendedWorkout(recommendationFocus, recommendationVariant);
+};
+
+window.swapDraftExercise = (exerciseIndex: number) => {
+  store.swapDraftExercise(exerciseIndex);
 };
 
 // ==========================================
@@ -2121,6 +2197,7 @@ function renderApp() {
     ${renderDashboardWidgetDrawer()}
     ${renderWeeklyProgramEditorModal()}
     ${renderPlannerDateDetailModal()}
+    ${renderTrainingPlaceModal()}
     ${renderMealDetailModal()}
     ${renderSetPortionModal()}
     ${renderCustomFoodModal()}

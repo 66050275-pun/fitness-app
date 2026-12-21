@@ -1,5 +1,5 @@
 import { formatDisplayNumber } from '../../utils/safeNumbers.ts';
-import { translatedMuscles } from '../../i18n/fitnessLabels.ts';
+import { translatedMuscles, workoutTitleLabel } from '../../i18n/fitnessLabels.ts';
 import { tr, trHtml, translatedLabel } from '../../i18n/index.ts';
 import { store } from '../../store/appState.ts';
 import { formatDiaryDate, getTodayKey } from '../../utils/dateUtils.ts';
@@ -127,7 +127,7 @@ export function renderPlannerDateDetailModal(passedState?: any): string {
                   </div>
                   <div>
                     <h3 class="font-heading font-bold text-sm text-on-surface dark:text-white leading-tight">
-                      ${escapeHtml(translatedLabel(completedWorkout.name))}
+                      ${escapeHtml(workoutTitleLabel(completedWorkout.name))}
                     </h3>
                     <span class="text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold">${trHtml("Completed Routine")}</span>
                   </div>

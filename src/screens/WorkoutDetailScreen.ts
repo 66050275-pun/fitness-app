@@ -1,6 +1,6 @@
 import { formatDisplayNumber } from '../utils/safeNumbers.ts';
-import { translatedMuscles, exerciseLabel } from '../i18n/fitnessLabels.ts';
-import { tr, trHtml, getLocale, translatedLabel } from '../i18n/index.ts';
+import { translatedMuscles, exerciseLabel, workoutTitleLabel } from '../i18n/fitnessLabels.ts';
+import { tr, trHtml, getLocale } from '../i18n/index.ts';
 import { store } from '../store/appState';
 import { htmlJsArg, escapeHtml } from '../utils/sanitize';
 
@@ -81,7 +81,7 @@ export function renderWorkoutDetailScreen(): string {
           <div class="flex items-start justify-between">
             <div>
               <div class="flex flex-wrap items-center gap-2">
-                <h2 class="font-heading font-extrabold text-lg text-on-surface dark:text-white leading-tight">${escapeHtml(translatedLabel(workout.name))}</h2>
+                <h2 class="font-heading font-extrabold text-lg text-on-surface dark:text-white leading-tight">${escapeHtml(workoutTitleLabel(workout.name))}</h2>
                 ${workout.status === 'completed' ? `
                   <span class="px-2 py-0.5 rounded-full bg-primary/10 text-primary dark:text-primary-container text-[10px] font-extrabold flex items-center gap-0.5">
                     <span class="material-symbols-outlined text-[12px]" aria-hidden="true" style="font-variation-settings: 'FILL' 1;">check_circle</span>
