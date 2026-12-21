@@ -167,6 +167,7 @@ export interface PersistedAppData {
   meals: MealItem[];
   waterByDate?: Record<string, number>;
   burnedByDate?: Record<string, number>;
+  dayContextByDate?: Record<string, DayContextId>;
   userProfile?: UserProfile;
   userPreferences?: UserPreferences;
   weightHistory?: WeightEntry[];
@@ -551,7 +552,8 @@ export type ActiveNutrientModalSource =
   | { type: 'catalog'; catalogId: string } 
   | null;
 
-export type DashboardWidgetId = 'energy' | 'macros' | 'hydration' | 'coach' | 'meals';
+export type DayContextId = 'eating_out' | 'travel' | 'no_time_to_cook';
+export type DashboardWidgetId = 'energy' | 'dayContext' | 'macros' | 'hydration' | 'coach' | 'meals';
 
 export interface AppState {
   currentScreen: ActiveScreen;
@@ -562,6 +564,7 @@ export interface AppState {
   calorieTarget: number;
   waterByDate: Record<string, number>;
   burnedByDate: Record<string, number>;
+  dayContextByDate: Record<string, DayContextId>;
   meals: MealItem[];
   chatHistory: ChatMessage[];
   lastScannedFood: ScannedFood | null;

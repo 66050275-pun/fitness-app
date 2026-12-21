@@ -1,6 +1,8 @@
 import { tr, trHtml } from '../../i18n/index.ts';
 import { mealLabel } from '../../i18n/foodLabels.ts';
-import type { MealItem } from '../../types/index.ts';
+import type { DayContextId, MealItem } from '../../types/index.ts';
+import { DAY_CONTEXT_META, getDayContextTips } from '../../data/dayContextTips.ts';
+import { DAY_CONTEXT_IDS } from '../../services/dayContext.ts';
 import { formatDisplayNumber, formatRemainingCalories, clampProgressRatio, safeRatio } from '../../utils/safeNumbers.ts';
 import { escapeHtml, htmlJsArg } from '../../utils/sanitize.ts';
 import { getMealNutrientForDisplay } from '../../utils/mealNutritionDisplay.ts';
@@ -149,5 +151,24 @@ export function renderMealsCard(meals: readonly MealItem[], title: string): stri
           aria-label="${trHtml('Delete {0}', name)}"><span class="material-symbols-outlined" aria-hidden="true">delete_outline</span></button>
       </li>`;
     }).join('')}</ul>`}
+  </section>`;
+}
+
+/** F05: a day that changed plan. Selecting a reason shows tips only; targets are untouched. */
+export function renderDayContextCard(date: string, selected: DayContextId | null): string {
+  const chips = DAY_CONTEXT_IDS.map(id => {
+    const meta = DAY_CONTEXT_META[id];
+    const on = selected === id;
+    return `<button id="dashboard-day-context-${id}" type="button" class="dashboard-context-chip${on ? ' is-selected' : ''}" aria-pressed="${on}"
+      onclick="window.setDayContext(${htmlJsArg(date)}, ${on ? 'null' : htmlJsArg(id)})"><span class="material-symbols-outlined" aria-hidden="true">${meta.icon}</span><span>${trHtml(meta.label)}</span></button>`;
+  }).join('');
+  const tips = selected ? `<div id="dashboard-day-context-tips" class="dashboard-context-tips">
+      <ul>${getDayContextTips(selected).map(tip => `<li>${escapeHtml(tip)}</li>`).join('')}</ul>
+      <button id="dashboard-day-context-clear" type="button" class="dashboard-text-action" onclick="window.setDayContext(${htmlJsArg(date)}, null)"><span class="material-symbols-outlined" aria-hidden="true">undo</span>${trHtml('Back to a normal day')}</button>
+    </div>` : `<p class="dashboard-context-hint">${trHtml('Pick what changed. Your targets stay the same.')}</p>`;
+  return `<section class="dashboard-card dashboard-day-context" aria-labelledby="dashboard-dayContext-title">
+    ${heading('dayContext', 'Plan changed today?')}
+    <div class="dashboard-context-chips" role="group" aria-labelledby="dashboard-dayContext-title">${chips}</div>
+    <div aria-live="polite">${tips}</div>
   </section>`;
 }

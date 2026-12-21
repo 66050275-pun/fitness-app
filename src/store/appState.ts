@@ -1,3 +1,4 @@
+import { mergeWidgetOrder, sanitizeDayContextMap, withDayContext } from '../services/dayContext.ts';
 import { foodLabel, mealLabel } from '../i18n/foodLabels.ts';
 import { getMealMicronutrientsForDisplay, getMealNutrientForDisplay } from '../utils/mealNutritionDisplay.ts';
 import { tr, getLanguage, hasLanguageChoice, setLanguage, getLocale } from '../i18n/index.ts';
@@ -52,7 +53,7 @@ import type {
   PlannedWorkoutType,
   WeekdayNumber
 } from '../types/index.ts';
-import type { DashboardWidgetId } from '../types/index.ts';
+import type { DashboardWidgetId, DayContextId } from '../types/index.ts';
 import { expandWeeklyTemplateToMonth, expandWeeklyTemplateToWeek, resetFitnessPlannerState } from '../utils/fitnessPlannerCalculations.ts';
 import { FOOD_CATEGORIES } from '../data/foodCategories';
 import { 
@@ -109,7 +110,7 @@ const WORKOUT_HISTORY_STORAGE_KEY = 'nutriai_workout_history';
 const RECENT_SEARCHES_STORAGE_KEY = 'nutriai_recent_food_searches';
 const INSIGHT_RANGE_STORAGE_KEY = 'nutriai_insight_range';
 const DASHBOARD_LAYOUT_STORAGE_KEY = 'nutriai_dashboard_layout';
-const DEFAULT_DASHBOARD_WIDGET_ORDER: DashboardWidgetId[] = ['energy', 'macros', 'hydration', 'coach', 'meals'];
+const DEFAULT_DASHBOARD_WIDGET_ORDER: DashboardWidgetId[] = ['energy', 'dayContext', 'macros', 'hydration', 'coach', 'meals'];
 
 function loadDashboardWidgetLayout(): { order: DashboardWidgetId[]; hidden: DashboardWidgetId[] } {
   try {
@@ -117,13 +118,7 @@ function loadDashboardWidgetLayout(): { order: DashboardWidgetId[]; hidden: Dash
     if (raw) {
       const parsed = JSON.parse(raw);
       const valid = new Set<DashboardWidgetId>(DEFAULT_DASHBOARD_WIDGET_ORDER);
-      const savedOrder: DashboardWidgetId[] = Array.isArray(parsed.order)
-        ? (parsed.order as unknown[]).filter((id: unknown): id is DashboardWidgetId => typeof id === 'string' && valid.has(id as DashboardWidgetId))
-        : [];
-      const order: DashboardWidgetId[] = [...new Set<DashboardWidgetId>(savedOrder)];
-      for (const id of DEFAULT_DASHBOARD_WIDGET_ORDER) {
-        if (!order.includes(id)) order.push(id);
-      }
+      const order = mergeWidgetOrder(parsed.order, DEFAULT_DASHBOARD_WIDGET_ORDER);
       const hidden: DashboardWidgetId[] = Array.isArray(parsed.hidden)
         ? [...new Set<DashboardWidgetId>((parsed.hidden as unknown[]).filter((id: unknown): id is DashboardWidgetId => typeof id === 'string' && valid.has(id as DashboardWidgetId)))]
         : [];
@@ -494,6 +489,7 @@ class Store {
       calorieTarget: 2100,
       waterByDate: persisted.waterByDate || {},
       burnedByDate: persisted.burnedByDate || {},
+      dayContextByDate: sanitizeDayContextMap(persisted.dayContextByDate),
       meals: persisted.meals,
       chatHistory: INITIAL_CHAT,
       lastScannedFood: null,
@@ -1330,6 +1326,7 @@ class Store {
       this.state.meals = [];
       this.state.waterByDate = {};
       this.state.burnedByDate = {};
+      this.state.dayContextByDate = {};
       this.state.recentFoods = [];
       this.state.customFoods = [];
       this.state.workoutHistory = [];
@@ -1539,6 +1536,7 @@ class Store {
       meals: this.state.meals,
       waterByDate: this.state.waterByDate,
       burnedByDate: this.state.burnedByDate,
+      dayContextByDate: this.state.dayContextByDate,
       userProfile: this.state.userProfile,
       userPreferences: this.state.userPreferences,
       weightHistory: this.state.weightHistory,
@@ -1734,6 +1732,17 @@ class Store {
     [order[index], order[nextIndex]] = [order[nextIndex], order[index]];
     this.state.dashboardWidgetOrder = order;
     this.persistDashboardWidgetLayout();
+    this.notify();
+  }
+
+  public getDayContext(dateKey: string = this.state.selectedDate): DayContextId | null {
+    return this.state.dayContextByDate[dateKey] ?? null;
+  }
+
+  /** Records the day's context only. Goals, meals, water and burned calories are never touched. */
+  public setDayContext(dateKey: string, id: DayContextId | null) {
+    this.state.dayContextByDate = withDayContext(this.state.dayContextByDate, dateKey, id);
+    this.persistState();
     this.notify();
   }
 

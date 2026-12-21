@@ -11023,5 +11023,20 @@
   "Hide Exercise Catalog": {
     "en": "Hide Exercise Catalog",
     "th": "ซ่อนรายการท่าออกกำลังกาย"
-  }
+  },
+  "Plan changed today?": { "en": "Plan changed today?", "th": "วันนี้แผนเปลี่ยนไหม" },
+  "Eating out": { "en": "Eating out", "th": "กินเลี้ยง / กินนอกบ้าน" },
+  "Travelling": { "en": "Travelling", "th": "เดินทาง" },
+  "No time to cook": { "en": "No time to cook", "th": "ไม่มีเวลาทำอาหาร" },
+  "Back to a normal day": { "en": "Back to a normal day", "th": "กลับเป็นวันปกติ" },
+  "Pick what changed. Your targets stay the same.": { "en": "Pick what changed. Your targets stay the same.", "th": "เลือกสิ่งที่เปลี่ยนไป เป้าหมายของคุณยังเหมือนเดิม" },
+  "Look at the menu first and choose a dish you will enjoy.": { "en": "Look at the menu first and choose a dish you will enjoy.", "th": "ดูเมนูก่อน แล้วเลือกจานที่อยากกินจริงๆ" },
+  "Add a vegetable or protein dish to share if one is on offer.": { "en": "Add a vegetable or protein dish to share if one is on offer.", "th": "ถ้ามีผักหรือเมนูโปรตีน สั่งมาแบ่งกันกินด้วย" },
+  "Eat at your own pace and stop when you feel comfortably full.": { "en": "Eat at your own pace and stop when you feel comfortably full.", "th": "กินตามจังหวะของตัวเอง และหยุดเมื่ออิ่มสบาย" },
+  "Pack a simple snack, such as fruit or nuts, for long stretches.": { "en": "Pack a simple snack, such as fruit or nuts, for long stretches.", "th": "พกของว่างง่ายๆ เช่น ผลไม้หรือถั่ว ไว้สำหรับช่วงเดินทางนาน" },
+  "Keep a water bottle with you and sip through the day.": { "en": "Keep a water bottle with you and sip through the day.", "th": "พกขวดน้ำไว้ แล้วจิบเรื่อยๆ ทั้งวัน" },
+  "On the road, pick the most filling option that is available.": { "en": "On the road, pick the most filling option that is available.", "th": "ระหว่างทาง เลือกเมนูที่อิ่มท้องที่สุดเท่าที่มี" },
+  "Pair a ready meal with eggs, yoghurt or tofu for extra protein.": { "en": "Pair a ready meal with eggs, yoghurt or tofu for extra protein.", "th": "กินอาหารสำเร็จรูปคู่กับไข่ โยเกิร์ต หรือเต้าหู้ เพื่อเพิ่มโปรตีน" },
+  "Frozen or pre-cut vegetables make a side dish with no prep.": { "en": "Frozen or pre-cut vegetables make a side dish with no prep.", "th": "ผักแช่แข็งหรือผักหั่นสำเร็จ เป็นเครื่องเคียงได้โดยไม่ต้องเตรียม" },
+  "Log a quick meal now so the rest of the day stays simple.": { "en": "Log a quick meal now so the rest of the day stays simple.", "th": "บันทึกมื้อสั้นๆ ไว้ตอนนี้ ช่วงที่เหลือของวันจะได้ง่ายขึ้น" }
 }

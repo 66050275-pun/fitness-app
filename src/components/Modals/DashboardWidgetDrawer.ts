@@ -5,6 +5,7 @@ import type { AppState, DashboardWidgetId } from '../../types/index.ts';
 
 const DASHBOARD_WIDGETS: Record<DashboardWidgetId, { label: string; icon: string }> = {
   energy: { label: 'Daily Energy Budget', icon: 'bolt' },
+  dayContext: { label: 'Plan changed today?', icon: 'event_repeat' },
   macros: { label: 'Macronutrients', icon: 'donut_large' },
   hydration: { label: 'Hydration', icon: 'water_drop' },
   coach: { label: 'AI Nutrition Coach', icon: 'auto_awesome' },

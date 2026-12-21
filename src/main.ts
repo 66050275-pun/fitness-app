@@ -101,6 +101,7 @@ import { lbToKg, kgToLb, ftInToCm } from './utils/unitConversions';
 import { calculateCaloriesFromMacros } from './utils/calorieCalculations';
 import { APP_METADATA, HELP_CENTER_FAQS } from './data/appConfig';
 import { renderOnboardingScreen } from './screens/onboarding/OnboardingScreen';
+import { isDayContextId } from './services/dayContext.ts';
 import { bindOnboardingHandlers, refreshOnboardingFeedback } from './screens/onboarding/onboardingController.ts';
 import { deleteProfileImage, resizeProfileImage, saveProfileImage, validateProfileImage } from './utils/profileImageStorage';
 
@@ -119,6 +120,7 @@ declare global {
     toggleDashboardWidgetDrawer: (open?: boolean) => void;
     moveDashboardWidget: (widgetId: DashboardWidgetId, direction: -1 | 1) => void;
     toggleDashboardWidget: (widgetId: DashboardWidgetId) => void;
+    setDayContext: (dateKey: string, id: string | null) => void;
     selectDate: (dateKey: string) => void;
     sendPrompt: (text: string) => void;
     submitChat: () => void;
@@ -371,6 +373,10 @@ window.navigateApp = (screen: ActiveScreen) => {
 
 window.toggleTheme = () => {
   store.toggleTheme();
+};
+
+window.setDayContext = (dateKey: string, id: string | null) => {
+  store.setDayContext(dateKey, isDayContextId(id) ? id : null);
 };
 
 window.addWater = (dateKey?: string) => {

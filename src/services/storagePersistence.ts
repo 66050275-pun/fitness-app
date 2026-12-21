@@ -1,3 +1,4 @@
+import { sanitizeDayContextMap } from './dayContext.ts';
 import { privateStorage } from './privateStorage.ts';
 /**
  * Storage Persistence & Data Migration Service
@@ -725,6 +726,7 @@ export function loadPersistedAppData(_initialDefaultMeals: MealItem[] = []): Per
           meals,
           waterByDate: sanitizeDailyNumberMap(parsed.waterByDate),
           burnedByDate: sanitizeDailyNumberMap(parsed.burnedByDate),
+          dayContextByDate: sanitizeDayContextMap(parsed.dayContextByDate),
           userProfile,
           userPreferences,
           weightHistory,
