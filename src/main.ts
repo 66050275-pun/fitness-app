@@ -102,6 +102,7 @@ import { calculateCaloriesFromMacros } from './utils/calorieCalculations';
 import { APP_METADATA, HELP_CENTER_FAQS } from './data/appConfig';
 import { renderOnboardingScreen } from './screens/onboarding/OnboardingScreen';
 import { isDayContextId } from './services/dayContext.ts';
+import { isWeeklyFocusId } from './services/weeklyFocus.ts';
 import { bindOnboardingHandlers, refreshOnboardingFeedback } from './screens/onboarding/onboardingController.ts';
 import { deleteProfileImage, resizeProfileImage, saveProfileImage, validateProfileImage } from './utils/profileImageStorage';
 
@@ -121,6 +122,8 @@ declare global {
     moveDashboardWidget: (widgetId: DashboardWidgetId, direction: -1 | 1) => void;
     toggleDashboardWidget: (widgetId: DashboardWidgetId) => void;
     setDayContext: (dateKey: string, id: string | null) => void;
+    setWeeklyFocus: (weekStartKey: string, id: string | null) => void;
+    toggleWeeklyStoryPanel: (button: HTMLElement) => void;
     selectDate: (dateKey: string) => void;
     sendPrompt: (text: string) => void;
     submitChat: () => void;
@@ -377,6 +380,19 @@ window.toggleTheme = () => {
 
 window.setDayContext = (dateKey: string, id: string | null) => {
   store.setDayContext(dateKey, isDayContextId(id) ? id : null);
+};
+
+window.setWeeklyFocus = (weekStartKey: string, id: string | null) => {
+  store.setWeeklyFocus(weekStartKey, isWeeklyFocusId(id) ? id : null);
+};
+
+/** Shows or hides the panel a Weekly Story button controls, without a re-render. */
+window.toggleWeeklyStoryPanel = (button: HTMLElement) => {
+  const panel = document.getElementById(button.getAttribute('aria-controls') || '');
+  if (!panel) return;
+  const open = button.getAttribute('aria-expanded') !== 'true';
+  button.setAttribute('aria-expanded', String(open));
+  panel.hidden = !open;
 };
 
 window.addWater = (dateKey?: string) => {

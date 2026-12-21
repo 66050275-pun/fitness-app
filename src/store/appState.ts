@@ -1,4 +1,5 @@
 import { mergeWidgetOrder, sanitizeDayContextMap, withDayContext } from '../services/dayContext.ts';
+import { sanitizeWeeklyFocusMap, withWeeklyFocus } from '../services/weeklyFocus.ts';
 import { foodLabel, mealLabel } from '../i18n/foodLabels.ts';
 import { getMealMicronutrientsForDisplay, getMealNutrientForDisplay } from '../utils/mealNutritionDisplay.ts';
 import { tr, getLanguage, hasLanguageChoice, setLanguage, getLocale } from '../i18n/index.ts';
@@ -53,7 +54,7 @@ import type {
   PlannedWorkoutType,
   WeekdayNumber
 } from '../types/index.ts';
-import type { DashboardWidgetId, DayContextId } from '../types/index.ts';
+import type { DashboardWidgetId, DayContextId, WeeklyFocusId } from '../types/index.ts';
 import { expandWeeklyTemplateToMonth, expandWeeklyTemplateToWeek, resetFitnessPlannerState } from '../utils/fitnessPlannerCalculations.ts';
 import { FOOD_CATEGORIES } from '../data/foodCategories';
 import { 
@@ -490,6 +491,7 @@ class Store {
       waterByDate: persisted.waterByDate || {},
       burnedByDate: persisted.burnedByDate || {},
       dayContextByDate: sanitizeDayContextMap(persisted.dayContextByDate),
+      weeklyFocusByWeekStart: sanitizeWeeklyFocusMap(persisted.weeklyFocusByWeekStart),
       meals: persisted.meals,
       chatHistory: INITIAL_CHAT,
       lastScannedFood: null,
@@ -1327,6 +1329,7 @@ class Store {
       this.state.waterByDate = {};
       this.state.burnedByDate = {};
       this.state.dayContextByDate = {};
+      this.state.weeklyFocusByWeekStart = {};
       this.state.recentFoods = [];
       this.state.customFoods = [];
       this.state.workoutHistory = [];
@@ -1537,6 +1540,7 @@ class Store {
       waterByDate: this.state.waterByDate,
       burnedByDate: this.state.burnedByDate,
       dayContextByDate: this.state.dayContextByDate,
+      weeklyFocusByWeekStart: this.state.weeklyFocusByWeekStart,
       userProfile: this.state.userProfile,
       userPreferences: this.state.userPreferences,
       weightHistory: this.state.weightHistory,
@@ -1742,6 +1746,17 @@ class Store {
   /** Records the day's context only. Goals, meals, water and burned calories are never touched. */
   public setDayContext(dateKey: string, id: DayContextId | null) {
     this.state.dayContextByDate = withDayContext(this.state.dayContextByDate, dateKey, id);
+    this.persistState();
+    this.notify();
+  }
+
+  public getWeeklyFocus(weekStartKey: string): WeeklyFocusId | null {
+    return this.state.weeklyFocusByWeekStart[weekStartKey] ?? null;
+  }
+
+  /** Records this week's chosen focus only. Goals, meals, water, burned calories and day contexts are never touched. */
+  public setWeeklyFocus(weekStartKey: string, id: WeeklyFocusId | null) {
+    this.state.weeklyFocusByWeekStart = withWeeklyFocus(this.state.weeklyFocusByWeekStart, weekStartKey, id);
     this.persistState();
     this.notify();
   }

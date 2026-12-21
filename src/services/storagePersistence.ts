@@ -1,4 +1,5 @@
 import { sanitizeDayContextMap } from './dayContext.ts';
+import { sanitizeWeeklyFocusMap } from './weeklyFocus.ts';
 import { privateStorage } from './privateStorage.ts';
 /**
  * Storage Persistence & Data Migration Service
@@ -727,6 +728,7 @@ export function loadPersistedAppData(_initialDefaultMeals: MealItem[] = []): Per
           waterByDate: sanitizeDailyNumberMap(parsed.waterByDate),
           burnedByDate: sanitizeDailyNumberMap(parsed.burnedByDate),
           dayContextByDate: sanitizeDayContextMap(parsed.dayContextByDate),
+          weeklyFocusByWeekStart: sanitizeWeeklyFocusMap(parsed.weeklyFocusByWeekStart),
           userProfile,
           userPreferences,
           weightHistory,

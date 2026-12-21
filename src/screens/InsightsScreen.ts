@@ -23,6 +23,9 @@ import { generatePhasicInsightMessages } from '../utils/phasicInsightCalculation
 import { getTodayKey, parseLocalDateKey } from '../utils/dateUtils.ts';
 import type { NutritionGoals } from '../types/index.ts';
 import { getMealNutrientForDisplay } from '../utils/mealNutritionDisplay.ts';
+import { buildWeeklyStory } from '../utils/weeklyStory.ts';
+import { renderWeeklyStory } from '../components/Insights/WeeklyStory.ts';
+import { getWeekStartKey } from '../utils/dateUtils.ts';
 
 export function renderInsightsScreen(): string {
   const state = store.getState();
@@ -95,6 +98,10 @@ export function renderInsightsScreen(): string {
     deltaCalories,
     deltaVolume
   ), ...generatePhasicInsightMessages(state, curDateKeys, getTodayKey())];
+  // 8. Weekly Story: always the last 7 days, independent of the range selector above.
+  const weekStartKey = getWeekStartKey(getTodayKey());
+  const weeklyStory = buildWeeklyStory({ meals: state.meals, waterByDate: state.waterByDate, workoutHistory: state.workoutHistory,
+    dayContextByDate: state.dayContextByDate, goalsForDate, dateKeys: getDateRangeKeys(7, 0) });
   return `
     <div class="insights-screen flex flex-col min-h-screen pb-28 bg-surface dark:bg-dark-surface transition-colors">
       
@@ -121,6 +128,8 @@ export function renderInsightsScreen(): string {
             </button>
           `).join('')}
         </div>
+
+        ${renderWeeklyStory(weeklyStory, weekStartKey, store.getWeeklyFocus(weekStartKey))}
 
         <!-- A. WEEKLY OVERVIEW METRICS GRID -->
         <section class="flex flex-col gap-2">

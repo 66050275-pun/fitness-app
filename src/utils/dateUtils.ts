@@ -240,3 +240,8 @@ export function getMonthCalendarGrid(
 
   return cells;
 }
+
+/** Local-time Monday of the week containing `dateKey`, as YYYY-MM-DD. */
+export function getWeekStartKey(dateKey: string): string {
+  return formatLocalDateKey(getStartOfWeek(parseLocalDateKey(dateKey), 1));
+}

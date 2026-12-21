@@ -55,3 +55,38 @@
 @media (max-width: 250px) {
   .insights-content .ui-number-grid, .profile-settings .settings-theme-options { grid-template-columns: minmax(0,1fr); }
 }
+
+/* F04 Weekly Story. Cards reuse .dashboard-card so the Liquid Glass layer applies. */
+.weekly-story { display: flex; flex-direction: column; gap: 10px; }
+.weekly-story-header h2 { margin: 0; font: 700 18px/1.4 var(--ui-font-heading); color: var(--ui-text); }
+.weekly-story-header p { margin: 2px 0 0; color: var(--ui-muted); font-size: 13px; line-height: 1.5; }
+.weekly-story-cards { display: flex; flex-direction: column; gap: 10px; }
+.weekly-story-card { padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+.weekly-story-card-head { display: flex; align-items: center; gap: 12px; }
+.weekly-story-icon { flex-shrink: 0; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 14px; background: var(--ui-primary-soft); color: var(--ui-primary); font-size: 22px; }
+.weekly-story-kind { margin: 0; color: var(--ui-primary-label); font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+.dark .weekly-story-kind { color: var(--ui-primary); }
+.weekly-story-card h3 { margin: 0; font: 700 15px/1.4 var(--ui-font-heading); color: var(--ui-text); overflow-wrap: anywhere; }
+.weekly-story-text { margin: 0; color: var(--ui-text); font-size: 14px; line-height: 1.6; overflow-wrap: anywhere; }
+.weekly-story-toggle, .weekly-story-change {
+  align-self: flex-start; display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 8px 12px; margin-left: -12px;
+  border-radius: 12px; color: var(--ui-primary); font-size: 14px; font-weight: 600;
+}
+.weekly-story-toggle .material-symbols-outlined { font-size: 20px; transition: transform var(--ui-motion-duration) var(--ui-motion-easing); }
+.weekly-story-toggle[aria-expanded="true"] .material-symbols-outlined { transform: rotate(180deg); }
+.weekly-story-toggle:active, .weekly-story-change:active { background: var(--ui-primary-soft); }
+.weekly-story-days { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+.weekly-story-days li { display: flex; justify-content: space-between; gap: 12px; padding: 8px 12px; border-radius: 12px; background: var(--ui-panel); font-size: 13px; line-height: 1.5; }
+.weekly-story-days li span { color: var(--ui-muted); text-align: right; overflow-wrap: anywhere; }
+.weekly-story-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.weekly-story-chips[hidden], .weekly-story-days[hidden] { display: none; }
+.weekly-story-chip {
+  min-height: 44px; padding: 8px 14px; border: 1px solid var(--ui-control-border); border-radius: 999px;
+  background: var(--ui-panel); color: var(--ui-text); font-size: 14px; font-weight: 600; line-height: 1.4; text-align: left; overflow-wrap: anywhere;
+}
+.weekly-story-chip.is-selected { background: var(--ui-action); border-color: var(--ui-action); color: var(--ui-on-action); }
+.weekly-story-focus { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 8px; padding: 10px 12px; border-radius: 14px; background: var(--ui-primary-soft); }
+.weekly-story-focus p { margin: 0; display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; color: var(--ui-text); }
+.weekly-story-focus p .material-symbols-outlined { color: var(--ui-primary); font-size: 20px; }
+.weekly-story-change { margin-left: 0; }
+@media (hover: hover) { .weekly-story-chip:not(.is-selected):hover { border-color: var(--ui-primary); color: var(--ui-primary); } }

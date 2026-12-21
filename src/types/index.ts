@@ -168,6 +168,7 @@ export interface PersistedAppData {
   waterByDate?: Record<string, number>;
   burnedByDate?: Record<string, number>;
   dayContextByDate?: Record<string, DayContextId>;
+  weeklyFocusByWeekStart?: Record<string, WeeklyFocusId>;
   userProfile?: UserProfile;
   userPreferences?: UserPreferences;
   weightHistory?: WeightEntry[];
@@ -553,6 +554,9 @@ export type ActiveNutrientModalSource =
   | null;
 
 export type DayContextId = 'eating_out' | 'travel' | 'no_time_to_cook';
+export type WeeklyStoryKind = 'went_well' | 'noticed' | 'try_next';
+export interface WeeklyStoryCard { id: string; kind: WeeklyStoryKind; title: string; text: string; evidence: string[]; icon: string }
+export type WeeklyFocusId = 'protein_breakfast' | 'water_by_noon' | 'log_one_meal' | 'plan_eating_out' | 'one_extra_workout' | 'fiber_side';
 export type DashboardWidgetId = 'energy' | 'dayContext' | 'macros' | 'hydration' | 'coach' | 'meals';
 
 export interface AppState {
@@ -565,6 +569,7 @@ export interface AppState {
   waterByDate: Record<string, number>;
   burnedByDate: Record<string, number>;
   dayContextByDate: Record<string, DayContextId>;
+  weeklyFocusByWeekStart: Record<string, WeeklyFocusId>;
   meals: MealItem[];
   chatHistory: ChatMessage[];
   lastScannedFood: ScannedFood | null;
