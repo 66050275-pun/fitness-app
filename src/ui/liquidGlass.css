@@ -223,3 +223,50 @@
   :root:not(.no-glass) { --lg-card: #ffffff; --lg-card-strong: #ffffff; --lg-panel: #e9f7ee; --lg-panel-high: #e3f1e8; --lg-chrome: #effdf4; --ui-border: #bccabb; }
   :root.dark:not(.no-glass) { --lg-card: #1a2c24; --lg-card-strong: #1a2c24; --lg-panel: #233930; --lg-panel-high: #2e483d; --lg-chrome: #121e19; --ui-border: #2e483d; }
 }
+
+/* ------------------------------------------- coverage additions (audit) */
+/* Segmented switches and strips that sit directly on the light field. */
+:root:not(.no-glass) :is(
+  .dashboard-tracking-nav, .diary-week, .food-search-collections, .insights-range,
+  .food-scan-photo, .phasic-tool-note
+),
+:root:not(.no-glass) :is(
+  .bg-surface-container-low.rounded-2xl.p-1,
+  .bg-surface-container-low.rounded-xl.border,
+  .bg-surface-container-low.rounded-2xl.border
+) {
+  background: var(--lg-sheen), var(--lg-card);
+  border: 1px solid var(--lg-edge);
+  box-shadow: var(--lg-highlight), var(--lg-shadow);
+  -webkit-backdrop-filter: var(--lg-blur);
+  backdrop-filter: var(--lg-blur);
+}
+/* Notes keep their green tint, as frosted glass. */
+:root:not(.no-glass) .phasic-tool-note,
+:root:not(.no-glass) .bg-primary\/5.border {
+  background: var(--lg-sheen), linear-gradient(rgb(53 199 111 / 0.14), rgb(53 199 111 / 0.14)), var(--lg-card);
+  border-color: rgb(53 199 111 / 0.35);
+  box-shadow: var(--lg-highlight), var(--lg-shadow);
+  -webkit-backdrop-filter: var(--lg-blur);
+  backdrop-filter: var(--lg-blur);
+}
+:root.dark:not(.no-glass) :is(.phasic-tool-note, .bg-primary\/5.border) {
+  background: var(--lg-sheen), linear-gradient(rgb(114 253 158 / 0.08), rgb(114 253 158 / 0.08)), var(--lg-card);
+  border-color: rgb(114 253 158 / 0.22);
+}
+/* Secondary buttons on the field get a glass fill and rim. */
+:root:not(.no-glass) :is(.phasic-tool-secondary, .food-scan-modes > button:not([aria-pressed="true"])) {
+  background: var(--lg-sheen), var(--lg-card);
+  border-color: var(--lg-edge);
+  box-shadow: var(--lg-highlight), 0 4px 14px -6px rgb(0 77 36 / 0.18);
+  -webkit-backdrop-filter: var(--lg-blur);
+  backdrop-filter: var(--lg-blur);
+}
+/* Never blur twice: anything glass inside these already-frosted surfaces stays a plain tint. */
+:root:not(.no-glass) :is(
+  .dashboard-tracking-nav, .diary-week, .food-search-collections, .insights-range, .food-scan-photo, .phasic-tool-note,
+  .bg-primary\/5.border, .bg-surface-container-low.rounded-2xl.p-1, .bg-surface-container-low.rounded-xl.border, .bg-surface-container-low.rounded-2xl.border
+) :is(*) {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}

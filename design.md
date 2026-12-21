@@ -11,6 +11,7 @@ Reference date: 2026-10-24. Shared semantic tokens live in `src/ui/theme.css`; T
 - The bottom navigation floats as a glass capsule 10px above the bottom edge (or the safe area). The center Add button and primary buttons stay solid dark green with white labels and a glossy top highlight.
 - Control borders, focus rings and the opaque privacy shield are unchanged. `prefers-reduced-transparency` / `prefers-contrast: more` fall back to the solid colors in the table below, and browsers without `backdrop-filter` get near-opaque cards.
 - Add the class `no-glass` to `<html>` to switch the whole layer off for comparison.
+- Coverage audit (2026-12-21): segmented switches (Home Nutrition/Fitness, Diary week strip, Fitness tabs, Food Search collections, Insights range), the scan photo area, scan notes and secondary scan buttons, and Goal Settings' program card and info box are glass too. Solid primary buttons, selected chips and text fields stay as they are on purpose.
 - `backdrop-filter` makes an element the containing block for `position: fixed` children, so keep dialogs and fixed controls in their own mount points, outside cards.
 
 ## Visual direction
