@@ -99,6 +99,13 @@ Brand accents in Tailwind:
 - Keep Customize Home in the shared centered dialog, with scrolling body, 48px move controls, stable IDs and a labeled visibility toggle. Show each widget's position and visible/hidden state. Use the existing dialog lifecycle to preserve focus and scroll.
 - Dashboard render helpers and scoped styling live in `src/components/Dashboard/`; the stylesheet is bundled through the main entry with the existing Streamlit CSS output.
 
+## Liquid Glass surfaces (2026-12-21)
+
+- `src/ui/liquidGlass.css` loads last and changes surfaces only; palette tokens in `theme.css` are unchanged.
+- The shell sits on soft green and sea-green light. Cards, dialogs, the Quick Add sheet, headers and the privacy status bar use translucent frosted glass; the bottom navigation floats as a glass capsule.
+- Kept solid: primary buttons (dark green, white label), field borders, focus rings and the privacy shield shown when the app is hidden or locked.
+- `no-glass` on `<html>` restores the solid look. Reduced transparency or increased contrast settings fall back to solid surfaces automatically; browsers without `backdrop-filter` keep the solid theme.
+
 ## Navigation and motion
 
 Use `src/ui/screenTransitions.ts` for screen changes, including profile subpages, onboarding and workout steps.

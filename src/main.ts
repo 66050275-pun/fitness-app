@@ -22,6 +22,7 @@ import './components/Fitness/restTimer.css';
 import './components/Fitness/workoutHistory.css';
 import './components/PhasicTools/phasicTools.css';
 import './components/Insights/insightsProfile.css';
+import './ui/liquidGlass.css';
 import { store, initializeStore, disposeStore } from './store/appState';
 import { ActiveScreen, DashboardWidgetId, FitnessObjective, MealType } from './types/index.ts';
 import { renderBottomNav } from './components/Navigation/BottomNav';

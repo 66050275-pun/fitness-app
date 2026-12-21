@@ -1,0 +1,134 @@
+/*
+ * Liquid Glass layer.
+ * Loaded after every other stylesheet. It changes only surfaces (background,
+ * blur, borders, shadows); theme colors in theme.css stay the same.
+ * Add `no-glass` to <html> to switch it off. Reduced transparency and
+ * increased contrast settings fall back to the solid surfaces automatically.
+ */
+:root {
+  --glass-tint: rgb(255 255 255 / 0.58);
+  --glass-tint-strong: rgb(255 255 255 / 0.74);
+  --glass-edge: rgb(255 255 255 / 0.7);
+  --glass-edge-soft: rgb(0 109 54 / 0.12);
+  --glass-highlight: inset 0 1px 0 rgb(255 255 255 / 0.75);
+  --glass-shadow: 0 8px 32px -8px rgb(0 60 30 / 0.16);
+  --glass-blur: blur(18px) saturate(160%);
+  --glass-blur-strong: blur(26px) saturate(180%);
+  --glass-glow-a: rgb(53 199 111 / 0.28);
+  --glass-glow-b: rgb(37 195 177 / 0.24);
+  --glass-glow-c: rgb(114 253 158 / 0.2);
+}
+
+:root.dark {
+  --glass-tint: rgb(26 44 36 / 0.55);
+  --glass-tint-strong: rgb(26 44 36 / 0.74);
+  --glass-edge: rgb(239 253 244 / 0.14);
+  --glass-edge-soft: rgb(114 253 158 / 0.1);
+  --glass-highlight: inset 0 1px 0 rgb(255 255 255 / 0.08);
+  --glass-shadow: 0 10px 36px -10px rgb(0 0 0 / 0.5);
+  --glass-glow-a: rgb(53 199 111 / 0.22);
+  --glass-glow-b: rgb(37 195 177 / 0.18);
+  --glass-glow-c: rgb(0 109 54 / 0.3);
+}
+
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  /* Backdrop: soft green and sea-green light behind the shell. */
+  html:not(.no-glass) body {
+    background:
+      radial-gradient(60% 40% at 15% 8%, var(--glass-glow-a), transparent 70%),
+      radial-gradient(55% 38% at 90% 30%, var(--glass-glow-b), transparent 70%),
+      radial-gradient(70% 45% at 30% 95%, var(--glass-glow-c), transparent 70%),
+      var(--ui-surface);
+    background-attachment: fixed;
+  }
+  html:not(.no-glass) #app { background: transparent; }
+
+  /* Cards and panels that use the shared card surface. */
+  html:not(.no-glass) :is(
+    .bg-surface-container-lowest,
+    .vault-card, .vault-help-card, .vault-restore-card, .workout-muscle-map,
+    .quick-add-more-action, .quick-add-action-tile, .phasic-tool-secondary
+  ):not(.ui-primary-button, .ui-field, input, textarea, select) {
+    background-color: var(--glass-tint);
+    border-color: var(--glass-edge);
+    box-shadow: var(--glass-highlight), var(--glass-shadow);
+    -webkit-backdrop-filter: var(--glass-blur);
+    backdrop-filter: var(--glass-blur);
+  }
+  html.dark:not(.no-glass) :is(.dark\:bg-dark-surface-card, .dark\:bg-dark-surface-card-high) {
+    background-color: var(--glass-tint);
+    border-color: var(--glass-edge);
+    box-shadow: var(--glass-highlight), var(--glass-shadow);
+    -webkit-backdrop-filter: var(--glass-blur);
+    backdrop-filter: var(--glass-blur);
+  }
+
+  /* Header bars and the privacy status bar. */
+  html:not(.no-glass) :is(.app-header, .app-screen header.sticky, .vault-status-bar) {
+    background: var(--glass-tint-strong);
+    border-bottom-color: var(--glass-edge-soft);
+    -webkit-backdrop-filter: var(--glass-blur-strong);
+    backdrop-filter: var(--glass-blur-strong);
+  }
+
+  /* Bottom navigation floats as a glass capsule. */
+  html:not(.no-glass) .app-bottom-nav {
+    bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+    width: calc(100% - 20px);
+    max-width: 410px;
+    padding-bottom: 10px;
+    border: 1px solid var(--glass-edge);
+    border-radius: 32px;
+    background: var(--glass-tint-strong);
+    box-shadow: var(--glass-highlight), 0 12px 36px -10px rgb(0 40 20 / 0.28);
+    -webkit-backdrop-filter: var(--glass-blur-strong);
+    backdrop-filter: var(--glass-blur-strong);
+  }
+  html:not(.no-glass) .app-nav-fab { border-color: transparent; }
+
+  /* Dialogs and the Quick Add sheet. */
+  html:not(.no-glass) .ui-dialog-panel {
+    background-color: var(--glass-tint-strong);
+    border-color: var(--glass-edge);
+    box-shadow: var(--glass-highlight), 0 24px 60px -16px rgb(0 0 0 / 0.35);
+    -webkit-backdrop-filter: var(--glass-blur-strong);
+    backdrop-filter: var(--glass-blur-strong);
+  }
+  html:not(.no-glass) .food-scan-activity {
+    background: var(--glass-tint-strong);
+    -webkit-backdrop-filter: var(--glass-blur-strong);
+    backdrop-filter: var(--glass-blur-strong);
+  }
+
+  /* Kept solid on purpose: primary actions, fields, focus rings and the
+     privacy shield shown when the app is hidden or locked. */
+  html:not(.no-glass) :is(.ui-primary-button, .ui-field, .vault-input) {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  html:not(.no-glass) .vault-shield {
+    background: var(--ui-surface);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+/* Accessibility: fall back to the solid theme. */
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  html body { background: var(--ui-panel); background-attachment: scroll; }
+  html #app { background: var(--ui-surface); }
+  html :is(
+    .bg-surface-container-lowest, .dark\:bg-dark-surface-card, .dark\:bg-dark-surface-card-high,
+    .vault-card, .vault-help-card, .vault-restore-card, .workout-muscle-map,
+    .quick-add-more-action, .quick-add-action-tile, .phasic-tool-secondary,
+    .app-header, .app-screen header.sticky, .vault-status-bar,
+    .app-bottom-nav, .ui-dialog-panel, .food-scan-activity
+  ) {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+  html .bg-surface-container-lowest, html .ui-dialog-panel, html .app-bottom-nav { background-color: var(--ui-card) !important; }
+  html.dark :is(.dark\:bg-dark-surface-card, .ui-dialog-panel, .app-bottom-nav) { background-color: #1a2c24 !important; }
+  html.dark .dark\:bg-dark-surface-card-high { background-color: #233930 !important; }
+  html :is(.app-header, .app-screen header.sticky, .vault-status-bar) { background: var(--ui-surface) !important; }
+}
