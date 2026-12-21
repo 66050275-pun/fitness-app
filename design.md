@@ -4,6 +4,15 @@ This file records the current theme of `fitness-app`. Read it before changing th
 
 Reference date: 2026-10-24. Shared semantic tokens live in `src/ui/theme.css`; Tailwind utilities live in `tailwind.config.js`, and shared controls and screen styling live in `src/index.css`.
 
+## Liquid Glass layer (2026-12-21)
+
+- `src/ui/liquidGlass.css` is imported last in `src/main.ts`. It keeps every palette color and only changes how surfaces are painted: a soft green/teal light field behind the app, frosted translucent cards (`backdrop-filter: blur(20px) saturate(170%)`), a bright 1px rim, a top inner highlight and a gentle sheen.
+- Cards, dialogs, the Quick Add sheet, headers and the status bar are glass. Inset panels are tinted glass without extra blur, and a card inside a card never blurs twice, to keep phones fast.
+- The bottom navigation floats as a glass capsule 10px above the bottom edge (or the safe area). The center Add button and primary buttons stay solid dark green with white labels and a glossy top highlight.
+- Control borders, focus rings and the opaque privacy shield are unchanged. `prefers-reduced-transparency` / `prefers-contrast: more` fall back to the solid colors in the table below, and browsers without `backdrop-filter` get near-opaque cards.
+- Add the class `no-glass` to `<html>` to switch the whole layer off for comparison.
+- `backdrop-filter` makes an element the containing block for `position: fixed` children, so keep dialogs and fixed controls in their own mount points, outside cards.
+
 ## Visual direction
 
 - A calm, green wellness app for nutrition tracking and fitness, designed for phone browsers.
@@ -98,13 +107,6 @@ Brand accents in Tailwind:
 - Label the local coach summary **Demo Coach** and use data from the selected day. Meal rows keep escaped names, full nutrition values and labeled 48px delete controls; deletion returns focus to the meal section heading.
 - Keep Customize Home in the shared centered dialog, with scrolling body, 48px move controls, stable IDs and a labeled visibility toggle. Show each widget's position and visible/hidden state. Use the existing dialog lifecycle to preserve focus and scroll.
 - Dashboard render helpers and scoped styling live in `src/components/Dashboard/`; the stylesheet is bundled through the main entry with the existing Streamlit CSS output.
-
-## Liquid Glass surfaces (2026-12-21)
-
-- `src/ui/liquidGlass.css` loads last and changes surfaces only; palette tokens in `theme.css` are unchanged.
-- The shell sits on soft green and sea-green light. Cards, dialogs, the Quick Add sheet, headers and the privacy status bar use translucent frosted glass; the bottom navigation floats as a glass capsule.
-- Kept solid: primary buttons (dark green, white label), field borders, focus rings and the privacy shield shown when the app is hidden or locked.
-- `no-glass` on `<html>` restores the solid look. Reduced transparency or increased contrast settings fall back to solid surfaces automatically; browsers without `backdrop-filter` keep the solid theme.
 
 ## Navigation and motion
 
