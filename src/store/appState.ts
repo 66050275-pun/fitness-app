@@ -5,7 +5,7 @@ import { mergeWidgetOrder, sanitizeDayContextMap, withDayContext } from '../serv
 import { sanitizeWeeklyFocusMap, withWeeklyFocus } from '../services/weeklyFocus.ts';
 import { MAX_TRAINING_PLACES, activeTrainingPlace, sanitizeActiveTrainingPlaceId, sanitizeTrainingPlaces } from '../services/trainingPlaces.ts';
 import { FOCUS_LABELS, findDraftSwap, recommendWorkout } from '../utils/trainingRecommendation.ts';
-import { catalogExerciseById } from '../data/exerciseCatalog.ts';
+import { catalogExerciseById, tracksWeight } from '../data/exerciseCatalog.ts';
 import { foodLabel, mealLabel } from '../i18n/foodLabels.ts';
 import { getMealMicronutrientsForDisplay, getMealNutrientForDisplay } from '../utils/mealNutritionDisplay.ts';
 import { tr, getLanguage, hasLanguageChoice, setLanguage, getLocale } from '../i18n/index.ts';
@@ -2608,7 +2608,7 @@ class Store {
     if (!this.state.activeWorkout) return;
     const ex = this.state.activeWorkout.exercises[exerciseIndex];
     if (!ex || !ex.sets[setIndex]) return;
-    ex.sets[setIndex].weightKg = clampNonNegative(safeFiniteNumber(weightKg));
+    ex.sets[setIndex].weightKg = tracksWeight(ex.name) ? clampNonNegative(safeFiniteNumber(weightKg)) : 0;
     ex.sets[setIndex].actualReps = Math.floor(clampNonNegative(safeFiniteNumber(actualReps)));
     ex.sets[setIndex].isUserEdited = true;
     const suggestion = this.state.activeWorkout.overloadSuggestion;

@@ -5,6 +5,7 @@ import { renderWorkoutMuscleMap } from '../components/Fitness/WorkoutMuscleMap';
 import { renderExerciseIllustration } from '../components/Fitness/ExerciseIllustration';
 import { store } from '../store/appState';
 import { WORKOUT_PRESETS } from '../data/workoutPresets';
+import { tracksWeight } from '../data/exerciseCatalog.ts';
 import { renderExerciseCatalog } from '../components/Fitness/ExerciseCatalog.ts';
 import { activeTrainingPlace } from '../services/trainingPlaces.ts';
 import { canDoAt, findDraftSwap } from '../utils/trainingRecommendation.ts';
@@ -451,6 +452,8 @@ function renderActiveWorkoutView(activeWorkout: ActiveWorkoutSessionState | null
 
   const { currentExerciseIndex, exercises, isPaused, restTimerSeconds } = activeWorkout;
   const currentEx = exercises[currentExerciseIndex] || exercises[0];
+  const hasWeight = tracksWeight(currentEx.name);
+  const setColumns = hasWeight ? 'grid-cols-[28px_minmax(0,1fr)_minmax(0,1fr)_48px]' : 'grid-cols-[28px_minmax(0,1fr)_48px]';
   const timerStr = store.formatTimerString(activeWorkout.elapsedSeconds);
   const totalExercises = exercises.length;
 
@@ -542,16 +545,16 @@ function renderActiveWorkoutView(activeWorkout: ActiveWorkoutSessionState | null
           <!-- Sets Logging Table -->
           <div class="flex flex-col gap-2">
             <!-- Table Header -->
-            <div class="grid grid-cols-[28px_minmax(0,1fr)_minmax(0,1fr)_48px] gap-2 text-xs font-bold text-ui-muted px-1 break-words">
+            <div class="grid ${setColumns} gap-2 text-xs font-bold text-ui-muted px-1 break-words">
               <div class="min-w-0 text-center">${trHtml("SET")}</div>
-              <div class="min-w-0 text-center">${trHtml("WEIGHT (KG)")}</div>
+              ${hasWeight ? `<div class="min-w-0 text-center">${trHtml("WEIGHT (KG)")}</div>` : ''}
               <div class="min-w-0 text-center">${trHtml("REPS")}</div>
               <div class="min-w-0 text-center">${trHtml("DONE")}</div>
             </div>
 
             <!-- Set Rows -->
             ${currentEx.sets.map((set, sIdx) => `
-              <div class="grid grid-cols-[28px_minmax(0,1fr)_minmax(0,1fr)_48px] gap-2 items-center p-2 rounded-xl border transition-all ${set.completed
+              <div class="grid ${setColumns} gap-2 items-center p-2 rounded-xl border transition-all ${set.completed
                   ? 'bg-primary/10 dark:bg-primary/20 border-primary-container/40' 
                   : 'bg-surface-container-low dark:bg-dark-surface-card-high border-outline-variant/30'}">
                 <!-- Set Number -->
@@ -559,8 +562,8 @@ function renderActiveWorkoutView(activeWorkout: ActiveWorkoutSessionState | null
                   ${set.setNumber}
                 </div>
 
-                <!-- Weight Input -->
-                <div class="min-w-0 flex items-center justify-center">
+                <!-- Weight Input: only for movements with an external load -->
+                ${hasWeight ? `<div class="min-w-0 flex items-center justify-center">
                   <input 
                     id="active-set-weight-${currentExerciseIndex}-${sIdx}"
                     type="number" 
@@ -572,7 +575,7 @@ function renderActiveWorkoutView(activeWorkout: ActiveWorkoutSessionState | null
                     onchange="window.updateActiveSetInput(${currentExerciseIndex}, ${sIdx}, this.value, null)"
                     class="ui-field w-full min-w-0 text-center px-1 py-2 font-bold" inputmode="decimal"
                   />
-                </div>
+                </div>` : ''}
 
                 <!-- Reps Input -->
                 <div class="min-w-0 flex flex-col items-center justify-center gap-1">

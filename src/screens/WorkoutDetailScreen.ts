@@ -1,4 +1,5 @@
 import { formatDisplayNumber } from '../utils/safeNumbers.ts';
+import { tracksWeight } from '../data/exerciseCatalog.ts';
 import { translatedMuscles, exerciseLabel, workoutTitleLabel } from '../i18n/fitnessLabels.ts';
 import { tr, trHtml, getLocale } from '../i18n/index.ts';
 import { store } from '../store/appState';
@@ -141,6 +142,9 @@ export function renderWorkoutDetailScreen(): string {
             ${workout.exercises.map((ex, exIdx) => {
               const completedSets = ex.sets.filter(s => s.completed);
               const exerciseVolume = completedSets.reduce((sum, s) => sum + (s.weightKg * s.reps), 0);
+              // Reps are the whole result of a bodyweight movement; "0 kg" would read like a missing entry.
+              const repsOnly = exerciseVolume === 0 && !tracksWeight(ex.exerciseName);
+              const totalReps = completedSets.reduce((sum, s) => sum + s.reps, 0);
 
               return `
                 <div class="bg-surface-container-lowest dark:bg-dark-surface-card rounded-2xl p-4 border border-outline-variant/30 shadow-sm flex flex-col gap-3">
@@ -157,7 +161,7 @@ export function renderWorkoutDetailScreen(): string {
                     </div>
 
                     <div class="text-right">
-                      <span class="ui-number text-xs font-bold text-primary dark:text-primary-container block">${formatDisplayNumber(exerciseVolume)} ${trHtml("kg vol")}</span>
+                      <span class="ui-number text-xs font-bold text-primary dark:text-primary-container block">${repsOnly ? `${formatDisplayNumber(totalReps, 0)} ${trHtml("reps")}` : `${formatDisplayNumber(exerciseVolume)} ${trHtml("kg vol")}`}</span>
                       <span class="text-xs text-ui-muted">${completedSets.length} ${trHtml("of")} ${ex.sets.length} ${trHtml("sets")}</span>
                     </div>
                   </div>
@@ -177,7 +181,7 @@ export function renderWorkoutDetailScreen(): string {
 
                           <div class="flex items-center gap-2">
                             <span class="ui-number text-xs font-semibold text-ui-muted">
-                              ${s.completed ? tr("{0} kg", formatDisplayNumber(setVol)) : tr("Skipped")}
+                              ${!s.completed ? tr("Skipped") : repsOnly ? '' : tr("{0} kg", formatDisplayNumber(setVol))}
                             </span>
                             ${s.isPersonalRecord ? `
                               <span class="px-1.5 py-0.2 rounded-md bg-amber-500/15 text-amber-600 dark:text-amber-400 font-extrabold text-[11px] border border-amber-500/30 flex items-center gap-0.5">

@@ -25,4 +25,12 @@ const byName = new Map(EXERCISE_CATALOG.flatMap(exercise => [exercise.name, ...e
 const byId = new Map(EXERCISE_CATALOG.map(exercise => [exercise.id, exercise]));
 
 export function findCatalogExercise(name: string): CatalogExercise | undefined { return byName.get(normalizeExerciseName(name)); }
+/**
+ * Whether kilograms belong in the set log. Bodyweight and band movements are logged by reps alone; their
+ * "Weighted" versions and assisted machines still take a weight. Plank is the one preset outside the catalog.
+ */
+export function tracksWeight(name: string): boolean {
+  const exercise = findCatalogExercise(name);
+  return exercise ? exercise.exerciseType !== 'bodyweight_reps' : normalizeExerciseName(name) !== 'plank';
+}
 export function catalogExerciseById(id: string): CatalogExercise | undefined { return byId.get(id); }
