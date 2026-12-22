@@ -21,6 +21,7 @@ import './components/Fitness/fitnessPlanner.css';
 import './components/Fitness/restTimer.css';
 import './components/Fitness/workoutHistory.css';
 import './components/Fitness/trainingPlaces.css';
+import './components/Food/mealPrep.css';
 import './components/PhasicTools/phasicTools.css';
 import './components/Insights/insightsProfile.css';
 // Liquid Glass layer: keep this import after every other stylesheet.
@@ -39,6 +40,9 @@ import { QUICK_ADD_ACTIONS, type QuickAddActionId } from './components/BottomShe
 import { getSpecialProgramAction } from './components/BottomSheets/specialProgramActions';
 import { runSpecialProgramToolCallback, resetSpecialProgramToolCallbacks } from './services/specialProgramToolCallbacks';
 import { activatePhasicTools, bindPhasicToolHandlers, deactivatePhasicTools, refreshPhasicToolFeedback } from './components/PhasicTools/phasicToolController';
+import { renderMealPrepScreen } from './screens/MealPrepScreen.ts';
+import { bindMealPrep } from './screens/mealPrepController.ts';
+import { renderMealPrepBatchModal, renderMealPrepLogSheet } from './components/Modals/MealPrepBatchModal.ts';
 import { renderDashboardScreen } from './screens/DashboardScreen';
 import { renderScannerScreen } from './screens/ScannerScreen';
 import { renderFoodResultScreen } from './screens/FoodResultScreen';
@@ -848,6 +852,7 @@ window.selectQuickAddAction = (actionId: QuickAddActionId) => {
       case 'quick-log': store.setScreen('quickLog'); break;
       case 'create-food': store.openCreateCustomFoodModal(); break;
       case 'log-weight': store.openWeightModal(); break;
+      case 'meal-prep': store.setScreen('mealPrep'); break;
     }
   });
 };
@@ -1071,7 +1076,7 @@ window.addAgainMeal = (mealId: string) => {
       id: meal.foodId || `legacy-${meal.id}`,
       name: meal.name,
       category: meal.category,
-      source: (meal.foodSource === 'quick_log' || meal.foodSource === 'ai_estimate' ? 'custom' : meal.foodSource) || 'custom',
+      source: (meal.foodSource === 'quick_log' || meal.foodSource === 'ai_estimate' || meal.foodSource === 'meal_prep' ? 'custom' : meal.foodSource) || 'custom',
       nutritionBasis: {
         amount: meal.portion?.quantity || 1,
         unit: (meal.portion?.unit === 'g' || meal.portion?.unit === 'ml' ? meal.portion.unit : 'serving') as 'g' | 'ml' | 'serving',
@@ -1939,6 +1944,7 @@ window.removeProfilePhoto = async () => {
 };
 
 window.restartGoalSetup = () => store.restartGoalSetup();
+bindMealPrep();
 
 // ==========================================
 // HARDWARE BACK BUTTON & KEYBOARD ESCAPE
@@ -1954,7 +1960,7 @@ function goBackFromScreen(): boolean {
     else store.setScreen('dashboard');
     return true;
   }
-  if (['foodSearch', 'quickLog', 'scanner', 'foodResult'].includes(state.currentScreen)) {
+  if (['foodSearch', 'quickLog', 'mealPrep', 'scanner', 'foodResult'].includes(state.currentScreen)) {
     store.setScreen('dashboard'); return true;
   }
   return false;
@@ -2181,6 +2187,9 @@ function renderApp() {
     case 'quickLog':
       screenHtml = renderQuickLogScreen();
       break;
+    case 'mealPrep':
+      screenHtml = renderMealPrepScreen();
+      break;
     default:
       screenHtml = renderDashboardScreen();
   }
@@ -2199,6 +2208,8 @@ function renderApp() {
     ${renderPlannerDateDetailModal()}
     ${renderTrainingPlaceModal()}
     ${renderMealDetailModal()}
+    ${renderMealPrepBatchModal()}
+    ${renderMealPrepLogSheet()}
     ${renderSetPortionModal()}
     ${renderCustomFoodModal()}
     ${renderDiaryCalendarModal()}

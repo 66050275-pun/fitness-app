@@ -1,3 +1,5 @@
+import { MAX_MEAL_PREP_BATCHES, buildMealPrepBatch, sanitizeMealPrepBatches, type MealPrepBatchInput } from '../services/mealPrepBatches.ts';
+import { boxNutrition, nextOpenBox, validateShares } from '../utils/mealPrep.ts';
 import { mergeWidgetOrder, sanitizeDayContextMap, withDayContext } from '../services/dayContext.ts';
 import { sanitizeWeeklyFocusMap, withWeeklyFocus } from '../services/weeklyFocus.ts';
 import { MAX_TRAINING_PLACES, activeTrainingPlace, sanitizeActiveTrainingPlaceId, sanitizeTrainingPlaces } from '../services/trainingPlaces.ts';
@@ -59,6 +61,7 @@ import type {
 } from '../types/index.ts';
 import type { DashboardWidgetId, DayContextId, WeeklyFocusId } from '../types/index.ts';
 import type { EquipmentId, RecommendationFocus, TrainingPlace, TrainingPlaceKind } from '../types/index.ts';
+import type { MealPrepBatch, MealPrepDraft } from '../types/index.ts';
 import { expandWeeklyTemplateToMonth, expandWeeklyTemplateToWeek, resetFitnessPlannerState } from '../utils/fitnessPlannerCalculations.ts';
 import { FOOD_CATEGORIES } from '../data/foodCategories';
 import { 
@@ -101,7 +104,7 @@ import {
 } from '../services/storagePersistence';
 import { lbToKg } from '../utils/unitConversions';
 import { loadProfileImageBlob, deleteProfileImageDB } from '../utils/profileImageStorage';
-import { clampNonNegative, safeFiniteNumber } from '../utils/safeNumbers';
+import { clampNonNegative, safeFiniteNumber, formatDisplayNumber } from '../utils/safeNumbers';
 import { createWeightGoalDraft, isSpecialProgramUnlocked } from '../utils/dietPrograms';
 import { SPECIAL_PROGRAM_ACTIONS } from '../components/BottomSheets/specialProgramActions';
 import { calculateAge, estimateBasalEnergy, estimateMaintenanceCalories, resolveCalculationSex } from '../utils/goalCalculations';
@@ -531,6 +534,9 @@ class Store {
       workoutHistory: loadSavedWorkoutHistory(),
       trainingPlaces,
       activeTrainingPlaceId: sanitizeActiveTrainingPlaceId(persisted.activeTrainingPlaceId, trainingPlaces),
+      mealPrepBatches: sanitizeMealPrepBatches(persisted.mealPrepBatches),
+      mealPrepDraft: null,
+      mealPrepLogTarget: null,
       trainingPlaceEditorOpen: false,
       editingTrainingPlaceId: null,
       recommendationFocus: 'full_body',
@@ -689,6 +695,8 @@ class Store {
     this.state.plannerConfirmOverwriteMonth = null;
     this.state.trainingPlaceEditorOpen = false;
     this.state.editingTrainingPlaceId = null;
+    this.state.mealPrepDraft = null;
+    this.state.mealPrepLogTarget = null;
     this.state.profileConfirmModal = null;
     this.state.deleteConfirmationWorkoutId = null;
     if (this.state.activeWorkout) this.state.activeWorkout.restTimerOpen = false;
@@ -1333,6 +1341,7 @@ class Store {
     if (target === 'meals') {
       this.state.meals = [];
       this.state.recentFoods = [];
+      this.state.mealPrepBatches = [];
     } else if (target === 'workouts') {
       this.state.workoutHistory = [];
     } else if (target === 'weights') {
@@ -1340,6 +1349,9 @@ class Store {
       this.state.userProfile.currentWeightKg = null;
     } else if (target === 'all') {
       this.state.meals = [];
+      this.state.mealPrepBatches = [];
+      this.state.mealPrepDraft = null;
+      this.state.mealPrepLogTarget = null;
       this.state.waterByDate = {};
       this.state.burnedByDate = {};
       this.state.dayContextByDate = {};
@@ -1570,7 +1582,8 @@ class Store {
       weeklyFitnessTemplate: this.state.weeklyFitnessTemplate,
       scheduledWorkouts: this.state.scheduledWorkouts,
       trainingPlaces: this.state.trainingPlaces,
-      activeTrainingPlaceId: this.state.activeTrainingPlaceId
+      activeTrainingPlaceId: this.state.activeTrainingPlaceId,
+      mealPrepBatches: this.state.mealPrepBatches
     });
   }
 
@@ -1642,6 +1655,10 @@ class Store {
 
   public deleteMeal(id: string) {
     this.state.meals = this.state.meals.filter(m => m.id !== id);
+    // A deleted box meal means that box is back in the fridge.
+    this.state.mealPrepBatches = this.state.mealPrepBatches.map(batch => batch.loggedMealIds.includes(id)
+      ? { ...batch, loggedMealIds: batch.loggedMealIds.map(mealId => mealId === id ? null : mealId), updatedAt: new Date().toISOString() }
+      : batch);
     this.persistState();
     this.notify();
   }
@@ -2104,6 +2121,169 @@ class Store {
     this.prepareStartingLoads(this.state.draftWorkout);
     this.state.fitnessSubView = 'setup';
     this.notify();
+  }
+
+  // --- Meal prep batches ---
+
+  private saveMealPrepBatches(batches: MealPrepBatch[]) {
+    this.state.mealPrepBatches = batches;
+    this.persistState();
+    this.notify();
+  }
+
+  /** Returns the new batch id, or null when the input is unusable or 30 batches already exist. */
+  public createMealPrepBatch(input: MealPrepBatchInput): string | null {
+    if (this.state.mealPrepBatches.length >= MAX_MEAL_PREP_BATCHES) return null;
+    const batch = buildMealPrepBatch(`prep-${crypto.randomUUID()}`, input);
+    if (!batch) return null;
+    this.saveMealPrepBatches([batch, ...this.state.mealPrepBatches]);
+    return batch.id;
+  }
+
+  /** False when the batch is gone, the patch is unusable, or it changes box sizes after a box was logged. */
+  public updateMealPrepBatch(id: string, patch: Partial<MealPrepBatchInput>): boolean {
+    const current = this.state.mealPrepBatches.find(batch => batch.id === id);
+    if (!current) return false;
+    const shares = patch.shares ?? current.shares;
+    const sharesChanged = shares.length !== current.shares.length || shares.some((share, i) => share !== current.shares[i]);
+    if (sharesChanged && current.loggedMealIds.some(mealId => mealId !== null)) return false;
+    const next = buildMealPrepBatch(id, { ...current, ...patch }, current);
+    if (!next) return false;
+    this.saveMealPrepBatches(this.state.mealPrepBatches.map(batch => batch.id === id ? next : batch));
+    return true;
+  }
+
+  public archiveMealPrepBatch(id: string): void {
+    this.saveMealPrepBatches(this.state.mealPrepBatches.map(batch => batch.id === id
+      ? { ...batch, archived: true, updatedAt: new Date().toISOString() } : batch));
+  }
+
+  /** Meals already logged from the batch stay in the diary. */
+  public deleteMealPrepBatch(id: string): void {
+    this.saveMealPrepBatches(this.state.mealPrepBatches.filter(batch => batch.id !== id));
+  }
+
+  public cookMealPrepBatchAgain(id: string): string | null {
+    const source = this.state.mealPrepBatches.find(batch => batch.id === id);
+    if (!source) return null;
+    return this.createMealPrepBatch({ name: source.name, cookedOn: getTodayKey(),
+      ingredients: structuredClone(source.ingredients), shares: [...source.shares] });
+  }
+
+  /** False, with nothing logged, when the box is already logged or does not exist. */
+  public logMealPrepBox(batchId: string, boxIndex: number, mealType: MealType, date?: string): boolean {
+    const batch = this.state.mealPrepBatches.find(item => item.id === batchId);
+    if (!batch || batch.archived || batch.loggedMealIds[boxIndex] !== null) return false;
+    const nutrition = boxNutrition(batch, boxIndex);
+    const name = tr('{0} · box {1} of {2}', batch.name, boxIndex + 1, batch.shares.length);
+    const mealCount = this.state.meals.length;
+    this.logMeal({
+      name, mealType, date,
+      calories: nutrition.calories ?? 0,
+      protein: nutrition.protein ?? undefined,
+      carbs: nutrition.carbs ?? undefined,
+      fat: nutrition.fat ?? undefined,
+      nutritionSnapshot: nutrition,
+      foodSource: 'meal_prep',
+      category: tr('Meal prep'),
+      icon: 'kitchen',
+    });
+    if (this.state.meals.length === mealCount) return false;
+    const meal = this.state.meals[0]!;
+    meal.mealPrepRef = { batchId, boxIndex };
+    this.saveMealPrepBatches(this.state.mealPrepBatches.map(item => item.id === batchId
+      ? { ...item, loggedMealIds: item.loggedMealIds.map((mealId, i) => i === boxIndex ? meal.id : mealId), updatedAt: new Date().toISOString() }
+      : item));
+    return true;
+  }
+
+  public openMealPrepLog(batchId: string, mealType: MealType): void {
+    const batch = this.state.mealPrepBatches.find(item => item.id === batchId);
+    const boxIndex = batch && !batch.archived ? nextOpenBox(batch) : null;
+    if (boxIndex === null) return;
+    this.state.mealPrepLogTarget = { batchId, boxIndex, mealType };
+    this.notify();
+  }
+
+  public setMealPrepLogMealType(mealType: MealType): void {
+    if (!this.state.mealPrepLogTarget) return;
+    this.state.mealPrepLogTarget = { ...this.state.mealPrepLogTarget, mealType };
+    this.notify();
+  }
+
+  public closeMealPrepLog(): void {
+    this.state.mealPrepLogTarget = null;
+    this.notify();
+  }
+
+  public openMealPrepEditor(batchId?: string): void {
+    const batch = this.state.mealPrepBatches.find(item => item.id === batchId);
+    this.state.mealPrepDraft = {
+      batchId: batch?.id ?? null,
+      name: batch?.name ?? '',
+      cookedOn: batch?.cookedOn ?? getTodayKey(),
+      ingredients: structuredClone(batch?.ingredients ?? []),
+      shares: [...(batch?.shares ?? [1, 1, 1, 1])],
+      equalShares: batch ? batch.shares.every(share => share === batch.shares[0]) : true,
+      sharesLocked: !!batch?.loggedMealIds.some(mealId => mealId !== null),
+      query: '',
+      manual: { name: '', calories: '', protein: '', carbs: '', fat: '' },
+      manualOpen: false,
+      dirty: false,
+      error: null,
+    };
+    this.notify();
+  }
+
+  public closeMealPrepEditor(): void {
+    this.state.mealPrepDraft = null;
+    this.state.isSetPortionOpen = false;
+    this.state.activePortionFood = null;
+    this.notify();
+  }
+
+  /** Typing changes the draft quietly so focus stays put; structural changes redraw. */
+  public updateMealPrepDraft(patch: Partial<MealPrepDraft>, redraw = true): void {
+    if (!this.state.mealPrepDraft) return;
+    Object.assign(this.state.mealPrepDraft, { dirty: true, error: null }, patch);
+    if (redraw) this.notify();
+  }
+
+  public saveMealPrepDraft(): boolean {
+    const draft = this.state.mealPrepDraft;
+    if (!draft) return false;
+    const shares = draft.equalShares && !draft.sharesLocked ? draft.shares.map(() => 1) : draft.shares;
+    const error = !draft.name.trim() ? 'Give this dish a name first.'
+      : !draft.cookedOn ? 'Choose the day you cooked it.'
+        : draft.ingredients.length === 0 ? 'Add at least one ingredient.'
+          : validateShares(shares);
+    const input = { name: draft.name, cookedOn: draft.cookedOn, ingredients: draft.ingredients, shares };
+    const saved = !error && (draft.batchId ? this.updateMealPrepBatch(draft.batchId, input) : this.createMealPrepBatch(input) !== null);
+    if (!saved) {
+      draft.error = error ?? (!draft.batchId && this.state.mealPrepBatches.length >= MAX_MEAL_PREP_BATCHES
+        ? 'You can keep up to 30 batches. Delete an old one first.' : 'This batch could not be saved.');
+      this.notify();
+      return false;
+    }
+    this.closeMealPrepEditor();
+    return true;
+  }
+
+  /** Takes the food and amount chosen in the portion sheet as an ingredient of the draft. */
+  public addSelectedFoodToMealPrepDraft(): boolean {
+    const draft = this.state.mealPrepDraft;
+    const food = this.state.activePortionFood;
+    const calc = this.calculateSelectedPortionNutrition();
+    if (!draft || !food || !calc || calc.error || calc.multiplier <= 0) return false;
+    const { micronutrients: _omitted, ...nutrition } = calc.nutrition;
+    this.state.isSetPortionOpen = false;
+    this.state.activePortionFood = null;
+    this.updateMealPrepDraft({ query: '', ingredients: [...draft.ingredients, {
+      id: `ingredient-${crypto.randomUUID()}`, foodId: food.id, name: foodLabel(food, food.name),
+      amountLabel: `${formatDisplayNumber(this.state.activePortionQuantity)} ${tr(this.state.activePortionUnit)}`,
+      nutrition,
+    }] });
+    return true;
   }
 
   // --- Training places ---

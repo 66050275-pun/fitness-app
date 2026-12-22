@@ -1,6 +1,7 @@
 import { sanitizeDayContextMap } from './dayContext.ts';
 import { sanitizeWeeklyFocusMap } from './weeklyFocus.ts';
 import { sanitizeActiveTrainingPlaceId, sanitizeTrainingPlaces } from './trainingPlaces.ts';
+import { sanitizeMealPrepBatches, sanitizeMealPrepRef } from './mealPrepBatches.ts';
 import { privateStorage } from './privateStorage.ts';
 /**
  * Storage Persistence & Data Migration Service
@@ -221,7 +222,8 @@ export function migrateLegacyMealItem(raw: any): MealItem | null {
       imageUrl: typeof raw.imageUrl === 'string' ? raw.imageUrl : undefined,
       micronutrients: nutritionSnapshot.micronutrients,
       hiddenFatEstimate: sanitizeHiddenFatEstimate(raw.hiddenFatEstimate),
-      scanAnalysis: sanitizeScanMealAnalysis(raw.scanAnalysis, nutritionSnapshot.fat)
+      scanAnalysis: sanitizeScanMealAnalysis(raw.scanAnalysis, nutritionSnapshot.fat),
+      mealPrepRef: sanitizeMealPrepRef(raw.mealPrepRef)
     };
   } catch {
     console.warn('Invalid meal record was skipped.');
@@ -743,7 +745,8 @@ export function loadPersistedAppData(_initialDefaultMeals: MealItem[] = []): Per
           weeklyFitnessTemplate: sanitizeWeeklyProgramTemplate(parsed.weeklyFitnessTemplate),
           scheduledWorkouts: sanitizeScheduledWorkoutsMap(parsed.scheduledWorkouts),
           trainingPlaces,
-          activeTrainingPlaceId: sanitizeActiveTrainingPlaceId(parsed.activeTrainingPlaceId, trainingPlaces)
+          activeTrainingPlaceId: sanitizeActiveTrainingPlaceId(parsed.activeTrainingPlaceId, trainingPlaces),
+          mealPrepBatches: sanitizeMealPrepBatches(parsed.mealPrepBatches)
         };
       }
     }
@@ -848,6 +851,7 @@ export function deleteNutriAILocalData(target: 'meals' | 'workouts' | 'weights' 
     if (target === 'meals') {
       parsed.meals = [];
       parsed.recentFoods = [];
+      parsed.mealPrepBatches = [];
       privateStorage.setItem(APP_STORAGE_KEY, JSON.stringify(parsed));
       privateStorage.removeItem(LEGACY_MEALS_KEY);
       privateStorage.removeItem('nutriai_recent_food_searches');

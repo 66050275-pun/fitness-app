@@ -10,6 +10,7 @@ export type QuickAddActionId =
   | 'quick-log'
   | 'create-food'
   | 'log-weight'
+  | 'meal-prep'
   | 'more';
 
 export interface QuickAddAction {
@@ -20,7 +21,7 @@ export interface QuickAddAction {
   readonly badge?: 'Setup pending' | 'Prototype';
 }
 
-/** Six standard destinations plus a separate full-width More entry. */
+/** Six standard destinations in a grid, then full-width Meal prep and More rows. */
 export const QUICK_ADD_ACTIONS: readonly QuickAddAction[] = [
   {
     id: 'scan-food',
@@ -59,6 +60,12 @@ export const QUICK_ADD_ACTIONS: readonly QuickAddAction[] = [
     icon: 'monitor_weight',
     label: 'Log Weight',
     description: 'Record current body weight',
+  },
+  {
+    id: 'meal-prep',
+    icon: 'kitchen',
+    label: 'Meal prep',
+    description: 'Log a box from food you cooked ahead',
   },
   {
     id: 'more',

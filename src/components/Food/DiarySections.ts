@@ -64,7 +64,7 @@ function renderDiaryMeal(meal: MealItem): string {
   const hasMicro = profile && [...profile.vitamins, ...profile.minerals, ...(profile.otherNutrients ?? [])].some(row => row.amount !== null && Number.isFinite(row.amount));
   return `<li class="nutrition-card diary-meal-card"><div class="diary-meal-heading">
     <button id="diary-meal-${escapeHtml(meal.id)}" type="button" class="diary-open-meal" onclick="window.openMealDetail(${htmlJsArg(meal.id)})" aria-label="${trHtml('View meal {0}', name)}">
-      <span class="diary-meal-name">${escapeHtml(name)}</span><span class="nutrition-help">${escapeHtml(mealDescription(meal))} · ${escapeHtml(meal.time)}</span>
+      <span class="diary-meal-name">${meal.mealPrepRef ? '<span class="material-symbols-outlined diary-meal-prep-icon" aria-hidden="true">kitchen</span>' : ''}${escapeHtml(name)}</span><span class="nutrition-help">${escapeHtml(mealDescription(meal))} · ${escapeHtml(meal.time)}</span>
       <strong class="diary-meal-calories ui-number">${formatDisplayNumber(getMealNutrientForDisplay(meal, 'calories'), 0)} <span>${trHtml('kcal')}</span></strong>
     </button>
     <button type="button" class="ui-icon-button diary-delete" onclick="window.deleteMeal(${htmlJsArg(meal.id)});document.getElementById('diary-meals-title')?.focus({preventScroll:true})" aria-label="${trHtml('Delete {0}', name)}"><span class="material-symbols-outlined" aria-hidden="true">delete_outline</span></button>

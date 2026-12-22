@@ -21,9 +21,16 @@ import { htmlJsArg } from '../../utils/sanitize.ts';
 import { store } from '../../store/appState';
 import { formatFriendlyDate } from '../../utils/dateUtils';
 import { getNutrientReference } from '../../data/nutrientReferenceValues';
-import type { NutrientValue } from '../../types/index.ts';
+import type { MealItem, NutrientValue } from '../../types/index.ts';
 
 
+
+/** The batch may be gone; the meal name still says which box it was. */
+function mealPrepOrigin(meal: MealItem): string {
+  const { batchId, boxIndex } = meal.mealPrepRef!;
+  const batch = store.getState().mealPrepBatches.find(item => item.id === batchId);
+  return batch ? tr('From meal prep: {0}, box {1} of {2}', batch.name, boxIndex + 1, batch.shares.length) : tr('From meal prep');
+}
 
 export function renderMealDetailModal(): string {
   const meal = store.getSelectedMealDetail();
@@ -87,6 +94,7 @@ export function renderMealDetailModal(): string {
 
         <!-- Scrollable Content -->
         <div class="ui-dialog-body px-5 py-4 overflow-y-auto flex flex-col gap-4">
+          ${meal.mealPrepRef ? `<p class="text-xs text-on-surface-variant dark:text-gray-400">${escapeHtml(mealPrepOrigin(meal))}</p>` : ''}
           
           <!-- Energy & Core Macros -->
           <section class="flex flex-col gap-2">

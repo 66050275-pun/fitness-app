@@ -48,6 +48,8 @@ export function renderSetPortionModal(): string {
     ? food.nutritionBasis.servingDescription 
     : tr("per {0} {1}", formatDisplayNumber(food.nutritionBasis.amount), tr(food.nutritionBasis.unit));
 
+  // Opened from the batch editor, the amount becomes an ingredient: no meal type, date or time.
+  const forIngredient = !!state.mealPrepDraft;
   const hasMicronutrients = food.nutrition.micronutrients && (
     food.nutrition.micronutrients.vitamins.length > 0 || 
     food.nutrition.micronutrients.minerals.length > 0
@@ -223,6 +225,7 @@ export function renderSetPortionModal(): string {
             ${renderFoodSourceNote(food)}
           </div>
 
+          ${forIngredient ? '' : `
           <!-- Meal Type & Date / Time Configuration -->
           <div class="p-4 rounded-2xl bg-surface-container-low dark:bg-dark-surface-card-high border border-outline-variant/30 flex flex-col gap-3">
             <span class="text-[11px] font-extrabold uppercase tracking-wider text-on-surface-variant dark:text-gray-400">
@@ -273,7 +276,7 @@ export function renderSetPortionModal(): string {
                 />
               </div>
             </div>
-          </div>
+          </div>`}
 
         </div>
 
@@ -289,12 +292,12 @@ export function renderSetPortionModal(): string {
           <button 
             type="button" 
             id="set-portion-submit-btn"
-            onclick="window.confirmAddPortionToDiary()" 
+            onclick="${forIngredient ? 'window.addMealPrepIngredient()' : 'window.confirmAddPortionToDiary()'}" 
             ${(errorMsg || qty <= 0) ? 'disabled' : ''}
             class="ui-primary-button flex-1 flex items-center justify-center gap-1.5"
           >
             <span class="material-symbols-outlined text-[18px]">add_circle</span>
-            <span>${trHtml("Add to Diary")}</span>
+            <span>${trHtml(forIngredient ? 'Add ingredient' : 'Add to Diary')}</span>
           </button>
         </div>
 

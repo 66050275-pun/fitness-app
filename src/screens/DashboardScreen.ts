@@ -4,6 +4,7 @@ import { formatFriendlyDate, getTodayKey } from '../utils/dateUtils';
 import { formatDisplayNumber } from '../utils/safeNumbers';
 import { getMealNutrientForDisplay } from '../utils/mealNutritionDisplay.ts';
 import type { DashboardWidgetId } from '../types/index.ts';
+import { renderMealPrepReminder } from './MealPrepScreen.ts';
 import { renderAppHeader } from '../components/Navigation/AppHeader';
 import { getFatGauge } from '../services/phasicRecompService.ts';
 import { renderDayContextCard, renderEnergyCard, renderMacrosCard, renderHydrationCard, renderCoachCard, renderMealsCard } from '../components/Dashboard/DashboardWidgets.ts';
@@ -57,7 +58,7 @@ export function renderDashboardScreen(): string {
     macros: () => renderMacrosCard(macros, fatNote),
     hydration: () => renderHydrationCard(selectedDate, store.getWaterGlasses(selectedDate), goals.waterTarget),
     coach: () => renderCoachCard(coachMessage),
-    meals: () => renderMealsCard(dayMeals, mealTitle),
+    meals: () => renderMealsCard(dayMeals, mealTitle, renderMealPrepReminder(state.mealPrepBatches)),
   };
   const visibleWidgets = state.dashboardWidgetOrder.filter(id => !state.hiddenDashboardWidgets.includes(id));
 

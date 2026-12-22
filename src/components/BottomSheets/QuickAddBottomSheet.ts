@@ -30,29 +30,36 @@ function renderAction(action: QuickAddAction): string {
   `;
 }
 
-/** More is a separate row, keeping the standard actions in their existing 2×3 grid. */
-function renderPrimaryMenu(): string {
-  const more = QUICK_ADD_ACTIONS.find((action) => action.id === 'more')!;
+/** A full-width row, keeping the standard actions in their existing 2×3 grid. */
+function renderWideAction(action: QuickAddAction): string {
   return `
-    <div class="quick-add-action-grid">
-      ${QUICK_ADD_ACTIONS.filter((action) => action.id !== 'more').map(renderAction).join('')}
-    </div>
     <button
       type="button"
       class="quick-add-more-action"
-      data-quick-add-action="more"
-      onclick="window.selectQuickAddAction('more')"
-      aria-describedby="quick-add-description-more"
+      data-quick-add-action="${action.id}"
+      onclick="window.selectQuickAddAction('${action.id}')"
+      aria-describedby="quick-add-description-${action.id}"
     >
       <span class="quick-add-action-icon" aria-hidden="true">
-        <span class="material-symbols-outlined">${more.icon}</span>
+        <span class="material-symbols-outlined">${action.icon}</span>
       </span>
       <span class="quick-add-more-label">
-        <span>${trHtml(more.label)}</span>
-        <span id="quick-add-description-more">${trHtml(more.description)}</span>
+        <span>${trHtml(action.label)}</span>
+        <span id="quick-add-description-${action.id}">${trHtml(action.description)}</span>
       </span>
       <span class="material-symbols-outlined" aria-hidden="true">chevron_right</span>
     </button>
+  `;
+}
+
+const WIDE_ACTIONS: readonly QuickAddAction['id'][] = ['meal-prep', 'more'];
+
+function renderPrimaryMenu(): string {
+  return `
+    <div class="quick-add-action-grid">
+      ${QUICK_ADD_ACTIONS.filter((action) => !WIDE_ACTIONS.includes(action.id)).map(renderAction).join('')}
+    </div>
+    ${QUICK_ADD_ACTIONS.filter((action) => WIDE_ACTIONS.includes(action.id)).map(renderWideAction).join('')}
   `;
 }
 

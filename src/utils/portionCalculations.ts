@@ -18,7 +18,7 @@ import type {
   FoodDefinition, 
   NutritionValues 
 } from '../types/index.ts';
-import { scaleMicronutrientProfile } from './nutrientCalculations';
+import { scaleMicronutrientProfile } from './nutrientCalculations.ts';
 
 // Mass conversions to grams
 const MASS_TO_GRAMS: Record<string, number> = {

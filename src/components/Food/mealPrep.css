@@ -1,0 +1,52 @@
+/* Meal prep: the batch list, the editor, the log sheet and the line on Home. */
+.meal-prep-list { display: flex; flex-direction: column; gap: 16px; }
+.meal-prep-card, .meal-prep-empty { display: flex; flex-direction: column; gap: 10px; }
+.meal-prep-empty { align-items: center; text-align: center; }
+.meal-prep-empty > .material-symbols-outlined { color: var(--ui-primary); font-size: 40px; }
+.meal-prep-card h2, .meal-prep-empty h2 { font: 700 16px/1.5 var(--ui-font-heading); }
+.meal-prep-card-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.meal-prep-card-heading > div { min-width: 0; }
+.meal-prep-boxes { display: flex; flex-wrap: wrap; gap: 4px; color: var(--ui-primary); }
+.meal-prep-box.is-eaten { font-variation-settings: 'FILL' 1; opacity: 0.55; }
+.meal-prep-left { font-size: 15px; font-weight: 700; }
+.meal-prep-log { width: 100%; min-height: 48px; }
+.meal-prep-finished summary { min-height: 44px; display: flex; align-items: center; font-weight: 700; cursor: pointer; }
+.meal-prep-finished li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 0; border-top: 1px solid var(--ui-border); }
+.meal-prep-finished li > div { flex: 1 1 140px; min-width: 0; overflow-wrap: anywhere; }
+
+.meal-prep-dialog { color: var(--ui-text); }
+.meal-prep-dialog-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 20px; border-bottom: 1px solid var(--ui-border); }
+.meal-prep-dialog-header h2 { min-width: 0; font: 800 16px/1.4 var(--ui-font-heading); }
+.meal-prep-dialog-body { display: flex; flex-direction: column; gap: 16px; padding: 16px 20px; }
+.meal-prep-dialog-footer { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 12px 20px; border-top: 1px solid var(--ui-border); }
+.meal-prep-dialog-footer .ui-primary-button { min-height: 48px; }
+.meal-prep-wide { grid-column: 1 / -1; }
+.meal-prep-section { display: flex; flex-direction: column; gap: 10px; }
+.meal-prep-section h3 { font-size: 14px; font-weight: 700; }
+.meal-prep-section h4 { font-size: 13px; font-weight: 700; color: var(--ui-muted); }
+.meal-prep-ingredients li, .meal-prep-results button { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.meal-prep-ingredients li { padding: 6px 0; border-bottom: 1px solid var(--ui-border); }
+.meal-prep-ingredients li > div, .meal-prep-results button > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.meal-prep-results { display: flex; flex-direction: column; gap: 6px; }
+.meal-prep-results button { width: 100%; min-height: 44px; padding: 8px 12px; border: 1px solid var(--ui-control-border); border-radius: 14px; background: var(--ui-panel); font-size: 14px; text-align: left; }
+.meal-prep-manual { display: flex; flex-direction: column; gap: 10px; }
+.meal-prep-manual-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.meal-prep-stepper { display: flex; align-items: center; justify-content: center; gap: 16px; }
+.meal-prep-stepper output { min-width: 3ch; text-align: center; font-size: 22px; font-weight: 800; }
+.meal-prep-stepper button { border: 1px solid var(--ui-control-border); }
+.meal-prep-stepper button:disabled, .meal-prep-choice:disabled { opacity: 0.45; }
+.meal-prep-choices { display: flex; flex-wrap: wrap; gap: 8px; }
+.meal-prep-choice { flex: 1 1 90px; min-height: 44px; padding: 8px 12px; border: 1px solid var(--ui-control-border); border-radius: 999px; background: var(--ui-panel); font-size: 14px; font-weight: 600; text-transform: capitalize; }
+.meal-prep-choice[aria-pressed="true"] { background: var(--ui-action); border-color: var(--ui-action); color: var(--ui-on-action); }
+.meal-prep-nutrition { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.meal-prep-nutrition div { padding: 8px 4px; border-radius: 12px; background: var(--ui-primary-soft); text-align: center; }
+.meal-prep-nutrition dt { font-size: 11px; color: var(--ui-muted); }
+.meal-prep-nutrition dd { font-size: 13px; font-weight: 700; overflow-wrap: anywhere; }
+.meal-prep-text-button { min-height: 44px; font-size: 14px; font-weight: 700; color: var(--ui-primary); }
+.meal-prep-text-button.is-danger { color: var(--ui-error); }
+
+.meal-prep-reminder { display: flex; align-items: center; gap: 8px; margin-top: 12px; padding-top: 8px; border-top: 1px solid var(--ui-border); }
+.meal-prep-reminder p { flex: 1; min-width: 0; font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
+.meal-prep-reminder > .material-symbols-outlined, .diary-meal-prep-icon { color: var(--ui-primary); font-size: 20px; }
+.meal-prep-reminder button { min-height: 44px; min-width: 44px; }
+.diary-meal-prep-icon { margin-right: 4px; vertical-align: -4px; }

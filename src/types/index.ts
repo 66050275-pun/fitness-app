@@ -11,6 +11,7 @@ export type ActiveScreen =
   | 'insights'
   | 'foodSearch'
   | 'quickLog'
+  | 'mealPrep'
   | 'onboarding';
 
 export type MealType = 'breakfast' | 'lunch' | 'dinner' | 'snack';
@@ -182,6 +183,48 @@ export interface PersistedAppData {
   scheduledWorkouts?: Record<string, ScheduledWorkout>;
   trainingPlaces?: TrainingPlace[];
   activeTrainingPlaceId?: string | null;
+  mealPrepBatches?: MealPrepBatch[];
+}
+
+export interface MealPrepIngredient {
+  id: string;
+  foodId?: string;
+  name: string;
+  amountLabel: string;
+  /** Total for the amount used in the whole batch. Null means unknown, never zero. */
+  nutrition: NutritionValues;
+}
+
+/** One dish cooked once and split into boxes. */
+export interface MealPrepBatch {
+  id: string;
+  name: string;
+  cookedOn: string; // YYYY-MM-DD
+  ingredients: MealPrepIngredient[];
+  totalNutrition: NutritionValues;
+  /** One weight per box, e.g. [1,1,1,1] or [1.5,1,1]. */
+  shares: number[];
+  /** Same length as shares; null means the box is still in the fridge. */
+  loggedMealIds: (string | null)[];
+  archived: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface MealPrepDraft {
+  batchId: string | null;
+  name: string;
+  cookedOn: string;
+  ingredients: MealPrepIngredient[];
+  shares: number[];
+  equalShares: boolean;
+  /** True once a box is logged: the box count and sizes can no longer change. */
+  sharesLocked: boolean;
+  query: string;
+  manual: { name: string; calories: string; protein: string; carbs: string; fat: string };
+  manualOpen: boolean;
+  dirty: boolean;
+  error: string | null;
 }
 
 export interface MealItem {
@@ -195,7 +238,9 @@ export interface MealItem {
   foodName: string;
   portion: LoggedFoodPortion;
   nutritionSnapshot: NutritionValues;
-  foodSource?: 'built_in' | 'custom' | 'database' | 'demo' | 'quick_log' | 'ai_estimate';
+  foodSource?: 'built_in' | 'custom' | 'database' | 'demo' | 'quick_log' | 'ai_estimate' | 'meal_prep';
+  /** Set when the meal is one box of a meal prep batch. */
+  mealPrepRef?: { batchId: string; boxIndex: number };
   loggedAt: string;
 
   // Preserved for backwards compatibility with existing views
@@ -617,6 +662,9 @@ export interface AppState {
   // Training places and the recommendation for the active one
   trainingPlaces: TrainingPlace[];
   activeTrainingPlaceId: string | null;
+  mealPrepBatches: MealPrepBatch[];
+  mealPrepDraft: MealPrepDraft | null;
+  mealPrepLogTarget: { batchId: string; boxIndex: number; mealType: MealType } | null;
   trainingPlaceEditorOpen: boolean;
   editingTrainingPlaceId: string | null; // null while adding a new place
   recommendationFocus: RecommendationFocus;

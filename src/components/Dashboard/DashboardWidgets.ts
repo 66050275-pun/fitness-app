@@ -130,7 +130,7 @@ export function renderCoachCard(message: string): string {
   </section>`;
 }
 
-export function renderMealsCard(meals: readonly MealItem[], title: string): string {
+export function renderMealsCard(meals: readonly MealItem[], title: string, footerHtml = ''): string {
   return `<section class="dashboard-card dashboard-meals" aria-labelledby="dashboard-meals-title">
     ${heading('meals', title, `<button id="dashboard-log-meal" type="button" class="dashboard-text-action" onclick="window.toggleQuickActions(true)"><span class="material-symbols-outlined" aria-hidden="true">add</span>${trHtml('Log Meal')}</button>`)}
     ${meals.length === 0 ? `<div class="dashboard-empty">
@@ -150,7 +150,7 @@ export function renderMealsCard(meals: readonly MealItem[], title: string): stri
           onclick="window.deleteMeal(${htmlJsArg(meal.id)});document.getElementById('dashboard-meals-title')?.focus({preventScroll:true})"
           aria-label="${trHtml('Delete {0}', name)}"><span class="material-symbols-outlined" aria-hidden="true">delete_outline</span></button>
       </li>`;
-    }).join('')}</ul>`}
+    }).join('')}</ul>`}${footerHtml}
   </section>`;
 }
 
