@@ -53,23 +53,18 @@ export function renderWeightEntryModal(): string {
       >
 
         <!-- Header -->
-        <div class="px-5 py-3 flex items-center justify-between border-b border-outline-variant/20 shrink-0">
+        <div class="ui-dialog-header">
           <div>
-            <h2 id="weight-modal-title" class="font-heading font-extrabold text-base text-on-surface dark:text-white leading-tight">
+            <h2 id="weight-modal-title">
               ${isEditing ? tr("Edit Weight Entry") : tr("Log Weight")}
             </h2>
-            <p class="text-[11px] text-on-surface-variant dark:text-gray-400 mt-0.5">
+            <p class="text-xs text-ui-muted mt-0.5">
               ${isEditing ? tr("Update recorded measurement") : tr("Record current body weight")}
             </p>
           </div>
 
-          <button 
-            type="button" 
-            onclick="window.closeWeightModal()"
-            aria-label="${trHtml("Close modal")}"
-            class="w-8 h-8 rounded-full bg-surface-container dark:bg-dark-surface-card-high text-on-surface-variant dark:text-gray-300 hover:text-on-surface flex items-center justify-center transition-colors"
-          >
-            <span class="material-symbols-outlined text-[18px]">close</span>
+          <button type="button" class="ui-icon-button" onclick="window.closeWeightModal()" aria-label="${trHtml('Close')}">
+            <span class="material-symbols-outlined" aria-hidden="true">close</span>
           </button>
         </div>
 
@@ -81,7 +76,7 @@ export function renderWeightEntryModal(): string {
 
           <!-- Weight Input + Unit Toggle -->
           <div>
-            <label for="weight-input-value" class="block text-xs font-bold uppercase tracking-wider text-on-surface-variant dark:text-gray-400 mb-1.5">
+            <label for="weight-input-value" class="block text-xs font-bold uppercase tracking-wider text-ui-muted mb-1.5">
               ${trHtml("Weight")}
             </label>
             <div class="flex items-center gap-2">
@@ -125,7 +120,7 @@ export function renderWeightEntryModal(): string {
           <!-- Date & Time Row -->
           <div class="grid grid-cols-2 gap-3">
             <div>
-              <label for="weight-input-date" class="block text-[11px] font-bold uppercase tracking-wider text-on-surface-variant dark:text-gray-400 mb-1">
+              <label for="weight-input-date" class="block text-[11px] font-bold uppercase tracking-wider text-ui-muted mb-1">
                 ${trHtml("Date")}
               </label>
               <input 
@@ -138,7 +133,7 @@ export function renderWeightEntryModal(): string {
             </div>
 
             <div>
-              <label for="weight-input-time" class="block text-[11px] font-bold uppercase tracking-wider text-on-surface-variant dark:text-gray-400 mb-1">
+              <label for="weight-input-time" class="block text-[11px] font-bold uppercase tracking-wider text-ui-muted mb-1">
                 ${trHtml("Time")}
               </label>
               <input 
@@ -153,7 +148,7 @@ export function renderWeightEntryModal(): string {
 
           <!-- Optional Note -->
           <div>
-            <label for="weight-input-note" class="block text-[11px] font-bold uppercase tracking-wider text-on-surface-variant dark:text-gray-400 mb-1">
+            <label for="weight-input-note" class="block text-[11px] font-bold uppercase tracking-wider text-ui-muted mb-1">
               ${trHtml("Note (Optional)")}
             </label>
             <input 
@@ -171,7 +166,7 @@ export function renderWeightEntryModal(): string {
             <button 
               type="button" 
               onclick="window.closeWeightModal()"
-              class="px-4 py-2.5 rounded-xl border border-outline-variant/40 text-xs font-bold text-on-surface dark:text-gray-300 hover:bg-surface-container transition-colors"
+              class="px-4 py-2.5 rounded-xl border border-outline-variant/40 text-xs font-bold text-ui-text hover:bg-surface-container transition-colors"
             >
               ${trHtml("Cancel")}
             </button>

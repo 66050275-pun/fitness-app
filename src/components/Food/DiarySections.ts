@@ -48,11 +48,11 @@ export function renderDiaryMicros(meals: MealItem[]): string {
 export function renderDiaryMeals(meals: MealItem[], date: string): string {
   const groups = (['breakfast', 'lunch', 'dinner', 'snack'] as const).filter(type => meals.some(meal => meal.mealType === type));
   return `<section class="diary-meals" aria-labelledby="diary-meals-title"><div class="nutrition-section-heading"><h2 id="diary-meals-title" tabindex="-1">${trHtml('Logged meals: {0}', meals.length)}</h2>
-    <button id="diary-scan-food" type="button" class="nutrition-secondary-button" onclick="window.navigateApp('scanner')"><span class="material-symbols-outlined" aria-hidden="true">photo_camera</span>${trHtml('Scan Food')}</button></div>
+    <button id="diary-scan-food" type="button" class="nutrition-secondary-button ui-secondary-button" onclick="window.navigateApp('scanner')"><span class="material-symbols-outlined" aria-hidden="true">photo_camera</span>${trHtml('Scan Food')}</button></div>
     ${!meals.length ? `<div class="nutrition-card nutrition-empty"><span class="material-symbols-outlined" aria-hidden="true">restaurant</span><h3>${trHtml('No meals recorded for this date')}</h3><p>${trHtml('Log your meals or scan food to track calories and macros for this day.')}</p>
-      <button type="button" class="ui-primary-button" onclick="window.selectDate(${htmlJsArg(date)});window.navigateApp('quickLog')">${trHtml('Quick Log')}</button><button type="button" class="nutrition-secondary-button" onclick="window.toggleQuickActions(true)">${trHtml('Add Food')}</button></div>`
+      <button type="button" class="ui-primary-button" onclick="window.selectDate(${htmlJsArg(date)});window.navigateApp('quickLog')">${trHtml('Quick Log')}</button><button type="button" class="nutrition-secondary-button ui-secondary-button" onclick="window.toggleQuickActions(true)">${trHtml('Add Food')}</button></div>`
       : groups.map(type => `<section class="diary-meal-group" aria-labelledby="diary-group-${type}"><div class="nutrition-section-heading"><h3 id="diary-group-${type}">${trHtml(type)}</h3>
-        <button type="button" class="nutrition-secondary-button" onclick="window.setFoodSearchMealType('${type}');window.navigateApp('foodSearch')" aria-label="${trHtml('Add food to {0}', tr(type))}"><span class="material-symbols-outlined" aria-hidden="true">add</span>${trHtml('Add Food')}</button></div>
+        <button type="button" class="nutrition-secondary-button ui-secondary-button" onclick="window.setFoodSearchMealType('${type}');window.navigateApp('foodSearch')" aria-label="${trHtml('Add food to {0}', tr(type))}"><span class="material-symbols-outlined" aria-hidden="true">add</span>${trHtml('Add Food')}</button></div>
         <ul class="diary-meal-list">${meals.filter(meal => meal.mealType === type).map(renderDiaryMeal).join('')}</ul>
       </section>`).join('')}
   </section>`;
@@ -72,7 +72,7 @@ function renderDiaryMeal(meal: MealItem): string {
     ${meal.portion?.servingDescription ? `<p class="nutrition-help">${escapeHtml(portionLabel(meal.portion, meal.foodSource === 'built_in' || meal.foodSource === 'demo'))}</p>` : ''}
     <dl class="diary-meal-macros">${(['protein', 'carbs', 'fat'] as const).map(key => `<div><dt>${trHtml(key === 'protein' ? 'Protein' : key === 'carbs' ? 'Carbs' : 'Fat')}</dt><dd class="ui-number">${formatDisplayNumber(getMealNutrientForDisplay(meal, key))} ${trHtml('g')}</dd></div>`).join('')}</dl>
     <div class="nutrition-section-heading"><div class="diary-meal-badges">${hasMicro ? `<span class="nutrition-badge">${trHtml('Micros')}</span>` : ''}${meal.foodSource === 'ai_estimate' || meal.scanAnalysis?.source === 'ai_estimate' ? `<span class="nutrition-badge">${trHtml('AI ESTIMATE')}</span>` : meal.foodSource === 'demo' ? `<span class="nutrition-badge">${trHtml('DEMO')}</span>` : ''}</div>
-      <button type="button" class="nutrition-secondary-button" onclick="window.addAgainMeal(${htmlJsArg(meal.id)})" aria-label="${trHtml('Add {0} again', name)}"><span class="material-symbols-outlined" aria-hidden="true">replay</span>${trHtml('Add Again')}</button>
+      <button type="button" class="nutrition-secondary-button ui-secondary-button" onclick="window.addAgainMeal(${htmlJsArg(meal.id)})" aria-label="${trHtml('Add {0} again', name)}"><span class="material-symbols-outlined" aria-hidden="true">replay</span>${trHtml('Add Again')}</button>
     </div>
   </li>`;
 }

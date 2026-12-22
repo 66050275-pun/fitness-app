@@ -6,8 +6,6 @@
 .dashboard-card-heading, .dashboard-toolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
 .dashboard-card-heading { margin-bottom: 12px; }
 .dashboard-card-heading h2 { min-width: 0; font: 700 16px/1.5 var(--ui-font-heading); }
-.dashboard-text-action { display: inline-flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 6px; min-height: 48px; min-width: 0; padding: 8px 12px; border-radius: 14px; color: var(--ui-primary); font-size: 14px; line-height: 1.5; font-weight: 600; overflow-wrap: anywhere; }
-.dashboard-text-action .material-symbols-outlined { flex-shrink: 0; font-size: 20px; }
 .dashboard-tracking-nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; padding: 4px; border-radius: 24px; background: var(--ui-panel); border: 1px solid var(--ui-border); }
 .dashboard-tracking-nav button { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; min-width: 0; min-height: 48px; padding: 8px; border-radius: 20px; font: 600 14px/1.5 var(--ui-font-heading); color: var(--ui-muted); overflow-wrap: anywhere; }
 .dashboard-tracking-nav .material-symbols-outlined { font-size: 20px; }
@@ -77,8 +75,6 @@
 .dashboard-card .ui-number { font-variant-numeric: tabular-nums; }
 .dashboard-delete-meal:not(:disabled):active { color: var(--ui-error); background: var(--ui-error-soft); }
 .dashboard-widget-panel { background: var(--ui-card); color: var(--ui-text); }
-.dashboard-widget-header { display: flex; justify-content: space-between; align-items: start; gap: 12px; padding: 20px; border-bottom: 1px solid var(--ui-border); }
-.dashboard-widget-header h2 { font: 800 18px/1.5 var(--ui-font-heading); }
 .dashboard-widget-header p { margin-top: 4px; font-size: 14px; line-height: 1.6; color: var(--ui-muted); }
 .dashboard-widget-list { display: flex; flex-direction: column; gap: 12px; padding: 20px; }
 .dashboard-widget-row { min-width: 0; padding: 16px; border: 1px solid var(--ui-border); border-radius: 18px; background: var(--ui-panel); }
@@ -90,11 +86,10 @@
 .dashboard-widget-visibility { min-width: 0; min-height: 48px; padding: 8px; border-radius: 14px; border: 1px solid var(--ui-control-border); font-size: 14px; line-height: 1.5; font-weight: 600; overflow-wrap: anywhere; }
 .dashboard-widget-visibility[aria-pressed="true"] { color: var(--ui-primary-label); background: var(--ui-primary-soft); }
 @media (hover: hover) {
-  .dashboard-text-action:hover, .dashboard-tracking-nav button:hover, .dashboard-widget-visibility:hover { background: var(--ui-panel-high); }
+  .dashboard-tracking-nav button:hover, .dashboard-widget-visibility:hover { background: var(--ui-panel-high); }
   .dashboard-water-add:not(:disabled):hover { color: var(--ui-on-action); background: var(--ui-action-hover); }
   .dashboard-delete-meal:not(:disabled):hover { color: var(--ui-error); background: var(--ui-error-soft); }
 }
-.dashboard-text-action:active { background: var(--ui-primary-soft); }
 @container (max-width: 280px) {
   .dashboard-energy-equation { grid-template-columns: minmax(0, 1fr); }
   .dashboard-energy-equation > div { flex-direction: row; justify-content: space-between; gap: 12px; }
@@ -103,19 +98,17 @@
   .dashboard-meal-icon { display: none; }
 }
 
-/* F05 "Plan changed today?" card. The selected chip is solid primary for contrast on glass. */
-.dashboard-context-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-.dashboard-context-chip {
-  display: inline-flex; align-items: center; gap: 6px; min-height: 44px; min-width: 44px; padding: 8px 14px;
-  border: 1px solid var(--ui-control-border); border-radius: 999px; background: var(--ui-panel); color: var(--ui-text);
-  font-size: 14px; line-height: 1.4; font-weight: 600; overflow-wrap: anywhere;
-}
-.dashboard-context-chip .material-symbols-outlined { flex-shrink: 0; font-size: 20px; color: var(--ui-primary); }
-.dashboard-context-chip.is-selected { background: var(--ui-action); border-color: var(--ui-action); color: var(--ui-on-action); }
-.dashboard-context-chip.is-selected .material-symbols-outlined { color: var(--ui-on-action); }
-.dashboard-context-chip:active { transform: scale(0.98); }
+/* F05 "Plan changed today?" card. Chips are the shared .ui-chip. */
+.dashboard-day-context { padding: 4px 20px; }
+.dashboard-day-context:has(details[open]) { padding-bottom: 20px; }
+.dashboard-day-context summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; list-style: none; cursor: pointer; border-radius: 12px; }
+.dashboard-day-context summary::-webkit-details-marker { display: none; }
+.dashboard-day-context summary > .material-symbols-outlined { flex-shrink: 0; color: var(--ui-primary); transition: transform var(--ui-motion-duration) var(--ui-motion-easing); }
+.dashboard-day-context details[open] > summary > .material-symbols-outlined { transform: rotate(180deg); }
+.dashboard-context-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.dashboard-context-chip:not([aria-pressed="true"]) .material-symbols-outlined { color: var(--ui-primary); }
 .dashboard-context-hint { margin-top: 10px; color: var(--ui-muted); font-size: 13px; line-height: 1.5; }
 .dashboard-context-tips { margin-top: 14px; padding: 14px; border-radius: 16px; background: var(--ui-primary-soft); }
 .dashboard-context-tips ul { margin: 0; padding-left: 20px; list-style: disc; display: flex; flex-direction: column; gap: 6px; font-size: 14px; line-height: 1.55; }
 .dashboard-context-tips .dashboard-text-action { margin-top: 8px; padding-left: 0; }
-@media (hover: hover) { .dashboard-context-chip:not(.is-selected):hover { border-color: var(--ui-primary); color: var(--ui-primary); } }
+

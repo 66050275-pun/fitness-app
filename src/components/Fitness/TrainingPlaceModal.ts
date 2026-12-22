@@ -30,9 +30,9 @@ export function renderTrainingPlaceModal(): string {
     >
       <form id="${FORM_ID}" novalidate onsubmit="event.preventDefault(); window.saveTrainingPlace()"
         class="ui-dialog-panel fitness-planner-dialog training-place-form bg-surface-container-lowest dark:bg-dark-surface-card border border-outline-variant/30 shadow-modal">
-        <div class="ui-dialog-header px-5 py-4 flex items-center justify-between gap-3 border-b border-outline-variant/20">
-          <h2 id="training-place-modal-title" class="font-heading font-extrabold text-base text-on-surface dark:text-white leading-tight">${trHtml(place ? 'Edit place' : 'Add a place')}</h2>
-          <button type="button" id="training-place-close" onclick="window.closeTrainingPlaceEditor()" aria-label="${trHtml('Close')}" class="ui-icon-button shrink-0">
+        <div class="ui-dialog-header">
+          <h2 id="training-place-modal-title">${trHtml(place ? 'Edit place' : 'Add a place')}</h2>
+          <button type="button" id="training-place-close" onclick="window.closeTrainingPlaceEditor()" aria-label="${trHtml('Close')}" class="ui-icon-button">
             <span class="material-symbols-outlined" aria-hidden="true">close</span>
           </button>
         </div>
@@ -69,9 +69,9 @@ export function renderTrainingPlaceModal(): string {
         </div>
 
         <div class="ui-dialog-footer training-place-footer px-5 py-3 border-t border-outline-variant/20">
-          <button type="button" id="training-place-cancel" class="training-place-secondary" onclick="window.closeTrainingPlaceEditor()">${trHtml('Cancel')}</button>
+          <button type="button" id="training-place-cancel" class="training-place-secondary ui-secondary-button" onclick="window.closeTrainingPlaceEditor()">${trHtml('Cancel')}</button>
           <button type="submit" id="training-place-save" class="ui-primary-button">${trHtml('Save')}</button>
-          ${place ? `<button type="button" id="training-place-delete" class="training-place-delete" onclick="window.deleteTrainingPlace()">${trHtml('Delete place')}</button>` : ''}
+          ${place ? `<button type="button" id="training-place-delete" class="training-place-delete ui-text-button is-danger" onclick="window.deleteTrainingPlace()">${trHtml('Delete place')}</button>` : ''}
         </div>
       </form>
     </div>

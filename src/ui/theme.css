@@ -12,6 +12,7 @@
   --ui-primary-label: #004d24;
   --ui-info: #006a60;
   --ui-caution: #926300;
+  --ui-caution-soft: #fdf3dc;
   --ui-error: #ba1a1a;
   --ui-error-soft: #ffdad6;
   --ui-muscle-active: #ef4444;
@@ -28,8 +29,8 @@
   --ui-action-pressed: #004d24;
   --ui-on-action: #ffffff;
 
-  --ui-font-body: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  --ui-font-heading: 'Plus Jakarta Sans', var(--ui-font-body);
+  --ui-font-body: 'Inter', 'Noto Sans Thai', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --ui-font-heading: 'Plus Jakarta Sans', 'Noto Sans Thai', var(--ui-font-body);
   --ui-text-body: 1rem;
   --ui-line-body: 1.5;
   --ui-control-height: 48px;
@@ -58,6 +59,7 @@
   --ui-primary-label: #b2f6c7;
   --ui-info: #6df8e5;
   --ui-caution: #fbbf24;
+  --ui-caution-soft: #3b3520;
   --ui-error: #ffb4ab;
   --ui-error-soft: #44241f;
   --ui-muscle-active: #fb6767;

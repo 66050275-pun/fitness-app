@@ -58,7 +58,7 @@ export function renderMarketingConsentScreen(): string {
                 <h2 class="font-heading font-bold text-sm text-on-surface dark:text-white leading-tight">
                   ${trHtml("Promotional Communications")}
                 </h2>
-                <span class="text-[11px] text-on-surface-variant dark:text-gray-400 block mt-0.5">
+                <span class="text-xs text-ui-muted block mt-0.5">
                   ${trHtml("Optional product updates and announcements")}
                 </span>
               </div>
@@ -68,6 +68,7 @@ export function renderMarketingConsentScreen(): string {
             <button 
               type="button"
               onclick="window.toggleMarketingConsent()"
+              role="switch" aria-checked="${!!consent}" aria-label="${trHtml('Promotional Communications')}"
               class="w-12 h-7 rounded-full transition-colors p-1 flex items-center ${consent ? 'bg-primary justify-end' : 'bg-gray-300 dark:bg-gray-700 justify-start'}"
             >
               <div class="w-5 h-5 rounded-full bg-white shadow-sm"></div>
@@ -75,7 +76,7 @@ export function renderMarketingConsentScreen(): string {
           </div>
 
           <!-- Explanation -->
-          <div class="pt-3 border-t border-outline-variant/20 text-xs text-on-surface-variant dark:text-gray-300 leading-relaxed flex flex-col gap-2">
+          <div class="pt-3 border-t border-outline-variant/20 text-xs text-ui-muted leading-relaxed flex flex-col gap-2">
             <p>
               ${trHtml("By default, NutriAI operates on strict explicit opt-in. We do not transmit marketing messages, promotional offers, or partner bulletins unless you voluntarily activate this setting.")}
             </p>
@@ -86,13 +87,13 @@ export function renderMarketingConsentScreen(): string {
 
           <!-- Timestamp status -->
           <div class="p-3 rounded-xl bg-surface-container-low dark:bg-dark-surface-card-high flex items-center justify-between text-[11px]">
-            <span class="text-on-surface-variant dark:text-gray-400">${trHtml("Consent Status:")}</span>
-            <span class="font-bold ${consent ? 'text-primary' : 'text-on-surface dark:text-gray-300'}">
+            <span class="text-ui-muted">${trHtml("Consent Status:")}</span>
+            <span class="font-bold ${consent ? 'text-primary' : 'text-ui-text'}">
               ${consent ? tr("Opted In") : tr("Opted Out")}
             </span>
           </div>
 
-          <div class="text-[10px] text-on-surface-variant/70 dark:text-gray-500 text-right">
+          <div class="text-xs text-ui-muted text-right">
             ${trHtml("Last modified:")} ${formattedDate}
           </div>
 

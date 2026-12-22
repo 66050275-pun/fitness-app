@@ -10,8 +10,6 @@
 .nutrition-header-actions { grid-column: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .nutrition-section-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
 .nutrition-section-heading :where(h2,h3), .nutrition-form-section h2 { min-width: 0; font: 700 16px/1.5 var(--ui-font-heading); }
-.nutrition-secondary-button { display: inline-flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 6px; min-height: 48px; min-width: 0; padding: 8px 12px; border: 1px solid var(--ui-control-border); border-radius: 14px; color: var(--ui-primary); background: var(--ui-primary-soft); font-size: 14px; line-height: 1.5; font-weight: 600; overflow-wrap: anywhere; }
-.nutrition-secondary-button .material-symbols-outlined { flex-shrink: 0; font-size: 20px; }
 .nutrition-badge { display: inline-block; max-width: 100%; padding: 4px 10px; border-radius: 999px; background: var(--ui-primary-soft); color: var(--ui-primary-label); font-size: 12px; line-height: 1.5; font-weight: 600; overflow-wrap: anywhere; }
 .nutrition-help { display: block; color: var(--ui-muted); font-size: 12px; line-height: 1.6; }
 .nutrition-info { padding: 12px; margin-top: 12px; border-radius: 14px; background: var(--ui-primary-soft); color: var(--ui-primary-label); font-size: 14px; line-height: 1.6; }
@@ -108,13 +106,11 @@
 .food-entry-dialog :where(label,p) { font-size: 14px; line-height: 1.6; }
 .food-entry-dialog button { min-height: 48px; min-width: 48px; font-size: 14px; line-height: 1.5; }
 .food-entry-dialog .ui-primary-button { font-size: 16px; }
-.food-entry-dialog .ui-dialog-header > div { min-width: 0; }
-.food-entry-dialog .ui-dialog-header .flex { flex-wrap: wrap; }
+.food-entry-dialog .ui-dialog-header .flex:not(.flex-nowrap) { flex-wrap: wrap; }
 .food-entry-dialog button.bg-primary { background: var(--ui-action); color: var(--ui-on-action); }
 @media (hover: hover) {
-  .nutrition-secondary-button:hover, .diary-day:hover { background: var(--ui-panel-high); }
+  .diary-day:hover { background: var(--ui-panel-high); }
   .diary-delete:not(:disabled):hover { color: var(--ui-error); background: var(--ui-error-soft); }
 }
-.nutrition-secondary-button:active { background: var(--ui-panel-high); }
 @container (min-width: 340px) { .quicklog-macros { grid-template-columns: repeat(3,minmax(0,1fr)); } }
 @container (max-width: 260px) { .nutrition-field-grid, .diary-summary-grid, .diary-micro-grid { grid-template-columns: minmax(0,1fr); } }

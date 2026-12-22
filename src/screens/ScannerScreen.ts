@@ -29,7 +29,7 @@ export function renderScannerScreen(): string {
       <h2 class="font-heading font-bold text-lg">${trHtml('Barcode Scanning Prototype')}</h2>
       <p class="phasic-tool-muted text-sm">${trHtml('Camera barcode decoding is a prototype. Search the offline catalog or enter nutrition manually:')}</p>
       <button type="button" class="ui-primary-button" onclick="window.navigateApp('foodSearch')">${trHtml('Search Catalog')}</button>
-      <button type="button" class="phasic-tool-secondary" onclick="window.navigateApp('quickLog')">${trHtml('Quick Log')}</button>
+      <button type="button" class="phasic-tool-secondary ui-secondary-button" onclick="window.navigateApp('quickLog')">${trHtml('Quick Log')}</button>
     </section>` : `
       ${!scan.items.length ? `<section class="food-scan-photo rounded-3xl overflow-hidden flex flex-col items-center justify-center gap-3 px-6 text-center">
         <span class="material-symbols-outlined text-6xl text-primary" aria-hidden="true">add_photo_alternate</span>
@@ -38,9 +38,9 @@ export function renderScannerScreen(): string {
       <input id="scan-camera-input" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" onchange="window.scanSelectPhoto(this)" hidden />
       <input id="scan-gallery-input" type="file" accept="image/jpeg,image/png,image/webp" multiple onchange="window.scanSelectPhoto(this)" hidden />
       <div class="scan-primary-actions">
-        <button type="button" class="phasic-tool-secondary flex items-center justify-center gap-2" id="scan-take-photo" onclick="window.scanChoosePhoto(true)" ${canAdd ? '' : 'disabled'}>
+        <button type="button" class="phasic-tool-secondary ui-secondary-button flex items-center justify-center gap-2" id="scan-take-photo" onclick="window.scanChoosePhoto(true)" ${canAdd ? '' : 'disabled'}>
           <span class="material-symbols-outlined" aria-hidden="true">photo_camera</span>${trHtml('Take photo')}</button>
-        <button type="button" class="phasic-tool-secondary flex items-center justify-center gap-2" id="scan-choose-photos" onclick="window.scanChoosePhoto(false)" ${canAdd ? '' : 'disabled'}>
+        <button type="button" class="phasic-tool-secondary ui-secondary-button flex items-center justify-center gap-2" id="scan-choose-photos" onclick="window.scanChoosePhoto(false)" ${canAdd ? '' : 'disabled'}>
           <span class="material-symbols-outlined" aria-hidden="true">photo_library</span>${trHtml('Choose photos')}</button>
       </div>
       ${scan.status === 'preparing' ? `<p class="flex items-center gap-2 text-sm" role="status"><span class="material-symbols-outlined animate-spin" aria-hidden="true">progress_activity</span>${trHtml('Preparing your photos…')}</p>` : ''}
@@ -63,11 +63,11 @@ export function renderScannerScreen(): string {
       ${readyCount ? `<button type="button" class="ui-primary-button flex items-center justify-center gap-2" id="scan-analyze-photos" onclick="window.scanAnalyzePhoto()" aria-describedby="scan-analysis-explanation" ${busy || !backend || !scan.consent ? 'disabled' : ''}>
         <span class="material-symbols-outlined" aria-hidden="true">auto_awesome</span>${trHtml('Analyze {0} photo(s)', readyCount)}</button>` : ''}
       ${readyCount ? `<p id="scan-analysis-explanation" class="scan-help">${trHtml(!backend ? 'AI analysis is awaiting backend setup.' : !scan.consent ? 'Agree to photo analysis above to enable AI scanning.' : 'Analysis opens Home; tap the activity card to return to this queue.')}</p>` : ''}
-      ${scan.started ? `<button type="button" class="phasic-tool-secondary" onclick="window.navigateApp('dashboard')">${trHtml('Continue on Home')}</button>` : ''}
-      ${scan.running ? `<button id="scan-stop-analysis" type="button" class="phasic-tool-secondary" onclick="window.scanCancelAnalysis()">${trHtml('Stop food analysis')}</button>` : ''}
+      ${scan.started ? `<button type="button" class="phasic-tool-secondary ui-secondary-button" onclick="window.navigateApp('dashboard')">${trHtml('Continue on Home')}</button>` : ''}
+      ${scan.running ? `<button id="scan-stop-analysis" type="button" class="phasic-tool-secondary ui-secondary-button" onclick="window.scanCancelAnalysis()">${trHtml('Stop food analysis')}</button>` : ''}
       ${renderFoodScanQueue()}
-      <button type="button" class="phasic-tool-secondary" onclick="window.scanManualReview()" ${scan.status === 'preparing' ? 'disabled' : ''}>${trHtml('Enter nutrition manually')}</button>
-      ${scan.items.length ? `<button type="button" class="phasic-tool-secondary scan-clear" id="scan-clear-queue" onclick="window.scanDiscard()">${trHtml('Clear photos and unfinished results')}</button>` : ''}
+      <button type="button" class="phasic-tool-secondary ui-secondary-button" onclick="window.scanManualReview()" ${scan.status === 'preparing' ? 'disabled' : ''}>${trHtml('Enter nutrition manually')}</button>
+      ${scan.items.length ? `<button type="button" class="phasic-tool-secondary ui-secondary-button scan-clear" id="scan-clear-queue" onclick="window.scanDiscard()">${trHtml('Clear photos and unfinished results')}</button>` : ''}
       <p class="phasic-tool-muted text-sm leading-relaxed">${trHtml('Each confirmed photo logs one meal. Skip repeated photos of the same dish to avoid counting it twice.')}</p>
       <p class="phasic-tool-muted text-sm leading-relaxed">${trHtml('Photo analysis estimates portions and cooking fats. Check the values before saving; hidden oil quantities may be uncertain.')}</p>
     `}

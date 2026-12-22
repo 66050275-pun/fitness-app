@@ -54,34 +54,29 @@ export function renderNutrientDetailModal(): string {
         class="ui-dialog-panel food-entry-dialog scan-nutrients-dialog w-full max-w-lg mx-auto bg-surface dark:bg-dark-surface rounded-t-3xl border-t border-outline-variant/30 shadow-2xl flex flex-col overflow-hidden"
       >
         <!-- Drag Handle & Header -->
-        <div class="ui-dialog-header px-5 pt-3 pb-2.5 border-b border-outline-variant/20 flex flex-col gap-2 shrink-0 bg-surface/95 dark:bg-dark-surface/95 backdrop-blur-md">
-          
-          <div class="flex items-center justify-between">
+        <div class="ui-dialog-header">
             <div>
               <div class="flex items-center gap-2">
-                <h2 id="nutrient-modal-title" class="font-heading font-bold text-base text-on-surface dark:text-white leading-tight">
+                <h2 id="nutrient-modal-title">
                   ${escapeHtml(modalData.title)}
                 </h2>
-                <span class="px-2 py-0.5 rounded-full text-[9px] font-extrabold tracking-wider uppercase border ${isDemo
+                <span class="px-2 py-0.5 rounded-full text-[11px] font-extrabold tracking-wider uppercase border ${isDemo
                     ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30' 
                     : 'bg-primary/10 text-primary dark:text-primary-container border-primary/20'}">
                   ${trHtml(modalData.sourceBadge)}
                 </span>
               </div>
-              <p class="text-[11px] text-on-surface-variant dark:text-gray-400 mt-0.5">
+              <p class="text-xs text-ui-muted mt-0.5">
                 ${escapeHtml(modalData.subtitle)}
               </p>
             </div>
 
-            <button 
-              type="button" 
-              onclick="window.closeNutrientModal()" 
-              aria-label="${trHtml("Close Nutrients Sheet")}"
-              id="nutrient-modal-close" class="ui-icon-button shrink-0"
-            >
-              <span class="material-symbols-outlined" aria-hidden="true">close</span>
-            </button>
-          </div>
+            <button type="button" id="nutrient-modal-close" class="ui-icon-button" onclick="window.closeNutrientModal()" aria-label="${trHtml('Close')}">
+            <span class="material-symbols-outlined" aria-hidden="true">close</span>
+          </button>
+        </div>
+
+        <div class="ui-dialog-subheader flex flex-col gap-2">
 
           <!-- Demo Disclaimer Notice -->
           ${isDemo ? `
@@ -140,26 +135,26 @@ export function renderNutrientDetailModal(): string {
           ${(activeCategory === 'all' && (modalData.calories !== undefined || modalData.protein !== undefined)) ? `
             <section class="nutrient-section flex flex-col gap-2">
               <div class="flex items-center justify-between">
-                <span class="text-[11px] font-bold uppercase tracking-wider text-on-surface-variant dark:text-gray-400">
+                <span class="text-[11px] font-bold uppercase tracking-wider text-ui-muted">
                   ${trHtml("Core Energy & Macronutrients")}
                 </span>
-                <span class="text-[10px] text-on-surface-variant dark:text-gray-400">${trHtml("Primary Fuel")}</span>
+                <span class="text-xs text-ui-muted">${trHtml("Primary Fuel")}</span>
               </div>
               <div class="ui-stat-grid grid grid-cols-4 gap-2">
                 <div class="p-2.5 rounded-xl bg-surface-container-low dark:bg-dark-surface-card-high text-center">
-                  <span class="text-[10px] font-bold text-on-surface-variant dark:text-gray-400 block uppercase">${trHtml("Energy")}</span>
+                  <span class="text-[11px] font-bold text-ui-muted block uppercase">${trHtml("Energy")}</span>
                   <span class="ui-number font-heading font-extrabold text-sm text-primary dark:text-primary-container">${formatDisplayNumber(modalData.calories, 0)} ${trHtml("kcal")}</span>
                 </div>
                 <div class="p-2.5 rounded-xl bg-surface-container-low dark:bg-dark-surface-card-high text-center">
-                  <span class="text-[10px] font-bold text-primary dark:text-primary-container block uppercase">${trHtml("Protein")}</span>
+                  <span class="text-[11px] font-bold text-primary dark:text-primary-container block uppercase">${trHtml("Protein")}</span>
                   <span class="ui-number font-heading font-extrabold text-sm text-on-surface dark:text-white">${formatDisplayNumber(modalData.protein)} ${trHtml("g")}</span>
                 </div>
                 <div class="p-2.5 rounded-xl bg-surface-container-low dark:bg-dark-surface-card-high text-center">
-                  <span class="text-[10px] font-bold text-tertiary dark:text-tertiary-fixed block uppercase">${trHtml("Carbs")}</span>
+                  <span class="text-[11px] font-bold text-tertiary dark:text-tertiary-fixed block uppercase">${trHtml("Carbs")}</span>
                   <span class="ui-number font-heading font-extrabold text-sm text-on-surface dark:text-white">${formatDisplayNumber(modalData.carbs)} ${trHtml("g")}</span>
                 </div>
                 <div class="p-2.5 rounded-xl bg-surface-container-low dark:bg-dark-surface-card-high text-center">
-                  <span class="text-[10px] font-bold text-amber-500 block uppercase">${trHtml("Fat")}</span>
+                  <span class="text-[11px] font-bold text-amber-500 block uppercase">${trHtml("Fat")}</span>
                   <span class="ui-number font-heading font-extrabold text-sm text-on-surface dark:text-white">${formatDisplayNumber(modalData.fat)} ${trHtml("g")}</span>
                 </div>
               </div>
@@ -167,7 +162,7 @@ export function renderNutrientDetailModal(): string {
           ` : ''}
 
           <!-- Vitamins Category -->
-          ${modalData.sourceBadge === 'AI ESTIMATE' ? `<p class="text-sm text-on-surface-variant dark:text-gray-300 leading-relaxed">${trHtml('AI nutrient values are estimates for the original analyzed portion. Unknown values stay unavailable and are excluded from totals.')}</p>` : ''}
+          ${modalData.sourceBadge === 'AI ESTIMATE' ? `<p class="text-sm text-ui-muted leading-relaxed">${trHtml('AI nutrient values are estimates for the original analyzed portion. Unknown values stay unavailable and are excluded from totals.')}</p>` : ''}
           ${(activeCategory === 'all' || activeCategory === 'vitamins') ? renderNutrientCategoryBlock(tr("Vitamins"), vitamins) : ''}
 
           <!-- Minerals Category -->
@@ -182,7 +177,7 @@ export function renderNutrientDetailModal(): string {
         </div>
 
         <!-- Footer Dismiss Button -->
-        <div class="ui-dialog-footer p-4 border-t border-outline-variant/20 bg-surface/95 dark:bg-dark-surface/95 backdrop-blur-md">
+        <div class="ui-dialog-footer p-4 border-t border-outline-variant/20">
           <button 
             type="button" 
             onclick="window.closeNutrientModal()" 
@@ -204,10 +199,10 @@ function renderNutrientCategoryBlock(title: string, list: NutrientValue[]): stri
   return `
     <section class="nutrient-category-block flex flex-col gap-2">
       <div class="flex items-center justify-between">
-        <h3 class="font-heading font-bold text-xs uppercase tracking-wider text-on-surface-variant dark:text-gray-400">
+        <h3 class="font-heading font-bold text-xs uppercase tracking-wider text-ui-muted">
           ${title} (${available.length})
         </h3>
-        <span class="text-[10px] text-on-surface-variant dark:text-gray-400">${trHtml("Per Serving")}</span>
+        <span class="text-xs text-ui-muted">${trHtml("Per Serving")}</span>
       </div>
 
       <div class="flex flex-col gap-1.5">
@@ -232,9 +227,9 @@ function renderNutrientRow(item: NutrientValue): string {
   let statusBadgeHtml = '';
   if (isMaxLimit && dv !== null && dv !== undefined) {
     if (dv > 100) {
-      statusBadgeHtml = `<span class="px-1.5 py-0.2 rounded-full bg-error/10 text-error text-[9px] font-extrabold">${trHtml("Above Limit")}</span>`;
+      statusBadgeHtml = `<span class="px-1.5 py-0.2 rounded-full bg-error/10 text-error text-[11px] font-extrabold">${trHtml("Above Limit")}</span>`;
     } else if (dv >= 80) {
-      statusBadgeHtml = `<span class="px-1.5 py-0.2 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 text-[9px] font-extrabold">${trHtml("Near Limit")}</span>`;
+      statusBadgeHtml = `<span class="px-1.5 py-0.2 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 text-[11px] font-extrabold">${trHtml("Near Limit")}</span>`;
     }
   }
 
@@ -246,22 +241,22 @@ function renderNutrientRow(item: NutrientValue): string {
             <span class="font-heading font-bold text-xs text-on-surface dark:text-white">${safeName}</span>
             ${statusBadgeHtml}
           </div>
-          <span class="text-[11px] font-extrabold text-primary dark:text-primary-container mt-0.5 block">${amountStr}</span>
-          ${item.source === 'ai_estimate' ? `<span class="text-[11px] text-on-surface-variant dark:text-gray-400 block mt-1">${trHtml('AI ESTIMATE')} · ${item.confidence === null || item.confidence === undefined ? trHtml('Confidence unavailable') : trHtml('Confidence: {0}%', formatDisplayNumber(item.confidence * 100, 0))}</span>` : ''}
+          <span class="text-xs font-extrabold text-primary dark:text-primary-container mt-0.5 block">${amountStr}</span>
+          ${item.source === 'ai_estimate' ? `<span class="text-xs text-ui-muted block mt-1">${trHtml('AI ESTIMATE')} · ${item.confidence === null || item.confidence === undefined ? trHtml('Confidence unavailable') : trHtml('Confidence: {0}%', formatDisplayNumber(item.confidence * 100, 0))}</span>` : ''}
         </div>
 
         <div class="text-right">
           ${hasDV && dv !== null && dv !== undefined ? `
             <span class="ui-number font-heading font-extrabold text-xs text-on-surface dark:text-white">${formatDisplayNumber(dv, 1)}${trHtml("% DV")}</span>
-            <span class="text-[9px] text-on-surface-variant dark:text-gray-400 block">${isMaxLimit ? tr("Max Daily Ref") : tr("Daily Value")}</span>
+            <span class="text-xs text-ui-muted block">${isMaxLimit ? tr("Max Daily Ref") : tr("Daily Value")}</span>
           ` : `
-            <span class="text-[10px] text-on-surface-variant dark:text-gray-400 font-semibold italic">${trHtml("Informational")}</span>
+            <span class="text-xs text-ui-muted font-semibold italic">${trHtml("Informational")}</span>
           `}
         </div>
       </div>
 
       <!-- Accessible Progress Bar -->
-      ${item.note ? `<p class="text-xs text-on-surface-variant dark:text-gray-300 leading-relaxed">${escapeHtml(item.note)}</p>` : ''}
+      ${item.note ? `<p class="text-xs text-ui-muted leading-relaxed">${escapeHtml(item.note)}</p>` : ''}
       ${hasDV && dv !== null && dv !== undefined ? `
         <div 
           class="w-full h-1.5 rounded-full bg-surface-container-low dark:bg-dark-surface-card-high overflow-hidden" 
@@ -300,7 +295,7 @@ function renderUnavailableNutrientsBlock(profile: MicronutrientProfile | undefin
 
   return `
     <details class="group mt-2 border border-outline-variant/20 rounded-2xl bg-surface-container-low/50 dark:bg-dark-surface-card/50 overflow-hidden">
-      <summary class="p-3 cursor-pointer select-none text-[11px] font-bold text-on-surface-variant flex items-center justify-between hover:text-on-surface">
+      <summary class="p-3 cursor-pointer select-none text-xs font-bold text-on-surface-variant flex items-center justify-between hover:text-on-surface">
         <div class="flex items-center gap-1.5">
           <span class="material-symbols-outlined text-[16px]">help_outline</span>
           <span>${trHtml("Unavailable / Unreported Nutrients (")}${unavail.length})</span>
@@ -310,7 +305,7 @@ function renderUnavailableNutrientsBlock(profile: MicronutrientProfile | undefin
 
       <div class="px-3.5 pb-3 pt-1 flex flex-wrap gap-1.5 border-t border-outline-variant/20">
         ${unavail.map(n => `
-          <span class="px-2 py-0.5 rounded-lg bg-surface-container dark:bg-dark-surface-card-high text-[10px] text-on-surface-variant font-medium">
+          <span class="px-2 py-0.5 rounded-lg bg-surface-container dark:bg-dark-surface-card-high text-[11px] text-on-surface-variant font-medium">
             ${trHtml(n.name)}${trHtml(": Not available")}
             ${n.note ? `<span class="block mt-1 text-xs leading-relaxed">${escapeHtml(n.note)}</span>` : ''}
           </span>

@@ -3,7 +3,6 @@
 .food-scan-layout .nutrition-main { padding-bottom: max(32px, env(safe-area-inset-bottom, 0px)); }
 .food-scan-layout .phasic-tool-card { border-radius: var(--ui-radius); background: var(--ui-card); box-shadow: var(--ui-shadow); padding: 20px; }
 .food-scan-layout .phasic-tool-note { padding: 16px; border: 1px solid var(--ui-border); border-radius: 18px; }
-.food-scan-layout .phasic-tool-secondary { min-height: 48px; padding: 10px 12px; border-color: var(--ui-control-border); font-size: 14px; line-height: 1.6; }
 .food-scan-layout .phasic-tool-input { border-color: var(--ui-control-border); }
 .food-scan-layout .ui-field { padding: 12px; }
 .food-scan-layout .food-scan-modes > button { border-color: var(--ui-control-border); }
@@ -51,8 +50,6 @@
 @media (max-width: 350px) { .scan-review-grid, .scan-primary-actions { grid-template-columns: minmax(0,1fr); } .food-scan-layout .phasic-tool-card { padding: 16px; } }
 @media (hover: hover) { .food-scan-choice:enabled:hover, .food-scan-activity-open:hover { background: var(--ui-primary-soft); } }
 .food-scan-choice:disabled:active { transform: none; }
-.scan-nutrients-dialog .ui-dialog-header > .flex:first-child > div { flex: 1; min-width: 0; }
-.scan-nutrients-dialog .ui-dialog-header span:not(.material-symbols-outlined) { font-size: 12px; line-height: 1.6; }
 .scan-nutrients-dialog .ui-dialog-body :where(span:not(.material-symbols-outlined),h3) { font-size: 14px; line-height: 1.6; }
 .scan-nutrients-dialog .ui-stat-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
 .scan-nutrients-dialog .nutrient-row > .flex > div:first-child { flex: 1; min-width: 0; }

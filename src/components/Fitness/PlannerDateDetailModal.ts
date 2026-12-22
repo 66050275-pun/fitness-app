@@ -63,7 +63,7 @@ export function renderPlannerDateDetailModal(passedState?: any): string {
     case 'unplanned':
     default:
       statusBadge = `
-        <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-surface-container dark:bg-dark-surface-card-high text-on-surface-variant dark:text-gray-300 text-xs font-extrabold uppercase tracking-wider">
+        <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-surface-container dark:bg-dark-surface-card-high text-ui-muted text-xs font-extrabold uppercase tracking-wider">
           ${trHtml("Unplanned")}
         </span>
       `;
@@ -91,15 +91,15 @@ export function renderPlannerDateDetailModal(passedState?: any): string {
         class="ui-dialog-panel fitness-planner-dialog bg-surface-container-lowest dark:bg-dark-surface-card border border-outline-variant/30 shadow-modal"
       >
         <!-- Header -->
-        <div class="ui-dialog-header px-5 py-4 flex items-center justify-between gap-3 border-b border-outline-variant/20">
+        <div class="ui-dialog-header">
           <div>
             <div class="flex items-center gap-2 mb-1">
               ${statusBadge}
               ${isToday ? `
-                <span class="px-2 py-0.5 rounded-full bg-primary/10 text-primary text-[10px] font-extrabold uppercase">${trHtml("Today")}</span>
+                <span class="px-2 py-0.5 rounded-full bg-primary/10 text-primary text-[11px] font-extrabold uppercase">${trHtml("Today")}</span>
               ` : ''}
             </div>
-            <h2 id="planner-detail-modal-title" class="font-heading font-extrabold text-base text-on-surface dark:text-white leading-tight">
+            <h2 id="planner-detail-modal-title">
               ${friendlyDate}
             </h2>
           </div>
@@ -107,8 +107,8 @@ export function renderPlannerDateDetailModal(passedState?: any): string {
           <button 
             type="button" 
             onclick="window.closePlannerDateDetail()"
-            aria-label="${trHtml("Close date detail")}"
-            class="ui-icon-button shrink-0"
+            aria-label="${trHtml('Close')}"
+            class="ui-icon-button"
           >
             <span class="material-symbols-outlined" aria-hidden="true">close</span>
           </button>
@@ -129,7 +129,7 @@ export function renderPlannerDateDetailModal(passedState?: any): string {
                     <h3 class="font-heading font-bold text-sm text-on-surface dark:text-white leading-tight">
                       ${escapeHtml(workoutTitleLabel(completedWorkout.name))}
                     </h3>
-                    <span class="text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold">${trHtml("Completed Routine")}</span>
+                    <span class="text-xs text-emerald-600 dark:text-emerald-400 font-semibold">${trHtml("Completed Routine")}</span>
                   </div>
                 </div>
               </div>
@@ -137,19 +137,19 @@ export function renderPlannerDateDetailModal(passedState?: any): string {
               <!-- Stat Grid -->
               <div class="planner-metrics grid grid-cols-2 gap-2 pt-1 text-center">
                 <div class="p-2 rounded-xl bg-surface/60 dark:bg-dark-surface/60 border border-outline-variant/20">
-                  <span class="text-[10px] text-on-surface-variant dark:text-gray-400 block">${trHtml("Sets")}</span>
+                  <span class="text-xs text-ui-muted block">${trHtml("Sets")}</span>
                   <span class="font-heading font-extrabold text-sm text-on-surface dark:text-white">${completedWorkout.completedSetCount}</span>
                 </div>
                 <div class="p-2 rounded-xl bg-surface/60 dark:bg-dark-surface/60 border border-outline-variant/20">
-                  <span class="text-[10px] text-on-surface-variant dark:text-gray-400 block">${trHtml("Time")}</span>
+                  <span class="text-xs text-ui-muted block">${trHtml("Time")}</span>
                   <span class="font-heading font-extrabold text-sm text-on-surface dark:text-white">${Math.round(completedWorkout.durationSeconds / 60)}m</span>
                 </div>
                 <div class="p-2 rounded-xl bg-surface/60 dark:bg-dark-surface/60 border border-outline-variant/20">
-                  <span class="text-[10px] text-on-surface-variant dark:text-gray-400 block">${trHtml("Volume")}</span>
+                  <span class="text-xs text-ui-muted block">${trHtml("Volume")}</span>
                   <span class="ui-number font-heading font-extrabold text-sm text-on-surface dark:text-white">${formatDisplayNumber(completedWorkout.totalVolume || 0)} ${trHtml("kg")}</span>
                 </div>
                 <div class="p-2 rounded-xl bg-surface/60 dark:bg-dark-surface/60 border border-outline-variant/20">
-                  <span class="text-[10px] text-on-surface-variant dark:text-gray-400 block">${trHtml("Burned")}</span>
+                  <span class="text-xs text-ui-muted block">${trHtml("Burned")}</span>
                   <span class="font-heading font-extrabold text-sm text-emerald-600 dark:text-emerald-400">${completedWorkout.estimatedCalories || 0} ${trHtml("kcal")}</span>
                 </div>
               </div>
@@ -177,7 +177,7 @@ export function renderPlannerDateDetailModal(passedState?: any): string {
                   <h3 class="font-heading font-extrabold text-base text-on-surface dark:text-white leading-tight">
                     ${escapeHtml(translatedLabel(scheduledPreset.title))}
                   </h3>
-                  <p class="text-xs text-on-surface-variant dark:text-gray-400 mt-0.5">
+                  <p class="text-xs text-ui-muted mt-0.5">
                     ${escapeHtml(translatedLabel(scheduledPreset.subtitle))}
                   </p>
                 </div>
@@ -186,15 +186,15 @@ export function renderPlannerDateDetailModal(passedState?: any): string {
               <!-- Workout Quick Info -->
               <div class="planner-metrics grid grid-cols-2 gap-2 text-center pt-1">
                 <div class="p-2 rounded-xl bg-surface dark:bg-dark-surface border border-outline-variant/20">
-                  <span class="text-[10px] text-on-surface-variant dark:text-gray-400 block">${trHtml("Est. Time")}</span>
+                  <span class="text-xs text-ui-muted block">${trHtml("Est. Time")}</span>
                   <span class="font-heading font-bold text-xs text-on-surface dark:text-white">${scheduledPreset.estimatedMinutes} ${trHtml("min")}</span>
                 </div>
                 <div class="p-2 rounded-xl bg-surface dark:bg-dark-surface border border-outline-variant/20">
-                  <span class="text-[10px] text-on-surface-variant dark:text-gray-400 block">${trHtml("Exercises")}</span>
+                  <span class="text-xs text-ui-muted block">${trHtml("Exercises")}</span>
                   <span class="font-heading font-bold text-xs text-on-surface dark:text-white">${scheduledPreset.exercises.length} ${trHtml("Exercises")}</span>
                 </div>
                 <div class="p-2 rounded-xl bg-surface dark:bg-dark-surface border border-outline-variant/20">
-                  <span class="text-[10px] text-on-surface-variant dark:text-gray-400 block">${trHtml("Focus")}</span>
+                  <span class="text-xs text-ui-muted block">${trHtml("Focus")}</span>
                   <span class="font-heading font-bold text-xs text-primary dark:text-primary-container truncate block">${escapeHtml(translatedMuscles(scheduledPreset.primaryMuscles.split(',')[0]))}</span>
                 </div>
               </div>
@@ -220,7 +220,7 @@ export function renderPlannerDateDetailModal(passedState?: any): string {
               <h3 class="font-heading font-extrabold text-base text-on-surface dark:text-white">
                 ${trHtml("Rest & Recovery Day")}
               </h3>
-              <p class="text-xs text-on-surface-variant dark:text-gray-400 leading-relaxed max-w-xs">
+              <p class="text-xs text-ui-muted leading-relaxed max-w-xs">
                 ${trHtml("Muscle recovery and restorative sleep are vital for muscle protein synthesis and injury prevention.")}
               </p>
             </div>
@@ -233,7 +233,7 @@ export function renderPlannerDateDetailModal(passedState?: any): string {
               <h3 class="font-heading font-bold text-sm text-on-surface dark:text-white">
                 ${trHtml("No Workout Scheduled")}
               </h3>
-              <p class="text-xs text-on-surface-variant dark:text-gray-400 leading-relaxed max-w-xs">
+              <p class="text-xs text-ui-muted leading-relaxed max-w-xs">
                 ${trHtml("You have not assigned a workout routine or marked this day as rest.")}
               </p>
             </div>
@@ -241,7 +241,7 @@ export function renderPlannerDateDetailModal(passedState?: any): string {
 
           <!-- Date Management Options -->
           <div class="flex flex-col gap-2 pt-2 border-t border-outline-variant/20">
-            <span class="text-xs font-heading font-bold text-on-surface-variant dark:text-gray-400 uppercase tracking-wider">
+            <span class="text-xs font-heading font-bold text-ui-muted uppercase tracking-wider">
               ${trHtml("Date Options")}
             </span>
 
@@ -272,7 +272,7 @@ export function renderPlannerDateDetailModal(passedState?: any): string {
                 <button 
                   type="button" 
                   onclick="window.handleDateWorkoutOverride(${htmlJsArg(dateKey)}, 'rest')"
-                  class="flex-1 py-2 px-3 rounded-xl border border-outline-variant/30 text-xs font-bold text-on-surface-variant dark:text-gray-300 hover:text-amber-500 hover:border-amber-500/40 transition-all flex items-center justify-center gap-1"
+                  class="flex-1 py-2 px-3 rounded-xl border border-outline-variant/30 text-xs font-bold text-ui-muted hover:text-amber-500 hover:border-amber-500/40 transition-all flex items-center justify-center gap-1"
                 >
                   <span class="material-symbols-outlined text-[16px]">spa</span>
                   <span>${trHtml("Set as Rest Day")}</span>

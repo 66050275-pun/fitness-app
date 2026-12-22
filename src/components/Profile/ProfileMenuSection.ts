@@ -19,11 +19,11 @@ export function renderProfileMenuSection(options: ProfileMenuSectionOptions): st
     <section ${id ? `id="${escapeHtml(id)}"` : ''} class="profile-menu-section flex flex-col gap-2">
       <!-- Section Heading -->
       <div class="px-1 flex flex-col">
-        <h2 class="font-heading text-[11px] font-extrabold uppercase tracking-wider text-on-surface-variant dark:text-gray-400">
+        <h2 class="font-heading text-[11px] font-extrabold uppercase tracking-wider text-ui-muted">
           ${escapeHtml(title)}
         </h2>
         ${description ? `
-          <p class="text-[11px] text-on-surface-variant/80 dark:text-gray-500 mt-0.5">
+          <p class="text-xs text-ui-muted mt-0.5">
             ${escapeHtml(description)}
           </p>
         ` : ''}

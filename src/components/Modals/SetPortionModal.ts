@@ -65,33 +65,28 @@ export function renderSetPortionModal(): string {
       >
 
         <!-- Header -->
-        <div class="ui-dialog-header px-5 py-3 flex items-start justify-between border-b border-outline-variant/20">
-          <div class="flex-1 pr-3">
+        <div class="ui-dialog-header">
+          <div class="flex-1">
             <div class="flex items-center gap-2">
-              <span class="text-[10px] font-extrabold uppercase tracking-widest text-primary dark:text-primary-container">
+              <span class="text-[11px] font-extrabold uppercase tracking-widest text-primary dark:text-primary-container">
                 ${trHtml("Set Portion")}
               </span>
               ${food.brand ? `
-                <span class="px-2 py-0.2 rounded-md bg-surface-container-low dark:bg-dark-surface-card-high text-[10px] font-semibold text-on-surface-variant dark:text-gray-300">
+                <span class="px-2 py-0.2 rounded-md bg-surface-container-low dark:bg-dark-surface-card-high text-[11px] font-semibold text-ui-muted">
                   ${escapeHtml(foodLabel(food, food.brand))}
                 </span>
               ` : ''}
             </div>
-            <h2 id="set-portion-title" class="font-heading font-extrabold text-base text-on-surface dark:text-white mt-0.5 leading-tight">
+            <h2 id="set-portion-title" class="mt-0.5">
               ${escapeHtml(foodLabel(food, food.name))}
             </h2>
-            <p class="text-[11px] text-on-surface-variant dark:text-gray-400 mt-0.5">
-              ${trHtml("Nutrition basis:")} <span class="font-semibold text-on-surface dark:text-gray-200">${escapeHtml(foodLabel(food, basisText))}</span>
+            <p class="text-xs text-ui-muted mt-0.5">
+              ${trHtml("Nutrition basis:")} <span class="font-semibold text-ui-text">${escapeHtml(foodLabel(food, basisText))}</span>
             </p>
           </div>
 
-          <button 
-            type="button" 
-            onclick="window.closeSetPortionModal()" 
-            aria-label="${trHtml("Close")}"
-            class="w-8 h-8 rounded-full bg-surface-container-low dark:bg-dark-surface-card-high flex items-center justify-center text-on-surface-variant hover:text-on-surface transition-colors"
-          >
-            <span class="material-symbols-outlined text-[18px]">close</span>
+          <button type="button" class="ui-icon-button" onclick="window.closeSetPortionModal()" aria-label="${trHtml('Close')}">
+            <span class="material-symbols-outlined" aria-hidden="true">close</span>
           </button>
         </div>
 
@@ -104,7 +99,7 @@ export function renderSetPortionModal(): string {
               <label for="set-portion-qty-input" class="text-xs font-bold text-on-surface dark:text-white">
                 ${trHtml("Portion Size")}
               </label>
-              <span class="text-[10px] text-on-surface-variant dark:text-gray-400">${trHtml("Decimal supported")}</span>
+              <span class="text-xs text-ui-muted">${trHtml("Decimal supported")}</span>
             </div>
 
             <div class="grid grid-cols-2 gap-3">
@@ -144,7 +139,7 @@ export function renderSetPortionModal(): string {
             <!-- Quick Portion Option Chips -->
             ${food.portionOptions.length > 0 ? `
               <div class="flex flex-col gap-1.5 pt-1">
-                <span class="text-[10px] font-semibold text-on-surface-variant dark:text-gray-400 uppercase tracking-wider">
+                <span class="text-[11px] font-semibold text-ui-muted uppercase tracking-wider">
                   ${trHtml("Quick Portions")}
                 </span>
                 <div class="flex flex-wrap gap-1.5">
@@ -156,7 +151,7 @@ export function renderSetPortionModal(): string {
                       class="px-2.5 py-1 rounded-lg text-xs font-medium border transition-all active:scale-95 ${
                         qty === opt.quantity && unit === opt.unit
                           ? 'bg-primary text-white border-primary shadow-xs'
-                          : 'bg-surface-container-lowest dark:bg-dark-surface-card text-on-surface dark:text-gray-300 border-outline-variant/40 hover:border-primary/50'
+                          : 'bg-surface-container-lowest dark:bg-dark-surface-card text-ui-text border-outline-variant/40 hover:border-primary/50'
                       }"
                     >
                       ${escapeHtml(foodLabel(food, opt.label))}
@@ -174,14 +169,14 @@ export function renderSetPortionModal(): string {
           <!-- Dynamic Nutrition Calculation Card -->
           <div class="p-4 rounded-2xl bg-surface-container-low dark:bg-dark-surface-card-high border border-outline-variant/30 flex flex-col gap-2">
             <div class="flex items-center justify-between">
-              <span class="text-[11px] font-extrabold uppercase tracking-wider text-on-surface-variant dark:text-gray-400">
+              <span class="text-[11px] font-extrabold uppercase tracking-wider text-ui-muted">
                 ${trHtml("Nutrition for this portion")}
               </span>
               ${hasMicronutrients ? `
                 <button 
                   type="button" 
                   onclick="window.openNutrientsFromCatalog(${htmlJsArg(food.id)})"
-                  class="text-[10px] font-bold text-primary hover:underline flex items-center gap-0.5"
+                  class="text-xs font-bold text-primary hover:underline flex items-center gap-0.5"
                 >
                   <span>${trHtml("All Nutrients")}</span>
                   <span class="material-symbols-outlined text-[14px]">chevron_right</span>
@@ -191,35 +186,35 @@ export function renderSetPortionModal(): string {
 
             <div class="ui-stat-grid grid grid-cols-4 gap-2 text-center pt-1">
               <div class="p-2.5 rounded-xl bg-surface-container-lowest dark:bg-dark-surface-card border border-outline-variant/30">
-                <span class="text-[10px] font-bold text-on-surface-variant dark:text-gray-400 block uppercase">${trHtml("Calories")}</span>
+                <span class="text-[11px] font-bold text-ui-muted block uppercase">${trHtml("Calories")}</span>
                 <span class="ui-number font-heading font-extrabold text-base text-primary dark:text-primary-container block mt-0.5">
                   ${calDisplay}
                 </span>
-                <span class="text-[9px] text-on-surface-variant dark:text-gray-400">${trHtml("kcal")}</span>
+                <span class="text-xs text-ui-muted">${trHtml("kcal")}</span>
               </div>
               <div class="p-2.5 rounded-xl bg-surface-container-lowest dark:bg-dark-surface-card border border-outline-variant/30">
-                <span class="text-[10px] font-bold text-primary dark:text-primary-container block uppercase">${trHtml("Protein")}</span>
+                <span class="text-[11px] font-bold text-primary dark:text-primary-container block uppercase">${trHtml("Protein")}</span>
                 <span class="ui-number font-heading font-extrabold text-base text-on-surface dark:text-white block mt-0.5">
                   ${proDisplay}
                 </span>
               </div>
               <div class="p-2.5 rounded-xl bg-surface-container-lowest dark:bg-dark-surface-card border border-outline-variant/30">
-                <span class="text-[10px] font-bold text-tertiary dark:text-tertiary-fixed block uppercase">${trHtml("Carbs")}</span>
+                <span class="text-[11px] font-bold text-tertiary dark:text-tertiary-fixed block uppercase">${trHtml("Carbs")}</span>
                 <span class="ui-number font-heading font-extrabold text-base text-on-surface dark:text-white block mt-0.5">
                   ${carbDisplay}
                 </span>
               </div>
               <div class="p-2.5 rounded-xl bg-surface-container-lowest dark:bg-dark-surface-card border border-outline-variant/30">
-                <span class="text-[10px] font-bold text-amber-500 block uppercase">${trHtml("Fat")}</span>
+                <span class="text-[11px] font-bold text-amber-500 block uppercase">${trHtml("Fat")}</span>
                 <span class="ui-number font-heading font-extrabold text-base text-on-surface dark:text-white block mt-0.5">
                   ${fatDisplay}
                 </span>
               </div>
             </div>
             ${fiberKnown || sodiumKnown ? `
-              <div class="flex flex-wrap gap-x-4 gap-y-1.5 pt-1 text-[11px] text-on-surface-variant dark:text-gray-400">
-                ${fiberKnown ? `<span>${trHtml('Fiber')}: <strong class="ui-number text-on-surface dark:text-gray-200">${formatDisplayNumber(nutrition!.fiber!)} ${trHtml('g')}</strong></span>` : ''}
-                ${sodiumKnown ? `<span>${trHtml('Sodium')}: <strong class="ui-number text-on-surface dark:text-gray-200">${formatDisplayNumber(nutrition!.sodium!, 0)} ${trHtml('mg')}</strong></span>` : ''}
+              <div class="flex flex-wrap gap-x-4 gap-y-1.5 pt-1 text-xs text-ui-muted">
+                ${fiberKnown ? `<span>${trHtml('Fiber')}: <strong class="ui-number text-ui-text">${formatDisplayNumber(nutrition!.fiber!)} ${trHtml('g')}</strong></span>` : ''}
+                ${sodiumKnown ? `<span>${trHtml('Sodium')}: <strong class="ui-number text-ui-text">${formatDisplayNumber(nutrition!.sodium!, 0)} ${trHtml('mg')}</strong></span>` : ''}
               </div>
             ` : ''}
             ${renderFoodSourceNote(food)}
@@ -228,7 +223,7 @@ export function renderSetPortionModal(): string {
           ${forIngredient ? '' : `
           <!-- Meal Type & Date / Time Configuration -->
           <div class="p-4 rounded-2xl bg-surface-container-low dark:bg-dark-surface-card-high border border-outline-variant/30 flex flex-col gap-3">
-            <span class="text-[11px] font-extrabold uppercase tracking-wider text-on-surface-variant dark:text-gray-400">
+            <span class="text-[11px] font-extrabold uppercase tracking-wider text-ui-muted">
               ${trHtml("Log Details")}
             </span>
 
@@ -241,7 +236,7 @@ export function renderSetPortionModal(): string {
                   class="py-2 rounded-xl text-xs font-bold capitalize transition-all border ${
                     mealType === type 
                       ? 'bg-primary text-white border-primary shadow-xs' 
-                      : 'bg-surface-container-lowest dark:bg-dark-surface-card text-on-surface dark:text-gray-300 border-outline-variant/40 hover:border-primary/50'
+                      : 'bg-surface-container-lowest dark:bg-dark-surface-card text-ui-text border-outline-variant/40 hover:border-primary/50'
                   }"
                 >
                   ${trHtml(type)}
@@ -252,7 +247,7 @@ export function renderSetPortionModal(): string {
             <!-- Date and Time pickers -->
             <div class="grid grid-cols-2 gap-2.5 pt-1">
               <div>
-                <label for="set-portion-date" class="text-[10px] font-semibold text-on-surface-variant dark:text-gray-400 block mb-1">
+                <label for="set-portion-date" class="text-xs font-semibold text-ui-muted block mb-1">
                   ${trHtml("Date")}
                 </label>
                 <input 
@@ -264,7 +259,7 @@ export function renderSetPortionModal(): string {
                 />
               </div>
               <div>
-                <label for="set-portion-time" class="text-[10px] font-semibold text-on-surface-variant dark:text-gray-400 block mb-1">
+                <label for="set-portion-time" class="text-xs font-semibold text-ui-muted block mb-1">
                   ${trHtml("Time")}
                 </label>
                 <input 

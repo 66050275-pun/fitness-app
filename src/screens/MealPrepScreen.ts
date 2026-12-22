@@ -28,7 +28,7 @@ function activeCard(batch: MealPrepBatch): string {
   const uneven = batch.shares.some(share => share !== batch.shares[0]);
   return `<li class="nutrition-card meal-prep-card">
     <div class="meal-prep-card-heading">
-      <div><h2>${escapeHtml(batch.name)}</h2><p class="nutrition-help">${escapeHtml(cookedLabel(batch.cookedOn))}</p></div>
+      <div><h2 class="ui-section-title">${escapeHtml(batch.name)}</h2><p class="nutrition-help">${escapeHtml(cookedLabel(batch.cookedOn))}</p></div>
       <button type="button" id="meal-prep-edit-${escapeHtml(batch.id)}" class="ui-icon-button" onclick="window.openMealPrepEditor(${htmlJsArg(batch.id)})" aria-label="${trHtml('Edit {0}', batch.name)}"><span class="material-symbols-outlined" aria-hidden="true">edit</span></button>
     </div>
     ${boxIcons(batch)}
@@ -41,7 +41,7 @@ function activeCard(batch: MealPrepBatch): string {
 function finishedCard(batch: MealPrepBatch): string {
   return `<li class="meal-prep-finished-row">
     <div><h3>${escapeHtml(batch.name)}</h3><p class="nutrition-help">${escapeHtml(cookedLabel(batch.cookedOn))}</p></div>
-    <button type="button" class="nutrition-secondary-button" onclick="window.cookMealPrepAgain(${htmlJsArg(batch.id)})"><span class="material-symbols-outlined" aria-hidden="true">replay</span>${trHtml('Cook again')}</button>
+    <button type="button" class="nutrition-secondary-button ui-secondary-button" onclick="window.cookMealPrepAgain(${htmlJsArg(batch.id)})"><span class="material-symbols-outlined" aria-hidden="true">replay</span>${trHtml('Cook again')}</button>
     <button type="button" class="ui-icon-button" onclick="window.openMealPrepEditor(${htmlJsArg(batch.id)})" aria-label="${trHtml('Edit {0}', batch.name)}"><span class="material-symbols-outlined" aria-hidden="true">edit</span></button>
   </li>`;
 }
@@ -51,11 +51,11 @@ export function renderMealPrepScreen(): string {
   const active = batches.filter(batch => !batch.archived && !isFinished(batch));
   const finished = batches.filter(batch => batch.archived || isFinished(batch));
   return `<div class="nutrition-screen meal-prep-screen flex flex-col min-h-screen">
-    ${renderFoodEntryHeader('Meal prep', 'Cook once, eat from several boxes', `<button id="meal-prep-new" type="button" class="nutrition-secondary-button" onclick="window.openMealPrepEditor()"><span class="material-symbols-outlined" aria-hidden="true">add</span>${trHtml('New batch')}</button>`)}
+    ${renderFoodEntryHeader('Meal prep', 'Cook once, eat from several boxes', `<button id="meal-prep-new" type="button" class="nutrition-secondary-button ui-secondary-button" onclick="window.openMealPrepEditor()"><span class="material-symbols-outlined" aria-hidden="true">add</span>${trHtml('New batch')}</button>`)}
     <main class="nutrition-main">
       ${active.length ? `<ul class="meal-prep-list">${active.map(activeCard).join('')}</ul>` : `<section class="nutrition-card meal-prep-empty">
         <span class="material-symbols-outlined" aria-hidden="true">kitchen</span>
-        <h2>${trHtml('Nothing in the fridge yet')}</h2>
+        <h2 class="ui-section-title">${trHtml('Nothing in the fridge yet')}</h2>
         <p class="nutrition-help">${trHtml('Record a dish you cooked in one batch, then log it one box at a time.')}</p>
         <button id="meal-prep-first" type="button" class="ui-primary-button" onclick="window.openMealPrepEditor()">${trHtml('New batch')}</button>
       </section>`}
@@ -73,5 +73,5 @@ export function renderMealPrepReminder(batches: readonly MealPrepBatch[]): strin
   const text = only ? tr('You have {0} boxes of {1} in the fridge', left, only.name) : tr('You have {0} boxes of prepared food in the fridge', left);
   const action = only ? `window.openMealPrepLog(${htmlJsArg(only.id)})` : "window.navigateApp('mealPrep')";
   return `<div class="meal-prep-reminder"><span class="material-symbols-outlined" aria-hidden="true">kitchen</span><p>${escapeHtml(text)}</p>
-    <button id="dashboard-meal-prep-log" type="button" class="dashboard-text-action" onclick="${action}">${trHtml('Log one')}</button></div>`;
+    <button id="dashboard-meal-prep-log" type="button" class="dashboard-text-action ui-text-button" onclick="${action}">${trHtml('Log one')}</button></div>`;
 }

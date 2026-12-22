@@ -79,7 +79,7 @@ export function renderCalorieProgressRing(options: CalorieProgressRingOptions): 
   // Track stroke color
   const trackColorClass = isSelected
     ? 'text-white/30'
-    : 'text-outline-variant/35 dark:text-gray-700/60';
+    : 'text-ui-border';
 
   return `
     <div 

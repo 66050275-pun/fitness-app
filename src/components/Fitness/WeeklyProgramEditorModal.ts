@@ -32,31 +32,31 @@ export function renderWeeklyProgramEditorModal(passedState?: any): string {
         aria-labelledby="overwrite-modal-title"
       >
         <div class="ui-dialog-panel fitness-planner-dialog bg-surface-container-lowest dark:bg-dark-surface-card border border-outline-variant/30 shadow-modal">
-          <div class="ui-dialog-header flex items-center gap-3 text-amber-500 px-5 pt-5 pb-4">
-            <div class="w-10 h-10 rounded-full bg-amber-500/10 flex items-center justify-center shrink-0">
-              <span class="material-symbols-outlined text-[24px]">warning</span>
+          <div class="ui-dialog-header">
+            <div class="w-10 h-10 rounded-full bg-ui-caution-soft text-ui-caution flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-[24px]" aria-hidden="true">warning</span>
             </div>
-            <div>
-              <h3 id="overwrite-modal-title" class="font-heading font-extrabold text-base text-on-surface dark:text-white leading-tight">
+            <div class="flex-1">
+              <h3 id="overwrite-modal-title">
                 ${trHtml("Overwrite Schedule?")}
               </h3>
-              <p class="text-xs text-on-surface-variant dark:text-gray-400 mt-0.5">
+              <p class="text-xs text-ui-muted mt-0.5">
                 ${monthName} ${year}
               </p>
             </div>
           </div>
 
-          <div class="ui-dialog-body px-5 pb-2">
-            <p class="text-xs text-on-surface-variant dark:text-gray-300 leading-relaxed">
+          <div class="ui-dialog-body px-5 py-4">
+            <p class="text-xs text-ui-muted leading-relaxed">
               ${trHtml("Your calendar for")} <strong>${monthName} ${year}</strong> ${trHtml("already has scheduled workouts. Applying this routine will replace planned days while preserving your completed workout records.")}
             </p>
           </div>
 
-          <div class="ui-dialog-footer flex items-center gap-2 px-5 pt-2 pb-5">
+          <div class="ui-dialog-footer flex items-center gap-2 px-5 pb-5">
             <button 
               type="button" 
               onclick="window.cancelPlannerOverwrite()"
-              class="flex-1 py-2.5 px-3 rounded-xl border border-outline-variant/40 text-on-surface-variant dark:text-gray-300 hover:bg-surface-container font-heading text-xs font-bold transition-all"
+              class="flex-1 py-2.5 px-3 rounded-xl border border-outline-variant/40 text-ui-muted hover:bg-surface-container font-heading text-xs font-bold transition-all"
             >
               ${trHtml("Cancel")}
             </button>
@@ -94,12 +94,12 @@ export function renderWeeklyProgramEditorModal(passedState?: any): string {
         class="ui-dialog-panel fitness-planner-dialog bg-surface-container-lowest dark:bg-dark-surface-card border border-outline-variant/30 shadow-modal"
       >
         <!-- Header -->
-        <div class="ui-dialog-header px-5 py-4 flex items-center justify-between gap-3 border-b border-outline-variant/20">
+        <div class="ui-dialog-header">
           <div>
-            <h2 id="weekly-program-modal-title" class="font-heading font-extrabold text-base text-on-surface dark:text-white leading-tight">
+            <h2 id="weekly-program-modal-title">
               ${trHtml("Weekly Routine Builder")}
             </h2>
-            <p class="text-[11px] text-on-surface-variant dark:text-gray-400 mt-0.5">
+            <p class="text-xs text-ui-muted mt-0.5">
               ${escapeHtml(currentSummary)}
             </p>
           </div>
@@ -107,8 +107,8 @@ export function renderWeeklyProgramEditorModal(passedState?: any): string {
           <button 
             type="button" 
             onclick="window.closeWeeklyProgramEditor()"
-            aria-label="${trHtml("Close routine builder")}"
-            class="ui-icon-button shrink-0"
+            aria-label="${trHtml('Close')}"
+            class="ui-icon-button"
           >
             <span class="material-symbols-outlined" aria-hidden="true">close</span>
           </button>
@@ -116,7 +116,7 @@ export function renderWeeklyProgramEditorModal(passedState?: any): string {
 
         <!-- 7-Day Configuration Canvas -->
         <div class="ui-dialog-body px-5 py-4 flex flex-col gap-2.5">
-          <p class="text-xs text-on-surface-variant dark:text-gray-400 mb-1 leading-relaxed">
+          <p class="text-xs text-ui-muted mb-1 leading-relaxed">
             ${trHtml("Assign training routines for each day of the week, or mark days as active recovery.")}
           </p>
 
@@ -135,7 +135,7 @@ export function renderWeeklyProgramEditorModal(passedState?: any): string {
                   <span class="font-heading font-bold text-xs text-on-surface dark:text-white block">
                     ${trHtml(label.full)}
                   </span>
-                  <span class="text-[10px] text-on-surface-variant/70 dark:text-gray-400">
+                  <span class="text-xs text-ui-muted">
                     ${trHtml("Day")} ${dayNum}
                   </span>
                 </div>
@@ -189,7 +189,7 @@ export function renderWeeklyProgramEditorModal(passedState?: any): string {
           <button 
             type="button" 
             onclick="window.saveWeeklyRoutineOnly()"
-            class="w-full py-2 text-[11px] font-bold text-on-surface-variant dark:text-gray-400 hover:text-primary transition-colors text-center"
+            class="w-full py-2 text-xs font-bold text-ui-muted hover:text-primary transition-colors text-center"
           >
             ${trHtml("Save Template Without Scheduling")}
           </button>

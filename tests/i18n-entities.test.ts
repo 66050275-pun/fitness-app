@@ -53,3 +53,9 @@ test('display translation values use literal symbols instead of HTML entities', 
     }
   }
 });
+
+test('Thai wording uses one spelling for calories, units and the food diary', () => {
+  for (const [key, { th }] of Object.entries(messages)) {
+    assert.doesNotMatch(th, /แคลอรี่|ไดอารี|kcal/, key);
+  }
+});

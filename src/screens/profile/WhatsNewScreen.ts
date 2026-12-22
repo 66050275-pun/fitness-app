@@ -43,23 +43,23 @@ export function renderWhatsNewScreen(): string {
                 <h2 class="font-heading font-extrabold text-base text-on-surface dark:text-white">
                   ${entry.title}
                 </h2>
-                <span class="text-[11px] text-on-surface-variant dark:text-gray-400 block mt-0.5">
+                <span class="text-xs text-ui-muted block mt-0.5">
                   ${trHtml("Released")} ${entry.releaseDate} ${trHtml("• Build")} ${APP_METADATA.build}
                 </span>
               </div>
               
-              <span class="px-2 py-0.5 rounded-lg bg-primary text-white text-[10px] font-bold">
+              <span class="px-2 py-0.5 rounded-lg bg-primary text-white text-[11px] font-bold">
                 ${trHtml("Latest")}
               </span>
             </div>
 
             <div class="flex flex-col gap-2 pt-1">
-              <span class="text-[11px] font-bold uppercase tracking-wider text-on-surface-variant dark:text-gray-400">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-ui-muted">
                 ${trHtml("Key Highlights")}
               </span>
               <ul class="flex flex-col gap-2">
                 ${entry.highlights.map(h => `
-                  <li class="flex items-start gap-2.5 text-xs text-on-surface dark:text-gray-200">
+                  <li class="flex items-start gap-2.5 text-xs text-ui-text">
                     <span class="material-symbols-outlined text-[18px] text-primary shrink-0 mt-0.5">check_circle</span>
                     <span class="leading-relaxed">${trHtml(h)}</span>
                   </li>

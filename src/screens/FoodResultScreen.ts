@@ -44,7 +44,7 @@ export function renderFoodResultScreen(): string {
       ${renderScanReviewErrorSummary()}
       ${otherReviews.length ? `<section class="phasic-tool-note text-sm flex flex-col gap-2">
         <p class="font-heading font-bold">${trHtml('Other results ready to review')}</p>
-        <div class="flex flex-wrap gap-2">${otherReviews.map(item => `<button type="button" class="phasic-tool-secondary" onclick="window.scanReviewPhoto('${item.id}')">${trHtml('Photo {0}', queue.indexOf(item) + 1)}</button>`).join('')}</div>
+        <div class="flex flex-wrap gap-2">${otherReviews.map(item => `<button type="button" class="phasic-tool-secondary ui-secondary-button" onclick="window.scanReviewPhoto('${item.id}')">${trHtml('Photo {0}', queue.indexOf(item) + 1)}</button>`).join('')}</div>
       </section>` : ''}
       ${state.foodScan.photoUrl ? `<img src="${escapeHtml(state.foodScan.photoUrl)}" alt="${trHtml('Selected food photo')}" class="food-result-photo w-full rounded-3xl object-contain" />` : ''}
       <section class="phasic-tool-note text-sm flex flex-col gap-2">
@@ -101,7 +101,7 @@ export function renderFoodResultScreen(): string {
       ${food.ingredients.length ? `<section class="phasic-tool-card"><h2 class="font-heading font-bold text-base mb-3">${trHtml('Detected Ingredients')}</h2>
         <div class="flex flex-wrap gap-2">${food.ingredients.map(ingredient => `<span class="rounded-xl px-3 py-2 bg-surface-container-lowest dark:bg-dark-surface-card text-sm">${escapeHtml(ingredient)}</span>`).join('')}</div></section>` : ''}
       ${food.micronutrients ? `<section class="phasic-tool-card space-y-3">
-        <button type="button" class="phasic-tool-secondary w-full" onclick="window.openNutrientsFromScanned()">${trHtml('View All Nutrients')}</button>
+        <button type="button" class="phasic-tool-secondary ui-secondary-button w-full" onclick="window.openNutrientsFromScanned()">${trHtml('View All Nutrients')}</button>
         <p class="phasic-tool-muted text-sm">${trHtml('{0} of {1} nutrients estimated; the rest are unknown.', [...food.micronutrients.vitamins, ...food.micronutrients.minerals, ...food.micronutrients.otherNutrients].filter(n => n.amount !== null).length, [...food.micronutrients.vitamins, ...food.micronutrients.minerals, ...food.micronutrients.otherNutrients].length)}</p>
         <p class="phasic-tool-muted text-sm">${trHtml('AI nutrient values are estimates for the original analyzed portion. Unknown values stay unavailable and are excluded from totals.')}</p>
       </section>` : ''}
@@ -127,7 +127,7 @@ export function renderFoodResultScreen(): string {
       </section>
       <p id="scan-review-error" class="phasic-tool-error text-sm empty:hidden" role="alert" tabindex="-1"></p>
       <button id="scan-save-meal" type="submit" class="ui-primary-button">${trHtml('Confirm and log today’s meal')}</button>
-      <button type="button" class="phasic-tool-secondary" onclick="window.scanOpenQueue()">${trHtml('Back to photo queue')}</button>
+      <button type="button" class="phasic-tool-secondary ui-secondary-button" onclick="window.scanOpenQueue()">${trHtml('Back to photo queue')}</button>
       ${currentIndex >= 0 ? `<button type="button" class="scan-skip-link" onclick="window.scanSkipPhoto('${queue[currentIndex].id}')">${trHtml('Skip this photo / duplicate dish')}</button>` : ''}
       <p class="phasic-tool-muted text-sm leading-relaxed">${trHtml('Saves one meal with the reviewed totals and analysis history in your encrypted vault. Check the save indicator for storage completion.')}</p>
       </form>

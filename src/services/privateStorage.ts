@@ -23,15 +23,23 @@ export interface VaultAccessState {
   exists: boolean; requiresPassphraseMigration: boolean; failedAttempts: number; lockedUntil: number;
 }
 export class VaultAttemptError extends Error {
-  constructor(public readonly failedAttempts: number, public readonly lockedUntil: number, legacy = false) {
+  readonly failedAttempts: number;
+  readonly lockedUntil: number;
+  constructor(failedAttempts: number, lockedUntil: number, legacy = false) {
     super(legacy ? 'Incorrect passphrase or damaged vault. Your stored data has not been changed.'
       : 'Incorrect passcode or damaged vault. Your stored data has not been changed.');
+    this.failedAttempts = failedAttempts;
+    this.lockedUntil = lockedUntil;
     this.name = 'VaultAttemptError';
   }
 }
 export class VaultLockoutError extends Error {
-  constructor(public readonly failedAttempts: number, public readonly lockedUntil: number) {
+  readonly failedAttempts: number;
+  readonly lockedUntil: number;
+  constructor(failedAttempts: number, lockedUntil: number) {
     super('Too many attempts. Try again after the lockout.');
+    this.failedAttempts = failedAttempts;
+    this.lockedUntil = lockedUntil;
     this.name = 'VaultLockoutError';
   }
 }

@@ -79,7 +79,7 @@ export function renderEatingScheduleScreen(): string {
         <!-- Disclaimer Banner -->
         <div class="p-3.5 rounded-2xl bg-surface-container-lowest dark:bg-dark-surface-card border border-outline-variant/30 flex items-start gap-3 shadow-ambient">
           <span class="material-symbols-outlined text-[20px] text-amber-500 shrink-0 mt-0.5">health_and_safety</span>
-          <p class="text-xs text-on-surface-variant dark:text-gray-300 leading-relaxed">
+          <p class="text-xs text-ui-muted leading-relaxed">
             ${trHtml("Eating schedules are personal and may not be appropriate for everyone. Individuals with a history of disordered eating, pregnancy, or specific medical conditions should consult a physician before restricting meal windows.")}
           </p>
         </div>
@@ -92,7 +92,7 @@ export function renderEatingScheduleScreen(): string {
               <span class="font-heading font-bold text-sm text-on-surface dark:text-white block">
                 ${trHtml("Use an Eating Window")}
               </span>
-              <span class="text-xs text-on-surface-variant dark:text-gray-400 block mt-0.5">
+              <span class="text-xs text-ui-muted block mt-0.5">
                 ${trHtml("Designate specific hours during which meals are consumed")}
               </span>
             </div>
@@ -100,6 +100,7 @@ export function renderEatingScheduleScreen(): string {
             <button 
               type="button"
               onclick="window.toggleEatingWindowEnabled()"
+              role="switch" aria-checked="${!!schedule.enabled}" aria-label="${trHtml('Use an Eating Window')}"
               class="w-12 h-7 rounded-full transition-colors p-1 flex items-center ${schedule.enabled ? 'bg-primary justify-end' : 'bg-gray-300 dark:bg-gray-700 justify-start'}"
             >
               <div class="w-5 h-5 rounded-full bg-white shadow-sm"></div>
@@ -113,7 +114,7 @@ export function renderEatingScheduleScreen(): string {
             <!-- Summary Overview -->
             <div class="bg-surface-container-lowest dark:bg-dark-surface-card rounded-2xl p-4 border border-outline-variant/30 shadow-ambient flex items-center justify-between">
               <div>
-                <span class="text-[11px] font-bold uppercase tracking-wider text-on-surface-variant dark:text-gray-400 block">
+                <span class="text-[11px] font-bold uppercase tracking-wider text-ui-muted block">
                   ${trHtml("Window Ratio")}
                 </span>
                 <span class="font-heading font-extrabold text-lg text-primary dark:text-primary-container block mt-0.5">
@@ -127,13 +128,13 @@ export function renderEatingScheduleScreen(): string {
 
             <!-- Times Card -->
             <div class="bg-surface-container-lowest dark:bg-dark-surface-card rounded-2xl p-4 border border-outline-variant/30 shadow-ambient flex flex-col gap-3">
-              <span class="text-[11px] font-bold uppercase tracking-wider text-on-surface-variant dark:text-gray-400">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-ui-muted">
                 ${trHtml("Window Hours")}
               </span>
 
               <div class="grid grid-cols-2 gap-3">
                 <div>
-                  <label for="schedule-start-time" class="block text-xs font-semibold text-on-surface dark:text-gray-200 mb-1">
+                  <label for="schedule-start-time" class="block text-xs font-semibold text-ui-text mb-1">
                     ${trHtml("First Meal (Start)")}
                   </label>
                   <input 
@@ -145,7 +146,7 @@ export function renderEatingScheduleScreen(): string {
                 </div>
 
                 <div>
-                  <label for="schedule-end-time" class="block text-xs font-semibold text-on-surface dark:text-gray-200 mb-1">
+                  <label for="schedule-end-time" class="block text-xs font-semibold text-ui-text mb-1">
                     ${trHtml("Last Meal (End)")}
                   </label>
                   <input 
@@ -160,7 +161,7 @@ export function renderEatingScheduleScreen(): string {
 
             <!-- Days of Week Card -->
             <div class="bg-surface-container-lowest dark:bg-dark-surface-card rounded-2xl p-4 border border-outline-variant/30 shadow-ambient flex flex-col gap-3">
-              <span class="text-[11px] font-bold uppercase tracking-wider text-on-surface-variant dark:text-gray-400">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-ui-muted">
                 ${trHtml("Active Days")}
               </span>
 
@@ -191,7 +192,7 @@ export function renderEatingScheduleScreen(): string {
                   <span class="font-heading font-bold text-xs text-on-surface dark:text-white block">
                     ${trHtml("Window Reminder Notifications")}
                   </span>
-                  <span class="text-[11px] text-on-surface-variant dark:text-gray-400 block mt-0.5">
+                  <span class="text-xs text-ui-muted block mt-0.5">
                     ${trHtml("Notify at window opening and closing times")}
                   </span>
                 </div>
@@ -199,13 +200,14 @@ export function renderEatingScheduleScreen(): string {
                 <button 
                   type="button"
                   onclick="window.toggleEatingReminders()"
+              role="switch" aria-checked="${!!schedule.remindersEnabled}" aria-label="${trHtml('Window Reminder Notifications')}"
                   class="w-12 h-7 rounded-full transition-colors p-1 flex items-center ${schedule.remindersEnabled ? 'bg-primary justify-end' : 'bg-gray-300 dark:bg-gray-700 justify-start'}"
                 >
                   <div class="w-5 h-5 rounded-full bg-white shadow-sm"></div>
                 </button>
               </div>
 
-              <div class="pt-2 border-t border-outline-variant/20 flex items-center gap-2 text-[10px] text-on-surface-variant dark:text-gray-400">
+              <div class="pt-2 border-t border-outline-variant/20 flex items-center gap-2 text-xs text-ui-muted">
                 <span class="material-symbols-outlined text-[14px]">info</span>
                 <span>${trHtml("Requires active app session. Native push notifications planned for future update.")}</span>
               </div>

@@ -52,7 +52,7 @@ export function renderProfileMenuRow(item: ProfileMenuItem): string {
             ${escapeHtml(label)}
           </span>
           ${description ? `
-            <span class="profile-menu-description text-[11px] text-on-surface-variant dark:text-gray-400 mt-0.5 leading-tight">
+            <span class="profile-menu-description text-xs text-ui-muted mt-0.5 leading-tight">
               ${escapeHtml(description)}
             </span>
           ` : ''}
@@ -62,11 +62,11 @@ export function renderProfileMenuRow(item: ProfileMenuItem): string {
       <!-- Trailing Status / Value & Chevron -->
       <div class="profile-menu-tail flex items-center gap-1.5">
         ${status ? `
-          <span class="text-[11px] font-semibold text-on-surface-variant dark:text-gray-400 px-2 py-0.5 rounded-full bg-surface-container-low dark:bg-dark-surface-card-high border border-outline-variant/20">
+          <span class="text-[11px] font-semibold text-ui-muted px-2 py-0.5 rounded-full bg-surface-container-low dark:bg-dark-surface-card-high border border-outline-variant/20">
             ${escapeHtml(status)}
           </span>
         ` : ''}
-        <span class="material-symbols-outlined text-[18px] text-on-surface-variant/70 dark:text-gray-500 group-hover:translate-x-0.5 transition-transform" aria-hidden="true">
+        <span class="material-symbols-outlined text-[18px] text-ui-muted group-hover:translate-x-0.5 transition-transform" aria-hidden="true">
           ${chevronIcon}
         </span>
       </div>

@@ -49,8 +49,8 @@ function renderItem(item: FoodScanItem, index: number, canSelect: boolean): stri
       <button type="button" id="scan-review-photo-${id}" class="ui-primary-button" onclick="window.scanReviewPhoto('${id}')">${trHtml('Review and log this meal')}</button>` : ''}
     ${item.error ? `<p class="phasic-tool-error text-sm" role="alert">${trHtml(item.error)}</p>` : ''}
     ${item.status === 'error' || item.status === 'needs_choice' ? `<div class="scan-primary-actions">
-      <button type="button" class="phasic-tool-secondary text-sm" id="scan-retry-${id}" onclick="window.scanRetryPhoto('${id}')" ${canSelect ? '' : 'disabled'}>${trHtml('Retry this photo')}</button>
-      <button type="button" class="phasic-tool-secondary text-sm" id="scan-manual-${id}" onclick="window.scanManualReview('${id}')">${trHtml('Enter manually')}</button></div>` : ''}
+      <button type="button" class="phasic-tool-secondary ui-secondary-button text-sm" id="scan-retry-${id}" onclick="window.scanRetryPhoto('${id}')" ${canSelect ? '' : 'disabled'}>${trHtml('Retry this photo')}</button>
+      <button type="button" class="phasic-tool-secondary ui-secondary-button text-sm" id="scan-manual-${id}" onclick="window.scanManualReview('${id}')">${trHtml('Enter manually')}</button></div>` : ''}
     ${!finished ? `<button type="button" class="scan-skip-link" onclick="window.scanSkipPhoto('${id}')">${trHtml('Skip this photo / duplicate dish')}</button>` : ''}
   </article>`;
 }

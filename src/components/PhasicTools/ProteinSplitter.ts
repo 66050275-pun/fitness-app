@@ -31,7 +31,7 @@ export function renderProteinSplitter(): string {
 
       <div class="flex gap-2" role="group" aria-label="${trHtml('Number of protein intervals')}">
         ${([4, 5] as const).map(meals => `
-          <button type="button" id="phasic-protein-interval-${meals}" class="flex-1 min-w-0 min-h-12 px-3 py-3 rounded-xl font-heading font-bold text-sm border ${count === meals ? 'bg-primary text-white border-primary' : 'phasic-tool-secondary'}" aria-pressed="${count === meals}" onclick="window.phasicSetProteinMeals(${meals})">
+          <button type="button" id="phasic-protein-interval-${meals}" class="ui-chip flex-1" aria-pressed="${count === meals}" onclick="window.phasicSetProteinMeals(${meals})">
             ${trHtml('{0} intervals', formatDisplayNumber(meals, 0))}
           </button>
         `).join('')}

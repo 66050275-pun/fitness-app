@@ -5,6 +5,10 @@ import '@fontsource/inter/latin-400.css';
 import '@fontsource/inter/latin-500.css';
 import '@fontsource/inter/latin-600.css';
 import '@fontsource/inter/latin-700.css';
+import '@fontsource/noto-sans-thai/thai-400.css';
+import '@fontsource/noto-sans-thai/thai-500.css';
+import '@fontsource/noto-sans-thai/thai-600.css';
+import '@fontsource/noto-sans-thai/thai-700.css';
 import '@fontsource/plus-jakarta-sans/latin-500.css';
 import '@fontsource/plus-jakarta-sans/latin-600.css';
 import '@fontsource/plus-jakarta-sans/latin-700.css';
@@ -24,6 +28,7 @@ import './components/Fitness/trainingPlaces.css';
 import './components/Food/mealPrep.css';
 import './components/PhasicTools/phasicTools.css';
 import './components/Insights/insightsProfile.css';
+import './components/Coach/coach.css';
 // Liquid Glass layer: keep this import after every other stylesheet.
 import './ui/liquidGlass.css';
 import { store, initializeStore, disposeStore } from './store/appState';

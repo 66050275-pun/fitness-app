@@ -7,25 +7,13 @@
 .training-place-bar, .place-recommendation-focus { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
 .training-place-label { display: inline-flex; align-items: center; gap: 4px; color: var(--ui-muted); font-size: 14px; font-weight: 600; line-height: 1.5; }
 .training-place-label .material-symbols-outlined { color: var(--ui-primary); font-size: 20px; }
-.training-place-chip {
-  min-width: 44px; min-height: 44px; max-width: 100%; padding: 8px 14px; border: 1px solid var(--ui-control-border); border-radius: 999px;
-  background: var(--ui-panel); color: var(--ui-text); font-size: 14px; font-weight: 600; line-height: 1.4; text-align: left; overflow-wrap: anywhere;
-}
-.training-place-chip[aria-pressed="true"] { background: var(--ui-action); border-color: var(--ui-action); color: var(--ui-on-action); }
+.training-place-chip { max-width: 100%; }
 .training-place-icon { display: grid; place-items: center; padding: 0; color: var(--ui-primary); }
-.training-place-icon .material-symbols-outlined { font-size: 20px; }
-.training-place-secondary {
-  display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; min-height: 48px; padding: 10px 14px;
-  border: 1px solid var(--ui-control-border); border-radius: var(--ui-button-radius); background: var(--ui-panel);
-  color: var(--ui-primary); font-size: 14px; font-weight: 700; line-height: 1.4; overflow-wrap: anywhere;
-}
-.training-place-secondary .material-symbols-outlined { flex-shrink: 0; font-size: 20px; }
 @media (hover: hover) {
-  .training-place-chip:not([aria-pressed="true"]):hover, .training-place-secondary:hover, .training-place-invite:hover { border-color: var(--ui-primary); color: var(--ui-primary); }
+  .training-place-invite:hover { border-color: var(--ui-primary); color: var(--ui-primary); }
 }
 
 .place-recommendation { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
-.place-recommendation h2 { font: 700 16px/1.5 var(--ui-font-heading); color: var(--ui-text); overflow-wrap: anywhere; }
 .place-recommendation-list { display: flex; flex-direction: column; }
 .place-recommendation-list li { display: flex; align-items: center; gap: 12px; padding: 10px 0; }
 .place-recommendation-list li + li { border-top: 1px solid var(--ui-border); }
@@ -59,5 +47,5 @@
 .training-place-option > span { min-width: 0; }
 .training-place-option small { display: block; color: var(--ui-muted); font-size: 12px; line-height: 1.4; }
 .training-place-footer { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.training-place-delete { grid-column: 1 / -1; min-height: 48px; color: var(--ui-error); font-size: 14px; font-weight: 700; }
+.training-place-delete { grid-column: 1 / -1; }
 @media (max-width: 350px) { .training-place-group > div { grid-template-columns: minmax(0, 1fr); } }

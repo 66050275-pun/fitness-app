@@ -52,6 +52,14 @@ export default {
         "on-error": "#ffffff",
         "on-error-container": "#93000a",
 
+        // Theme roles that switch with the mode by themselves (src/ui/theme.css).
+        "ui-text": "var(--ui-text)",
+        "ui-muted": "var(--ui-muted)",
+        "ui-primary": "var(--ui-primary)",
+        "ui-caution": "var(--ui-caution)",
+        "ui-caution-soft": "var(--ui-caution-soft)",
+        "ui-border": "var(--ui-border)",
+
         // Dark mode surface tokens
         "dark-surface": "#121e19",
         "dark-surface-card": "#1a2c24",

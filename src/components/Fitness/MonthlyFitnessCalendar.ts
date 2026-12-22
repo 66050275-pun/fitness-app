@@ -55,7 +55,7 @@ export function renderMonthlyFitnessCalendar(passedState?: any): string {
               <button 
                 type="button" 
                 id="planner-today" onclick="window.goToPlannerTodayMonth()"
-                class="px-2 py-0.5 rounded-full bg-primary/10 hover:bg-primary/20 text-primary dark:text-primary-container text-[10px] font-bold transition-all ml-1"
+                class="px-2 py-0.5 rounded-full bg-primary/10 hover:bg-primary/20 text-primary dark:text-primary-container text-xs font-bold transition-all ml-1"
                 aria-label="${trHtml("Return to current month")}"
               >
                 ${trHtml("Today")}
@@ -87,7 +87,7 @@ export function renderMonthlyFitnessCalendar(passedState?: any): string {
         <!-- Weekday Headers -->
         <div class="grid grid-cols-7 gap-1 pt-2 pb-1 text-center">
           ${WEEKDAY_HEADERS.map(d => `
-            <div class="text-[11px] font-bold text-on-surface-variant/70 dark:text-gray-400 uppercase tracking-tight py-0.5">
+            <div class="text-[11px] font-bold text-ui-muted uppercase tracking-tight py-0.5">
               ${trHtml(d)}
             </div>
           `).join('')}
@@ -126,7 +126,7 @@ export function renderMonthlyFitnessCalendar(passedState?: any): string {
               badgeHtml = `
                 <div class="flex items-center justify-center gap-0.5 mt-0.5 text-emerald-600 dark:text-emerald-400">
                   <span class="material-symbols-outlined text-[13px]" style="font-variation-settings: 'FILL' 1;">check_circle</span>
-                  <span class="text-[9px] font-bold leading-none truncate max-w-[32px]">${presetLabel ? escapeHtml(translatedLabel(presetLabel)) : tr("Done")}</span>
+                  <span class="text-[11px] font-bold leading-none truncate max-w-[32px]">${presetLabel ? escapeHtml(translatedLabel(presetLabel)) : tr("Done")}</span>
                 </div>
               `;
             } else if (status === 'planned') {
@@ -134,7 +134,7 @@ export function renderMonthlyFitnessCalendar(passedState?: any): string {
               badgeHtml = `
                 <div class="flex items-center justify-center gap-0.5 mt-0.5 text-primary dark:text-primary-container">
                   <span class="material-symbols-outlined text-[13px]">fitness_center</span>
-                  <span class="text-[9px] font-bold leading-none truncate max-w-[32px]">${escapeHtml(translatedLabel(presetLabel))}</span>
+                  <span class="text-[11px] font-bold leading-none truncate max-w-[32px]">${escapeHtml(translatedLabel(presetLabel))}</span>
                 </div>
               `;
             } else if (status === 'missed') {
@@ -142,7 +142,7 @@ export function renderMonthlyFitnessCalendar(passedState?: any): string {
               badgeHtml = `
                 <div class="flex items-center justify-center gap-0.5 mt-0.5 text-rose-600 dark:text-rose-400">
                   <span class="material-symbols-outlined text-[13px]">cancel</span>
-                  <span class="text-[9px] font-bold leading-none truncate max-w-[32px]">${escapeHtml(presetLabel || tr("Miss"))}</span>
+                  <span class="text-[11px] font-bold leading-none truncate max-w-[32px]">${escapeHtml(presetLabel || tr("Miss"))}</span>
                 </div>
               `;
             } else if (status === 'rest') {
@@ -150,7 +150,7 @@ export function renderMonthlyFitnessCalendar(passedState?: any): string {
               badgeHtml = `
                 <div class="flex items-center justify-center gap-0.5 mt-0.5 text-amber-600 dark:text-amber-400">
                   <span class="material-symbols-outlined text-[12px]">spa</span>
-                  <span class="text-[9px] font-bold leading-none">${trHtml("Rest")}</span>
+                  <span class="text-[11px] font-bold leading-none">${trHtml("Rest")}</span>
                 </div>
               `;
             }
@@ -163,7 +163,7 @@ export function renderMonthlyFitnessCalendar(passedState?: any): string {
                 class="planner-day min-h-[56px] p-1 rounded-xl flex flex-col items-center justify-between border transition-all text-left group cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary ${cellBg} ${isDimmed ? 'opacity-35' : 'opacity-100'} ${isToday ? 'ring-2 ring-primary ring-offset-1 dark:ring-offset-dark-surface' : 'border-outline-variant/20'}"
               >
                 <!-- Day Number -->
-                <span class="text-[11px] font-bold leading-tight ${isToday ? 'w-5 h-5 rounded-full bg-primary text-white flex items-center justify-center text-[10px]' : 'text-on-surface dark:text-gray-200'}">
+                <span class="text-[11px] font-bold leading-tight ${isToday ? 'w-5 h-5 rounded-full bg-primary text-white flex items-center justify-center text-[11px]' : 'text-ui-text'}">
                   ${cell.dayNum}
                 </span>
 
@@ -177,7 +177,7 @@ export function renderMonthlyFitnessCalendar(passedState?: any): string {
         </div>
 
         <!-- Accessible Legend -->
-        <div class="planner-legend mt-3 pt-2.5 border-t border-outline-variant/20 flex flex-wrap items-center justify-between gap-2 text-[10px] text-on-surface-variant dark:text-gray-400 px-1">
+        <div class="planner-legend mt-3 pt-2.5 border-t border-outline-variant/20 flex flex-wrap items-center justify-between gap-2 text-[11px] text-ui-muted px-1">
           <div class="flex items-center gap-1">
             <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
             <span class="font-medium">${trHtml("Completed")}</span>
@@ -202,10 +202,10 @@ export function renderMonthlyFitnessCalendar(passedState?: any): string {
       <div class="bg-surface-container-lowest dark:bg-dark-surface-card rounded-2xl p-4 border border-outline-variant/30 shadow-ambient flex flex-col gap-3">
         <div class="planner-summary-header flex items-center justify-between">
           <div>
-            <h4 class="font-heading font-bold text-xs uppercase tracking-wider text-on-surface-variant dark:text-gray-400">
+            <h4 class="font-heading font-bold text-xs uppercase tracking-wider text-ui-muted">
               ${monthName} ${trHtml("Summary")}
             </h4>
-            <p class="text-[11px] text-on-surface dark:text-gray-200 mt-0.5 font-medium">
+            <p class="text-xs text-ui-text mt-0.5 font-medium">
               ${summary.completedCount} ${trHtml("completed ·")} ${summary.plannedCount} ${trHtml("upcoming ·")} ${summary.restCount} ${trHtml("rest days")}
             </p>
           </div>
@@ -230,7 +230,7 @@ export function renderMonthlyFitnessCalendar(passedState?: any): string {
               <span class="text-xs font-bold text-on-surface dark:text-white block truncate">
                 ${template ? escapeHtml(template.name) : tr("No Routine Configured")}
               </span>
-              <span class="text-[10px] text-on-surface-variant dark:text-gray-400 block truncate">
+              <span class="text-xs text-ui-muted block truncate">
                 ${escapeHtml(templateSummaryText)}
               </span>
             </div>

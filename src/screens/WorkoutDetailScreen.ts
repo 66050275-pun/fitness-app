@@ -14,7 +14,7 @@ export function renderWorkoutDetailScreen(): string {
       <div class="flex flex-col min-h-screen bg-surface dark:bg-dark-surface p-6 items-center justify-center text-center">
         <span class="material-symbols-outlined text-4xl text-on-surface-variant mb-2">error_outline</span>
         <h2 class="font-heading font-bold text-base text-on-surface dark:text-white">${trHtml("Workout Not Found")}</h2>
-        <p class="text-xs text-on-surface-variant dark:text-gray-400 mt-1">${trHtml("This workout record may have been removed.")}</p>
+        <p class="text-xs text-ui-muted mt-1">${trHtml("This workout record may have been removed.")}</p>
         <button type="button" onclick="window.closeWorkoutDetail()" class="ui-primary-button mt-4">
           ${trHtml("Return to Fitness")}
         </button>
@@ -59,7 +59,7 @@ export function renderWorkoutDetailScreen(): string {
           </button>
           <div class="min-w-0">
             <h1 class="font-heading font-bold text-base text-on-surface dark:text-white leading-tight">${trHtml("Workout Details")}</h1>
-            <p class="text-xs text-on-surface-variant dark:text-gray-400">${escapeHtml(formattedDate)}</p>
+            <p class="text-xs text-ui-muted">${escapeHtml(formattedDate)}</p>
           </div>
         </div>
 
@@ -83,18 +83,18 @@ export function renderWorkoutDetailScreen(): string {
               <div class="flex flex-wrap items-center gap-2">
                 <h2 class="font-heading font-extrabold text-lg text-on-surface dark:text-white leading-tight">${escapeHtml(workoutTitleLabel(workout.name))}</h2>
                 ${workout.status === 'completed' ? `
-                  <span class="px-2 py-0.5 rounded-full bg-primary/10 text-primary dark:text-primary-container text-[10px] font-extrabold flex items-center gap-0.5">
+                  <span class="px-2 py-0.5 rounded-full bg-primary/10 text-primary dark:text-primary-container text-[11px] font-extrabold flex items-center gap-0.5">
                     <span class="material-symbols-outlined text-[12px]" aria-hidden="true" style="font-variation-settings: 'FILL' 1;">check_circle</span>
                     ${trHtml("Completed")}
                   </span>
                 ` : `
-                  <span class="px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 text-[10px] font-extrabold flex items-center gap-0.5">
+                  <span class="px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 text-[11px] font-extrabold flex items-center gap-0.5">
                     <span class="material-symbols-outlined text-[12px]" aria-hidden="true">schedule</span>
                     ${trHtml("Incomplete")}
                   </span>
                 `}
               </div>
-              <p class="text-xs text-on-surface-variant dark:text-gray-400 mt-0.5">
+              <p class="text-xs text-ui-muted mt-0.5">
                 ${escapeHtml(formattedStartTime)} ${trHtml("&ndash;")} ${escapeHtml(formattedFinishTime)}
               </p>
             </div>
@@ -103,28 +103,28 @@ export function renderWorkoutDetailScreen(): string {
           <!-- 4 Core Metrics Grid -->
           <div class="ui-number-grid grid grid-cols-2 gap-2.5 pt-1">
             <div class="bg-surface-container-low dark:bg-dark-surface-card-high p-3 rounded-xl">
-              <span class="text-[10px] font-bold uppercase text-on-surface-variant dark:text-gray-400 block mb-0.5">${trHtml("Total Duration")}</span>
+              <span class="text-[11px] font-bold uppercase text-ui-muted block mb-0.5">${trHtml("Total Duration")}</span>
               <span class="font-heading font-extrabold text-base text-on-surface dark:text-white">
                 ${durationMin !== null ? `${durationMin} <span class="text-xs font-normal">${trHtml("min")}</span>` : '&mdash;'}
               </span>
             </div>
 
             <div class="bg-surface-container-low dark:bg-dark-surface-card-high p-3 rounded-xl">
-              <span class="text-[10px] font-bold uppercase text-on-surface-variant dark:text-gray-400 block mb-0.5">${trHtml("Total Volume")}</span>
+              <span class="text-[11px] font-bold uppercase text-ui-muted block mb-0.5">${trHtml("Total Volume")}</span>
               <span class="ui-number font-heading font-extrabold text-base text-on-surface dark:text-white">
                 ${workout.totalVolume > 0 ? `${formatDisplayNumber(workout.totalVolume)} <span class="text-xs font-normal">${trHtml("kg")}</span>` : '&mdash;'}
               </span>
             </div>
 
             <div class="bg-surface-container-low dark:bg-dark-surface-card-high p-3 rounded-xl">
-              <span class="text-[10px] font-bold uppercase text-on-surface-variant dark:text-gray-400 block mb-0.5">${trHtml("Sets Completed")}</span>
+              <span class="text-[11px] font-bold uppercase text-ui-muted block mb-0.5">${trHtml("Sets Completed")}</span>
               <span class="font-heading font-extrabold text-base text-on-surface dark:text-white">
                 ${workout.completedSetCount} <span class="text-xs font-normal">${trHtml("sets")}</span>
               </span>
             </div>
 
             <div class="bg-surface-container-low dark:bg-dark-surface-card-high p-3 rounded-xl">
-              <span class="text-[10px] font-bold uppercase text-on-surface-variant dark:text-gray-400 block mb-0.5">${trHtml("Est. Calories")}</span>
+              <span class="text-[11px] font-bold uppercase text-ui-muted block mb-0.5">${trHtml("Est. Calories")}</span>
               <span class="font-heading font-extrabold text-base text-primary dark:text-primary-container">
                 ${workout.estimatedCalories !== null ? `~${workout.estimatedCalories} <span class="text-xs font-normal">${trHtml("kcal")}</span>` : '&mdash;'}
               </span>
@@ -135,7 +135,7 @@ export function renderWorkoutDetailScreen(): string {
 
         <!-- Exercise Breakdown Section -->
         <section class="flex flex-col gap-3">
-          <h3 class="font-heading text-xs font-bold uppercase tracking-wider text-on-surface-variant dark:text-gray-400">${trHtml("Exercise Breakdown (")}${workout.exercises.length})</h3>
+          <h3 class="font-heading text-xs font-bold uppercase tracking-wider text-ui-muted">${trHtml("Exercise Breakdown (")}${workout.exercises.length})</h3>
 
           <div class="flex flex-col gap-3">
             ${workout.exercises.map((ex, exIdx) => {
@@ -147,18 +147,18 @@ export function renderWorkoutDetailScreen(): string {
                   
                   <div class="workout-history-exercise-heading flex flex-wrap items-start justify-between gap-3 border-b border-outline-variant/20 pb-2.5">
                     <div class="flex min-w-0 items-center gap-2.5">
-                      <span class="w-6 h-6 rounded-full bg-surface-container dark:bg-gray-700 text-on-surface dark:text-gray-200 text-xs font-bold flex items-center justify-center">
+                      <span class="w-6 h-6 rounded-full bg-surface-container dark:bg-dark-surface-card-high text-ui-text text-xs font-bold flex items-center justify-center">
                         ${exIdx + 1}
                       </span>
                       <div>
                         <h4 class="font-heading font-bold text-sm text-on-surface dark:text-white">${escapeHtml(exerciseLabel(ex.exerciseName))}</h4>
-                        <span class="text-[11px] text-on-surface-variant dark:text-gray-400">${escapeHtml(translatedMuscles(ex.muscleGroups))}</span>
+                        <span class="text-xs text-ui-muted">${escapeHtml(translatedMuscles(ex.muscleGroups))}</span>
                       </div>
                     </div>
 
                     <div class="text-right">
                       <span class="ui-number text-xs font-bold text-primary dark:text-primary-container block">${formatDisplayNumber(exerciseVolume)} ${trHtml("kg vol")}</span>
-                      <span class="text-[10px] text-on-surface-variant dark:text-gray-400">${completedSets.length} ${trHtml("of")} ${ex.sets.length} ${trHtml("sets")}</span>
+                      <span class="text-xs text-ui-muted">${completedSets.length} ${trHtml("of")} ${ex.sets.length} ${trHtml("sets")}</span>
                     </div>
                   </div>
 
@@ -168,19 +168,19 @@ export function renderWorkoutDetailScreen(): string {
                       const setVol = s.weightKg * s.reps;
                       return `
                         <div class="workout-history-set flex flex-wrap items-center justify-between gap-2 py-2 px-3 rounded-xl text-xs ${s.completed
-                            ? 'bg-surface-container-low dark:bg-dark-surface-card-high text-on-surface dark:text-gray-200' 
+                            ? 'bg-surface-container-low dark:bg-dark-surface-card-high text-ui-text' 
                             : 'bg-surface-container-low/50 dark:bg-dark-surface-card-high/40 text-on-surface-variant line-through'}">
                           <div class="flex items-center gap-2">
-                            <span class="font-heading font-bold text-on-surface-variant text-[11px]">${trHtml("Set")} ${s.setNumber}</span>
+                            <span class="font-heading font-bold text-on-surface-variant text-xs">${trHtml("Set")} ${s.setNumber}</span>
                             <span class="ui-number font-medium">${s.weightKg > 0 ? tr("{0} kg &times;", formatDisplayNumber(s.weightKg)) : ''}${s.reps} ${trHtml("reps")}</span>
                           </div>
 
                           <div class="flex items-center gap-2">
-                            <span class="ui-number text-[11px] font-semibold text-on-surface-variant dark:text-gray-400">
+                            <span class="ui-number text-xs font-semibold text-ui-muted">
                               ${s.completed ? tr("{0} kg", formatDisplayNumber(setVol)) : tr("Skipped")}
                             </span>
                             ${s.isPersonalRecord ? `
-                              <span class="px-1.5 py-0.2 rounded-md bg-amber-500/15 text-amber-600 dark:text-amber-400 font-extrabold text-[9px] border border-amber-500/30 flex items-center gap-0.5">
+                              <span class="px-1.5 py-0.2 rounded-md bg-amber-500/15 text-amber-600 dark:text-amber-400 font-extrabold text-[11px] border border-amber-500/30 flex items-center gap-0.5">
                                 <span class="material-symbols-outlined text-[11px]" aria-hidden="true">emoji_events</span>
                                 ${trHtml("PR")}
                               </span>
@@ -211,7 +211,7 @@ export function renderWorkoutDetailScreen(): string {
           <!-- Delete Button -->
           <button 
             onclick="window.openDeleteModal(${htmlJsArg(workout.id)})"
-            class="nutrition-secondary-button workout-history-delete w-full flex items-center justify-center gap-2"
+            class="nutrition-secondary-button ui-secondary-button workout-history-delete w-full flex items-center justify-center gap-2"
           >
             <span class="material-symbols-outlined text-[18px]" aria-hidden="true">delete</span>
             <span>${trHtml("Delete Workout Record")}</span>

@@ -48,7 +48,7 @@ export function renderProfileConfirmationModal(): string {
             <h3 id="confirm-modal-title" class="font-heading font-bold text-base text-on-surface dark:text-white leading-tight">
               ${escapeHtml(title)}
             </h3>
-            <p class="text-xs text-on-surface-variant dark:text-gray-300 mt-1 leading-relaxed">
+            <p class="text-xs text-ui-muted mt-1 leading-relaxed">
               ${escapeHtml(message)}
             </p>
           </div>
@@ -57,7 +57,7 @@ export function renderProfileConfirmationModal(): string {
         <!-- Optional required text match (e.g. DELETE) -->
         ${requireTypingText ? `
           <div class="flex flex-col gap-1.5 pt-1">
-            <label for="confirm-typing-input" class="text-[11px] font-semibold text-on-surface-variant dark:text-gray-400">
+            <label for="confirm-typing-input" class="text-xs font-semibold text-ui-muted">
               ${trHtml("Type")} <strong class="text-error font-extrabold uppercase">${escapeHtml(requireTypingText)}</strong> ${trHtml("to confirm:")}
             </label>
             <input 
@@ -76,7 +76,7 @@ export function renderProfileConfirmationModal(): string {
             type="button"
             id="confirm-cancel-button"
             onclick="${onCancel ? 'window.cancelProfileConfirmModal()' : 'window.closeProfileConfirmModal()'}"
-            class="px-4 py-2.5 rounded-xl border border-outline-variant/40 text-xs font-bold text-on-surface dark:text-gray-300 hover:bg-surface-container transition-colors"
+            class="px-4 py-2.5 rounded-xl border border-outline-variant/40 text-xs font-bold text-ui-text hover:bg-surface-container transition-colors"
           >
             ${cancelLabel ? escapeHtml(cancelLabel) : trHtml("Cancel")}
           </button>

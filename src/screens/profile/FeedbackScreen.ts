@@ -63,7 +63,7 @@ export function renderFeedbackScreen(defaultCategory: string = 'Bug'): string {
             <span class="font-heading font-bold text-xs text-on-surface dark:text-white block">
               ${trHtml("Feedback Service Notice")}
             </span>
-            <p class="text-xs text-on-surface-variant dark:text-gray-300 mt-0.5 leading-relaxed">
+            <p class="text-xs text-ui-muted mt-0.5 leading-relaxed">
               ${trHtml("Feedback submission is not connected yet in this offline build. Your draft is automatically saved locally on this device, and you can copy the text below.")}
             </p>
           </div>
@@ -74,7 +74,7 @@ export function renderFeedbackScreen(defaultCategory: string = 'Bug'): string {
           
           <!-- Category -->
           <div>
-            <label for="feedback-category-input" class="block text-[11px] font-bold uppercase tracking-wider text-on-surface-variant dark:text-gray-400 mb-1">
+            <label for="feedback-category-input" class="block text-[11px] font-bold uppercase tracking-wider text-ui-muted mb-1">
               ${trHtml("Category")}
             </label>
             <select 
@@ -90,7 +90,7 @@ export function renderFeedbackScreen(defaultCategory: string = 'Bug'): string {
 
           <!-- Subject -->
           <div>
-            <label for="feedback-subject-input" class="block text-[11px] font-bold uppercase tracking-wider text-on-surface-variant dark:text-gray-400 mb-1">
+            <label for="feedback-subject-input" class="block text-[11px] font-bold uppercase tracking-wider text-ui-muted mb-1">
               ${trHtml("Subject")}
             </label>
             <input 
@@ -106,7 +106,7 @@ export function renderFeedbackScreen(defaultCategory: string = 'Bug'): string {
 
           <!-- Description -->
           <div>
-            <label for="feedback-description-input" class="block text-[11px] font-bold uppercase tracking-wider text-on-surface-variant dark:text-gray-400 mb-1">
+            <label for="feedback-description-input" class="block text-[11px] font-bold uppercase tracking-wider text-ui-muted mb-1">
               ${trHtml("Details")}
             </label>
             <textarea 
@@ -121,10 +121,10 @@ export function renderFeedbackScreen(defaultCategory: string = 'Bug'): string {
           <!-- Optional Email -->
           <div>
             <div class="flex items-center justify-between mb-1">
-              <label for="feedback-email-input" class="text-[11px] font-bold uppercase tracking-wider text-on-surface-variant dark:text-gray-400">
+              <label for="feedback-email-input" class="text-[11px] font-bold uppercase tracking-wider text-ui-muted">
                 ${trHtml("Contact Email")}
               </label>
-              <span class="text-[10px] text-on-surface-variant/70 dark:text-gray-500">${trHtml("Optional")}</span>
+              <span class="text-xs text-ui-muted">${trHtml("Optional")}</span>
             </div>
             <input 
               type="email" 
@@ -139,13 +139,14 @@ export function renderFeedbackScreen(defaultCategory: string = 'Bug'): string {
           <!-- Diagnostic Info Toggle -->
           <div class="flex items-center justify-between py-1 border-t border-outline-variant/20 pt-2.5">
             <div>
-              <span class="text-xs font-semibold text-on-surface dark:text-gray-200 block">${trHtml("Include Anonymous Diagnostics")}</span>
-              <span class="text-[10px] text-on-surface-variant dark:text-gray-400 block">${trHtml("App version & device platform info")}</span>
+              <span class="text-xs font-semibold text-ui-text block">${trHtml("Include Anonymous Diagnostics")}</span>
+              <span class="text-xs text-ui-muted block">${trHtml("App version & device platform info")}</span>
             </div>
 
             <button 
               type="button"
               onclick="window.toggleFeedbackDiagnostics()"
+              role="switch" aria-checked="${!!savedDraft.diagnostics}" aria-label="${trHtml('Include Anonymous Diagnostics')}"
               class="w-12 h-7 rounded-full transition-colors p-1 flex items-center ${savedDraft.diagnostics ? 'bg-primary justify-end' : 'bg-gray-300 dark:bg-gray-700 justify-start'}"
             >
               <div class="w-5 h-5 rounded-full bg-white shadow-sm"></div>
@@ -169,7 +170,7 @@ export function renderFeedbackScreen(defaultCategory: string = 'Bug'): string {
           <button 
             type="button" 
             onclick="window.clearFeedbackDraft()"
-            class="w-full py-2.5 rounded-xl border border-outline-variant/40 text-on-surface-variant dark:text-gray-400 text-xs font-bold hover:bg-surface-container transition-colors text-center"
+            class="w-full py-2.5 rounded-xl border border-outline-variant/40 text-ui-muted text-xs font-bold hover:bg-surface-container transition-colors text-center"
           >
             ${trHtml("Clear Draft")}
           </button>

@@ -52,7 +52,7 @@ function ingredientSection(draft: MealPrepDraft): string {
     <div class="nutrition-field-group"><label for="meal-prep-search">${trHtml('Search foods')}</label>
       <input id="meal-prep-search" type="text" class="ui-field" maxlength="120" autocomplete="off" enterkeyhint="search" value="${escapeHtml(draft.query)}" oninput="window.searchMealPrepFood(this.value)"></div>
     <div id="meal-prep-results">${renderMealPrepResults(draft.query)}</div>
-    <button type="button" id="meal-prep-manual-toggle" class="nutrition-secondary-button" aria-expanded="${draft.manualOpen}" onclick="window.toggleMealPrepManual()">${trHtml('Type it in by hand')}</button>
+    <button type="button" id="meal-prep-manual-toggle" class="nutrition-secondary-button ui-secondary-button" aria-expanded="${draft.manualOpen}" onclick="window.toggleMealPrepManual()">${trHtml('Type it in by hand')}</button>
     ${draft.manualOpen ? `<div class="meal-prep-manual">
       ${field('meal-prep-manual-name', 'Ingredient name', draft.manual.name, 'name', false)}
       <div class="meal-prep-manual-grid">
@@ -62,7 +62,7 @@ function ingredientSection(draft: MealPrepDraft): string {
         ${field('meal-prep-manual-fat', 'Fat (g)', draft.manual.fat, 'fat', true)}
       </div>
       <p class="nutrition-help">${trHtml('Leave a number empty if you do not know it.')}</p>
-      <button type="button" id="meal-prep-manual-add" class="nutrition-secondary-button" onclick="window.addManualMealPrepIngredient()">${trHtml('Add ingredient')}</button>
+      <button type="button" id="meal-prep-manual-add" class="nutrition-secondary-button ui-secondary-button" onclick="window.addManualMealPrepIngredient()">${trHtml('Add ingredient')}</button>
     </div>` : ''}`}
   </section>`;
 }
@@ -78,8 +78,8 @@ function boxSection(draft: MealPrepDraft): string {
       <button type="button" id="meal-prep-more" class="ui-icon-button" onclick="window.setMealPrepBoxes(${count + 1})" aria-label="${trHtml('More boxes')}"${count >= MAX_BOXES ? ' disabled' : locked}><span class="material-symbols-outlined" aria-hidden="true">add</span></button>
     </div>
     <div class="meal-prep-choices">
-      <button type="button" id="meal-prep-equal" class="meal-prep-choice" aria-pressed="${draft.equalShares}" onclick="window.setMealPrepEqual(true)"${locked}>${trHtml('Equal boxes')}</button>
-      <button type="button" id="meal-prep-adjust" class="meal-prep-choice" aria-pressed="${!draft.equalShares}" onclick="window.setMealPrepEqual(false)"${locked}>${trHtml('Adjust sizes')}</button>
+      <button type="button" id="meal-prep-equal" class="meal-prep-choice ui-chip" aria-pressed="${draft.equalShares}" onclick="window.setMealPrepEqual(true)"${locked}>${trHtml('Equal boxes')}</button>
+      <button type="button" id="meal-prep-adjust" class="meal-prep-choice ui-chip" aria-pressed="${!draft.equalShares}" onclick="window.setMealPrepEqual(false)"${locked}>${trHtml('Adjust sizes')}</button>
     </div>
     ${draft.sharesLocked ? `<p class="nutrition-help">${trHtml('Box sizes are fixed once a box is logged.')}</p>` : ''}
     ${draft.equalShares ? '' : `<div class="meal-prep-manual-grid">${draft.shares.map((share, i) => `<div class="nutrition-field-group"><label for="meal-prep-share-${i}">${trHtml('Box {0}', i + 1)}</label>
@@ -94,7 +94,7 @@ export function renderMealPrepBatchModal(): string {
   const batch = store.getState().mealPrepBatches.find(item => item.id === draft.batchId);
   return `<div id="meal-prep-modal-backdrop" class="ui-dialog-layer bg-black/60 backdrop-blur-xs" data-dialog-close="window.cancelMealPrepEditor()" role="dialog" aria-modal="true" aria-labelledby="meal-prep-modal-title">
     <div class="ui-dialog-panel food-entry-dialog meal-prep-dialog bg-surface-container-lowest dark:bg-dark-surface-card shadow-modal">
-      <div class="ui-dialog-header meal-prep-dialog-header">
+      <div class="ui-dialog-header">
         <h2 id="meal-prep-modal-title">${trHtml(batch ? 'Edit batch' : 'New batch')}</h2>
         <button type="button" id="meal-prep-close" class="ui-icon-button" onclick="window.cancelMealPrepEditor()" aria-label="${trHtml('Close')}"><span class="material-symbols-outlined" aria-hidden="true">close</span></button>
       </div>
@@ -110,10 +110,10 @@ export function renderMealPrepBatchModal(): string {
       </div>
       <div class="ui-dialog-footer meal-prep-dialog-footer">
         ${draft.error ? `<p class="nutrition-field-error meal-prep-wide" role="alert">${trHtml(draft.error)}</p>` : ''}
-        <button type="button" id="meal-prep-cancel" class="nutrition-secondary-button" onclick="window.cancelMealPrepEditor()">${trHtml('Cancel')}</button>
+        <button type="button" id="meal-prep-cancel" class="nutrition-secondary-button ui-secondary-button" onclick="window.cancelMealPrepEditor()">${trHtml('Cancel')}</button>
         <button type="button" id="meal-prep-save" class="ui-primary-button" onclick="window.saveMealPrepBatch()">${trHtml('Save')}</button>
-        ${batch && !batch.archived && batch.loggedMealIds.includes(null) ? `<button type="button" id="meal-prep-archive" class="meal-prep-text-button meal-prep-wide" onclick="window.archiveMealPrep()">${trHtml('Move to Finished')}</button>` : ''}
-        ${batch ? `<button type="button" id="meal-prep-delete" class="meal-prep-text-button meal-prep-wide is-danger" onclick="window.deleteMealPrep()">${trHtml('Delete batch')}</button>` : ''}
+        ${batch && !batch.archived && batch.loggedMealIds.includes(null) ? `<button type="button" id="meal-prep-archive" class="meal-prep-text-button ui-text-button meal-prep-wide" onclick="window.archiveMealPrep()">${trHtml('Move to Finished')}</button>` : ''}
+        ${batch ? `<button type="button" id="meal-prep-delete" class="meal-prep-text-button ui-text-button meal-prep-wide is-danger" onclick="window.deleteMealPrep()">${trHtml('Delete batch')}</button>` : ''}
       </div>
     </div>
   </div>`;
@@ -127,13 +127,13 @@ export function renderMealPrepLogSheet(): string {
   if (!target || !batch) return '';
   return `<div id="meal-prep-log-backdrop" class="ui-dialog-layer bg-black/60 backdrop-blur-xs" data-dialog-close="window.closeMealPrepLog()" onclick="if(event.target === this) window.closeMealPrepLog()" role="dialog" aria-modal="true" aria-labelledby="meal-prep-log-title">
     <div class="ui-dialog-panel food-entry-dialog meal-prep-dialog bg-surface-container-lowest dark:bg-dark-surface-card shadow-modal">
-      <div class="ui-dialog-header meal-prep-dialog-header">
+      <div class="ui-dialog-header">
         <h2 id="meal-prep-log-title">${escapeHtml(tr('{0} · box {1} of {2}', batch.name, target.boxIndex + 1, batch.shares.length))}</h2>
         <button type="button" id="meal-prep-log-close" class="ui-icon-button" onclick="window.closeMealPrepLog()" aria-label="${trHtml('Close')}"><span class="material-symbols-outlined" aria-hidden="true">close</span></button>
       </div>
       <div class="ui-dialog-body meal-prep-dialog-body">
         <dl class="meal-prep-nutrition">${nutritionLine(boxNutrition(batch, target.boxIndex))}</dl>
-        <div class="meal-prep-choices" role="group" aria-label="${trHtml('Meal type')}">${MEAL_TYPES.map(type => `<button type="button" id="meal-prep-type-${type}" class="meal-prep-choice" aria-pressed="${type === target.mealType}" onclick="window.setMealPrepLogType('${type}')">${trHtml(type)}</button>`).join('')}</div>
+        <div class="meal-prep-choices" role="group" aria-label="${trHtml('Meal type')}">${MEAL_TYPES.map(type => `<button type="button" id="meal-prep-type-${type}" class="meal-prep-choice ui-chip" aria-pressed="${type === target.mealType}" onclick="window.setMealPrepLogType('${type}')">${trHtml(type)}</button>`).join('')}</div>
         ${selectedDate === getTodayKey() ? '' : `<p class="nutrition-help">${trHtml('Logs to {0}', selectedDate)}</p>`}
       </div>
       <div class="ui-dialog-footer meal-prep-dialog-footer"><button type="button" id="meal-prep-log-confirm" class="ui-primary-button meal-prep-wide" onclick="window.confirmMealPrepLog()">${trHtml('Log 1 box')}</button></div>

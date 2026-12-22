@@ -83,7 +83,7 @@ export function renderPhaseCycleTracker(): string {
         <p id="phasic-cycle-refeed-note" class="phasic-tool-muted">${trHtml('Add 300–500 kcal from carbohydrates on days 7, 14 and each following week. This increases the budget; food still needs to be logged.')}</p>` : ''}
         <p id="phasic-cycle-feedback" class="phasic-tool-error" role="alert" tabindex="-1"></p>
         <button class="ui-primary-button" type="submit">${trHtml(cycle ? 'Save cycle changes' : 'Start cycle')}</button>
-        ${cycle ? `<button class="phasic-tool-secondary w-full" type="button" onclick="window.phasicStopCycle()">${trHtml(progress?.status === 'completed' ? 'Clear cycle' : 'Stop cycle')}</button>` : ''}
+        ${cycle ? `<button class="phasic-tool-secondary ui-secondary-button w-full" type="button" onclick="window.phasicStopCycle()">${trHtml(progress?.status === 'completed' ? 'Clear cycle' : 'Stop cycle')}</button>` : ''}
       </form>
       ${cycle && progress && miniCut ? `<section class="space-y-3" aria-label="${trHtml('Weekly refeed schedule')}">
         <h3 class="font-heading font-bold">${trHtml('Weekly refeed schedule')}</h3>

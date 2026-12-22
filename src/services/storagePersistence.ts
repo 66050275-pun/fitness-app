@@ -44,8 +44,8 @@ import type {
   PlannedWorkoutType,
   WeekdayNumber
 } from '../types/index.ts';
-import { calculateAge } from '../utils/goalCalculations';
-import { getPhaseCycleProgress, isValidCalendarKey } from './phasicRecompService';
+import { calculateAge } from '../utils/goalCalculations.ts';
+import { getPhaseCycleProgress, isValidCalendarKey } from './phasicRecompService.ts';
 import { sanitizeScanMealAnalysis } from './foodScanService.ts';
 
 export const APP_STORAGE_KEY = 'nutriai_app_data_v2';

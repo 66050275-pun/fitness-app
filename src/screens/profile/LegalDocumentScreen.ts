@@ -41,7 +41,7 @@ export function renderLegalDocumentScreen(docType: 'terms_of_use' | 'privacy_pol
         </div>
 
         ${doc.status === 'draft' ? `
-          <span class="px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 text-[10px] font-extrabold uppercase tracking-wider border border-amber-500/20">
+          <span class="px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 text-[11px] font-extrabold uppercase tracking-wider border border-amber-500/20">
             ${trHtml("Draft")}
           </span>
         ` : ''}
@@ -53,14 +53,14 @@ export function renderLegalDocumentScreen(docType: 'terms_of_use' | 'privacy_pol
         <!-- Status / Summary Card -->
         <div class="p-4 rounded-2xl bg-surface-container-lowest dark:bg-dark-surface-card border border-outline-variant/30 shadow-ambient flex flex-col gap-1.5">
           <div class="flex items-center justify-between">
-            <span class="text-[11px] font-bold uppercase tracking-wider text-on-surface-variant dark:text-gray-400">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-ui-muted">
               ${trHtml("Document Status")}
             </span>
-            <span class="text-[11px] text-on-surface-variant dark:text-gray-400">
+            <span class="text-xs text-ui-muted">
               ${trHtml("Updated:")} ${trHtml(doc.lastUpdated)}
             </span>
           </div>
-          <p class="text-xs text-on-surface-variant dark:text-gray-300 leading-relaxed">
+          <p class="text-xs text-ui-muted leading-relaxed">
             ${doc.summary}
           </p>
         </div>
@@ -72,7 +72,7 @@ export function renderLegalDocumentScreen(docType: 'terms_of_use' | 'privacy_pol
               <h2 class="font-heading font-bold text-xs text-on-surface dark:text-white">
                 ${s.title}
               </h2>
-              <p class="text-xs text-on-surface-variant dark:text-gray-300 leading-relaxed">
+              <p class="text-xs text-ui-muted leading-relaxed">
                 ${s.content}
               </p>
             </div>

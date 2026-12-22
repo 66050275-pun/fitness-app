@@ -6,14 +6,14 @@ Reference date: 2026-10-24. Shared semantic tokens live in `src/ui/theme.css`; T
 
 ## Liquid Glass layer (2026-12-21)
 
-- `src/ui/liquidGlass.css` is imported last in `src/main.ts`. It keeps every palette color and only changes how surfaces are painted: a soft green/teal light field behind the app, frosted translucent cards (`backdrop-filter: blur(20px) saturate(170%)`), a bright 1px rim, a top inner highlight and a gentle sheen.
-- Cards, dialogs, the Quick Add sheet, headers and the status bar are glass. Inset panels are tinted glass without extra blur, and a card inside a card never blurs twice, to keep phones fast.
+- `src/ui/liquidGlass.css` is imported last in `src/main.ts`. It keeps every palette color and only changes how surfaces are painted: a soft green/teal light field behind the app, translucent cards, a bright 1px rim, a top inner highlight and a gentle sheen.
+- Cards, dialogs, the Quick Add sheet, headers and the status bar are glass. Only surfaces that float over scrolling content blur what is behind them: screen headers, the status bar, the bottom bar, dialogs and sheets, the scan pill and the toast. Cards and panels scroll over a static gradient, so they use a slightly stronger fill (`--lg-card`) and **no** `backdrop-filter`. The light field is one fixed `#app::before` layer; do not bring back `background-attachment: fixed`.
 - The bottom navigation floats as a glass capsule 10px above the bottom edge (or the safe area). The center Add button and primary buttons stay solid dark green with white labels and a glossy top highlight.
 - Control borders, focus rings and the opaque privacy shield are unchanged. `prefers-reduced-transparency` / `prefers-contrast: more` fall back to the solid colors in the table below, and browsers without `backdrop-filter` get near-opaque cards.
 - Add the class `no-glass` to `<html>` to switch the whole layer off for comparison.
 - Coverage (2026-12-21; screens, dialogs, onboarding, PIN and photo-scan states checked in both themes): a panel that sits directly on the light field and is built only from utility classes opts in with `glass-panel` (neutral) or `glass-note` (green tint). Do not restyle utility classes globally: the same utilities are used by text fields and by insets inside cards, which must keep their contrast border and quiet tint.
 - Secondary buttons get the glass sheen and highlight but keep `--ui-control-border`. Text fields get a glass fill only. Solid primary and danger buttons, selected chips, the user's chat bubble, pictures, chart colors, status icons and switch tracks stay solid on purpose. The toast is frosted but inverse (`--lg-inverse`) so it reads over any screen.
-- One blur per stack: glass surfaces set `--lg-blur` and `--lg-blur-strong` to `none` for their children. Add new glass containers to that list at the end of `liquidGlass.css`.
+- One blur per stack: floating surfaces set `--lg-blur` and `--lg-blur-strong` to `none` for their children. Add a new floating surface to that list at the end of `liquidGlass.css`; a new card does not belong there.
 - `backdrop-filter` makes an element the containing block for `position: fixed` children, so keep dialogs and fixed controls in their own mount points, outside cards.
 
 ## Visual direction
@@ -60,7 +60,9 @@ Brand accents in Tailwind:
 
 - **Inter** for body text and form labels, weights 400–700.
 - **Plus Jakarta Sans** for headings, display numbers and prominent button labels, weights 500–800.
-- Fonts are bundled through `@fontsource`; their current Latin subsets use system sans-serif fallbacks for Thai.
+- **Noto Sans Thai** (Thai subset, weights 400–700) follows both Latin fonts in `--ui-font-body` and `--ui-font-heading`, so Thai looks the same on every phone and English keeps Inter / Plus Jakarta Sans. Fonts are bundled through `@fontsource`.
+- Smallest text: 12px for help and body copy, 11px for short labels, badges and calendar cells. Nothing is smaller, including chart labels.
+- Letter spacing pulls Thai vowels and tone marks apart. `html[lang="th"]` switches `tracking-wide*` off; do the same for any new spaced label.
 - Use the bundled **Material Symbols Outlined** icon set. The base icon size is 24px; contextual sizes generally range from 16px to 30px.
 - Maintain a clear hierarchy: page heading, section heading, body, then supporting text. Allow Thai labels to wrap naturally.
 - New essential instructions and controls should remain easy to read on a phone. Avoid shrinking labels to make a layout fit.
@@ -82,7 +84,7 @@ Brand accents in Tailwind:
 - Preserve the existing fixed bottom navigation, centered action button and sticky headers. Keep content clear of fixed controls.
 - The shared app header uses a two-row layout: a real 48px Profile button, wrapping greeting and 48px actions above the date. Put the diary date picker and Show today action in the date row with visible focus. Greet according to local morning/afternoon/evening; show a localized positive-day streak as text with a decorative icon.
 - Bottom navigation has four destinations around the 56px center Add toggle. Keep 12px wrapping labels, at least 48px-wide / 60px-tall destination targets, and a tinted icon pill plus filled glyph and bold label for the current page. The center action uses the solid action color for a readable white icon. Opening Quick Add disables the other destinations and changes the center label to Close.
-- `NavigationLayout` measures the actual bottom bar with `ResizeObserver`, including changes from wrapped translations, fonts and safe areas. The app shell reserves that height plus 24px only on screens showing the bar, including the coach composer. It disconnects on lock; no previous screen DOM is retained. Existing dialog positioning uses the same `--ui-bottom-nav-height` value.
+- `NavigationLayout` measures the actual bottom bar with `ResizeObserver`, including changes from wrapped translations, fonts and safe areas. `--ui-bottom-nav-height` is the space the bar covers from its top edge to the bottom of the viewport, including the gap under the floating capsule. The app shell reserves it plus 24px only on screens showing the bar, so those screen roots add no bottom padding of their own; the coach composer reserves it plus 14px. It disconnects on lock; no previous screen DOM is retained. Existing dialog positioning uses the same `--ui-bottom-nav-height` value.
 - Account for `safe-area-inset-top` and `safe-area-inset-bottom`. The privacy status bar reserves **44px plus the top safe area**; sticky page headers sit below it.
 - Preserve normal document scrolling. The app shell uses `overflow-x: clip` and `overflow-y: visible`.
 
@@ -91,6 +93,13 @@ Brand accents in Tailwind:
 - Use a clear green primary action; secondary actions use a tinted panel or border. Destructive actions use the error color with an explicit label.
 - Reuse `.ui-primary-button` where appropriate: full width, at least 52px tall, 16px bold heading font, wrapping labels and subtle press scale of 0.99. Hover/pressed styling applies only to enabled controls; hover is limited to pointers that support it.
 - Use `.ui-icon-button` for circular Back/Close controls: 48 × 48px, a visible control boundary and a localized accessible name. Hide the decorative glyph with `aria-hidden="true"`.
+- Use one set of secondary controls from `src/index.css`. Component classes next to them only add placement, never color, size or a selected state:
+  - `.ui-secondary-button`: 48px, 14px/700, panel fill, control border, primary text.
+  - `.ui-chip`: 44px pill, 14px/600. The selected look comes **only** from `aria-pressed="true"`; do not add an `is-selected` class.
+  - `.ui-text-button`: 44px, 14px/700 primary text; add `.is-danger` for destructive actions.
+  - `.ui-section-title`: 16px/700 heading for a card or section.
+- Dialog headers are `.ui-dialog-header`: title on the left (h2, 16px/800), then a `.ui-icon-button` labeled "Close". It brings its own padding and border, so add no spacing utilities. Put steps, search or filters that should stay put in a `.ui-dialog-subheader` below it.
+- Colors that switch with the mode come from the theme: `text-ui-text`, `text-ui-muted`, `text-ui-primary`, `text-ui-caution`, `bg-ui-caution-soft` and `border-ui-border`. Do not pair a light class with `dark:text-gray-*`. The solid `bg-gray-300` switch tracks are the one exception; switches use `role="switch"`, `aria-checked` and a name.
 - Use `.ui-field` for text/number/select fields: at least 48px tall, 16px font, 14px corners and a visible boundary. Keep labels and help/error associations in markup. Set `aria-invalid="true"` when validation fails; retain each screen's padding and lifecycle. Vault and onboarding adopt these shared controls first.
 - `.ui-primary-button`, `.ui-icon-button` and `.ui-field` use the shared focus color and a separating surface ring. Disabled controls show an unavailable cursor; mark an actual busy button with `aria-busy="true"` to show progress. Existing Reduce Motion rules cover the shared transitions.
 - Keep enabled, selected, disabled, saving and error states visually distinct. Icon-only controls need localized accessible labels.
@@ -108,6 +117,7 @@ Brand accents in Tailwind:
 - Show macros as full-width rows with the amount and target on separate readings. Format values through `formatDisplayNumber`; clamp visual bars while retaining the actual percentage text. All-missing amounts remain unavailable, and partial nutrition explicitly states missing-entry counts. Keep Mini Cut fat ceilings and refeed allowances drawn from the same existing services as Diary/Insights.
 - Hydration shows recorded ml against the **exact saved ml target**, with 48px labeled plus/minus controls for the selected date, a 250 ml increment explanation and a disabled minus control at zero. The old 12-glass logging cap is removed; a goal is a reference rather than a limit on what can be recorded. Storage remains in the existing per-date 250 ml glass units.
 - Label the local coach summary **Demo Coach** and use data from the selected day. Meal rows keep escaped names, full nutrition values and labeled 48px delete controls; deletion returns focus to the meal section heading.
+- "Plan changed today?" is one collapsed row until the user opens it or a reason is saved for that day; a day with a reason always shows its chips and tips.
 - Keep Customize Home in the shared centered dialog, with scrolling body, 48px move controls, stable IDs and a labeled visibility toggle. Show each widget's position and visible/hidden state. Use the existing dialog lifecycle to preserve focus and scroll.
 - Dashboard render helpers and scoped styling live in `src/components/Dashboard/`; the stylesheet is bundled through the main entry with the existing Streamlit CSS output.
 
@@ -261,6 +271,7 @@ Use `src/services/nutritionPlanService.ts` for the six public planning functions
 ## English and Thai
 
 - The selected language applies throughout the app: lock screen, navigation, settings, forms, calendars, validation, exercise names, muscle labels and demo replies.
+- Thai wording: the Diary is **บันทึกอาหาร** (plain **บันทึก** is the Save action), calories are **แคลอรี**, and units are written out as **กิโลแคลอรี** and **กรัม**. `tests/i18n-entities.test.ts` checks this.
 - Use `tr`, `trHtml` and the existing localized label helpers with `src/i18n/messages.json`. Escape dynamic values when rendering HTML.
 
 ## Insights and profile

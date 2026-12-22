@@ -83,7 +83,7 @@ export function renderPersonalInformationScreen(): string {
         <!-- Explanatory Banner -->
         <div class="p-3.5 rounded-2xl bg-surface-container-lowest dark:bg-dark-surface-card border border-outline-variant/30 flex items-start gap-3 shadow-ambient">
           <span class="material-symbols-outlined text-[20px] text-primary shrink-0 mt-0.5">info</span>
-          <p class="text-xs text-on-surface-variant dark:text-gray-300 leading-relaxed">
+          <p class="text-xs text-ui-muted leading-relaxed">
             ${trHtml("Height, weight, and biological sex help NutriAI compute accurate daily metabolic targets. This information is stored only on your device and is not used for medical diagnosis.")}
           </p>
         </div>
@@ -95,7 +95,7 @@ export function renderPersonalInformationScreen(): string {
             
             <!-- Display Name -->
             <div>
-              <label for="profile-name-input" class="block text-[11px] font-bold uppercase tracking-wider text-on-surface-variant dark:text-gray-400 mb-1.5">
+              <label for="profile-name-input" class="block text-[11px] font-bold uppercase tracking-wider text-ui-muted mb-1.5">
                 ${trHtml("Display Name")}
               </label>
               <input 
@@ -112,10 +112,10 @@ export function renderPersonalInformationScreen(): string {
             <!-- Date of Birth -->
             <div>
               <div class="flex items-center justify-between mb-1.5">
-                <label for="profile-dob-input" class="text-[11px] font-bold uppercase tracking-wider text-on-surface-variant dark:text-gray-400">
+                <label for="profile-dob-input" class="text-[11px] font-bold uppercase tracking-wider text-ui-muted">
                   ${trHtml("Date of Birth")}
                 </label>
-                <span class="text-[10px] text-on-surface-variant/70 dark:text-gray-500">${trHtml("Optional")}</span>
+                <span class="text-xs text-ui-muted">${trHtml("Optional")}</span>
               </div>
               <input 
                 type="date" 
@@ -129,10 +129,10 @@ export function renderPersonalInformationScreen(): string {
             <!-- Biological Sex -->
             <div>
               <div class="flex items-center justify-between mb-1.5">
-                <label class="text-[11px] font-bold uppercase tracking-wider text-on-surface-variant dark:text-gray-400">
+                <label class="text-[11px] font-bold uppercase tracking-wider text-ui-muted">
                   ${trHtml("Biological Sex")}
                 </label>
-                <span class="text-[10px] text-on-surface-variant/70 dark:text-gray-500">${trHtml("Optional")}</span>
+                <span class="text-xs text-ui-muted">${trHtml("Optional")}</span>
               </div>
               <div class="grid grid-cols-2 gap-2">
                 ${[
@@ -144,7 +144,7 @@ export function renderPersonalInformationScreen(): string {
                   <label class="flex items-center gap-2 p-2.5 rounded-xl border transition-all cursor-pointer ${
                     sex === opt.value 
                       ? 'bg-primary/10 border-primary text-primary dark:text-primary-container font-bold' 
-                      : 'bg-surface-container-low dark:bg-dark-surface-card-high border-outline-variant/30 text-on-surface dark:text-gray-300'
+                      : 'bg-surface-container-low dark:bg-dark-surface-card-high border-outline-variant/30 text-ui-text'
                   }">
                     <input 
                       type="radio" 
@@ -167,21 +167,21 @@ export function renderPersonalInformationScreen(): string {
             <!-- Height -->
             <div>
               <div class="flex items-center justify-between mb-1.5">
-                <label class="text-[11px] font-bold uppercase tracking-wider text-on-surface-variant dark:text-gray-400">
+                <label class="text-[11px] font-bold uppercase tracking-wider text-ui-muted">
                   ${trHtml("Height")}
                 </label>
                 <div class="flex rounded-lg bg-surface-container-low dark:bg-dark-surface-card-high border border-outline-variant/30 p-0.5">
                   <button 
                     type="button"
                     onclick="window.setPersonalHeightUnit('cm')"
-                    class="px-2 py-1 rounded-md text-[10px] font-bold transition-all ${heightUnit === 'cm' ? 'bg-primary text-white shadow-xs' : 'text-on-surface-variant'}"
+                    class="px-2 py-1 rounded-md text-xs font-bold transition-all ${heightUnit === 'cm' ? 'bg-primary text-white shadow-xs' : 'text-on-surface-variant'}"
                   >
                     ${trHtml("cm")}
                   </button>
                   <button 
                     type="button"
                     onclick="window.setPersonalHeightUnit('ft_in')"
-                    class="px-2 py-1 rounded-md text-[10px] font-bold transition-all ${heightUnit === 'ft_in' ? 'bg-primary text-white shadow-xs' : 'text-on-surface-variant'}"
+                    class="px-2 py-1 rounded-md text-xs font-bold transition-all ${heightUnit === 'ft_in' ? 'bg-primary text-white shadow-xs' : 'text-on-surface-variant'}"
                   >
                     ${trHtml("ft / in")}
                   </button>
@@ -199,7 +199,7 @@ export function renderPersonalInformationScreen(): string {
                     placeholder="${trHtml("e.g. 175")}"
                     class="w-full px-3.5 py-2.5 rounded-xl bg-surface-container-low dark:bg-dark-surface-card-high border border-outline-variant/40 text-xs font-semibold text-on-surface dark:text-white focus:border-primary focus:outline-none"
                   />
-                  <span class="absolute right-3.5 top-2.5 text-xs text-on-surface-variant dark:text-gray-400 font-bold">${trHtml("cm")}</span>
+                  <span class="absolute right-3.5 top-2.5 text-xs text-ui-muted font-bold">${trHtml("cm")}</span>
                 </div>
               ` : `
                 <div class="grid grid-cols-2 gap-2">
@@ -213,7 +213,7 @@ export function renderPersonalInformationScreen(): string {
                       placeholder="5"
                       class="w-full px-3.5 py-2.5 rounded-xl bg-surface-container-low dark:bg-dark-surface-card-high border border-outline-variant/40 text-xs font-semibold text-on-surface dark:text-white focus:border-primary focus:outline-none"
                     />
-                    <span class="absolute right-3.5 top-2.5 text-xs text-on-surface-variant dark:text-gray-400 font-bold">${trHtml("ft")}</span>
+                    <span class="absolute right-3.5 top-2.5 text-xs text-ui-muted font-bold">${trHtml("ft")}</span>
                   </div>
                   <div class="relative">
                     <input 
@@ -225,7 +225,7 @@ export function renderPersonalInformationScreen(): string {
                       placeholder="9"
                       class="w-full px-3.5 py-2.5 rounded-xl bg-surface-container-low dark:bg-dark-surface-card-high border border-outline-variant/40 text-xs font-semibold text-on-surface dark:text-white focus:border-primary focus:outline-none"
                     />
-                    <span class="absolute right-3.5 top-2.5 text-xs text-on-surface-variant dark:text-gray-400 font-bold">${trHtml("in")}</span>
+                    <span class="absolute right-3.5 top-2.5 text-xs text-ui-muted font-bold">${trHtml("in")}</span>
                   </div>
                 </div>
               `}
@@ -234,21 +234,21 @@ export function renderPersonalInformationScreen(): string {
             <!-- Current Weight -->
             <div>
               <div class="flex items-center justify-between mb-1.5">
-                <label for="profile-weight-input" class="text-[11px] font-bold uppercase tracking-wider text-on-surface-variant dark:text-gray-400">
+                <label for="profile-weight-input" class="text-[11px] font-bold uppercase tracking-wider text-ui-muted">
                   ${trHtml("Current Weight")}
                 </label>
                 <div class="flex rounded-lg bg-surface-container-low dark:bg-dark-surface-card-high border border-outline-variant/30 p-0.5">
                   <button 
                     type="button"
                     onclick="window.setPersonalWeightUnit('kg')"
-                    class="px-2 py-1 rounded-md text-[10px] font-bold transition-all ${weightUnit === 'kg' ? 'bg-primary text-white shadow-xs' : 'text-on-surface-variant'}"
+                    class="px-2 py-1 rounded-md text-xs font-bold transition-all ${weightUnit === 'kg' ? 'bg-primary text-white shadow-xs' : 'text-on-surface-variant'}"
                   >
                     ${trHtml("kg")}
                   </button>
                   <button 
                     type="button"
                     onclick="window.setPersonalWeightUnit('lb')"
-                    class="px-2 py-1 rounded-md text-[10px] font-bold transition-all ${weightUnit === 'lb' ? 'bg-primary text-white shadow-xs' : 'text-on-surface-variant'}"
+                    class="px-2 py-1 rounded-md text-xs font-bold transition-all ${weightUnit === 'lb' ? 'bg-primary text-white shadow-xs' : 'text-on-surface-variant'}"
                   >
                     ${trHtml("lb")}
                   </button>
@@ -266,18 +266,18 @@ export function renderPersonalInformationScreen(): string {
                   placeholder="${trHtml("e.g. 70.0")}"
                   class="w-full px-3.5 py-2.5 rounded-xl bg-surface-container-low dark:bg-dark-surface-card-high border border-outline-variant/40 text-xs font-semibold text-on-surface dark:text-white focus:border-primary focus:outline-none"
                 />
-                <span class="absolute right-3.5 top-2.5 text-xs text-on-surface-variant dark:text-gray-400 font-bold">${weightUnit}</span>
+                <span class="absolute right-3.5 top-2.5 text-xs text-ui-muted font-bold">${weightUnit}</span>
               </div>
             </div>
 
             <!-- Timezone -->
             <div class="pt-1 border-t border-outline-variant/20">
-              <label class="block text-[11px] font-bold uppercase tracking-wider text-on-surface-variant dark:text-gray-400 mb-1">
+              <label class="block text-[11px] font-bold uppercase tracking-wider text-ui-muted mb-1">
                 ${trHtml("Device Timezone")}
               </label>
-              <div class="px-3.5 py-2 rounded-xl bg-surface-container-low dark:bg-dark-surface-card-high border border-outline-variant/30 text-xs text-on-surface-variant dark:text-gray-400 font-mono flex items-center justify-between">
+              <div class="px-3.5 py-2 rounded-xl bg-surface-container-low dark:bg-dark-surface-card-high border border-outline-variant/30 text-xs text-ui-muted font-mono flex items-center justify-between">
                 <span>${escapeHtml(timezone)}</span>
-                <span class="text-[10px] text-primary dark:text-primary-container font-semibold">${trHtml("Auto-detected")}</span>
+                <span class="text-xs text-primary dark:text-primary-container font-semibold">${trHtml("Auto-detected")}</span>
               </div>
             </div>
 

@@ -49,8 +49,8 @@ export function renderWeightHistoryScreen(): string {
     chartHtml = `
       <div class="bg-surface-container-lowest dark:bg-dark-surface-card rounded-2xl p-4 border border-outline-variant/30 shadow-ambient flex flex-col gap-2">
         <div class="flex items-center justify-between text-xs">
-          <span class="font-heading font-bold uppercase tracking-wider text-on-surface-variant dark:text-gray-400">${trHtml("Weight Trend")}</span>
-          <span class="text-[11px] text-on-surface-variant dark:text-gray-400">${trHtml("Range:")} ${minW.toFixed(1)} - ${maxW.toFixed(1)} ${trHtml(unit)}</span>
+          <span class="font-heading font-bold uppercase tracking-wider text-ui-muted">${trHtml("Weight Trend")}</span>
+          <span class="text-xs text-ui-muted">${trHtml("Range:")} ${minW.toFixed(1)} - ${maxW.toFixed(1)} ${trHtml(unit)}</span>
         </div>
 
         <div class="w-full overflow-hidden flex items-center justify-center pt-2">
@@ -107,7 +107,7 @@ export function renderWeightHistoryScreen(): string {
         <!-- Current Weight & Unit Toggle Banner -->
         <div class="bg-surface-container-lowest dark:bg-dark-surface-card rounded-2xl p-4 border border-outline-variant/30 shadow-ambient flex items-center justify-between">
           <div>
-            <span class="text-[11px] font-bold uppercase tracking-wider text-on-surface-variant dark:text-gray-400 block">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-ui-muted block">
               ${trHtml("Current Weight")}
             </span>
             <span class="font-heading font-extrabold text-2xl text-on-surface dark:text-white block mt-0.5">
@@ -140,7 +140,7 @@ export function renderWeightHistoryScreen(): string {
         <!-- Entries Timeline Section -->
         <div class="flex flex-col gap-2.5">
           <div class="flex items-center justify-between px-1">
-            <h2 class="font-heading text-xs font-bold uppercase tracking-wider text-on-surface-variant dark:text-gray-400">
+            <h2 class="font-heading text-xs font-bold uppercase tracking-wider text-ui-muted">
               ${trHtml("Recorded Entries (")}${history.length})
             </h2>
           </div>
@@ -155,7 +155,7 @@ export function renderWeightHistoryScreen(): string {
                 <h3 class="font-heading font-bold text-sm text-on-surface dark:text-white">
                   ${trHtml("No weight entries recorded yet")}
                 </h3>
-                <p class="text-xs text-on-surface-variant dark:text-gray-400 mt-1 max-w-xs leading-relaxed">
+                <p class="text-xs text-ui-muted mt-1 max-w-xs leading-relaxed">
                   ${trHtml("Track your body weight progress over time by adding your measurements.")}
                 </p>
               </div>
@@ -184,11 +184,11 @@ export function renderWeightHistoryScreen(): string {
                           <span class="font-heading font-extrabold text-sm text-on-surface dark:text-white">
                             ${displayVal}
                           </span>
-                          <span class="text-[11px] font-bold text-on-surface-variant dark:text-gray-400">
+                          <span class="text-xs font-bold text-ui-muted">
                             ${trHtml(unit)}
                           </span>
                         </div>
-                        <div class="flex items-center gap-1.5 text-[11px] text-on-surface-variant dark:text-gray-400 mt-0.5">
+                        <div class="flex items-center gap-1.5 text-xs text-ui-muted mt-0.5">
                           <span>${escapeHtml(entry.date)}</span>
                           <span>&bull;</span>
                           <span>${escapeHtml(entry.time)}</span>

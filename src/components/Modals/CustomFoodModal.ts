@@ -61,35 +61,30 @@ export function renderCustomFoodModal(): string {
       >
 
         <!-- Header -->
-        <div class="ui-dialog-header px-5 py-3 flex items-center justify-between border-b border-outline-variant/20">
+        <div class="ui-dialog-header">
           <div>
             <div class="flex items-center gap-2">
-              <span class="text-[10px] font-extrabold uppercase tracking-widest text-primary dark:text-primary-container">
+              <span class="text-[11px] font-extrabold uppercase tracking-widest text-primary dark:text-primary-container">
                 ${trHtml("Step")} ${currentStep} ${trHtml("of 4 •")} ${trHtml(stepTitles[currentStep - 1])}
               </span>
               ${isEditing ? `
-                <span class="px-1.5 py-0.5 rounded-md bg-secondary/15 text-secondary text-[9px] font-extrabold uppercase">
+                <span class="px-1.5 py-0.5 rounded-md bg-secondary/15 text-secondary text-[11px] font-extrabold uppercase">
                   ${trHtml("Edit Mode")}
                 </span>
               ` : ''}
             </div>
-            <h2 id="custom-food-modal-title" class="font-heading font-extrabold text-base text-on-surface dark:text-white mt-0.5">
+            <h2 id="custom-food-modal-title" class="mt-0.5">
               ${isEditing ? tr("Edit Custom Food") : tr("Create Custom Food")}
             </h2>
           </div>
 
-          <button 
-            type="button" 
-            onclick="window.closeCustomFoodModal()" 
-            aria-label="${trHtml("Close")}"
-            class="w-8 h-8 rounded-full bg-surface-container-low dark:bg-dark-surface-card-high flex items-center justify-center text-on-surface-variant hover:text-on-surface transition-colors"
-          >
-            <span class="material-symbols-outlined text-[18px]">close</span>
+          <button type="button" class="ui-icon-button" onclick="window.closeCustomFoodModal()" aria-label="${trHtml('Close')}">
+            <span class="material-symbols-outlined" aria-hidden="true">close</span>
           </button>
         </div>
 
         <!-- 4-Step Progress Indicator -->
-        <div class="ui-dialog-header px-5 pt-3 pb-2 bg-surface-container-lowest dark:bg-dark-surface-card border-b border-outline-variant/15">
+        <div class="ui-dialog-subheader">
           <div class="grid grid-cols-4 gap-2">
             ${[1, 2, 3, 4].map(stepNum => {
               const isCompleted = stepNum < currentStep;
@@ -98,14 +93,14 @@ export function renderCustomFoodModal(): string {
               const label = labels[stepNum - 1];
 
               let badgeClasses = 'bg-surface-container-low dark:bg-dark-surface-card-high text-on-surface-variant border border-outline-variant/30';
-              let textClasses = 'text-on-surface-variant dark:text-gray-400 font-medium';
+              let textClasses = 'text-ui-muted font-medium';
 
               if (isActive) {
                 badgeClasses = 'bg-primary text-white border-primary shadow-xs ring-2 ring-primary/20';
                 textClasses = 'text-primary dark:text-primary-container font-extrabold';
               } else if (isCompleted) {
                 badgeClasses = 'bg-primary/15 text-primary dark:text-primary-container border-primary/30';
-                textClasses = 'text-on-surface dark:text-gray-200 font-bold';
+                textClasses = 'text-ui-text font-bold';
               }
 
               return `
@@ -119,7 +114,7 @@ export function renderCustomFoodModal(): string {
                   <div class="w-7 h-7 rounded-full flex items-center justify-center text-[11px] font-extrabold transition-all ${badgeClasses}">
                     ${isCompleted ? '<span class="material-symbols-outlined text-[16px]">check</span>' : stepNum}
                   </div>
-                  <span class="text-[10px] tracking-tight ${textClasses}">${trHtml(label)}</span>
+                  <span class="text-xs tracking-tight ${textClasses}">${trHtml(label)}</span>
                 </button>
               `;
             }).join('')}
@@ -213,8 +208,8 @@ function renderStep1(
         <div class="flex items-start gap-2.5">
           <span class="material-symbols-outlined text-[20px] text-amber-600 shrink-0 mt-0.5">warning</span>
           <div>
-            <p class="font-bold text-on-surface dark:text-gray-200 leading-tight">${trHtml("Similar Food Found")}</p>
-            <p class="text-on-surface-variant dark:text-gray-400 text-[11px] mt-0.5 leading-snug">
+            <p class="font-bold text-ui-text leading-tight">${trHtml("Similar Food Found")}</p>
+            <p class="text-ui-muted text-xs mt-0.5 leading-snug">
               ${escapeHtml(dupWarning.message)}
             </p>
           </div>
@@ -224,11 +219,11 @@ function renderStep1(
             <button 
               type="button" 
               onclick="window.useExistingFoodFromDuplicate(${htmlJsArg(dupWarning.duplicateFood.id)})"
-              class="px-3 py-1.5 rounded-xl bg-primary text-white text-[11px] font-bold shadow-xs hover:brightness-105 transition-all"
+              class="px-3 py-1.5 rounded-xl bg-primary text-white text-xs font-bold shadow-xs hover:brightness-105 transition-all"
             >
               ${trHtml("Use Existing Food")}
             </button>
-            <span class="text-[10px] text-on-surface-variant">${trHtml("or continue below")}</span>
+            <span class="text-xs text-on-surface-variant">${trHtml("or continue below")}</span>
           </div>
         ` : ''}
       </div>
@@ -236,10 +231,10 @@ function renderStep1(
 
     <div class="bg-surface-container-low dark:bg-dark-surface-card-high p-4 rounded-2xl border border-outline-variant/30 flex flex-col gap-3.5">
       <div>
-        <span class="text-[11px] font-extrabold uppercase tracking-wider text-on-surface-variant dark:text-gray-400">
+        <span class="text-[11px] font-extrabold uppercase tracking-wider text-ui-muted">
           ${trHtml("General Details")}
         </span>
-        <p class="text-[10px] text-on-surface-variant dark:text-gray-400 mt-0.5">
+        <p class="text-xs text-ui-muted mt-0.5">
           ${trHtml("Enter the essential identity of this food item.")}
         </p>
       </div>
@@ -259,7 +254,7 @@ function renderStep1(
           class="w-full px-3.5 py-2.5 rounded-xl bg-surface-container-lowest dark:bg-dark-surface-card border ${errors.name ? 'border-error ring-1 ring-error' : 'border-outline-variant/40'} text-xs font-semibold text-on-surface dark:text-white focus:outline-none focus:ring-2 focus:ring-primary"
         />
         ${errors.name ? `
-          <p class="text-error text-[11px] font-semibold mt-1 flex items-center gap-1">
+          <p class="text-error text-xs font-semibold mt-1 flex items-center gap-1">
             <span class="material-symbols-outlined text-[13px]">error</span>
             <span>${escapeHtml(translatedLabel(errors.name))}</span>
           </p>
@@ -269,7 +264,7 @@ function renderStep1(
       <!-- Brand (Optional) -->
       <div>
         <label for="cf-brand" class="text-xs font-bold text-on-surface dark:text-white block mb-1">
-          ${trHtml("Brand")} <span class="text-on-surface-variant text-[10px] font-normal">${trHtml("(Optional)")}</span>
+          ${trHtml("Brand")} <span class="text-on-surface-variant text-xs font-normal">${trHtml("(Optional)")}</span>
         </label>
         <input 
           type="text" 
@@ -305,7 +300,7 @@ function renderStep1(
           </span>
         </div>
         ${errors.category ? `
-          <p class="text-error text-[11px] font-semibold mt-1 flex items-center gap-1">
+          <p class="text-error text-xs font-semibold mt-1 flex items-center gap-1">
             <span class="material-symbols-outlined text-[13px]">error</span>
             <span>${escapeHtml(translatedLabel(errors.category))}</span>
           </p>
@@ -315,7 +310,7 @@ function renderStep1(
       <!-- Barcode (Optional) -->
       <div>
         <label for="cf-barcode" class="text-xs font-bold text-on-surface dark:text-white block mb-1">
-          ${trHtml("Barcode / UPC")} <span class="text-on-surface-variant text-[10px] font-normal">${trHtml("(Optional)")}</span>
+          ${trHtml("Barcode / UPC")} <span class="text-on-surface-variant text-xs font-normal">${trHtml("(Optional)")}</span>
         </label>
         <input 
           type="text" 
@@ -326,7 +321,7 @@ function renderStep1(
           class="w-full px-3.5 py-2.5 rounded-xl bg-surface-container-lowest dark:bg-dark-surface-card border ${errors.barcode ? 'border-error ring-1 ring-error' : 'border-outline-variant/40'} text-xs font-semibold text-on-surface dark:text-white focus:outline-none focus:ring-2 focus:ring-primary"
         />
         ${errors.barcode ? `
-          <p class="text-error text-[11px] font-semibold mt-1 flex items-center gap-1">
+          <p class="text-error text-xs font-semibold mt-1 flex items-center gap-1">
             <span class="material-symbols-outlined text-[13px]">error</span>
             <span>${escapeHtml(translatedLabel(errors.barcode))}</span>
           </p>
@@ -349,10 +344,10 @@ function renderStep2(
   return `
     <div class="bg-surface-container-low dark:bg-dark-surface-card-high p-4 rounded-2xl border border-outline-variant/30 flex flex-col gap-3.5">
       <div>
-        <span class="text-[11px] font-extrabold uppercase tracking-wider text-on-surface-variant dark:text-gray-400">
+        <span class="text-[11px] font-extrabold uppercase tracking-wider text-ui-muted">
           ${trHtml("Serving & Measurement Basis")}
         </span>
-        <p class="text-[10px] text-on-surface-variant dark:text-gray-400 mt-0.5">
+        <p class="text-xs text-ui-muted mt-0.5">
           ${trHtml("Select what the nutritional values in Step 3 represent.")}
         </p>
       </div>
@@ -366,9 +361,9 @@ function renderStep2(
         >
           <div>
             <span class="font-heading font-extrabold text-xs text-on-surface dark:text-white block">${trHtml("Per 100 g")}</span>
-            <span class="text-[10px] text-on-surface-variant dark:text-gray-400 block mt-0.5">${trHtml("Weight")}</span>
+            <span class="text-xs text-ui-muted block mt-0.5">${trHtml("Weight")}</span>
           </div>
-          <span class="text-[9px] text-on-surface-variant dark:text-gray-400 mt-2 block leading-tight">${trHtml("Solids & ingredients")}</span>
+          <span class="text-xs text-ui-muted mt-2 block leading-tight">${trHtml("Solids & ingredients")}</span>
         </button>
 
         <button 
@@ -378,9 +373,9 @@ function renderStep2(
         >
           <div>
             <span class="font-heading font-extrabold text-xs text-on-surface dark:text-white block">${trHtml("Per 100 ml")}</span>
-            <span class="text-[10px] text-on-surface-variant dark:text-gray-400 block mt-0.5">${trHtml("Volume")}</span>
+            <span class="text-xs text-ui-muted block mt-0.5">${trHtml("Volume")}</span>
           </div>
-          <span class="text-[9px] text-on-surface-variant dark:text-gray-400 mt-2 block leading-tight">${trHtml("Liquids & beverages")}</span>
+          <span class="text-xs text-ui-muted mt-2 block leading-tight">${trHtml("Liquids & beverages")}</span>
         </button>
 
         <button 
@@ -390,9 +385,9 @@ function renderStep2(
         >
           <div>
             <span class="font-heading font-extrabold text-xs text-on-surface dark:text-white block">${trHtml("Per Serving")}</span>
-            <span class="text-[10px] text-on-surface-variant dark:text-gray-400 block mt-0.5">${trHtml("Portion")}</span>
+            <span class="text-xs text-ui-muted block mt-0.5">${trHtml("Portion")}</span>
           </div>
-          <span class="text-[9px] text-on-surface-variant dark:text-gray-400 mt-2 block leading-tight">${trHtml("Single slice, pack, etc.")}</span>
+          <span class="text-xs text-ui-muted mt-2 block leading-tight">${trHtml("Single slice, pack, etc.")}</span>
         </button>
       </div>
 
@@ -401,7 +396,7 @@ function renderStep2(
         <div class="p-3.5 rounded-xl bg-surface-container-lowest dark:bg-dark-surface-card border border-outline-variant/30 flex flex-col gap-3">
           <div class="flex items-center gap-1.5">
             <span class="material-symbols-outlined text-[16px] text-primary">lunch_dining</span>
-            <span class="text-[11px] font-bold text-on-surface dark:text-white">${trHtml("Define This Serving")}</span>
+            <span class="text-xs font-bold text-on-surface dark:text-white">${trHtml("Define This Serving")}</span>
           </div>
 
           <!-- Serving Description (Required) -->
@@ -419,7 +414,7 @@ function renderStep2(
               class="w-full px-3.5 py-2.5 rounded-xl bg-surface-container-low dark:bg-dark-surface-card-high border ${errors.servingDescription ? 'border-error ring-1 ring-error' : 'border-outline-variant/40'} text-xs font-semibold text-on-surface dark:text-white focus:outline-none focus:ring-2 focus:ring-primary"
             />
             ${errors.servingDescription ? `
-              <p class="text-error text-[11px] font-semibold mt-1 flex items-center gap-1">
+              <p class="text-error text-xs font-semibold mt-1 flex items-center gap-1">
                 <span class="material-symbols-outlined text-[13px]">error</span>
                 <span>${escapeHtml(translatedLabel(errors.servingDescription))}</span>
               </p>
@@ -443,7 +438,7 @@ function renderStep2(
                 class="w-full px-3.5 py-2 rounded-xl bg-surface-container-low dark:bg-dark-surface-card-high border ${errors.servingQuantity ? 'border-error ring-1 ring-error' : 'border-outline-variant/40'} text-xs font-semibold text-on-surface dark:text-white focus:outline-none focus:ring-2 focus:ring-primary"
               />
               ${errors.servingQuantity ? `
-                <p class="text-error text-[10px] font-semibold mt-1 leading-tight">${escapeHtml(translatedLabel(errors.servingQuantity))}</p>
+                <p class="text-error text-xs font-semibold mt-1 leading-tight">${escapeHtml(translatedLabel(errors.servingQuantity))}</p>
               ` : ''}
             </div>
 
@@ -465,8 +460,8 @@ function renderStep2(
 
           <!-- Equivalent Base Amount (Optional) -->
           <div>
-            <label for="cf-serving-equiv" class="text-[11px] font-semibold text-on-surface-variant dark:text-gray-400 block mb-1">
-              ${trHtml("Equivalent Mass / Volume")} <span class="text-[10px] font-normal">${trHtml("(Optional)")}</span>
+            <label for="cf-serving-equiv" class="text-xs font-semibold text-ui-muted block mb-1">
+              ${trHtml("Equivalent Mass / Volume")} <span class="text-xs font-normal">${trHtml("(Optional)")}</span>
             </label>
             <div class="flex items-center gap-2">
               <input 
@@ -481,7 +476,7 @@ function renderStep2(
               />
               <span class="text-xs font-bold text-on-surface-variant px-2">${trHtml("grams (g)")}</span>
             </div>
-            <p class="text-[10px] text-on-surface-variant dark:text-gray-400 mt-1">
+            <p class="text-xs text-ui-muted mt-1">
               ${trHtml("Provides auto-conversions when logged in grams.")}
             </p>
           </div>
@@ -490,7 +485,7 @@ function renderStep2(
         <!-- Optional Serving Description for 100g / 100ml -->
         <div>
           <label for="cf-serving-desc-opt" class="text-xs font-bold text-on-surface dark:text-white block mb-1">
-            ${trHtml("Common Serving Description")} <span class="text-on-surface-variant text-[10px] font-normal">${trHtml("(Optional)")}</span>
+            ${trHtml("Common Serving Description")} <span class="text-on-surface-variant text-xs font-normal">${trHtml("(Optional)")}</span>
           </label>
           <input 
             type="text" 
@@ -540,10 +535,10 @@ function renderStep3(
     <!-- Macronutrients & Calories Section -->
     <div class="bg-surface-container-low dark:bg-dark-surface-card-high p-4 rounded-2xl border border-outline-variant/30 flex flex-col gap-3.5">
       <div>
-        <span class="text-[11px] font-extrabold uppercase tracking-wider text-on-surface-variant dark:text-gray-400">
+        <span class="text-[11px] font-extrabold uppercase tracking-wider text-ui-muted">
           ${trHtml("Macronutrients & Energy")}
         </span>
-        <p class="text-[10px] text-on-surface-variant dark:text-gray-400 mt-0.5">
+        <p class="text-xs text-ui-muted mt-0.5">
           ${trHtml("Enter Protein, Carbs, and Fat first, then calculate or verify calories.")}
         </p>
       </div>
@@ -567,7 +562,7 @@ function renderStep3(
             class="w-full px-3 py-2 rounded-xl bg-surface-container-lowest dark:bg-dark-surface-card border ${errors.protein ? 'border-error ring-1 ring-error' : 'border-outline-variant/40'} text-xs font-semibold text-on-surface dark:text-white focus:outline-none focus:ring-2 focus:ring-primary"
           />
           ${errors.protein ? `
-            <p class="text-error text-[10px] font-semibold mt-1 leading-tight flex items-center gap-0.5">
+            <p class="text-error text-xs font-semibold mt-1 leading-tight flex items-center gap-0.5">
               <span class="material-symbols-outlined text-[12px]">error</span>
               <span>${escapeHtml(translatedLabel(errors.protein))}</span>
             </p>
@@ -591,7 +586,7 @@ function renderStep3(
             class="w-full px-3 py-2 rounded-xl bg-surface-container-lowest dark:bg-dark-surface-card border ${errors.carbs ? 'border-error ring-1 ring-error' : 'border-outline-variant/40'} text-xs font-semibold text-on-surface dark:text-white focus:outline-none focus:ring-2 focus:ring-primary"
           />
           ${errors.carbs ? `
-            <p class="text-error text-[10px] font-semibold mt-1 leading-tight flex items-center gap-0.5">
+            <p class="text-error text-xs font-semibold mt-1 leading-tight flex items-center gap-0.5">
               <span class="material-symbols-outlined text-[12px]">error</span>
               <span>${escapeHtml(translatedLabel(errors.carbs))}</span>
             </p>
@@ -615,7 +610,7 @@ function renderStep3(
             class="w-full px-3 py-2 rounded-xl bg-surface-container-lowest dark:bg-dark-surface-card border ${errors.fat ? 'border-error ring-1 ring-error' : 'border-outline-variant/40'} text-xs font-semibold text-on-surface dark:text-white focus:outline-none focus:ring-2 focus:ring-primary"
           />
           ${errors.fat ? `
-            <p class="text-error text-[10px] font-semibold mt-1 leading-tight flex items-center gap-0.5">
+            <p class="text-error text-xs font-semibold mt-1 leading-tight flex items-center gap-0.5">
               <span class="material-symbols-outlined text-[12px]">error</span>
               <span>${escapeHtml(translatedLabel(errors.fat))}</span>
             </p>
@@ -632,7 +627,7 @@ function renderStep3(
             </div>
             <div>
               <span class="text-xs font-bold text-on-surface dark:text-white block leading-tight">${trHtml("4-4-9 Standard Formula")}</span>
-              <span class="text-[10px] text-on-surface-variant dark:text-gray-400 block leading-tight">${trHtml("P × 4 + C × 4 + F × 9 kcal")}</span>
+              <span class="text-xs text-ui-muted block leading-tight">${trHtml("P × 4 + C × 4 + F × 9 kcal")}</span>
             </div>
           </div>
           <button 
@@ -640,7 +635,7 @@ function renderStep3(
             id="btn-calc-calories"
             ${!macrosComplete ? 'disabled' : ''}
             onclick="window.calculateCustomFoodCalories()"
-            class="px-3 py-1.5 rounded-xl font-bold text-xs flex items-center gap-1.5 transition-all ${macrosComplete ? 'bg-primary text-white shadow-xs hover:brightness-105 active:scale-95 cursor-pointer' : 'bg-surface-container dark:bg-gray-800 text-on-surface-variant/40 cursor-not-allowed'}"
+            class="px-3 py-1.5 rounded-xl font-bold text-xs flex items-center gap-1.5 transition-all ${macrosComplete ? 'bg-primary text-white shadow-xs hover:brightness-105 active:scale-95 cursor-pointer' : 'bg-surface-container dark:bg-dark-surface-card-high text-on-surface-variant/40 cursor-not-allowed'}"
             title="${macrosComplete ? tr("Calculate calories using the 4-4-9 method") : tr("Please enter valid Protein, Carbs, and Fat first")}"
           >
             <span class="material-symbols-outlined text-[15px]">functions</span>
@@ -657,7 +652,7 @@ function renderStep3(
             <button 
               type="button" 
               onclick="window.calculateCustomFoodCalories()"
-              class="text-[10px] font-extrabold underline hover:no-underline ml-2"
+              class="text-xs font-extrabold underline hover:no-underline ml-2"
             >
               ${trHtml("Recalculate")}
             </button>
@@ -671,7 +666,7 @@ function renderStep3(
           <label for="cf-calories" class="text-xs font-bold text-on-surface dark:text-white">
             ${trHtml("Calories (kcal)")} <span class="text-error">*</span>
           </label>
-          <span class="px-2 py-0.5 rounded-md text-[10px] font-semibold ${draft.calorieSource === 'calculated_from_macros' ? 'bg-primary/10 text-primary border border-primary/20' : 'bg-surface-container dark:bg-dark-surface-card-high text-on-surface-variant dark:text-gray-300 border border-outline-variant/30'} flex items-center gap-1">
+          <span class="px-2 py-0.5 rounded-md text-[11px] font-semibold ${draft.calorieSource === 'calculated_from_macros' ? 'bg-primary/10 text-primary border border-primary/20' : 'bg-surface-container dark:bg-dark-surface-card-high text-ui-muted border border-outline-variant/30'} flex items-center gap-1">
             <span class="material-symbols-outlined text-[12px]">${draft.calorieSource === 'calculated_from_macros' ? 'auto_awesome' : 'edit'}</span>
             <span>${trHtml(sourceLabel)}</span>
           </span>
@@ -688,7 +683,7 @@ function renderStep3(
           class="w-full px-3.5 py-2.5 rounded-xl bg-surface-container-lowest dark:bg-dark-surface-card border ${errors.calories ? 'border-error ring-1 ring-error' : 'border-outline-variant/40'} text-base font-extrabold text-primary dark:text-primary-container focus:outline-none focus:ring-2 focus:ring-primary"
         />
         ${errors.calories ? `
-          <p class="text-error text-[11px] font-semibold mt-1 flex items-center gap-1">
+          <p class="text-error text-xs font-semibold mt-1 flex items-center gap-1">
             <span class="material-symbols-outlined text-[13px]">error</span>
             <span>${escapeHtml(translatedLabel(errors.calories))}</span>
           </p>
@@ -701,12 +696,12 @@ function renderStep3(
           <div class="flex items-start gap-2">
             <span class="material-symbols-outlined text-[20px] text-amber-600 shrink-0 mt-0.5">warning</span>
             <div class="flex-1">
-              <p class="font-bold text-on-surface dark:text-gray-200 leading-tight">${trHtml("Calorie Variance Detected")}</p>
-              <p class="text-on-surface-variant dark:text-gray-400 text-[11px] mt-0.5 leading-snug">
+              <p class="font-bold text-ui-text leading-tight">${trHtml("Calorie Variance Detected")}</p>
+              <p class="text-ui-muted text-xs mt-0.5 leading-snug">
                 ${trHtml("Entered:")} <strong class="ui-number text-on-surface dark:text-white">${formatDisplayNumber(draft.calories)} ${trHtml("kcal")}</strong> ${trHtml("vs Calculated:")} <strong class="ui-number text-on-surface dark:text-white">${formatDisplayNumber(consistency.calculatedCalories)} ${trHtml("kcal")}</strong>
                 ${trHtml("(difference of")} ${Math.round(consistency.differenceCalories)} ${trHtml("kcal /")} ${consistency.differencePercent !== null ? consistency.differencePercent.toFixed(1) : '0'}%).
               </p>
-              <p class="text-[10px] text-on-surface-variant dark:text-gray-400 mt-1">
+              <p class="text-xs text-ui-muted mt-1">
                 ${trHtml("Nutrition labels can differ due to rounding or dietary fiber, but large differences may indicate a typo.")}
               </p>
             </div>
@@ -715,7 +710,7 @@ function renderStep3(
             <button 
               type="button" 
               onclick="window.useCalculatedCustomFoodCalories()"
-              class="px-2.5 py-1.5 rounded-lg bg-primary text-white text-[11px] font-bold shadow-xs hover:brightness-105 transition-all flex items-center gap-1"
+              class="px-2.5 py-1.5 rounded-lg bg-primary text-white text-xs font-bold shadow-xs hover:brightness-105 transition-all flex items-center gap-1"
             >
               <span class="material-symbols-outlined text-[14px]">check</span>
               <span>${trHtml("Use Calculated (")}${formatDisplayNumber(consistency.calculatedCalories)} ${trHtml("kcal)")}</span>
@@ -723,13 +718,13 @@ function renderStep3(
             <button 
               type="button" 
               onclick="window.keepEnteredCustomFoodCalories()"
-              class="px-2.5 py-1.5 rounded-lg border border-outline-variant/50 text-on-surface dark:text-gray-200 text-[11px] font-bold hover:bg-surface-container transition-all"
+              class="px-2.5 py-1.5 rounded-lg border border-outline-variant/50 text-ui-text text-xs font-bold hover:bg-surface-container transition-all"
             >
               ${trHtml("Keep Entered (")}${formatDisplayNumber(draft.calories)} ${trHtml("kcal)")}
             </button>
           </div>
           ${(errors.calorieConsistency || errors.calories_consistency) ? `
-            <p class="text-error text-[10px] font-semibold mt-0.5 flex items-center gap-1">
+            <p class="text-error text-xs font-semibold mt-0.5 flex items-center gap-1">
               <span class="material-symbols-outlined text-[12px]">error</span>
               <span>${escapeHtml(errors.calorieConsistency || errors.calories_consistency)}</span>
             </p>
@@ -739,14 +734,14 @@ function renderStep3(
 
       ${shouldWarn && draft.calorieWarningAcknowledged && consistency ? `
         <div class="px-3 py-2 rounded-xl bg-surface-container-lowest dark:bg-dark-surface-card border border-outline-variant/30 flex items-center justify-between text-xs">
-          <div class="flex items-center gap-1.5 text-[11px] text-on-surface-variant dark:text-gray-400">
+          <div class="flex items-center gap-1.5 text-xs text-ui-muted">
             <span class="material-symbols-outlined text-[14px] text-amber-500">info</span>
             <span>${trHtml("Entered calories kept (")}${formatDisplayNumber(draft.calories)} ${trHtml("kcal,")} <strong class="text-on-surface dark:text-white">${Math.round(consistency.differenceCalories)} ${trHtml("kcal")}</strong> ${trHtml("diff)")}</span>
           </div>
           <button 
             type="button" 
             onclick="window.useCalculatedCustomFoodCalories()"
-            class="text-[10px] font-bold text-primary dark:text-primary-container underline hover:no-underline ml-2 shrink-0"
+            class="text-xs font-bold text-primary dark:text-primary-container underline hover:no-underline ml-2 shrink-0"
           >
             ${trHtml("Use")} ${formatDisplayNumber(consistency.calculatedCalories)} ${trHtml("kcal")}
           </button>
@@ -756,14 +751,14 @@ function renderStep3(
       <!-- 5. Macro Energy Breakdown & Visual Bar -->
       <div class="p-3 rounded-xl bg-surface-container-lowest dark:bg-dark-surface-card border border-outline-variant/30 flex flex-col gap-2.5">
         <div class="flex items-center justify-between text-xs">
-          <span class="font-bold text-on-surface dark:text-white text-[11px]">${trHtml("Macro Energy Ratio")}</span>
-          <span class="ui-number text-[11px] font-bold text-on-surface-variant dark:text-gray-400">
+          <span class="font-bold text-on-surface dark:text-white text-xs">${trHtml("Macro Energy Ratio")}</span>
+          <span class="ui-number text-xs font-bold text-ui-muted">
             ${breakdown && breakdown.totalCalories > 0 ? tr("Total: {0} kcal", formatDisplayNumber(breakdown.totalCalories, 0)) : tr("No macros calculated")}
           </span>
         </div>
 
         <!-- Proportional stacked horizontal visual bar -->
-        <div class="h-2.5 w-full rounded-full overflow-hidden flex bg-surface-container dark:bg-gray-800">
+        <div class="h-2.5 w-full rounded-full overflow-hidden flex bg-surface-container dark:bg-dark-surface-card-high">
           ${breakdown && breakdown.totalCalories > 0 ? `
             <div class="h-full bg-blue-500 transition-all duration-300" style="width: ${breakdown.proteinPercent}%;" title="${trHtml("Protein:")} ${breakdown.proteinPercent.toFixed(1)}%"></div>
             <div class="h-full bg-amber-500 transition-all duration-300" style="width: ${breakdown.carbsPercent}%;" title="${trHtml("Carbs:")} ${breakdown.carbsPercent.toFixed(1)}%"></div>
@@ -778,12 +773,12 @@ function renderStep3(
           <div class="p-1.5 rounded-lg bg-surface-container-low dark:bg-dark-surface-card-high flex flex-col items-center">
             <div class="flex items-center gap-1 mb-0.5">
               <span class="w-2 h-2 rounded-full bg-blue-500"></span>
-              <span class="text-[10px] font-bold text-on-surface-variant dark:text-gray-400">${trHtml("Protein")}</span>
+              <span class="text-xs font-bold text-ui-muted">${trHtml("Protein")}</span>
             </div>
             <span class="ui-number font-extrabold text-xs text-on-surface dark:text-white">
               ${draft.protein !== null ? `${formatDisplayNumber(draft.protein)} ${trHtml("g")}` : '-'}
             </span>
-            <span class="ui-number text-[10px] text-on-surface-variant dark:text-gray-400">
+            <span class="ui-number text-xs text-ui-muted">
               ${breakdown ? tr("{0} kcal ({1}%)", formatDisplayNumber(breakdown.proteinCalories, 0), breakdown.proteinPercent.toFixed(0)) : '-'}
             </span>
           </div>
@@ -791,12 +786,12 @@ function renderStep3(
           <div class="p-1.5 rounded-lg bg-surface-container-low dark:bg-dark-surface-card-high flex flex-col items-center">
             <div class="flex items-center gap-1 mb-0.5">
               <span class="w-2 h-2 rounded-full bg-amber-500"></span>
-              <span class="text-[10px] font-bold text-on-surface-variant dark:text-gray-400">${trHtml("Carbs")}</span>
+              <span class="text-xs font-bold text-ui-muted">${trHtml("Carbs")}</span>
             </div>
             <span class="ui-number font-extrabold text-xs text-on-surface dark:text-white">
               ${draft.carbs !== null ? `${formatDisplayNumber(draft.carbs)} ${trHtml("g")}` : '-'}
             </span>
-            <span class="ui-number text-[10px] text-on-surface-variant dark:text-gray-400">
+            <span class="ui-number text-xs text-ui-muted">
               ${breakdown ? tr("{0} kcal ({1}%)", formatDisplayNumber(breakdown.carbohydrateCalories, 0), breakdown.carbsPercent.toFixed(0)) : '-'}
             </span>
           </div>
@@ -804,12 +799,12 @@ function renderStep3(
           <div class="p-1.5 rounded-lg bg-surface-container-low dark:bg-dark-surface-card-high flex flex-col items-center">
             <div class="flex items-center gap-1 mb-0.5">
               <span class="w-2 h-2 rounded-full bg-rose-500"></span>
-              <span class="text-[10px] font-bold text-on-surface-variant dark:text-gray-400">${trHtml("Fat")}</span>
+              <span class="text-xs font-bold text-ui-muted">${trHtml("Fat")}</span>
             </div>
             <span class="ui-number font-extrabold text-xs text-on-surface dark:text-white">
               ${draft.fat !== null ? `${formatDisplayNumber(draft.fat)} ${trHtml("g")}` : '-'}
             </span>
-            <span class="ui-number text-[10px] text-on-surface-variant dark:text-gray-400">
+            <span class="ui-number text-xs text-ui-muted">
               ${breakdown ? tr("{0} kcal ({1}%)", formatDisplayNumber(breakdown.fatCalories, 0), breakdown.fatPercent.toFixed(0)) : '-'}
             </span>
           </div>
@@ -818,7 +813,7 @@ function renderStep3(
 
       <!-- 6. Secondary Macros (Fiber, Sugar, Sodium) -->
       <div>
-        <span class="text-[10px] font-bold uppercase tracking-wider text-on-surface-variant dark:text-gray-400 block mb-2">
+        <span class="text-[11px] font-bold uppercase tracking-wider text-ui-muted block mb-2">
           ${trHtml("Secondary Macros (Optional)")}
         </span>
         <div class="ui-number-grid grid grid-cols-3 gap-2.5">
@@ -890,9 +885,9 @@ function renderStep3(
           <div>
             <div class="flex items-center gap-1.5">
               <span class="font-bold text-xs text-on-surface dark:text-white">${trHtml("Micronutrients")}</span>
-              <span class="text-[10px] font-semibold text-on-surface-variant dark:text-gray-400 bg-surface-container-lowest dark:bg-dark-surface-card px-1.5 py-0.5 rounded-md">${trHtml("Optional")}</span>
+              <span class="text-[11px] font-semibold text-ui-muted bg-surface-container-lowest dark:bg-dark-surface-card px-1.5 py-0.5 rounded-md">${trHtml("Optional")}</span>
             </div>
-            <p class="text-[10px] text-on-surface-variant dark:text-gray-400 mt-0.5">
+            <p class="text-xs text-ui-muted mt-0.5">
               ${draft.isMicronutrientsExpanded ? tr("Tap to collapse") : tr("Tap to add vitamins & minerals if known")}
             </p>
           </div>
@@ -906,7 +901,7 @@ function renderStep3(
       ${draft.isMicronutrientsExpanded ? `
         <div class="px-4 pb-4 pt-2 border-t border-outline-variant/20 grid grid-cols-2 gap-2.5 text-xs">
           <div>
-            <label for="cf-vit-c" class="text-[10px] font-semibold text-on-surface-variant dark:text-gray-400 block mb-1">${trHtml("Vitamin C (mg)")}</label>
+            <label for="cf-vit-c" class="text-xs font-semibold text-ui-muted block mb-1">${trHtml("Vitamin C (mg)")}</label>
             <input 
               type="number" 
               step="any" 
@@ -920,7 +915,7 @@ function renderStep3(
           </div>
 
           <div>
-            <label for="cf-vit-d" class="text-[10px] font-semibold text-on-surface-variant dark:text-gray-400 block mb-1">${trHtml("Vitamin D (mcg)")}</label>
+            <label for="cf-vit-d" class="text-xs font-semibold text-ui-muted block mb-1">${trHtml("Vitamin D (mcg)")}</label>
             <input 
               type="number" 
               step="any" 
@@ -934,7 +929,7 @@ function renderStep3(
           </div>
 
           <div>
-            <label for="cf-calcium" class="text-[10px] font-semibold text-on-surface-variant dark:text-gray-400 block mb-1">${trHtml("Calcium (mg)")}</label>
+            <label for="cf-calcium" class="text-xs font-semibold text-ui-muted block mb-1">${trHtml("Calcium (mg)")}</label>
             <input 
               type="number" 
               step="any" 
@@ -948,7 +943,7 @@ function renderStep3(
           </div>
 
           <div>
-            <label for="cf-iron" class="text-[10px] font-semibold text-on-surface-variant dark:text-gray-400 block mb-1">${trHtml("Iron (mg)")}</label>
+            <label for="cf-iron" class="text-xs font-semibold text-ui-muted block mb-1">${trHtml("Iron (mg)")}</label>
             <input 
               type="number" 
               step="any" 
@@ -962,7 +957,7 @@ function renderStep3(
           </div>
 
           <div>
-            <label for="cf-potassium" class="text-[10px] font-semibold text-on-surface-variant dark:text-gray-400 block mb-1">${trHtml("Potassium (mg)")}</label>
+            <label for="cf-potassium" class="text-xs font-semibold text-ui-muted block mb-1">${trHtml("Potassium (mg)")}</label>
             <input 
               type="number" 
               step="any" 
@@ -976,7 +971,7 @@ function renderStep3(
           </div>
 
           <div>
-            <label for="cf-magnesium" class="text-[10px] font-semibold text-on-surface-variant dark:text-gray-400 block mb-1">${trHtml("Magnesium (mg)")}</label>
+            <label for="cf-magnesium" class="text-xs font-semibold text-ui-muted block mb-1">${trHtml("Magnesium (mg)")}</label>
             <input 
               type="number" 
               step="any" 
@@ -1025,12 +1020,12 @@ function renderStep4(
     <div class="bg-surface-container-low dark:bg-dark-surface-card-high p-4 rounded-2xl border border-outline-variant/30 flex flex-col gap-3">
       <div>
         <div class="flex items-center justify-between">
-          <span class="text-[11px] font-extrabold uppercase tracking-wider text-on-surface-variant dark:text-gray-400">
+          <span class="text-[11px] font-extrabold uppercase tracking-wider text-ui-muted">
             ${trHtml("Portion Mappings")}
           </span>
-          <span class="text-[10px] text-on-surface-variant dark:text-gray-400">${trHtml("Optional")}</span>
+          <span class="text-xs text-ui-muted">${trHtml("Optional")}</span>
         </div>
-        <p class="text-[10px] text-on-surface-variant dark:text-gray-400 mt-0.5">
+        <p class="text-xs text-ui-muted mt-0.5">
           ${trHtml("Add custom conversions (e.g. 1 scoop = 30 g, 1 slice = 28 g).")}
         </p>
       </div>
@@ -1038,14 +1033,14 @@ function renderStep4(
       <!-- Current mappings list -->
       <div id="cf-portions-list" class="flex flex-col gap-2">
         ${draft.portionOptions.length === 0 ? `
-          <div class="p-3 rounded-xl bg-surface-container-lowest dark:bg-dark-surface-card border border-dashed border-outline-variant/30 text-center text-on-surface-variant dark:text-gray-400 text-[11px]">
+          <div class="p-3 rounded-xl bg-surface-container-lowest dark:bg-dark-surface-card border border-dashed border-outline-variant/30 text-center text-ui-muted text-[11px]">
             ${trHtml("No custom portion mappings added yet.")}
           </div>
         ` : draft.portionOptions.map((opt, idx) => `
           <div class="p-2.5 rounded-xl bg-surface-container-lowest dark:bg-dark-surface-card border border-outline-variant/30 flex items-center justify-between text-xs">
             <div>
               <span class="font-bold text-on-surface dark:text-white">${escapeHtml(opt.label)}</span>
-              <span class="text-[10px] text-on-surface-variant dark:text-gray-400 block">
+              <span class="text-xs text-ui-muted block">
                 ${opt.quantity} ${trHtml(opt.unit)} = ${opt.equivalentBaseAmount} ${trHtml(opt.equivalentBaseUnit)}
               </span>
             </div>
@@ -1063,7 +1058,7 @@ function renderStep4(
 
       <!-- Inline Add Portion Form -->
       <div class="p-3 rounded-xl bg-surface-container-lowest dark:bg-dark-surface-card border border-dashed border-outline-variant/40 flex flex-col gap-2">
-        <span class="text-[10px] font-bold uppercase tracking-wider text-on-surface-variant dark:text-gray-400">
+        <span class="text-[11px] font-bold uppercase tracking-wider text-ui-muted">
           ${trHtml("+ Add New Mapping")}
         </span>
 
@@ -1126,10 +1121,10 @@ function renderStep4(
     <!-- 2. Review Summary Card -->
     <div class="bg-surface-container-low dark:bg-dark-surface-card-high p-4 rounded-2xl border border-outline-variant/30 flex flex-col gap-3">
       <div class="flex items-center justify-between">
-        <span class="text-[11px] font-extrabold uppercase tracking-wider text-on-surface-variant dark:text-gray-400">
+        <span class="text-[11px] font-extrabold uppercase tracking-wider text-ui-muted">
           ${trHtml("Food Summary")}
         </span>
-        <span class="px-2 py-0.5 rounded-full bg-primary/10 text-primary text-[10px] font-extrabold">
+        <span class="px-2 py-0.5 rounded-full bg-primary/10 text-primary text-[11px] font-extrabold">
           ${trHtml("Ready to Save")}
         </span>
       </div>
@@ -1139,7 +1134,7 @@ function renderStep4(
           <h3 class="font-heading font-extrabold text-sm text-on-surface dark:text-white">
             ${escapeHtml(draft.name || tr("Unnamed Food"))}
           </h3>
-          <p class="text-[11px] text-on-surface-variant dark:text-gray-400">
+          <p class="text-xs text-ui-muted">
             ${draft.brand ? escapeHtml(draft.brand) + ' • ' : ''}${escapeHtml(categoryLabel)}
           </p>
         </div>
@@ -1148,20 +1143,20 @@ function renderStep4(
 
         <div class="grid grid-cols-2 gap-2 text-xs">
           <div>
-            <span class="text-[10px] text-on-surface-variant dark:text-gray-400 block">${trHtml("Basis")}</span>
+            <span class="text-xs text-ui-muted block">${trHtml("Basis")}</span>
             <span class="font-bold text-on-surface dark:text-white">${escapeHtml(basisSummary)}</span>
           </div>
           <div>
-            <span class="text-[10px] text-on-surface-variant dark:text-gray-400 block">${trHtml("Calories & Source")}</span>
+            <span class="text-xs text-ui-muted block">${trHtml("Calories & Source")}</span>
             <div class="flex items-center gap-1.5 flex-wrap">
               <span class="ui-number font-extrabold text-primary dark:text-primary-container">${formatDisplayNumber(draft.calories)} ${trHtml("kcal")}</span>
-              <span class="px-1.5 py-0.5 rounded text-[9px] font-bold ${draft.calorieSource === 'calculated_from_macros' ? 'bg-primary/10 text-primary border border-primary/20' : 'bg-surface-container dark:bg-dark-surface-card-high text-on-surface-variant dark:text-gray-300 border border-outline-variant/30'}">
+              <span class="px-1.5 py-0.5 rounded text-[11px] font-bold ${draft.calorieSource === 'calculated_from_macros' ? 'bg-primary/10 text-primary border border-primary/20' : 'bg-surface-container dark:bg-dark-surface-card-high text-ui-muted border border-outline-variant/30'}">
                 ${trHtml(getCalorieSourceLabel(draft.calorieSource))}
               </span>
             </div>
           </div>
           <div>
-            <span class="text-[10px] text-on-surface-variant dark:text-gray-400 block">${trHtml("Protein / Carbs / Fat")}</span>
+            <span class="text-xs text-ui-muted block">${trHtml("Protein / Carbs / Fat")}</span>
             <span class="ui-number font-bold text-on-surface dark:text-white">
               ${draft.protein !== null ? `${formatDisplayNumber(draft.protein)} ${trHtml("g")}` : '-'} /
               ${draft.carbs !== null ? `${formatDisplayNumber(draft.carbs)} ${trHtml("g")}` : '-'} /
@@ -1169,7 +1164,7 @@ function renderStep4(
             </span>
           </div>
           <div>
-            <span class="text-[10px] text-on-surface-variant dark:text-gray-400 block">${trHtml("Energy Ratio (P / C / F)")}</span>
+            <span class="text-xs text-ui-muted block">${trHtml("Energy Ratio (P / C / F)")}</span>
             <span class="font-bold text-on-surface dark:text-white">
               ${(() => {
                 const b = calculateCaloriesFromMacros({ protein: draft.protein, carbs: draft.carbs, fat: draft.fat });
@@ -1180,15 +1175,15 @@ function renderStep4(
             </span>
           </div>
           <div>
-            <span class="text-[10px] text-on-surface-variant dark:text-gray-400 block">${trHtml("Micronutrients")}</span>
+            <span class="text-xs text-ui-muted block">${trHtml("Micronutrients")}</span>
             <span class="font-semibold text-on-surface dark:text-white">
               ${microCount > 0 ? tr("{0} specified", microCount) : tr("None (optional)")}
             </span>
           </div>
           ${draft.fiber !== null || draft.sugar !== null || draft.sodium !== null ? `
             <div>
-              <span class="text-[10px] text-on-surface-variant dark:text-gray-400 block">${trHtml("Secondary Macros")}</span>
-              <span class="font-semibold text-on-surface dark:text-white text-[11px]">
+              <span class="text-xs text-ui-muted block">${trHtml("Secondary Macros")}</span>
+              <span class="font-semibold text-on-surface dark:text-white text-xs">
                 ${draft.fiber !== null ? tr("Fib: {0}g", draft.fiber) : ''}${draft.sugar !== null ? tr("Sug: {0}g", draft.sugar) : ''}${draft.sodium !== null ? tr("Sod: {0}mg", draft.sodium) : ''}
               </span>
             </div>
@@ -1199,7 +1194,7 @@ function renderStep4(
           const c = checkCalorieConsistency(draft.calories, { protein: draft.protein, carbs: draft.carbs, fat: draft.fat });
           if (draft.calorieWarningAcknowledged && c && c.shouldWarn) {
             return `
-              <div class="p-2 rounded-lg bg-amber-500/10 border border-amber-500/20 text-[10px] text-amber-700 dark:text-amber-400 flex items-start gap-1.5 mt-1">
+              <div class="p-2 rounded-lg bg-amber-500/10 border border-amber-500/20 text-[11px] text-amber-700 dark:text-amber-400 flex items-start gap-1.5 mt-1">
                 <span class="material-symbols-outlined text-[14px] shrink-0 mt-0.5">info</span>
                 <span>${trHtml("Note: Entered calories (")}${formatDisplayNumber(draft.calories)} ${trHtml("kcal) kept by user; differs by")} ${Math.round(c.differenceCalories)} ${trHtml("kcal (")}${c.differencePercent !== null ? c.differencePercent.toFixed(1) : '0'}${trHtml("%) from 4-4-9 formula.")}</span>
               </div>
@@ -1210,10 +1205,10 @@ function renderStep4(
 
         ${draft.portionOptions.length > 0 ? `
           <div class="pt-1">
-            <span class="text-[10px] text-on-surface-variant dark:text-gray-400 block">${trHtml("Custom Portions (")}${draft.portionOptions.length})</span>
+            <span class="text-xs text-ui-muted block">${trHtml("Custom Portions (")}${draft.portionOptions.length})</span>
             <div class="flex flex-wrap gap-1 mt-1">
               ${draft.portionOptions.map(p => `
-                <span class="px-2 py-0.5 rounded-md bg-surface-container-low dark:bg-dark-surface-card-high text-[10px] font-semibold text-on-surface-variant">
+                <span class="px-2 py-0.5 rounded-md bg-surface-container-low dark:bg-dark-surface-card-high text-[11px] font-semibold text-on-surface-variant">
                   ${escapeHtml(p.label)} (${p.equivalentBaseAmount}${p.equivalentBaseUnit})
                 </span>
               `).join('')}
@@ -1226,7 +1221,7 @@ function renderStep4(
     <!-- 3. Delete Option (If in Edit Mode) -->
     ${isEditing ? `
       <div class="pt-1 flex justify-between items-center px-1">
-        <span class="text-[10px] text-on-surface-variant dark:text-gray-400">
+        <span class="text-xs text-ui-muted">
           ${trHtml("Deleting will not alter past diary history.")}
         </span>
         <button 
@@ -1252,7 +1247,7 @@ function renderDiscardDialog(): string {
                 </div>
                 <div>
                   <h3 id="custom-food-discard-title" class="font-heading font-extrabold text-sm text-on-surface dark:text-white">${trHtml("Discard Changes?")}</h3>
-                  <p class="text-xs text-on-surface-variant dark:text-gray-400 mt-0.5">
+                  <p class="text-xs text-ui-muted mt-0.5">
                     ${trHtml("You have unsaved changes. Leaving now will discard your custom food draft.")}
                   </p>
                 </div>

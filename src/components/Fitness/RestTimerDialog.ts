@@ -120,7 +120,7 @@ export function renderRestTimerDialog(): string {
             <span>${trHtml(pauseLabel)}</span>
           </div>
           <div class="rest-timer-control">
-            <button id="rest-timer-skip" type="button" class="rest-timer-round-button rest-timer-secondary" onclick="window.skipRestTimer()" aria-label="${trHtml('Skip Rest')}">
+            <button id="rest-timer-skip" type="button" class="rest-timer-round-button rest-timer-secondary ui-secondary-button" onclick="window.skipRestTimer()" aria-label="${trHtml('Skip Rest')}">
               <span class="material-symbols-outlined" aria-hidden="true">close</span>
             </button>
             <span>${trHtml('Skip Rest')}</span>

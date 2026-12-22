@@ -105,7 +105,7 @@ export class ScreenTransitions {
           const previous = scrollAreas.find(item => item.key === area.dataset.scrollKey);
           if (previous) { area.scrollLeft = previous.left; area.scrollTop = previous.top; area.dataset.scrollRestored = 'true'; }
         }
-        screen.querySelectorAll('details').forEach((element, i) => { element.open = openDetails[i] || false; });
+        screen.querySelectorAll('details').forEach((element, i) => { element.open ||= openDetails[i] || false; });
         if (accordion !== undefined) screen.querySelector('#add-exercise-accordion')?.classList.toggle('hidden', accordion);
         const nextFocus = id ? document.getElementById(id) : null;
         nextFocus?.focus({ preventScroll: true });

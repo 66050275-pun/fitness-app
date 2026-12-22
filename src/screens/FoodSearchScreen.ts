@@ -46,7 +46,7 @@ export function renderFoodSearchScreen(): string {
   return `
     <div class="nutrition-screen food-search-screen flex flex-col min-h-screen">
       
-      ${renderFoodEntryHeader('Food Database', 'Recent foods, recipes & food catalog', `<button id="food-search-new" type="button" class="nutrition-secondary-button" onclick="window.openCreateCustomFood()"><span class="material-symbols-outlined" aria-hidden="true">add</span>${trHtml('New Food')}</button>`)}
+      ${renderFoodEntryHeader('Food Database', 'Recent foods, recipes & food catalog', `<button id="food-search-new" type="button" class="nutrition-secondary-button ui-secondary-button" onclick="window.openCreateCustomFood()"><span class="material-symbols-outlined" aria-hidden="true">add</span>${trHtml('New Food')}</button>`)}
 
       <!-- Main Canvas -->
       <main class="nutrition-main">
@@ -87,11 +87,11 @@ export function renderFoodSearchScreen(): string {
             id="food-search-tab-recent" aria-pressed="${!query.trim() && activeTab === 'recent'}" onclick="window.setFoodSearchTab('recent')"
             class="py-2 px-1 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${!query.trim() && activeTab === 'recent'
                 ? 'bg-surface-container-lowest dark:bg-dark-surface-card-high text-primary dark:text-primary-container shadow-xs'
-                : 'text-on-surface-variant dark:text-gray-400 hover:text-on-surface'}"
+                : 'text-ui-muted hover:text-on-surface'}"
           >
             <span>${trHtml("Recent")}</span>
             ${recentFoods.length > 0 ? `
-              <span class="px-1.5 py-0.2 rounded-full text-[9px] font-extrabold ${
+              <span class="px-1.5 py-0.2 rounded-full text-[11px] font-extrabold ${
                 activeTab === 'recent' ? 'bg-primary/15 text-primary' : 'bg-outline-variant/30 text-on-surface-variant'
               }">${recentFoods.length}</span>
             ` : ''}
@@ -102,11 +102,11 @@ export function renderFoodSearchScreen(): string {
             id="food-search-tab-myFoods" aria-pressed="${!query.trim() && activeTab === 'myFoods'}" onclick="window.setFoodSearchTab('myFoods')"
             class="py-2 px-1 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${!query.trim() && activeTab === 'myFoods'
                 ? 'bg-surface-container-lowest dark:bg-dark-surface-card-high text-primary dark:text-primary-container shadow-xs'
-                : 'text-on-surface-variant dark:text-gray-400 hover:text-on-surface'}"
+                : 'text-ui-muted hover:text-on-surface'}"
           >
             <span>${trHtml("My Foods")}</span>
             ${customFoods.length > 0 ? `
-              <span class="px-1.5 py-0.2 rounded-full text-[9px] font-extrabold ${
+              <span class="px-1.5 py-0.2 rounded-full text-[11px] font-extrabold ${
                 activeTab === 'myFoods' ? 'bg-primary/15 text-primary' : 'bg-outline-variant/30 text-on-surface-variant'
               }">${customFoods.length}</span>
             ` : ''}
@@ -117,7 +117,7 @@ export function renderFoodSearchScreen(): string {
             id="food-search-tab-allFoods" aria-pressed="${!query.trim() && activeTab === 'allFoods'}" onclick="window.setFoodSearchTab('allFoods')"
             class="py-2 px-1 rounded-xl text-xs font-bold transition-all ${!query.trim() && activeTab === 'allFoods'
                 ? 'bg-surface-container-lowest dark:bg-dark-surface-card-high text-primary dark:text-primary-container shadow-xs'
-                : 'text-on-surface-variant dark:text-gray-400 hover:text-on-surface'}"
+                : 'text-ui-muted hover:text-on-surface'}"
           >
             <span>${trHtml("All Foods")}</span>
           </button>
@@ -185,16 +185,16 @@ function renderOnlineFoodSearch(): string {
     <section class="rounded-2xl border border-primary/20 bg-primary/5 p-3.5 flex flex-col gap-2.5" aria-labelledby="online-food-search-title">
       <div>
         <h2 id="online-food-search-title" class="font-heading font-bold text-xs text-on-surface dark:text-white">${trHtml('Open Food Facts · Thailand')}</h2>
-        <p class="mt-1 text-[10px] leading-relaxed text-on-surface-variant dark:text-gray-400">${trHtml('Thai dishes are available offline. Search packaged products sold in Thailand online.')}</p>
+        <p class="mt-1 text-xs leading-relaxed text-ui-muted">${trHtml('Thai dishes are available offline. Search packaged products sold in Thailand online.')}</p>
       </div>
-      <p class="text-[10px] leading-relaxed text-on-surface-variant dark:text-gray-400">${trHtml('Your search text is sent to Open Food Facts.')}</p>
-      <p class="text-[10px] leading-relaxed text-on-surface-variant dark:text-gray-400">${trHtml('Product photos load from Open Food Facts; its image server can see the displayed products and your network address.')}</p>
+      <p class="text-xs leading-relaxed text-ui-muted">${trHtml('Your search text is sent to Open Food Facts.')}</p>
+      <p class="text-xs leading-relaxed text-ui-muted">${trHtml('Product photos load from Open Food Facts; its image server can see the displayed products and your network address.')}</p>
       <button id="food-online-submit" type="button" onclick="window.searchThaiFoodOnline()" ${disabled ? 'disabled' : ''}
         class="w-full py-2.5 px-3 rounded-xl bg-primary text-white text-xs font-bold flex items-center justify-center gap-2 transition-all enabled:active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed">
         <span class="material-symbols-outlined text-[18px] ${isLoading ? 'animate-spin' : ''}" aria-hidden="true">${isLoading ? 'progress_activity' : 'travel_explore'}</span>
         <span>${trHtml(isLoading ? 'Searching online...' : 'Search online')}</span>
       </button>
-      <div aria-live="polite" aria-atomic="true" class="text-[11px] leading-relaxed text-on-surface-variant dark:text-gray-400">
+      <div aria-live="polite" aria-atomic="true" class="text-xs leading-relaxed text-ui-muted">
         ${query.length < 2 ? trHtml('Enter at least 2 characters to search online.') : ''}
         ${isLoading ? trHtml('Searching Open Food Facts...') : ''}
         ${isCurrentQuery && status === 'error' ? `<p class="text-error">${trHtml('Online search is unavailable. Try again or use the local food catalog.')}</p>` : ''}
@@ -202,16 +202,16 @@ function renderOnlineFoodSearch(): string {
       </div>
       ${isCurrentQuery && status === 'loaded' && results.length > 0 ? `
         <div class="flex flex-col gap-2">
-          <h3 class="text-[10px] font-semibold text-on-surface-variant dark:text-gray-400">${trHtml('Online products ({0})', results.length)}</h3>
+          <h3 class="text-xs font-semibold text-ui-muted">${trHtml('Online products ({0})', results.length)}</h3>
           ${results.map(food => renderFoodDefinitionCard(food, true)).join('')}
         </div>
       ` : ''}
-      <p class="text-[9px] leading-relaxed text-on-surface-variant dark:text-gray-400">
+      <p class="text-xs leading-relaxed text-ui-muted">
         ${trHtml('Data:')}
         <a href="https://th.openfoodfacts.org/" target="_blank" rel="noopener noreferrer" class="text-primary dark:text-primary-container underline underline-offset-2">Open Food Facts</a>
         · <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener noreferrer" class="text-primary dark:text-primary-container underline underline-offset-2">ODbL</a>
       </p>
-      <p class="text-[9px] leading-relaxed text-on-surface-variant dark:text-gray-400">
+      <p class="text-xs leading-relaxed text-ui-muted">
         ${trHtml('Product photos: Open Food Facts contributors')} · <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener noreferrer" class="text-primary dark:text-primary-container underline underline-offset-2">CC BY-SA 3.0</a>
       </p>
     </section>
@@ -248,7 +248,7 @@ function renderRecentFoodsTab(
           <span class="material-symbols-outlined text-[26px]">history</span>
         </div>
         <h4 class="font-heading font-bold text-sm text-on-surface dark:text-white">${trHtml("No Recent Foods")}</h4>
-        <p class="text-xs text-on-surface-variant dark:text-gray-400 max-w-xs mt-1 leading-relaxed">
+        <p class="text-xs text-ui-muted max-w-xs mt-1 leading-relaxed">
           ${trHtml("Foods you log to your diary will automatically appear here with your customized portions for quick 1-tap logging.")}
         </p>
         <button 
@@ -271,11 +271,11 @@ function renderRecentFoodsTab(
           <div class="flex items-center justify-between">
             <div class="flex items-center gap-1.5">
               <span class="material-symbols-outlined text-[16px] text-primary">trending_up</span>
-              <span class="text-[11px] font-extrabold uppercase tracking-wider text-on-surface-variant dark:text-gray-400">
+              <span class="text-[11px] font-extrabold uppercase tracking-wider text-ui-muted">
                 ${trHtml("Frequently Used")}
               </span>
             </div>
-            <span class="text-[10px] text-on-surface-variant dark:text-gray-400">${trHtml("Based on your logs")}</span>
+            <span class="text-xs text-ui-muted">${trHtml("Based on your logs")}</span>
           </div>
 
           <div class="flex gap-2.5 overflow-x-auto pb-1 scrollbar-none">
@@ -286,14 +286,14 @@ function renderRecentFoodsTab(
                   <div>
                     <div class="flex items-center justify-between gap-2">
                       ${renderFoodThumbnail(food)}
-                      <span class="px-1.5 py-0.2 rounded-md bg-primary/10 text-primary dark:text-primary-container text-[9px] font-extrabold">
+                      <span class="px-1.5 py-0.2 rounded-md bg-primary/10 text-primary dark:text-primary-container text-[11px] font-extrabold">
                         ${entry.useCount}${trHtml("x logged")}
                       </span>
                     </div>
                     <h4 class="font-heading font-bold text-xs text-on-surface dark:text-white mt-1.5 truncate">
                       ${escapeHtml(foodLabel(food, food.name))}
                     </h4>
-                    <p class="text-[10px] text-on-surface-variant dark:text-gray-400 mt-0.5 truncate">
+                    <p class="text-xs text-ui-muted mt-0.5 truncate">
                       ${escapeHtml(portionLabel(entry.lastPortion, food.source === 'built_in' || food.source === 'demo') || `${entry.lastPortion.quantity} ${tr(entry.lastPortion.unit)}`)}
                     </p>
                     ${renderFoodSourceNote(food, true)}
@@ -306,7 +306,7 @@ function renderRecentFoodsTab(
                     <button 
                       type="button" 
                       onclick="window.openSetPortion(${htmlJsArg(entry.foodId)})"
-                      class="px-2.5 py-1 rounded-lg bg-primary text-white text-[10px] font-bold shadow-xs active:scale-95 transition-all"
+                      class="px-2.5 py-1 rounded-lg bg-primary text-white text-xs font-bold shadow-xs active:scale-95 transition-all"
                     >
                       ${trHtml("Add Again")}
                     </button>
@@ -321,13 +321,13 @@ function renderRecentFoodsTab(
       <!-- Recent Foods List -->
       <section class="flex flex-col gap-2.5">
         <div class="flex items-center justify-between">
-          <span class="text-[11px] font-extrabold uppercase tracking-wider text-on-surface-variant dark:text-gray-400">
+          <span class="text-[11px] font-extrabold uppercase tracking-wider text-ui-muted">
             ${trHtml("Recent Foods (")}${recentFoods.length})
           </span>
           <button 
             type="button" 
             onclick="window.clearRecentFoods()" 
-            class="text-[10px] text-error hover:underline font-semibold"
+            class="text-xs text-error hover:underline font-semibold"
           >
             ${trHtml("Clear Recents")}
           </button>
@@ -354,7 +354,7 @@ function renderRecentFoodCard(entry: RecentFoodEntry): string {
       <span class="nutrition-help">${escapeHtml(formatRelativeTime(entry.lastUsedAt))} · ${trHtml(entry.useCount === 1 ? 'Logged {0} time' : 'Logged {0} times', entry.useCount)}</span>
       </span></span>
     </button>
-    <div class="nutrition-section-heading"><button type="button" class="nutrition-secondary-button" onclick="window.openSetPortion(${htmlJsArg(entry.foodId)})">${trHtml('Add Again')}</button>
+    <div class="nutrition-section-heading"><button type="button" class="nutrition-secondary-button ui-secondary-button" onclick="window.openSetPortion(${htmlJsArg(entry.foodId)})">${trHtml('Add Again')}</button>
       <button type="button" class="ui-icon-button" onclick="window.removeRecentFood(${htmlJsArg(entry.foodId)})" aria-label="${trHtml('Remove from recents')}"><span class="material-symbols-outlined" aria-hidden="true">close</span></button></div>
     ${food ? renderFoodSourceNote(food, true) : ''}
   </div>`;
@@ -371,7 +371,7 @@ function renderMyFoodsTab(customFoods: FoodDefinition[]): string {
       <div class="glass-note p-4 rounded-2xl bg-gradient-to-br from-primary/10 via-primary/5 to-transparent border border-primary/25 flex items-center justify-between">
         <div>
           <h3 class="font-heading font-bold text-xs text-on-surface dark:text-white">${trHtml("Custom Foods & Recipes")}</h3>
-          <p class="text-[10px] text-on-surface-variant dark:text-gray-400 mt-0.5">
+          <p class="text-xs text-ui-muted mt-0.5">
             ${trHtml("Create foods with custom portions (e.g. scoops, bowls, slices)")}
           </p>
         </div>
@@ -392,7 +392,7 @@ function renderMyFoodsTab(customFoods: FoodDefinition[]): string {
             <span class="material-symbols-outlined text-[26px]">restaurant_menu</span>
           </div>
           <h4 class="font-heading font-bold text-sm text-on-surface dark:text-white">${trHtml("No Custom Foods Yet")}</h4>
-          <p class="text-xs text-on-surface-variant dark:text-gray-400 max-w-xs mt-1 leading-relaxed">
+          <p class="text-xs text-ui-muted max-w-xs mt-1 leading-relaxed">
             ${trHtml("Save your homemade meals, meal prep, or special recipes to quickly log them with customized portion options.")}
           </p>
           <button 
@@ -433,11 +433,11 @@ function renderCustomFoodCard(food: FoodDefinition): string {
           ${renderFoodThumbnail(food)}
           <div class="min-w-0">
           <div class="flex items-center gap-1.5">
-            <span class="px-2 py-0.2 rounded-md bg-tertiary/10 text-tertiary dark:text-tertiary-fixed text-[9px] font-extrabold uppercase tracking-wider">
+            <span class="px-2 py-0.2 rounded-md bg-tertiary/10 text-tertiary dark:text-tertiary-fixed text-[11px] font-extrabold uppercase tracking-wider">
               ${isImported ? 'Open Food Facts' : trHtml("Custom")}
             </span>
             ${food.brand ? `
-              <span class="text-[10px] text-on-surface-variant dark:text-gray-400 truncate">
+              <span class="text-xs text-ui-muted truncate">
                 ${escapeHtml(foodLabel(food, food.brand))}
               </span>
             ` : ''}
@@ -447,8 +447,8 @@ function renderCustomFoodCard(food: FoodDefinition): string {
             ${escapeHtml(foodLabel(food, food.name))}
           </h4>
 
-          <p class="text-[10px] text-on-surface-variant dark:text-gray-400 mt-0.5">
-            ${trHtml("Basis:")} <span class="font-medium text-on-surface dark:text-gray-200">${escapeHtml(basis)}</span>
+          <p class="text-xs text-ui-muted mt-0.5">
+            ${trHtml("Basis:")} <span class="font-medium text-ui-text">${escapeHtml(basis)}</span>
             ${food.barcode ? tr("&bull; Barcode: {0}", escapeHtml(food.barcode)) : ''}
           </p>
           </div>
@@ -478,19 +478,19 @@ function renderCustomFoodCard(food: FoodDefinition): string {
       <!-- Macro Strip -->
       <div class="ui-stat-grid grid grid-cols-4 gap-1.5 p-2 rounded-xl bg-surface-container-low dark:bg-dark-surface-card-high text-center text-xs">
         <div>
-          <span class="text-[9px] font-bold text-on-surface-variant dark:text-gray-400 block uppercase">${trHtml("Calories")}</span>
+          <span class="text-[11px] font-bold text-ui-muted block uppercase">${trHtml("Calories")}</span>
           <span class="ui-number font-heading font-extrabold text-primary dark:text-primary-container">${cal}</span>
         </div>
         <div>
-          <span class="text-[9px] font-bold text-on-surface-variant dark:text-gray-400 block uppercase">${trHtml("Protein")}</span>
+          <span class="text-[11px] font-bold text-ui-muted block uppercase">${trHtml("Protein")}</span>
           <span class="ui-number font-bold text-on-surface dark:text-white">${pro}</span>
         </div>
         <div>
-          <span class="text-[9px] font-bold text-on-surface-variant dark:text-gray-400 block uppercase">${trHtml("Carbs")}</span>
+          <span class="text-[11px] font-bold text-ui-muted block uppercase">${trHtml("Carbs")}</span>
           <span class="ui-number font-bold text-on-surface dark:text-white">${carb}</span>
         </div>
         <div>
-          <span class="text-[9px] font-bold text-on-surface-variant dark:text-gray-400 block uppercase">${trHtml("Fat")}</span>
+          <span class="text-[11px] font-bold text-ui-muted block uppercase">${trHtml("Fat")}</span>
           <span class="ui-number font-bold text-on-surface dark:text-white">${fat}</span>
         </div>
       </div>
@@ -500,9 +500,9 @@ function renderCustomFoodCard(food: FoodDefinition): string {
       <!-- Portion Options Chips (if any) -->
       ${food.portionOptions.length > 0 ? `
         <div class="flex flex-wrap gap-1 items-center">
-          <span class="text-[9px] font-bold uppercase text-on-surface-variant mr-1">${trHtml("Portions:")}</span>
+          <span class="text-[11px] font-bold uppercase text-on-surface-variant mr-1">${trHtml("Portions:")}</span>
           ${food.portionOptions.map(opt => `
-            <span class="px-2 py-0.5 rounded-md bg-surface-container-lowest dark:bg-dark-surface-card border border-outline-variant/30 text-[10px] font-medium text-on-surface dark:text-gray-300">
+            <span class="px-2 py-0.5 rounded-md bg-surface-container-lowest dark:bg-dark-surface-card border border-outline-variant/30 text-[11px] font-medium text-ui-text">
               ${escapeHtml(foodLabel(food, opt.label))}
             </span>
           `).join('')}
@@ -532,10 +532,10 @@ function renderAllFoodsTab(searchQuery = ''): string {
   return `
     <div class="flex flex-col gap-2.5">
       <div class="flex flex-wrap items-center justify-between gap-2">
-        <span class="text-[11px] font-extrabold uppercase tracking-wider text-on-surface-variant dark:text-gray-400" id="all-foods-counter">
+        <span class="text-[11px] font-extrabold uppercase tracking-wider text-ui-muted" id="all-foods-counter">
           ${trHtml(searchQuery.trim() ? 'Local food matches ({0})' : 'Food catalog ({0})', allFoods.length)}
         </span>
-        <span class="text-[10px] text-on-surface-variant dark:text-gray-400">${trHtml("Tap to set portion")}</span>
+        <span class="text-xs text-ui-muted">${trHtml("Tap to set portion")}</span>
       </div>
 
       <div id="all-foods-list-container" class="flex flex-col gap-2">
@@ -545,10 +545,10 @@ function renderAllFoodsTab(searchQuery = ''): string {
             <h3>${trHtml('No local foods found')}</h3>
             <p>${trHtml('Try another spelling, name, brand, or barcode. You can also search online or create a food.')}</p>
             <div class="food-search-empty-actions">
-              <button type="button" class="nutrition-secondary-button" onclick="const d = document.getElementById('online-food-search-disclosure'); if (d instanceof HTMLDetailsElement) { d.open = true; d.querySelector('summary')?.focus(); }">
+              <button type="button" class="nutrition-secondary-button ui-secondary-button" onclick="const d = document.getElementById('online-food-search-disclosure'); if (d instanceof HTMLDetailsElement) { d.open = true; d.querySelector('summary')?.focus(); }">
                 <span class="material-symbols-outlined" aria-hidden="true">travel_explore</span>${trHtml('View online search options')}
               </button>
-              <button type="button" class="nutrition-secondary-button" onclick="window.openCreateCustomFood()">
+              <button type="button" class="nutrition-secondary-button ui-secondary-button" onclick="window.openCreateCustomFood()">
                 <span class="material-symbols-outlined" aria-hidden="true">add</span>${trHtml('Create Food')}
               </button>
             </div>
@@ -588,14 +588,14 @@ export function renderFoodDefinitionCard(food: FoodDefinition, allowOnlineImage 
               ${escapeHtml(foodLabel(food, food.name))}
             </h4>
             ${isCustom ? `
-              <span class="px-1.5 py-0.2 rounded bg-tertiary/10 text-tertiary dark:text-tertiary-fixed text-[8px] font-extrabold uppercase">
+              <span class="px-1.5 py-0.2 rounded bg-tertiary/10 text-tertiary dark:text-tertiary-fixed text-[11px] font-extrabold uppercase">
                 ${trHtml("Custom")}
               </span>
             ` : ''}
           </div>
 
-          ${food.brand ? `<p class="text-[10px] text-on-surface-variant dark:text-gray-400 mt-0.5 break-words">${escapeHtml(foodLabel(food, food.brand))}</p>` : ''}
-          <p class="text-[10px] text-on-surface-variant dark:text-gray-400 mt-0.5 break-words">
+          ${food.brand ? `<p class="text-xs text-ui-muted mt-0.5 break-words">${escapeHtml(foodLabel(food, food.brand))}</p>` : ''}
+          <p class="text-xs text-ui-muted mt-0.5 break-words">
             ${escapeHtml(foodLabel(food, basisText))} ${macrosSummary ? `• ${escapeHtml(macrosSummary)}` : ''}
           </p>
         </div>
@@ -606,7 +606,7 @@ export function renderFoodDefinitionCard(food: FoodDefinition, allowOnlineImage 
           <span class="ui-number font-heading font-extrabold text-xs text-on-surface dark:text-white block">
             ${cal} ${trHtml("kcal")}
           </span>
-          <span class="text-[9px] text-primary dark:text-primary-container font-semibold">
+          <span class="text-xs text-primary dark:text-primary-container font-semibold">
             ${trHtml("Set Portion &rarr;")}
           </span>
         </div>

@@ -53,10 +53,10 @@ export function renderAppSettingsScreen(): string {
         <!-- Theme Selection Card -->
         <div class="bg-surface-container-lowest dark:bg-dark-surface-card rounded-2xl p-4 border border-outline-variant/30 shadow-ambient flex flex-col gap-3">
           <div class="flex items-center justify-between">
-            <span class="font-heading font-bold text-xs uppercase tracking-wider text-on-surface-variant dark:text-gray-400">
+            <span class="font-heading font-bold text-xs uppercase tracking-wider text-ui-muted">
               ${trHtml("Appearance Theme")}
             </span>
-            <span class="text-[11px] font-semibold text-primary capitalize">
+            <span class="text-xs font-semibold text-primary capitalize">
               ${trHtml(prefs.theme.charAt(0).toUpperCase() + prefs.theme.slice(1))} ${trHtml("Mode")}
             </span>
           </div>
@@ -73,7 +73,7 @@ export function renderAppSettingsScreen(): string {
                 class="p-3 rounded-xl border flex flex-col items-center justify-center gap-1.5 transition-all ${
                   prefs.theme === t.id 
                     ? 'bg-primary text-white border-primary shadow-xs font-bold' 
-                    : 'bg-surface-container-low dark:bg-dark-surface-card-high border-outline-variant/30 text-on-surface dark:text-gray-300 hover:border-primary'
+                    : 'bg-surface-container-low dark:bg-dark-surface-card-high border-outline-variant/30 text-ui-text hover:border-primary'
                 }"
               >
                 <span class="material-symbols-outlined text-[20px]" aria-hidden="true">${t.icon}</span>
@@ -85,15 +85,15 @@ export function renderAppSettingsScreen(): string {
 
         <!-- Preferred Measurement Units Card -->
         <div class="bg-surface-container-lowest dark:bg-dark-surface-card rounded-2xl p-4 border border-outline-variant/30 shadow-ambient flex flex-col gap-3.5">
-          <span class="font-heading font-bold text-xs uppercase tracking-wider text-on-surface-variant dark:text-gray-400">
+          <span class="font-heading font-bold text-xs uppercase tracking-wider text-ui-muted">
             ${trHtml("Preferred Units")}
           </span>
 
           <!-- Weight Unit -->
           <div class="settings-row flex items-center justify-between py-1">
             <div>
-              <span class="text-xs font-semibold text-on-surface dark:text-gray-200 block">${trHtml("Body Weight")}</span>
-              <span class="text-[10px] text-on-surface-variant dark:text-gray-400 block">${trHtml("Diary, history & goals")}</span>
+              <span class="text-xs font-semibold text-ui-text block">${trHtml("Body Weight")}</span>
+              <span class="text-xs text-ui-muted block">${trHtml("Diary, history & goals")}</span>
             </div>
 
             <div class="settings-segment flex rounded-xl bg-surface-container-low dark:bg-dark-surface-card-high border border-outline-variant/30 p-0.5" role="group" aria-label="${trHtml("Body Weight")}">
@@ -117,8 +117,8 @@ export function renderAppSettingsScreen(): string {
           <!-- Food Mass Unit -->
           <div class="settings-row flex items-center justify-between py-1 border-t border-outline-variant/20 pt-2.5">
             <div>
-              <span class="text-xs font-semibold text-on-surface dark:text-gray-200 block">${trHtml("Food Portion Mass")}</span>
-              <span class="text-[10px] text-on-surface-variant dark:text-gray-400 block">${trHtml("Grams vs Ounces")}</span>
+              <span class="text-xs font-semibold text-ui-text block">${trHtml("Food Portion Mass")}</span>
+              <span class="text-xs text-ui-muted block">${trHtml("Grams vs Ounces")}</span>
             </div>
 
             <div class="settings-segment flex rounded-xl bg-surface-container-low dark:bg-dark-surface-card-high border border-outline-variant/30 p-0.5" role="group" aria-label="${trHtml("Food Portion Mass")}">
@@ -142,8 +142,8 @@ export function renderAppSettingsScreen(): string {
           <!-- Food Volume Unit -->
           <div class="settings-row flex items-center justify-between py-1 border-t border-outline-variant/20 pt-2.5">
             <div>
-              <span class="text-xs font-semibold text-on-surface dark:text-gray-200 block">${trHtml("Food Portion Volume")}</span>
-              <span class="text-[10px] text-on-surface-variant dark:text-gray-400 block">${trHtml("Milliliters vs Cups")}</span>
+              <span class="text-xs font-semibold text-ui-text block">${trHtml("Food Portion Volume")}</span>
+              <span class="text-xs text-ui-muted block">${trHtml("Milliliters vs Cups")}</span>
             </div>
 
             <div class="settings-segment flex rounded-xl bg-surface-container-low dark:bg-dark-surface-card-high border border-outline-variant/30 p-0.5" role="group" aria-label="${trHtml("Food Portion Volume")}">
@@ -168,15 +168,15 @@ export function renderAppSettingsScreen(): string {
 
         <!-- Regional & Calendar Settings Card -->
         <div class="bg-surface-container-lowest dark:bg-dark-surface-card rounded-2xl p-4 border border-outline-variant/30 shadow-ambient flex flex-col gap-3.5">
-          <span class="font-heading font-bold text-xs uppercase tracking-wider text-on-surface-variant dark:text-gray-400">
+          <span class="font-heading font-bold text-xs uppercase tracking-wider text-ui-muted">
             ${trHtml("Regional & Calendar")}
           </span>
 
           <!-- Week Starts On -->
           <div class="settings-row flex items-center justify-between py-1">
             <div>
-              <span class="text-xs font-semibold text-on-surface dark:text-gray-200 block">${trHtml("Week Starts On")}</span>
-              <span class="text-[10px] text-on-surface-variant dark:text-gray-400 block">${trHtml("Diary weekly strip anchor")}</span>
+              <span class="text-xs font-semibold text-ui-text block">${trHtml("Week Starts On")}</span>
+              <span class="text-xs text-ui-muted block">${trHtml("Diary weekly strip anchor")}</span>
             </div>
 
             <div class="settings-segment flex rounded-xl bg-surface-container-low dark:bg-dark-surface-card-high border border-outline-variant/30 p-0.5" role="group" aria-label="${trHtml("Week Starts On")}">
@@ -200,8 +200,8 @@ export function renderAppSettingsScreen(): string {
           <!-- Language Selector -->
           <div class="settings-row flex items-center justify-between py-1 border-t border-outline-variant/20 pt-2.5">
             <div>
-              <span class="text-xs font-semibold text-on-surface dark:text-gray-200 block">${trHtml("Interface Language")}</span>
-              <span class="text-[10px] text-on-surface-variant dark:text-gray-400 block">${trHtml("Current active language")}</span>
+              <span class="text-xs font-semibold text-ui-text block">${trHtml("Interface Language")}</span>
+              <span class="text-xs text-ui-muted block">${trHtml("Current active language")}</span>
             </div>
 
             <select 
@@ -218,15 +218,15 @@ export function renderAppSettingsScreen(): string {
 
         <!-- Accessibility & System Behavior Card -->
         <div class="bg-surface-container-lowest dark:bg-dark-surface-card rounded-2xl p-4 border border-outline-variant/30 shadow-ambient flex flex-col gap-3.5">
-          <span class="font-heading font-bold text-xs uppercase tracking-wider text-on-surface-variant dark:text-gray-400">
+          <span class="font-heading font-bold text-xs uppercase tracking-wider text-ui-muted">
             ${trHtml("Accessibility & Device")}
           </span>
 
           <!-- Reduce Motion -->
           <div class="settings-row flex items-center justify-between py-1">
             <div>
-              <span class="text-xs font-semibold text-on-surface dark:text-gray-200 block">${trHtml("Reduce Motion")}</span>
-              <span class="text-[10px] text-on-surface-variant dark:text-gray-400 block">${trHtml("Minimize transitional animations")}</span>
+              <span class="text-xs font-semibold text-ui-text block">${trHtml("Reduce Motion")}</span>
+              <span class="text-xs text-ui-muted block">${trHtml("Minimize transitional animations")}</span>
             </div>
 
             <button 
@@ -241,8 +241,8 @@ export function renderAppSettingsScreen(): string {
           <!-- Haptic Feedback -->
           <div class="settings-row flex items-center justify-between py-1 border-t border-outline-variant/20 pt-2.5">
             <div>
-              <span class="text-xs font-semibold text-on-surface dark:text-gray-200 block">${trHtml("Haptic Feedback")}</span>
-              <span class="text-[10px] text-on-surface-variant dark:text-gray-400 block">${trHtml("Tactile response on button actions")}</span>
+              <span class="text-xs font-semibold text-ui-text block">${trHtml("Haptic Feedback")}</span>
+              <span class="text-xs text-ui-muted block">${trHtml("Tactile response on button actions")}</span>
             </div>
 
             <button 
@@ -261,7 +261,7 @@ export function renderAppSettingsScreen(): string {
           <button 
             type="button" 
             onclick="window.confirmResetPreferences()"
-            class="nutrition-secondary-button w-full"
+            class="nutrition-secondary-button ui-secondary-button w-full"
           >
             ${trHtml("Reset Preferences to Default")}
           </button>

@@ -1,3 +1,5 @@
+import { bottomNavigationClearance } from './navigationLayout.ts';
+
 type Field = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
 type FocusTarget = { id: string; action: string | null; index: number; start: number | null; end: number | null };
 type Snapshot = {
@@ -103,7 +105,7 @@ export class Dialogs {
   }
   private measureNavigationHeight() {
     const nav = document.querySelector<HTMLElement>('#app-navigation nav');
-    document.documentElement.style.setProperty('--ui-bottom-nav-height', `${nav?.getBoundingClientRect().height ?? 0}px`);
+    document.documentElement.style.setProperty('--ui-bottom-nav-height', `${bottomNavigationClearance(nav)}px`);
   }
   private syncNavigation(active: HTMLElement | null) {
     const navigation = document.getElementById('app-navigation');

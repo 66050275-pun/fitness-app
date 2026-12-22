@@ -92,9 +92,9 @@ function renderResults(draft: readonly WorkoutExercise[]): string {
     </div>` : `<div class="exercise-catalog-empty"><span class="material-symbols-outlined" aria-hidden="true">search_off</span>
       <button type="button" class="exercise-catalog-clear" onclick="window.clearExerciseCatalogFilters()">${trHtml('Clear filters')}</button></div>`}
     ${filtered.length ? `<nav class="exercise-catalog-pages" aria-label="${trHtml('Exercise catalog pages')}">
-      <button type="button" id="exercise-catalog-previous" class="phasic-tool-secondary" onclick="window.exerciseCatalogPage(-1)" ${page === 0 ? 'disabled' : ''}>${trHtml('Previous')}</button>
+      <button type="button" id="exercise-catalog-previous" class="phasic-tool-secondary ui-secondary-button" onclick="window.exerciseCatalogPage(-1)" ${page === 0 ? 'disabled' : ''}>${trHtml('Previous')}</button>
       <span class="text-xs font-bold text-center">${trHtml('Page {0} of {1}', page + 1, pages)}</span>
-      <button type="button" id="exercise-catalog-next" class="phasic-tool-secondary" onclick="window.exerciseCatalogPage(1)" ${page === pages - 1 ? 'disabled' : ''}>${trHtml('Next')}</button>
+      <button type="button" id="exercise-catalog-next" class="phasic-tool-secondary ui-secondary-button" onclick="window.exerciseCatalogPage(1)" ${page === pages - 1 ? 'disabled' : ''}>${trHtml('Next')}</button>
     </nav>` : ''}`;
 }
 

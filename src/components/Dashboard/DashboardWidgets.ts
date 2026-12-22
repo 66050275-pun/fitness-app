@@ -76,7 +76,7 @@ export interface DashboardMacro {
 
 export function renderMacrosCard(macros: readonly DashboardMacro[], fatNote: string): string {
   return `<section class="dashboard-card" aria-labelledby="dashboard-macros-title">
-    ${heading('macros', 'Macronutrients', `<button id="dashboard-view-diary" type="button" class="dashboard-text-action" onclick="window.navigateApp('diary')">${trHtml('View Diary')}<span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span></button>`)}
+    ${heading('macros', 'Macronutrients', `<button id="dashboard-view-diary" type="button" class="dashboard-text-action ui-text-button" onclick="window.navigateApp('diary')">${trHtml('View Diary')}<span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span></button>`)}
     <div class="dashboard-macro-grid">
       ${macros.map(macro => {
         const hasTarget = Number.isFinite(macro.target) && macro.target > 0;
@@ -124,7 +124,7 @@ export function renderCoachCard(message: string): string {
   return `<section class="dashboard-card dashboard-coach" aria-labelledby="dashboard-coach-title">
     ${heading('coach', 'AI Nutrition Coach', `<span class="dashboard-badge">${trHtml('Demo Coach')}</span>`)}
     <p>${escapeHtml(message)}</p>
-    <button id="dashboard-open-coach" type="button" class="dashboard-text-action" onclick="window.navigateApp('coach')">
+    <button id="dashboard-open-coach" type="button" class="dashboard-text-action ui-text-button" onclick="window.navigateApp('coach')">
       ${trHtml('Ask Coach for dinner ideas')}<span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span>
     </button>
   </section>`;
@@ -132,7 +132,7 @@ export function renderCoachCard(message: string): string {
 
 export function renderMealsCard(meals: readonly MealItem[], title: string, footerHtml = ''): string {
   return `<section class="dashboard-card dashboard-meals" aria-labelledby="dashboard-meals-title">
-    ${heading('meals', title, `<button id="dashboard-log-meal" type="button" class="dashboard-text-action" onclick="window.toggleQuickActions(true)"><span class="material-symbols-outlined" aria-hidden="true">add</span>${trHtml('Log Meal')}</button>`)}
+    ${heading('meals', title, `<button id="dashboard-log-meal" type="button" class="dashboard-text-action ui-text-button" onclick="window.toggleQuickActions(true)"><span class="material-symbols-outlined" aria-hidden="true">add</span>${trHtml('Log Meal')}</button>`)}
     ${meals.length === 0 ? `<div class="dashboard-empty">
       <span class="material-symbols-outlined" aria-hidden="true">restaurant</span>
       <h3>${trHtml('No meals recorded yet')}</h3><p>${trHtml('Tap below to add a meal for this day')}</p>
@@ -159,16 +159,19 @@ export function renderDayContextCard(date: string, selected: DayContextId | null
   const chips = DAY_CONTEXT_IDS.map(id => {
     const meta = DAY_CONTEXT_META[id];
     const on = selected === id;
-    return `<button id="dashboard-day-context-${id}" type="button" class="dashboard-context-chip${on ? ' is-selected' : ''}" aria-pressed="${on}"
+    return `<button id="dashboard-day-context-${id}" type="button" class="dashboard-context-chip ui-chip" aria-pressed="${on}"
       onclick="window.setDayContext(${htmlJsArg(date)}, ${on ? 'null' : htmlJsArg(id)})"><span class="material-symbols-outlined" aria-hidden="true">${meta.icon}</span><span>${trHtml(meta.label)}</span></button>`;
   }).join('');
   const tips = selected ? `<div id="dashboard-day-context-tips" class="dashboard-context-tips">
       <ul>${getDayContextTips(selected).map(tip => `<li>${escapeHtml(tip)}</li>`).join('')}</ul>
-      <button id="dashboard-day-context-clear" type="button" class="dashboard-text-action" onclick="window.setDayContext(${htmlJsArg(date)}, null)"><span class="material-symbols-outlined" aria-hidden="true">undo</span>${trHtml('Back to a normal day')}</button>
+      <button id="dashboard-day-context-clear" type="button" class="dashboard-text-action ui-text-button" onclick="window.setDayContext(${htmlJsArg(date)}, null)"><span class="material-symbols-outlined" aria-hidden="true">undo</span>${trHtml('Back to a normal day')}</button>
     </div>` : `<p class="dashboard-context-hint">${trHtml('Pick what changed. Your targets stay the same.')}</p>`;
+  // One row until it is needed; a day with a reason always shows it.
   return `<section class="dashboard-card dashboard-day-context" aria-labelledby="dashboard-dayContext-title">
-    ${heading('dayContext', 'Plan changed today?')}
-    <div class="dashboard-context-chips" role="group" aria-labelledby="dashboard-dayContext-title">${chips}</div>
-    <div aria-live="polite">${tips}</div>
+    <details${selected ? ' open' : ''}>
+      <summary><h2 id="dashboard-dayContext-title" class="ui-section-title">${trHtml('Plan changed today?')}</h2><span class="material-symbols-outlined" aria-hidden="true">expand_more</span></summary>
+      <div class="dashboard-context-chips" role="group" aria-labelledby="dashboard-dayContext-title">${chips}</div>
+      <div aria-live="polite">${tips}</div>
+    </details>
   </section>`;
 }

@@ -56,7 +56,7 @@ export function renderNutritionGoalsScreen(): string {
         <!-- Informational Banner -->
         <div class="p-3.5 rounded-2xl bg-surface-container-lowest dark:bg-dark-surface-card border border-outline-variant/30 flex items-start gap-3 shadow-ambient">
           <span class="material-symbols-outlined text-[20px] text-primary shrink-0 mt-0.5">track_changes</span>
-          <p class="text-xs text-on-surface-variant dark:text-gray-300 leading-relaxed">
+          <p class="text-xs text-ui-muted leading-relaxed">
             ${trHtml("Targets entered here update your Home dashboard, Diary calorie progress rings, and Insights compliance trends immediately. Saving Goal Settings or a new Activity Level recalculates them.")}
           </p>
         </div>
@@ -66,13 +66,13 @@ export function renderNutritionGoalsScreen(): string {
           <!-- Daily Calories Card -->
           <div class="bg-surface-container-lowest dark:bg-dark-surface-card rounded-2xl p-4 border border-outline-variant/30 shadow-ambient flex flex-col gap-3">
             <div class="flex items-center justify-between">
-              <span class="text-[11px] font-bold uppercase tracking-wider text-on-surface-variant dark:text-gray-400">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-ui-muted">
                 ${trHtml("Daily Calorie Target")}
               </span>
               <button 
                 type="button"
                 onclick="window.syncCaloriesFromMacroTargets()"
-                class="px-2.5 py-1 rounded-full bg-primary/10 hover:bg-primary/20 text-primary dark:text-primary-container text-[11px] font-bold transition-all flex items-center gap-1"
+                class="px-2.5 py-1 rounded-full bg-primary/10 hover:bg-primary/20 text-primary dark:text-primary-container text-xs font-bold transition-all flex items-center gap-1"
                 title="${trHtml("Calculate calories using 4 kcal/g protein, 4 kcal/g carbs, 9 kcal/g fat")}"
               >
                 <span class="material-symbols-outlined text-[14px]">calculate</span>
@@ -90,24 +90,24 @@ export function renderNutritionGoalsScreen(): string {
                 value="${escapeHtml(goals.calorieTarget)}"
                 class="w-full px-4 py-3 rounded-xl bg-surface-container-low dark:bg-dark-surface-card-high border border-outline-variant/40 text-lg font-heading font-extrabold text-primary dark:text-primary-container focus:border-primary focus:outline-none"
               />
-              <span class="absolute right-4 top-3 text-xs text-on-surface-variant dark:text-gray-400 font-bold">${trHtml("kcal / day")}</span>
+              <span class="absolute right-4 top-3 text-xs text-ui-muted font-bold">${trHtml("kcal / day")}</span>
             </div>
           </div>
 
           <!-- Macronutrient Split Card -->
           <div class="bg-surface-container-lowest dark:bg-dark-surface-card rounded-2xl p-4 border border-outline-variant/30 shadow-ambient flex flex-col gap-4">
-            <span class="text-[11px] font-bold uppercase tracking-wider text-on-surface-variant dark:text-gray-400">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-ui-muted">
               ${trHtml("Macronutrient Targets")}
             </span>
 
             <!-- Protein -->
             <div>
               <div class="flex items-center justify-between mb-1">
-                <label for="goal-protein-input" class="text-xs font-semibold text-on-surface dark:text-gray-200 flex items-center gap-1.5">
+                <label for="goal-protein-input" class="text-xs font-semibold text-ui-text flex items-center gap-1.5">
                   <span class="w-2.5 h-2.5 rounded-full bg-primary inline-block"></span>
                   <span>${trHtml("Daily Protein")}</span>
                 </label>
-                <span class="text-[10px] text-on-surface-variant dark:text-gray-400">${trHtml("4 kcal / g")}</span>
+                <span class="text-xs text-ui-muted">${trHtml("4 kcal / g")}</span>
               </div>
               <div class="relative">
                 <input 
@@ -119,18 +119,18 @@ export function renderNutritionGoalsScreen(): string {
                   value="${escapeHtml(goals.proteinTarget)}"
                   class="w-full px-3.5 py-2.5 rounded-xl bg-surface-container-low dark:bg-dark-surface-card-high border border-outline-variant/40 text-xs font-semibold text-on-surface dark:text-white focus:border-primary focus:outline-none"
                 />
-                <span class="absolute right-3.5 top-2.5 text-xs text-on-surface-variant dark:text-gray-400 font-bold">${trHtml("g")}</span>
+                <span class="absolute right-3.5 top-2.5 text-xs text-ui-muted font-bold">${trHtml("g")}</span>
               </div>
             </div>
 
             <!-- Carbohydrates -->
             <div>
               <div class="flex items-center justify-between mb-1">
-                <label for="goal-carbs-input" class="text-xs font-semibold text-on-surface dark:text-gray-200 flex items-center gap-1.5">
+                <label for="goal-carbs-input" class="text-xs font-semibold text-ui-text flex items-center gap-1.5">
                   <span class="w-2.5 h-2.5 rounded-full bg-tertiary inline-block"></span>
                   <span>${trHtml("Daily Carbohydrates")}</span>
                 </label>
-                <span class="text-[10px] text-on-surface-variant dark:text-gray-400">${trHtml("4 kcal / g")}</span>
+                <span class="text-xs text-ui-muted">${trHtml("4 kcal / g")}</span>
               </div>
               <div class="relative">
                 <input 
@@ -142,18 +142,18 @@ export function renderNutritionGoalsScreen(): string {
                   value="${escapeHtml(goals.carbsTarget)}"
                   class="w-full px-3.5 py-2.5 rounded-xl bg-surface-container-low dark:bg-dark-surface-card-high border border-outline-variant/40 text-xs font-semibold text-on-surface dark:text-white focus:border-primary focus:outline-none"
                 />
-                <span class="absolute right-3.5 top-2.5 text-xs text-on-surface-variant dark:text-gray-400 font-bold">${trHtml("g")}</span>
+                <span class="absolute right-3.5 top-2.5 text-xs text-ui-muted font-bold">${trHtml("g")}</span>
               </div>
             </div>
 
             <!-- Fat -->
             <div>
               <div class="flex items-center justify-between mb-1">
-                <label for="goal-fat-input" class="text-xs font-semibold text-on-surface dark:text-gray-200 flex items-center gap-1.5">
+                <label for="goal-fat-input" class="text-xs font-semibold text-ui-text flex items-center gap-1.5">
                   <span class="w-2.5 h-2.5 rounded-full bg-amber-500 inline-block"></span>
                   <span>${trHtml("Daily Fat")}</span>
                 </label>
-                <span class="text-[10px] text-on-surface-variant dark:text-gray-400">${trHtml("9 kcal / g")}</span>
+                <span class="text-xs text-ui-muted">${trHtml("9 kcal / g")}</span>
               </div>
               <div class="relative">
                 <input 
@@ -165,7 +165,7 @@ export function renderNutritionGoalsScreen(): string {
                   value="${escapeHtml(goals.fatTarget)}"
                   class="w-full px-3.5 py-2.5 rounded-xl bg-surface-container-low dark:bg-dark-surface-card-high border border-outline-variant/40 text-xs font-semibold text-on-surface dark:text-white focus:border-primary focus:outline-none"
                 />
-                <span class="absolute right-3.5 top-2.5 text-xs text-on-surface-variant dark:text-gray-400 font-bold">${trHtml("g")}</span>
+                <span class="absolute right-3.5 top-2.5 text-xs text-ui-muted font-bold">${trHtml("g")}</span>
               </div>
             </div>
 
@@ -173,16 +173,16 @@ export function renderNutritionGoalsScreen(): string {
 
           <!-- Hydration Target Card -->
           <div class="bg-surface-container-lowest dark:bg-dark-surface-card rounded-2xl p-4 border border-outline-variant/30 shadow-ambient flex flex-col gap-3">
-            <span class="text-[11px] font-bold uppercase tracking-wider text-on-surface-variant dark:text-gray-400">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-ui-muted">
               ${trHtml("Hydration Target")}
             </span>
 
             <div>
               <div class="flex items-center justify-between mb-1">
-                <label for="goal-water-input" class="text-xs font-semibold text-on-surface dark:text-gray-200">
+                <label for="goal-water-input" class="text-xs font-semibold text-ui-text">
                   ${trHtml("Daily Water Volume")}
                 </label>
-                <span class="text-[10px] text-blue-500 font-semibold" id="water-glasses-preview">
+                <span class="text-xs text-blue-500 font-semibold" id="water-glasses-preview">
                   ~${Math.round(goals.waterTarget / 250)} ${trHtml("standard glasses")}
                 </span>
               </div>
@@ -198,7 +198,7 @@ export function renderNutritionGoalsScreen(): string {
                   oninput="document.getElementById('water-glasses-preview').textContent = '~' + Math.round(Number(this.value)/250) + ' standard glasses'"
                   class="w-full px-3.5 py-2.5 rounded-xl bg-surface-container-low dark:bg-dark-surface-card-high border border-outline-variant/40 text-xs font-semibold text-on-surface dark:text-white focus:border-primary focus:outline-none"
                 />
-                <span class="absolute right-3.5 top-2.5 text-xs text-on-surface-variant dark:text-gray-400 font-bold">${trHtml("ml")}</span>
+                <span class="absolute right-3.5 top-2.5 text-xs text-ui-muted font-bold">${trHtml("ml")}</span>
               </div>
             </div>
           </div>
@@ -209,7 +209,7 @@ export function renderNutritionGoalsScreen(): string {
               <span>${trHtml("Advanced: Micronutrient Reference Preferences")}</span>
               <span class="material-symbols-outlined text-[18px] text-primary transition-transform group-open:rotate-180">expand_more</span>
             </summary>
-            <div class="pt-3 text-[11px] text-on-surface-variant dark:text-gray-300 leading-relaxed flex flex-col gap-2">
+            <div class="pt-3 text-xs text-ui-muted leading-relaxed flex flex-col gap-2">
               <p>
                 ${trHtml("NutriAI references standard daily nutritional values:")}
               </p>
@@ -218,7 +218,7 @@ export function renderNutritionGoalsScreen(): string {
                 <li><strong>${trHtml("Maximum Limits (UL):")}</strong> ${trHtml("Sodium, Saturated Fat, Added Sugars, and Cholesterol.")}</li>
                 <li><strong>${trHtml("Informational:")}</strong> ${trHtml("Total Sugars, Omega-3, Omega-6, and Caffeine.")}</li>
               </ul>
-              <p class="text-[10px] text-on-surface-variant/80 dark:text-gray-400">
+              <p class="text-xs text-ui-muted">
                 ${trHtml("Micronutrient references adapt dynamically based on your logged meals and coverage thresholds.")}
               </p>
             </div>
@@ -236,7 +236,7 @@ export function renderNutritionGoalsScreen(): string {
             <button 
               type="button"
               onclick="window.confirmResetNutritionGoals()" 
-              class="w-full py-2.5 rounded-xl border border-outline-variant/40 text-on-surface-variant dark:text-gray-400 text-xs font-bold hover:bg-surface-container-low transition-colors text-center"
+              class="w-full py-2.5 rounded-xl border border-outline-variant/40 text-ui-muted text-xs font-bold hover:bg-surface-container-low transition-colors text-center"
             >
               ${trHtml("Reset to Defaults (2,100 kcal)")}
             </button>

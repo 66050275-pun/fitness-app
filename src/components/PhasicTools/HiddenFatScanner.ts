@@ -24,7 +24,7 @@ function renderSavedEstimate(id: string, time: string, mealType: MealType, count
         <p class="phasic-tool-muted text-sm mt-1 break-words">${description}</p>
         <p class="font-heading font-bold mt-2">${trHtml('{0} g fat · {1} kcal', formatDisplayNumber(fatGrams), formatDisplayNumber(fatGrams * 9, 0))}</p>
       </div>
-      <button type="button" class="phasic-tool-secondary h-12 w-12 shrink-0 rounded-full flex items-center justify-center" onclick="window.phasicRemoveHiddenFat(${htmlJsArg(id)})" aria-label="${trHtml('Remove cooking-fat estimate')}">
+      <button type="button" class="phasic-tool-secondary ui-icon-button" onclick="window.phasicRemoveHiddenFat(${htmlJsArg(id)})" aria-label="${trHtml('Remove cooking-fat estimate')}">
         <span class="material-symbols-outlined" aria-hidden="true">delete_outline</span>
       </button>
     </li>
@@ -58,7 +58,7 @@ export function renderHiddenFatScanner(): string {
             <p class="text-sm">${trHtml('Total fat: {0} g', formatDisplayNumber(meal.nutritionSnapshot.fat))}</p>
             <p class="phasic-tool-muted text-sm">${meal.scanAnalysis!.reviewedCookingFatGrams === null ? trHtml('Cooking fat: not estimated')
               : trHtml('{0} g cooking fat included', formatDisplayNumber(meal.scanAnalysis!.reviewedCookingFatGrams))}</p>
-            <button type="button" class="phasic-tool-secondary" onclick="window.phasicOpenScanMeal(${htmlJsArg(meal.id)})">${trHtml('View saved analysis')}</button>
+            <button type="button" class="phasic-tool-secondary ui-secondary-button" onclick="window.phasicOpenScanMeal(${htmlJsArg(meal.id)})">${trHtml('View saved analysis')}</button>
           </li>`).join('')}</ul>` : `<p class="phasic-tool-muted text-sm">${trHtml('No reviewed food scans logged today.')}</p>`}
       </section>
       <h3 class="font-heading font-bold text-base">${trHtml('Manual extra-fat estimate')}</h3>
@@ -76,7 +76,7 @@ export function renderHiddenFatScanner(): string {
               <span class="block phasic-tool-muted text-sm mt-1">${trHtml('+{0} g fat each', formatDisplayNumber(preset.fatGrams, 0))}</span>
             </label>
             <input id="phasic-fat-${preset.id}" data-dialog-draft type="number" min="0" max="20" step="1" inputmode="numeric" value="0" oninput="window.phasicRefreshHiddenFat()" class="phasic-tool-input phasic-fat-count w-16 text-center shrink-0" aria-label="${trHtml('{0} additions', tr(preset.label))}" aria-describedby="phasic-fat-feedback" />
-            <button type="button" id="phasic-fat-add-${preset.id}" class="phasic-tool-secondary phasic-fat-add h-12 w-12 rounded-full flex items-center justify-center shrink-0" onclick="window.phasicAddFatPreset('${preset.id}')" aria-label="${trHtml('Add one {0} estimate', tr(preset.label))}">
+            <button type="button" id="phasic-fat-add-${preset.id}" class="phasic-tool-secondary phasic-fat-add ui-icon-button" onclick="window.phasicAddFatPreset('${preset.id}')" aria-label="${trHtml('Add one {0} estimate', tr(preset.label))}">
               <span class="material-symbols-outlined" aria-hidden="true">add</span>
             </button>
           </div>

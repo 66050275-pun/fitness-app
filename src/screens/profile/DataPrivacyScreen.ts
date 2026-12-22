@@ -45,7 +45,7 @@ export function renderDataPrivacyScreen(): string {
         <div class="bg-surface-container-lowest dark:bg-dark-surface-card rounded-2xl p-5 border border-outline-variant/30 shadow-ambient flex flex-col gap-3">
           <div>
             <h2 class="font-heading font-bold text-sm text-on-surface dark:text-white">${trHtml("Goal Setup")}</h2>
-            <p class="text-xs text-on-surface-variant dark:text-gray-400 mt-1">${trHtml("Review your onboarding answers or run the goal setup again. Existing history is preserved until you explicitly delete it.")}</p>
+            <p class="text-xs text-ui-muted mt-1">${trHtml("Review your onboarding answers or run the goal setup again. Existing history is preserved until you explicitly delete it.")}</p>
           </div>
           <button type="button" onclick="window.restartGoalSetup()" class="w-full min-h-11 px-3 rounded-xl border border-primary/30 text-primary dark:text-primary-container text-xs font-bold flex items-center justify-between">
             <span>${trHtml("Review or Restart Goal Setup")}</span><span class="material-symbols-outlined text-[18px]">chevron_right</span>
@@ -54,7 +54,7 @@ export function renderDataPrivacyScreen(): string {
 
         <section class="bg-surface-container-lowest dark:bg-dark-surface-card rounded-2xl p-5 border border-outline-variant/30 shadow-ambient flex flex-col gap-3">
           <h2 class="font-heading font-bold text-sm text-on-surface dark:text-white">${trHtml('Food photo AI processing')}</h2>
-          <p class="text-sm text-on-surface-variant dark:text-gray-300 leading-relaxed">${trHtml('When you approve AI analysis, the selected food photo passes through NutriAI’s server to Maxplus and its model service. NutriAI does not save food photos. Provider processing and retention follow their own policies. Reviewed nutrition stays in your encrypted browser vault; your profile and vault PIN are not sent for analysis.')}</p>
+          <p class="text-sm text-ui-muted leading-relaxed">${trHtml('When you approve AI analysis, the selected food photo passes through NutriAI’s server to Maxplus and its model service. NutriAI does not save food photos. Provider processing and retention follow their own policies. Reviewed nutrition stays in your encrypted browser vault; your profile and vault PIN are not sent for analysis.')}</p>
         </section>
 
         <!-- Local Storage Architecture Card -->
@@ -67,32 +67,32 @@ export function renderDataPrivacyScreen(): string {
               <h2 class="font-heading font-bold text-sm text-on-surface dark:text-white">
                 ${trHtml("Encrypted Browser Vault")}
               </h2>
-              <span class="text-[11px] text-on-surface-variant dark:text-gray-400 block mt-0.5">
+              <span class="text-xs text-ui-muted block mt-0.5">
                 ${trHtml("Passphrase protected • No user cloud database")}
               </span>
             </div>
           </div>
 
-          <p class="text-xs text-on-surface-variant dark:text-gray-300 leading-relaxed pt-1 border-t border-outline-variant/20">
+          <p class="text-xs text-ui-muted leading-relaxed pt-1 border-t border-outline-variant/20">
             ${trHtml("Your profile, health records, feedback drafts and photo are encrypted before they are saved in this browser. The passphrase is not saved or sent to a server. While unlocked, this app and anyone using your device can access your data. Use Lock when finished. Hosting providers still receive normal page requests and network metadata.")}
           </p>
 
           <!-- Storage Statistics Matrix -->
           <div class="grid grid-cols-2 gap-2 pt-1">
             <div class="p-2.5 rounded-xl bg-surface-container-low dark:bg-dark-surface-card-high flex items-center justify-between text-xs">
-              <span class="text-on-surface-variant dark:text-gray-400">${trHtml("Meals Logged:")}</span>
+              <span class="text-ui-muted">${trHtml("Meals Logged:")}</span>
               <span class="font-bold text-on-surface dark:text-white">${mealCount}</span>
             </div>
             <div class="p-2.5 rounded-xl bg-surface-container-low dark:bg-dark-surface-card-high flex items-center justify-between text-xs">
-              <span class="text-on-surface-variant dark:text-gray-400">${trHtml("Workouts:")}</span>
+              <span class="text-ui-muted">${trHtml("Workouts:")}</span>
               <span class="font-bold text-on-surface dark:text-white">${workoutCount}</span>
             </div>
             <div class="p-2.5 rounded-xl bg-surface-container-low dark:bg-dark-surface-card-high flex items-center justify-between text-xs">
-              <span class="text-on-surface-variant dark:text-gray-400">${trHtml("Weight Entries:")}</span>
+              <span class="text-ui-muted">${trHtml("Weight Entries:")}</span>
               <span class="font-bold text-on-surface dark:text-white">${weightCount}</span>
             </div>
             <div class="p-2.5 rounded-xl bg-surface-container-low dark:bg-dark-surface-card-high flex items-center justify-between text-xs">
-              <span class="text-on-surface-variant dark:text-gray-400">${trHtml("Custom Foods:")}</span>
+              <span class="text-ui-muted">${trHtml("Custom Foods:")}</span>
               <span class="font-bold text-on-surface dark:text-white">${customFoodCount}</span>
             </div>
           </div>
@@ -105,7 +105,7 @@ export function renderDataPrivacyScreen(): string {
               <h2 class="font-heading font-bold text-sm text-on-surface dark:text-white">
                 ${trHtml("Export Local Backup")}
               </h2>
-              <span class="text-[11px] text-on-surface-variant dark:text-gray-400 block mt-0.5">
+              <span class="text-xs text-ui-muted block mt-0.5">
                 ${trHtml("Download a passphrase protected archive, including your photo")}
               </span>
             </div>
@@ -114,7 +114,7 @@ export function renderDataPrivacyScreen(): string {
             </div>
           </div>
 
-          <p class="text-xs text-on-surface-variant dark:text-gray-300 leading-relaxed">
+          <p class="text-xs text-ui-muted leading-relaxed">
             ${trHtml("The backup stays encrypted with your current passphrase. Keep the passphrase separately: there is no password recovery. Restore from the unlock screen on a browser without an existing vault. Clearing browser storage, private browsing or changing the app URL can make local data unavailable.")}
           </p>
 
@@ -137,7 +137,7 @@ export function renderDataPrivacyScreen(): string {
             </span>
           </div>
 
-          <p class="text-xs text-on-surface-variant dark:text-gray-300 leading-relaxed">
+          <p class="text-xs text-ui-muted leading-relaxed">
             ${trHtml("Selectively clear specific historical records while preserving your profile, or reset all local application data. Your vault passphrase remains in use. Deletions cannot be undone; downloaded backups are not erased.")}
           </p>
 
@@ -146,7 +146,7 @@ export function renderDataPrivacyScreen(): string {
             <button 
               type="button"
               onclick="window.confirmDeleteFoodHistory()"
-              class="w-full py-2.5 px-3 rounded-xl border border-outline-variant/30 hover:border-error/50 text-left flex items-center justify-between text-xs font-bold text-on-surface dark:text-gray-200 hover:bg-error/5 transition-colors"
+              class="w-full py-2.5 px-3 rounded-xl border border-outline-variant/30 hover:border-error/50 text-left flex items-center justify-between text-xs font-bold text-ui-text hover:bg-error/5 transition-colors"
             >
               <span>${trHtml("Delete Food & Diary History (")}${mealCount} ${trHtml("items)")}</span>
               <span class="material-symbols-outlined text-[18px] text-error">delete</span>
@@ -155,7 +155,7 @@ export function renderDataPrivacyScreen(): string {
             <button 
               type="button"
               onclick="window.confirmDeleteWorkoutHistory()"
-              class="w-full py-2.5 px-3 rounded-xl border border-outline-variant/30 hover:border-error/50 text-left flex items-center justify-between text-xs font-bold text-on-surface dark:text-gray-200 hover:bg-error/5 transition-colors"
+              class="w-full py-2.5 px-3 rounded-xl border border-outline-variant/30 hover:border-error/50 text-left flex items-center justify-between text-xs font-bold text-ui-text hover:bg-error/5 transition-colors"
             >
               <span>${trHtml("Delete Workout History (")}${workoutCount} ${trHtml("workouts)")}</span>
               <span class="material-symbols-outlined text-[18px] text-error">delete</span>
@@ -164,7 +164,7 @@ export function renderDataPrivacyScreen(): string {
             <button 
               type="button"
               onclick="window.confirmDeleteWeightHistory()"
-              class="w-full py-2.5 px-3 rounded-xl border border-outline-variant/30 hover:border-error/50 text-left flex items-center justify-between text-xs font-bold text-on-surface dark:text-gray-200 hover:bg-error/5 transition-colors"
+              class="w-full py-2.5 px-3 rounded-xl border border-outline-variant/30 hover:border-error/50 text-left flex items-center justify-between text-xs font-bold text-ui-text hover:bg-error/5 transition-colors"
             >
               <span>${trHtml("Delete Weight History (")}${weightCount} ${trHtml("records)")}</span>
               <span class="material-symbols-outlined text-[18px] text-error">delete</span>

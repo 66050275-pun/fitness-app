@@ -77,19 +77,19 @@ export function renderTodaysWorkoutCard(passedState?: TodaysWorkoutCardState): s
         <!-- Metric Stat Grid -->
         <div class="grid grid-cols-4 gap-1.5 pt-0.5 text-center">
           <div class="py-2 px-1 rounded-xl bg-surface-container-low dark:bg-dark-surface-card-high border border-outline-variant/20 flex flex-col items-center justify-center min-w-0">
-            <span class="text-[9px] uppercase font-bold text-on-surface-variant dark:text-gray-400 block truncate w-full">${trHtml("Sets")}</span>
+            <span class="text-[11px] uppercase font-bold text-ui-muted block truncate w-full">${trHtml("Sets")}</span>
             <span class="font-heading font-extrabold text-sm text-on-surface dark:text-white block mt-0.5 truncate w-full">${setsCount}</span>
           </div>
           <div class="py-2 px-1 rounded-xl bg-surface-container-low dark:bg-dark-surface-card-high border border-outline-variant/20 flex flex-col items-center justify-center min-w-0">
-            <span class="text-[9px] uppercase font-bold text-on-surface-variant dark:text-gray-400 block truncate w-full">${trHtml("Duration")}</span>
+            <span class="text-[11px] uppercase font-bold text-ui-muted block truncate w-full">${trHtml("Duration")}</span>
             <span class="font-heading font-extrabold text-sm text-on-surface dark:text-white block mt-0.5 truncate w-full">${durationMins} ${trHtml("min")}</span>
           </div>
           <div class="py-2 px-1 rounded-xl bg-surface-container-low dark:bg-dark-surface-card-high border border-outline-variant/20 flex flex-col items-center justify-center min-w-0">
-            <span class="text-[9px] uppercase font-bold text-on-surface-variant dark:text-gray-400 block truncate w-full">${trHtml("Volume")}</span>
+            <span class="text-[11px] uppercase font-bold text-ui-muted block truncate w-full">${trHtml("Volume")}</span>
             <span class="ui-number font-heading font-extrabold text-xs text-on-surface dark:text-white block mt-0.5 truncate w-full">${volumeKg} ${trHtml("kg")}</span>
           </div>
           <div class="py-2 px-1 rounded-xl bg-surface-container-low dark:bg-dark-surface-card-high border border-outline-variant/20 flex flex-col items-center justify-center min-w-0">
-            <span class="text-[9px] uppercase font-bold text-on-surface-variant dark:text-gray-400 block truncate w-full">${trHtml("Burned")}</span>
+            <span class="text-[11px] uppercase font-bold text-ui-muted block truncate w-full">${trHtml("Burned")}</span>
             <span class="font-heading font-extrabold text-xs text-emerald-600 dark:text-emerald-400 block mt-0.5 truncate w-full">${burnedKcal} ${trHtml("kcal")}</span>
           </div>
         </div>
@@ -144,7 +144,7 @@ export function renderTodaysWorkoutCard(passedState?: TodaysWorkoutCardState): s
               <h3 class="font-heading font-extrabold text-base text-on-surface dark:text-white leading-tight truncate">
                 ${escapeHtml(translatedLabel(title))}
               </h3>
-              <p class="text-xs text-on-surface-variant dark:text-gray-300 font-medium mt-0.5 truncate">
+              <p class="text-xs text-ui-muted font-medium mt-0.5 truncate">
                 ${escapeHtml(translatedMuscles(muscles))}
               </p>
             </div>
@@ -152,7 +152,7 @@ export function renderTodaysWorkoutCard(passedState?: TodaysWorkoutCardState): s
         </div>
 
         <!-- Metadata pill -->
-        <div class="flex items-center gap-2 flex-wrap text-xs text-on-surface-variant dark:text-gray-400 bg-surface-container-low dark:bg-dark-surface-card-high py-1.5 px-3 rounded-xl border border-outline-variant/20">
+        <div class="flex items-center gap-2 flex-wrap text-xs text-ui-muted bg-surface-container-low dark:bg-dark-surface-card-high py-1.5 px-3 rounded-xl border border-outline-variant/20">
           <span class="inline-flex items-center gap-1 font-semibold text-on-surface dark:text-white">
             <span class="material-symbols-outlined text-[15px] text-primary">format_list_numbered</span>
             ${exerciseCount} exercises
@@ -208,7 +208,7 @@ export function renderTodaysWorkoutCard(passedState?: TodaysWorkoutCardState): s
             <h3 class="font-heading font-extrabold text-base text-on-surface dark:text-white leading-tight">
               ${trHtml("Rest & Active Recovery")}
             </h3>
-            <p class="text-xs text-on-surface-variant dark:text-gray-300 mt-1 leading-relaxed">
+            <p class="text-xs text-ui-muted mt-1 leading-relaxed">
               ${trHtml("Recovery is part of your program. Focus on hydration, mobility, and recharging for your next workout.")}
             </p>
           </div>
@@ -249,7 +249,7 @@ export function renderTodaysWorkoutCard(passedState?: TodaysWorkoutCardState): s
             <h3 class="font-heading font-extrabold text-base text-on-surface dark:text-white leading-tight truncate">
               ${trHtml("Missed:")} ${escapeHtml(translatedLabel(title))}
             </h3>
-            <p class="text-xs text-on-surface-variant dark:text-gray-300 mt-1 leading-relaxed">
+            <p class="text-xs text-ui-muted mt-1 leading-relaxed">
               ${trHtml("This workout was not logged yet. You can still complete it today or reschedule your week.")}
             </p>
           </div>
@@ -281,7 +281,7 @@ export function renderTodaysWorkoutCard(passedState?: TodaysWorkoutCardState): s
     case 'unplanned':
     default: {
       statusBadge = `
-        <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-surface-container-high dark:bg-dark-surface-card-high text-on-surface-variant dark:text-gray-300 text-xs font-extrabold uppercase tracking-wider">
+        <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-surface-container-high dark:bg-dark-surface-card-high text-ui-muted text-xs font-extrabold uppercase tracking-wider">
           <span class="material-symbols-outlined text-[14px]">calendar_today</span>
           ${trHtml("No Plan")}
         </span>
@@ -296,7 +296,7 @@ export function renderTodaysWorkoutCard(passedState?: TodaysWorkoutCardState): s
             <h3 class="font-heading font-extrabold text-base text-on-surface dark:text-white leading-tight">
               ${trHtml("Nothing planned for today")}
             </h3>
-            <p class="text-xs text-on-surface-variant dark:text-gray-400 mt-1 leading-relaxed">
+            <p class="text-xs text-ui-muted mt-1 leading-relaxed">
               ${trHtml("Add a workout to your calendar or mark today as a rest day to keep your streak alive.")}
             </p>
           </div>
@@ -333,10 +333,10 @@ export function renderTodaysWorkoutCard(passedState?: TodaysWorkoutCardState): s
       <!-- Top Sub-Header -->
       <div class="flex items-center justify-between pb-2 border-b border-outline-variant/15">
         <div>
-          <span class="text-[10px] font-extrabold tracking-wider uppercase text-on-surface-variant/80 dark:text-gray-400 block">
+          <span class="text-[11px] font-extrabold tracking-wider uppercase text-ui-muted block">
             ${trHtml("TODAY'S WORKOUT")}
           </span>
-          <span class="font-heading font-bold text-xs text-on-surface dark:text-gray-200 block mt-0.5">
+          <span class="font-heading font-bold text-xs text-ui-text block mt-0.5">
             ${todayDisplayDate}
           </span>
         </div>

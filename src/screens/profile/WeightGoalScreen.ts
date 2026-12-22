@@ -86,7 +86,7 @@ export function renderWeightGoalScreen(): string {
         <!-- Current Status Banner -->
         <div class="bg-surface-container-lowest dark:bg-dark-surface-card rounded-2xl p-4 border border-outline-variant/30 shadow-ambient flex items-center justify-between">
           <div>
-            <span class="text-[11px] font-bold uppercase tracking-wider text-on-surface-variant dark:text-gray-400 block">${trHtml("Current Weight")}</span>
+            <span class="text-[11px] font-bold uppercase tracking-wider text-ui-muted block">${trHtml("Current Weight")}</span>
             <span class="font-heading font-extrabold text-xl text-on-surface dark:text-white block mt-0.5">
               ${formatWeight(currentKg, unit)}
             </span>
@@ -104,7 +104,7 @@ export function renderWeightGoalScreen(): string {
           
           <!-- Goal Type Selection -->
           <div class="bg-surface-container-lowest dark:bg-dark-surface-card rounded-2xl p-4 border border-outline-variant/30 shadow-ambient flex flex-col gap-3">
-            <span class="text-[11px] font-bold uppercase tracking-wider text-on-surface-variant dark:text-gray-400">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-ui-muted">
               ${trHtml("Standard Goals")}
             </span>
 
@@ -121,7 +121,7 @@ export function renderWeightGoalScreen(): string {
                   class="min-h-[76px] p-3 rounded-xl border flex flex-col items-center justify-center text-center gap-1.5 transition-all ${
                     dietProgram === 'standard' && goalType === opt.type
                       ? 'bg-primary/10 border-primary text-primary dark:text-primary-container shadow-xs font-bold' 
-                      : 'bg-surface-container-low dark:bg-dark-surface-card-high border-outline-variant/30 text-on-surface dark:text-gray-300'
+                      : 'bg-surface-container-low dark:bg-dark-surface-card-high border-outline-variant/30 text-ui-text'
                   }"
                 >
                   <span class="material-symbols-outlined text-[22px]" aria-hidden="true">${opt.icon}</span>
@@ -142,7 +142,7 @@ export function renderWeightGoalScreen(): string {
                 <p class="text-xs text-primary dark:text-primary-container mt-0.5 font-semibold">${trHtml('Phasic Dieting')}</p>
               </div>
             </div>
-            <p class="text-xs leading-relaxed text-on-surface-variant dark:text-gray-300">${trHtml('Alternate Mini Cut and Lean Bulk phases with dedicated tracking tools.')}</p>
+            <p class="text-xs leading-relaxed text-ui-muted">${trHtml('Alternate Mini Cut and Lean Bulk phases with dedicated tracking tools.')}</p>
             <div class="grid grid-cols-2 gap-2">
               ${[
                 { program: 'mini_cut', label: 'Mini Cut', icon: 'trending_down' },
@@ -154,32 +154,32 @@ export function renderWeightGoalScreen(): string {
                   aria-pressed="${dietProgram === opt.program}"
                   class="min-h-[76px] p-3 rounded-xl border flex flex-col items-center justify-center gap-1.5 text-center transition-all ${dietProgram === opt.program
                     ? 'bg-primary text-white border-primary shadow-xs font-bold'
-                    : 'bg-surface-container-lowest dark:bg-dark-surface-card-high border-outline-variant/30 text-on-surface dark:text-gray-300'}"
+                    : 'bg-surface-container-lowest dark:bg-dark-surface-card-high border-outline-variant/30 text-ui-text'}"
                 >
                   <span class="material-symbols-outlined text-[22px]" aria-hidden="true">${opt.icon}</span>
                   <span class="text-xs font-bold">${trHtml(opt.label)}</span>
                 </button>
               `).join('')}
             </div>
-            <p class="text-xs leading-relaxed text-on-surface-variant dark:text-gray-300">${trHtml('Save to unlock Phasic Recomp tools from More in Quick Add.')}</p>
+            <p class="text-xs leading-relaxed text-ui-muted">${trHtml('Save to unlock Phasic Recomp tools from More in Quick Add.')}</p>
           </section>
 
           <div class="glass-panel rounded-xl px-3.5 py-3 bg-surface-container-low dark:bg-dark-surface-card-high border border-outline-variant/30 flex flex-col gap-1" role="status" aria-live="polite">
             <p class="text-xs font-bold text-on-surface dark:text-white">${trHtml('Selected: {0}', selectedLabel)}</p>
-            <p class="text-xs leading-relaxed text-on-surface-variant dark:text-gray-300">${savedSpecialProgram
+            <p class="text-xs leading-relaxed text-ui-muted">${savedSpecialProgram
               ? trHtml('Active program: {0}', tr(profile.dietProgram === 'mini_cut' ? 'Mini Cut' : 'Lean Bulk'))
               : trHtml('Special tools unlock after you save a Mini Cut or Lean Bulk goal.')}</p>
           </div>
 
           <!-- Target Weight & Date -->
           <div class="bg-surface-container-lowest dark:bg-dark-surface-card rounded-2xl p-4 border border-outline-variant/30 shadow-ambient flex flex-col gap-3">
-            <span class="text-[11px] font-bold uppercase tracking-wider text-on-surface-variant dark:text-gray-400">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-ui-muted">
               ${trHtml("Target Details")}
             </span>
 
             <!-- Target Weight Input -->
             <div>
-              <label for="weight-target-input" class="block text-[11px] font-semibold text-on-surface-variant dark:text-gray-400 mb-1">
+              <label for="weight-target-input" class="block text-xs font-semibold text-ui-muted mb-1">
                 ${trHtml("Target Weight (")}${trHtml(unit)})
               </label>
               <div class="relative">
@@ -194,17 +194,17 @@ export function renderWeightGoalScreen(): string {
                   oninput="window.updateWeightGoalPreview()"
                   class="w-full px-3.5 py-2.5 rounded-xl bg-surface-container-low dark:bg-dark-surface-card-high border border-outline-variant/40 text-sm font-heading font-extrabold text-on-surface dark:text-white focus:border-primary focus:outline-none"
                 />
-                <span class="absolute right-3.5 top-2.5 text-xs text-on-surface-variant dark:text-gray-400 font-bold">${trHtml(unit)}</span>
+                <span class="absolute right-3.5 top-2.5 text-xs text-ui-muted font-bold">${trHtml(unit)}</span>
               </div>
             </div>
 
             <!-- Optional Target Date -->
             <div>
               <div class="flex items-center justify-between mb-1">
-                <label for="weight-target-date-input" class="text-[11px] font-semibold text-on-surface-variant dark:text-gray-400">
+                <label for="weight-target-date-input" class="text-xs font-semibold text-ui-muted">
                   ${trHtml("Target Date")}
                 </label>
-                <span class="text-[10px] text-on-surface-variant/70 dark:text-gray-500">${trHtml("Optional")}</span>
+                <span class="text-xs text-ui-muted">${trHtml("Optional")}</span>
               </div>
               <input 
                 type="date" 
@@ -219,7 +219,7 @@ export function renderWeightGoalScreen(): string {
             <!-- Weekly Rate (if not maintain) -->
             ${goalType !== 'maintain' ? `
               <div>
-                <label class="block text-[11px] font-semibold text-on-surface-variant dark:text-gray-400 mb-1.5">
+                <label class="block text-xs font-semibold text-ui-muted mb-1.5">
                   ${trHtml("Preferred Weekly Pace")}
                 </label>
                 <div class="grid grid-cols-3 gap-1.5">
@@ -233,7 +233,7 @@ export function renderWeightGoalScreen(): string {
                       onclick="window.selectWeeklyRate(${goalType === 'lose' ? -1 : 1} * ${opt.rate})"
                       class="py-2 px-1 rounded-xl text-xs text-center border transition-all ${weeklyRateMagnitude === opt.rate
                           ? 'bg-primary text-white border-primary font-bold shadow-xs'
-                          : 'bg-surface-container-low dark:bg-dark-surface-card-high border-outline-variant/30 text-on-surface dark:text-gray-300'}"
+                          : 'bg-surface-container-low dark:bg-dark-surface-card-high border-outline-variant/30 text-ui-text'}"
                     >
                       ${opt.label}${trHtml("/wk")}
                     </button>
@@ -258,16 +258,16 @@ export function renderWeightGoalScreen(): string {
           <!-- Progress Preview Card -->
           ${hasDiff ? `
             <div class="p-4 rounded-2xl bg-surface-container-low dark:bg-dark-surface-card-high border border-outline-variant/30 flex flex-col gap-2">
-              <span class="text-[11px] font-bold uppercase tracking-wider text-on-surface-variant dark:text-gray-400">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-ui-muted">
                 ${trHtml("Progress Preview")}
               </span>
               <div class="flex items-center justify-between text-xs">
-                <span class="text-on-surface dark:text-gray-300">${trHtml("Total Change Required:")}</span>
+                <span class="text-ui-text">${trHtml("Total Change Required:")}</span>
                 <span class="font-heading font-extrabold ${diffKg > 0 ? 'text-blue-500' : 'text-primary'}">${formatWeightChange(diffKg, unit)}</span>
               </div>
               ${weeklyRateMagnitude > 0 && Math.abs(diffKg) > 0 ? `
                 <div class="flex items-center justify-between text-xs">
-                  <span class="text-on-surface dark:text-gray-300">${trHtml("Estimated Timeline:")}</span>
+                  <span class="text-ui-text">${trHtml("Estimated Timeline:")}</span>
                   <span class="font-bold text-on-surface dark:text-white">
                     ~${Math.ceil(Math.abs(diffKg) / weeklyRateMagnitude)} ${trHtml("weeks at this pace")}
                   </span>
@@ -277,11 +277,11 @@ export function renderWeightGoalScreen(): string {
           ` : ''}
 
           <!-- Non-Guarantee Disclaimer -->
-          <p class="text-[11px] text-on-surface-variant/80 dark:text-gray-400 leading-relaxed px-1">
+          <p class="text-xs text-ui-muted leading-relaxed px-1">
             ${trHtml("NutriAI provides general nutritional tracking tools. Weight progression varies based on individual metabolism, body composition, and genetics. No specific outcome is guaranteed.")}
           </p>
 
-          <p class="text-xs leading-relaxed text-on-surface-variant dark:text-gray-300 px-1">${trHtml('Saving updates your daily calories and macros to match this goal.')}</p>
+          <p class="text-xs leading-relaxed text-ui-muted px-1">${trHtml('Saving updates your daily calories and macros to match this goal.')}</p>
 
           <!-- Save Button -->
           <button 

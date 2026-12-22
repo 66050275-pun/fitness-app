@@ -23,9 +23,9 @@ export function renderPlaceRecommendationCard(place: TrainingPlace, state: Pick<
 
   return `
     <section class="place-recommendation bg-surface-container-lowest dark:bg-dark-surface-card rounded-2xl p-4 border border-outline-variant/30 shadow-ambient" aria-labelledby="place-recommendation-title">
-      <h2 id="place-recommendation-title">${trHtml('Recommended for {0}', place.name)}</h2>
+      <h2 id="place-recommendation-title" class="ui-section-title">${trHtml('Recommended for {0}', place.name)}</h2>
       <div class="place-recommendation-focus" role="group" aria-label="${trHtml('What to train')}">
-        ${FOCUS_IDS.map(id => `<button type="button" id="place-focus-${id}" class="training-place-chip" aria-pressed="${id === focus}"
+        ${FOCUS_IDS.map(id => `<button type="button" id="place-focus-${id}" class="training-place-chip ui-chip" aria-pressed="${id === focus}"
           onclick="window.setRecommendationFocus(${htmlJsArg(id)})">${trHtml(FOCUS_LABELS[id])}</button>`).join('')}
       </div>
       <ul class="place-recommendation-list">
@@ -47,7 +47,7 @@ export function renderPlaceRecommendationCard(place: TrainingPlace, state: Pick<
         ${result.unlockHint ? `<p><span class="material-symbols-outlined" aria-hidden="true">lightbulb</span><span>${unlockText(result.unlockHint)}</span></p>` : ''}
       </div>` : ''}
       <div class="place-recommendation-actions">
-        <button type="button" id="place-recommendation-other" class="training-place-secondary" onclick="window.showOtherRecommendation()">${trHtml('Other options')}</button>
+        <button type="button" id="place-recommendation-other" class="training-place-secondary ui-secondary-button" onclick="window.showOtherRecommendation()">${trHtml('Other options')}</button>
         <button type="button" id="place-recommendation-use" class="ui-primary-button" onclick="window.useRecommendedWorkout()">${trHtml('Use this workout')}</button>
       </div>
     </section>`;

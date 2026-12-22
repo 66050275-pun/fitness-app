@@ -44,7 +44,7 @@ function shell(content: string, step: number): string {
         <button id="onboarding-next" type="button" onclick="window.onboardingNext()" class="ui-primary-button flex items-center justify-center gap-2">
           <span id="onboarding-next-label">${trHtml(savePending ? 'Retry setup save' : step === 0 ? 'Let’s set your goals' : step === STEP_COUNT ? 'Get Started' : 'Continue')}</span><span class="material-symbols-outlined text-xl" aria-hidden="true">${savePending ? 'sync' : step === STEP_COUNT ? 'check' : 'arrow_forward'}</span>
         </button>
-        ${step === 0 && canExit ? `<button type="button" onclick="window.cancelOnboarding()" class="onboarding-secondary w-full min-h-11 mt-1 text-xs font-semibold rounded-xl">${trHtml('Keep my current goals')}</button>` : ''}
+        ${step === 0 && canExit ? `<button type="button" onclick="window.cancelOnboarding()" class="onboarding-secondary ui-secondary-button w-full min-h-11 mt-1 text-xs font-semibold rounded-xl">${trHtml('Keep my current goals')}</button>` : ''}
       </footer>
     </div>`;
 }
@@ -241,19 +241,19 @@ function renderReview(): string {
     ${renderProgramDetails(draft, result)}
     <section class="onboarding-card mt-3 p-4 rounded-2xl flex items-center gap-3">
       <span class="onboarding-choice-icon inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl"><span class="material-symbols-outlined text-2xl" aria-hidden="true">water_drop</span></span>
-      <div class="min-w-0 flex-1"><h2 class="text-sm font-bold">${trHtml('Daily hydration')}</h2><p class="onboarding-muted text-[11px] mt-0.5 leading-relaxed">${trHtml('{0} ml per kg of body weight', formatDisplayNumber(waterRate, 1))}</p></div>
+      <div class="min-w-0 flex-1"><h2 class="text-sm font-bold">${trHtml('Daily hydration')}</h2><p class="onboarding-muted text-xs mt-0.5 leading-relaxed">${trHtml('{0} ml per kg of body weight', formatDisplayNumber(waterRate, 1))}</p></div>
       <p class="shrink-0 text-right"><strong id="onboarding-summary-water" class="block font-heading text-lg font-extrabold tabular-nums">${formatDisplayNumber(waterTarget, 0)}</strong><span class="onboarding-muted text-xs">${trHtml('ml/day')}</span></p>
     </section>
     <section class="onboarding-card mt-3 p-4 rounded-2xl">
       ${numericField({ id: 'onboarding-calories', field: 'calorieOverride', label: 'Edit daily calories', value: inputCalories, min: 800, max: 10000, step: '1', unit: 'kcal' })}
-      <button id="onboarding-reset-calories" type="button" onclick="window.resetOnboardingCalories()" class="onboarding-secondary text-xs font-bold min-h-11 text-left mt-1 ${isManualProfile ? 'hidden' : ''}">${trHtml('Reset to recommended')}</button>
+      <button id="onboarding-reset-calories" type="button" onclick="window.resetOnboardingCalories()" class="onboarding-secondary ui-secondary-button text-xs font-bold min-h-11 text-left mt-1 ${isManualProfile ? 'hidden' : ''}">${trHtml('Reset to recommended')}</button>
       <div class="onboarding-estimate mt-3 pt-3">
         <p class="onboarding-muted text-xs font-bold">${trHtml(isManualProfile ? 'Manual target' : 'Mifflin–St Jeor estimate')}</p>
         <p id="onboarding-summary-energy" class="text-xs mt-1 leading-relaxed">${energy?.bmr != null && energy.tdee !== null ? trHtml('BMR {0} kcal · TDEE {1} kcal', formatDisplayNumber(energy.bmr, 0), formatDisplayNumber(energy.tdee, 0)) : trHtml(result ? 'Macros are based on your manual calorie target.' : 'Choose daily calories to preview your macros.')}</p>
         <p id="onboarding-estimate-note" class="onboarding-muted text-xs leading-relaxed mt-2" aria-live="polite">${escapeHtml(estimateNote)}</p>
       </div>
     </section>
-    <p class="onboarding-muted text-[11px] leading-relaxed mt-4 mb-1">${trHtml('Targets are general estimates based on your inputs. Adjust them in Profile anytime.')}</p>`, 4);
+    <p class="onboarding-muted text-xs leading-relaxed mt-4 mb-1">${trHtml('Targets are general estimates based on your inputs. Adjust them in Profile anytime.')}</p>`, 4);
 }
 
 export function renderOnboardingScreen(): string {

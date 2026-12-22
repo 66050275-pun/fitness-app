@@ -67,12 +67,12 @@ export function renderDiaryCalendarModal(): string {
       >
 
         <!-- Header -->
-        <div class="px-5 py-3 flex items-center justify-between border-b border-outline-variant/20 shrink-0">
+        <div class="ui-dialog-header">
           <div>
-            <h2 id="calendar-modal-title" class="font-heading font-extrabold text-base text-on-surface dark:text-white leading-tight">
+            <h2 id="calendar-modal-title">
               ${trHtml("Choose Diary Date")}
             </h2>
-            <p class="text-[11px] text-on-surface-variant dark:text-gray-400 mt-0.5">
+            <p class="text-xs text-ui-muted mt-0.5">
               ${draftFriendly}
             </p>
           </div>
@@ -81,18 +81,13 @@ export function renderDiaryCalendarModal(): string {
             <button 
               type="button" 
               onclick="window.goToToday()"
-              class="px-2.5 py-1 rounded-full bg-primary/10 hover:bg-primary/20 text-primary dark:text-primary-container text-[11px] font-bold transition-all"
+              class="px-2.5 py-1 rounded-full bg-primary/10 hover:bg-primary/20 text-primary dark:text-primary-container text-xs font-bold transition-all"
             >
               ${trHtml("Today")}
             </button>
-            <button 
-              type="button" 
-              onclick="window.closeDiaryCalendar()"
-              aria-label="${trHtml("Close calendar")}"
-              class="w-8 h-8 rounded-full bg-surface-container dark:bg-dark-surface-card-high text-on-surface-variant dark:text-gray-300 hover:text-on-surface flex items-center justify-center transition-colors"
-            >
-              <span class="material-symbols-outlined text-[18px]">close</span>
-            </button>
+            <button type="button" class="ui-icon-button" onclick="window.closeDiaryCalendar()" aria-label="${trHtml('Close')}">
+            <span class="material-symbols-outlined" aria-hidden="true">close</span>
+          </button>
           </div>
         </div>
 
@@ -139,7 +134,7 @@ export function renderDiaryCalendarModal(): string {
             <div class="flex flex-col gap-4">
               <!-- Year horizontal scroll pills -->
               <div>
-                <span class="text-[10px] font-extrabold uppercase tracking-wider text-on-surface-variant dark:text-gray-400 block mb-1.5">
+                <span class="text-[11px] font-extrabold uppercase tracking-wider text-ui-muted block mb-1.5">
                   ${trHtml("Select Year")}
                 </span>
                 <div class="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
@@ -150,7 +145,7 @@ export function renderDiaryCalendarModal(): string {
                       class="px-3 py-1.5 rounded-xl text-xs font-bold shrink-0 transition-all ${
                         yr === viewYear
                           ? 'bg-primary text-white shadow-xs'
-                          : 'bg-surface-container dark:bg-dark-surface-card-high text-on-surface dark:text-gray-300 hover:bg-surface-container-high'
+                          : 'bg-surface-container dark:bg-dark-surface-card-high text-ui-text hover:bg-surface-container-high'
                       }"
                     >
                       ${yr}
@@ -161,7 +156,7 @@ export function renderDiaryCalendarModal(): string {
 
               <!-- 12 Months Grid -->
               <div>
-                <span class="text-[10px] font-extrabold uppercase tracking-wider text-on-surface-variant dark:text-gray-400 block mb-1.5">
+                <span class="text-[11px] font-extrabold uppercase tracking-wider text-ui-muted block mb-1.5">
                   ${trHtml("Select Month")}
                 </span>
                 <div class="grid grid-cols-3 gap-2">
@@ -191,7 +186,7 @@ export function renderDiaryCalendarModal(): string {
               <!-- Weekday Column Headers (Monday to Sunday) -->
               <div class="grid grid-cols-7 gap-1 text-center mb-1">
                 ${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(w => `
-                  <span class="text-[10px] font-extrabold text-on-surface-variant dark:text-gray-400 uppercase tracking-wider py-1">
+                  <span class="text-[11px] font-extrabold text-ui-muted uppercase tracking-wider py-1">
                     ${trHtml(w)}
                   </span>
                 `).join('')}
@@ -205,9 +200,9 @@ export function renderDiaryCalendarModal(): string {
                     const isDraftSelected = cell.dateKey === draftDateKey;
                     const isCellToday = cell.dateKey === todayKey;
 
-                    let btnClass = 'text-on-surface dark:text-gray-200 hover:bg-surface-container dark:hover:bg-dark-surface-card-high';
+                    let btnClass = 'text-ui-text hover:bg-surface-container dark:hover:bg-dark-surface-card-high';
                     if (!cell.isCurrentMonth) {
-                      btnClass = 'text-on-surface-variant/35 dark:text-gray-600';
+                      btnClass = 'text-ui-muted opacity-40';
                     }
                     if (isDraftSelected) {
                       btnClass = 'bg-primary text-white font-extrabold shadow-sm';
@@ -254,7 +249,7 @@ export function renderDiaryCalendarModal(): string {
           <button 
             type="button" 
             onclick="window.closeDiaryCalendar()"
-            class="px-4 py-2.5 rounded-xl border border-outline-variant/40 text-on-surface dark:text-gray-300 hover:bg-surface-container text-xs font-bold transition-colors"
+            class="px-4 py-2.5 rounded-xl border border-outline-variant/40 text-ui-text hover:bg-surface-container text-xs font-bold transition-colors"
           >
             ${trHtml("Cancel")}
           </button>

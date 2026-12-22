@@ -61,7 +61,7 @@
   "Visible": { "en": "Visible", "th": "แสดงอยู่" },
   "Set a protein target in Profile to see your daily summary.": { "en": "Set a protein target in Profile to see your daily summary.", "th": "ตั้งเป้าหมายโปรตีนในโปรไฟล์เพื่อดูสรุปรายวัน" },
   "Tracking sections": { "en": "Tracking sections", "th": "หมวดการติดตาม" },
-  "View Diary": { "en": "View Diary", "th": "ดูบันทึก" },
+  "View Diary": { "en": "View Diary", "th": "ดูบันทึกอาหาร" },
   "Daily target: {0} kcal": { "en": "Daily target: {0} kcal", "th": "เป้าหมายรายวัน: {0} กิโลแคลอรี" },
   "Target unavailable": { "en": "Target unavailable", "th": "ยังไม่มีข้อมูลเป้าหมาย" },
   "Food logged: {0}% of daily target": { "en": "Food logged: {0}% of daily target", "th": "พลังงานจากอาหารที่บันทึก: {0}% ของเป้าหมายรายวัน" },
@@ -80,7 +80,7 @@
   "Delete {0}": { "en": "Delete {0}", "th": "ลบ {0}" },
   "Protein {0} g · Carbs {1} g": { "en": "Protein {0} g · Carbs {1} g", "th": "โปรตีน {0} กรัม · คาร์โบไฮเดรต {1} กรัม" },
   "Add your current weight in Profile to calculate the Mini Cut fat ceiling.": { "en": "Add your current weight in Profile to calculate the Mini Cut fat ceiling.", "th": "เพิ่มน้ำหนักปัจจุบันในโปรไฟล์เพื่อคำนวณเพดานไขมันของ Mini Cut" },
-  "Some meals are missing protein data. Check your diary to complete this summary.": { "en": "Some meals are missing protein data. Check your diary to complete this summary.", "th": "บางมื้อยังไม่มีข้อมูลโปรตีน ตรวจสอบในบันทึกเพื่อให้สรุปข้อมูลได้ครบ" },
+  "Some meals are missing protein data. Check your diary to complete this summary.": { "en": "Some meals are missing protein data. Check your diary to complete this summary.", "th": "บางมื้อยังไม่มีข้อมูลโปรตีน ตรวจสอบในบันทึกอาหารเพื่อให้สรุปข้อมูลได้ครบ" },
   "Add a meal to start tracking your protein target of {0} g.": { "en": "Add a meal to start tracking your protein target of {0} g.", "th": "เพิ่มมื้ออาหารเพื่อเริ่มติดตามโปรตีนตามเป้าหมาย {0} กรัม" },
   "Protein remaining for this day: {0} g.": { "en": "Protein remaining for this day: {0} g.", "th": "โปรตีนที่ยังขาดจากเป้าหมายของวันที่เลือก: {0} กรัม" },
   "Protein target reached for this day.": { "en": "Protein target reached for this day.", "th": "โปรตีนที่บันทึกครบเป้าหมายของวันที่เลือกแล้ว" },
@@ -1370,7 +1370,7 @@
   },
   "Choose Diary Date": {
     "en": "Choose Diary Date",
-    "th": "เลือกวันที่ในบันทึก"
+    "th": "เลือกวันที่ในบันทึกอาหาร"
   },
   "Close calendar": {
     "en": "Close calendar",
@@ -1626,7 +1626,7 @@
   },
   "Add to Diary": {
     "en": "Add to Diary",
-    "th": "เพิ่มลงบันทึก"
+    "th": "เพิ่มลงบันทึกอาหาร"
   },
   "Quick Portions": {
     "en": "Quick Portions",
@@ -1726,7 +1726,7 @@
   },
   "Choose diary date": {
     "en": "Choose diary date",
-    "th": "เลือกวันที่ในบันทึก"
+    "th": "เลือกวันที่ในบันทึกอาหาร"
   },
   "Open Profile": {
     "en": "Open Profile",
@@ -1746,7 +1746,7 @@
   },
   "Diary": {
     "en": "Diary",
-    "th": "บันทึก"
+    "th": "บันทึกอาหาร"
   },
   "Insights": {
     "en": "Insights",
@@ -3410,7 +3410,7 @@
   },
   "Are you sure you want to delete \"{0}\"? Historical diary entries will NOT be modified.": {
     "en": "Are you sure you want to delete \"{0}\"? Historical diary entries will NOT be modified.",
-    "th": "ยืนยันการลบ \"{0}\"? ประวัติในบันทึกจะไม่ถูกเปลี่ยน"
+    "th": "ยืนยันการลบ \"{0}\"? ประวัติในบันทึกอาหารจะไม่ถูกเปลี่ยน"
   },
   "Please provide a food or recipe name.": {
     "en": "Please provide a food or recipe name.",
@@ -3534,7 +3534,7 @@
   },
   "Delete Food & Diary History?": {
     "en": "Delete Food & Diary History?",
-    "th": "ลบประวัติอาหารและบันทึก?"
+    "th": "ลบประวัติในบันทึกอาหาร?"
   },
   "Are you sure you want to permanently delete all {0} food diary entries? Your profile, goals, and weight records will NOT be deleted.": {
     "en": "Are you sure you want to permanently delete all {0} food diary entries? Your profile, goals, and weight records will NOT be deleted.",
@@ -4286,7 +4286,7 @@
   },
   "Log Meal to Daily Diary": {
     "en": "Log Meal to Daily Diary",
-    "th": "เพิ่มมื้ออาหารลงบันทึกรายวัน"
+    "th": "เพิ่มมื้อนี้ลงบันทึกอาหาร"
   },
   "percent daily value": {
     "en": "percent daily value",
@@ -4450,7 +4450,7 @@
   },
   "Set Portion & Log to Diary": {
     "en": "Set Portion & Log to Diary",
-    "th": "กำหนดปริมาณและเพิ่มลงบันทึก"
+    "th": "กำหนดปริมาณและเพิ่มลงบันทึกอาหาร"
   },
   "&bull; Barcode: {0}": {
     "en": "• Barcode: {0}",
@@ -5586,7 +5586,7 @@
   },
   "Diary, history & goals": {
     "en": "Diary, history & goals",
-    "th": "บันทึก ประวัติ และเป้าหมาย"
+    "th": "บันทึกอาหาร ประวัติ และเป้าหมาย"
   },
   "Kilograms (kg)": {
     "en": "Kilograms (kg)",
@@ -5638,7 +5638,7 @@
   },
   "Diary weekly strip anchor": {
     "en": "Diary weekly strip anchor",
-    "th": "จุดเริ่มแถบสัปดาห์ในบันทึก"
+    "th": "จุดเริ่มแถบสัปดาห์ในบันทึกอาหาร"
   },
   "Monday": {
     "en": "Monday",
@@ -5762,7 +5762,7 @@
   },
   "Delete Food & Diary History (": {
     "en": "Delete Food & Diary History (",
-    "th": "ลบประวัติอาหารและบันทึก ("
+    "th": "ลบประวัติในบันทึกอาหาร ("
   },
   "items)": {
     "en": "items)",
@@ -8738,7 +8738,7 @@
   },
   "Cooking-fat estimate removed from today’s diary.": {
     "en": "Cooking-fat estimate removed from today’s diary.",
-    "th": "นำรายการประมาณไขมันจากการปรุงอาหารออกจากบันทึกวันนี้แล้ว"
+    "th": "นำรายการประมาณไขมันจากการปรุงอาหารออกจากบันทึกอาหารวันนี้แล้ว"
   },
   "Cycle cleared. Your baseline targets are unchanged.": {
     "en": "Cycle cleared. Your baseline targets are unchanged.",
@@ -8762,7 +8762,7 @@
   },
   "Estimate added to today’s diary. Use the save indicator to confirm storage.": {
     "en": "Estimate added to today’s diary. Use the save indicator to confirm storage.",
-    "th": "เพิ่มค่าประมาณในบันทึกวันนี้แล้ว ตรวจสอบสถานะการบันทึกเพื่อยืนยันว่าเก็บข้อมูลสำเร็จ"
+    "th": "เพิ่มค่าประมาณในบันทึกอาหารวันนี้แล้ว ตรวจสอบสถานะการบันทึกเพื่อยืนยันว่าเก็บข้อมูลสำเร็จ"
   },
   "Estimate cooking oil, coconut milk and dressing fats.": {
     "en": "Estimate cooking oil, coconut milk and dressing fats.",
@@ -8902,7 +8902,7 @@
   },
   "Use today’s diary and your saved program targets.": {
     "en": "Use today’s diary and your saved program targets.",
-    "th": "ใช้บันทึกวันนี้และเป้าหมายโปรแกรมที่คุณบันทึกไว้"
+    "th": "ใช้บันทึกอาหารวันนี้และเป้าหมายโปรแกรมที่คุณบันทึกไว้"
   },
   "Vertical axis: change in estimated strength. Green area: weight down with strength maintained or increased.": {
     "en": "Vertical axis: change in estimated strength. Green area: weight down with strength maintained or increased.",
@@ -9290,7 +9290,7 @@
   },
   "Changing a known cooking-fat amount adjusts total fat by the difference and calories by 9 kcal per gram. When no amount is known, enter total fat first and identify the included part.": {
     "en": "Changing a known cooking-fat amount adjusts total fat by the difference and calories by 9 kcal per gram. When no amount is known, enter total fat first and identify the included part.",
-    "th": "การเปลี่ยนค่าไขมันจากการปรุงที่ทราบแล้วจะปรับไขมันรวมตามส่วนต่าง และปรับพลังงาน 9 kcal ต่อกรัม หากยังไม่ทราบค่า ให้กรอกไขมันรวมก่อนแล้วระบุส่วนที่เป็นไขมันจากการปรุง"
+    "th": "การเปลี่ยนค่าไขมันจากการปรุงที่ทราบแล้วจะปรับไขมันรวมตามส่วนต่าง และปรับพลังงาน 9 กิโลแคลอรี ต่อกรัม หากยังไม่ทราบค่า ให้กรอกไขมันรวมก่อนแล้วระบุส่วนที่เป็นไขมันจากการปรุง"
   },
   "Cooking-fat adjustments are available in Special Program.": {
     "en": "Cooking-fat adjustments are available in Special Program.",
@@ -9522,7 +9522,7 @@
   },
   "All saved food sources and reviewed cooking-fat changes use the same diary totals. Targets use your current saved goals and cycle dates.": {
     "en": "All saved food sources and reviewed cooking-fat changes use the same diary totals. Targets use your current saved goals and cycle dates.",
-    "th": "อาหารทุกแหล่งที่บันทึกและการแก้ไขไขมันปรุงอาหารใช้ยอดเดียวกับไดอารี เป้าอ้างอิงเป้าที่บันทึกอยู่และวันที่ของรอบโปรแกรม"
+    "th": "อาหารทุกแหล่งที่บันทึกและการแก้ไขไขมันปรุงอาหารใช้ยอดเดียวกับบันทึกอาหาร เป้าอ้างอิงเป้าที่บันทึกอยู่และวันที่ของรอบโปรแกรม"
   },
   "Calorie target met (within 15%): {0} of {1} days. Scheduled refeed targets are included.": {
     "en": "Calorie target met (within 15%): {0} of {1} days. Scheduled refeed targets are included.",
@@ -11038,11 +11038,11 @@
   "Noticed": { "en": "Noticed", "th": "สังเกตได้" },
   "Try next": { "en": "Try next", "th": "ลองต่อ" },
   "See the days": { "en": "See the days", "th": "ดูวันที่เกี่ยวข้อง" },
-  "{0} kcal · {1} g protein": { "en": "{0} kcal · {1} g protein", "th": "{0} kcal · โปรตีน {1} ก." },
+  "{0} kcal · {1} g protein": { "en": "{0} kcal · {1} g protein", "th": "{0} กิโลแคลอรี · โปรตีน {1} กรัม" },
   "{0} workout(s)": { "en": "{0} workout(s)", "th": "ออกกำลังกาย {0} ครั้ง" },
   "You're trying: {0}": { "en": "You're trying: {0}", "th": "สัปดาห์นี้คุณกำลังลอง: {0}" },
   "A fresh start": { "en": "A fresh start", "th": "เริ่มต้นใหม่ได้เสมอ" },
-  "No meals were logged in the last 7 days. Logging one meal is a good way to begin.": { "en": "No meals were logged in the last 7 days. Logging one meal is a good way to begin.", "th": "7 วันที่ผ่านมายังไม่มีการบันทึกมื้ออาหาร ลองเริ่มจากบันทึกสักหนึ่งมื้อดูนะ" },
+  "No meals were logged in the last 7 days. Logging one meal is a good way to begin.": { "en": "No meals were logged in the last 7 days. Logging one meal is a good way to begin.", "th": "7 วันที่ผ่านมายังไม่มีการบันทึกมื้ออาหาร ลองเริ่มจากบันทึกสักหนึ่งมื้อ" },
   "You kept showing up": { "en": "You kept showing up", "th": "คุณยังกลับมาบันทึกเรื่อยๆ" },
   "You kept moving": { "en": "You kept moving", "th": "คุณยังขยับร่างกายต่อเนื่อง" },
   "You logged food on {0} of 7 days.": { "en": "You logged food on {0} of 7 days.", "th": "คุณบันทึกอาหารไว้ {0} จาก 7 วัน" },
@@ -11070,11 +11070,11 @@
   "Add a place": { "en": "Add a place", "th": "เพิ่มสถานที่" },
   "Edit place": { "en": "Edit place", "th": "แก้ไขสถานที่" },
   "Edit place: {0}": { "en": "Edit place: {0}", "th": "แก้ไขสถานที่: {0}" },
-  "You can save up to {0} places. Delete one to add another.": { "en": "You can save up to {0} places. Delete one to add another.", "th": "บันทึกได้สูงสุด {0} ที่ ลบที่เดิมออกก่อนแล้วค่อยเพิ่มใหม่นะ" },
+  "You can save up to {0} places. Delete one to add another.": { "en": "You can save up to {0} places. Delete one to add another.", "th": "บันทึกได้สูงสุด {0} ที่ ลบที่เดิมออกก่อนแล้วค่อยเพิ่มใหม่" },
   "Place name": { "en": "Place name", "th": "ชื่อสถานที่" },
   "e.g. Home, Office gym": { "en": "e.g. Home, Office gym", "th": "เช่น บ้าน, ยิมใกล้ออฟฟิศ" },
   "Only the name you type is saved, never your location.": { "en": "Only the name you type is saved, never your location.", "th": "บันทึกแค่ชื่อที่คุณพิมพ์ ไม่เก็บตำแหน่งที่ตั้ง" },
-  "Give this place a name first.": { "en": "Give this place a name first.", "th": "ตั้งชื่อสถานที่ก่อนนะ" },
+  "Give this place a name first.": { "en": "Give this place a name first.", "th": "ตั้งชื่อสถานที่ก่อน" },
   "Type of place": { "en": "Type of place", "th": "ประเภทสถานที่" },
   "Gym": { "en": "Gym", "th": "ยิม" },
   "Condo gym": { "en": "Condo gym", "th": "ฟิตเนสคอนโด" },
@@ -11160,7 +11160,7 @@
   "Move to Finished": { "en": "Move to Finished", "th": "ย้ายไปรายการที่หมดแล้ว" },
   "Delete batch": { "en": "Delete batch", "th": "ลบชุดนี้" },
   "Delete this batch?": { "en": "Delete this batch?", "th": "ลบชุดอาหารนี้ไหม" },
-  "Meals you already logged from it stay in your diary.": { "en": "Meals you already logged from it stay in your diary.", "th": "มื้อที่บันทึกไปแล้วจะยังอยู่ในไดอารี่" },
+  "Meals you already logged from it stay in your diary.": { "en": "Meals you already logged from it stay in your diary.", "th": "มื้อที่บันทึกไปแล้วจะยังอยู่ในบันทึกอาหาร" },
   "Discard changes?": { "en": "Discard changes?", "th": "ทิ้งที่แก้ไว้ไหม" },
   "What you typed for this batch will not be saved.": { "en": "What you typed for this batch will not be saved.", "th": "สิ่งที่กรอกไว้สำหรับชุดนี้จะไม่ถูกบันทึก" },
   "Logs to {0}": { "en": "Logs to {0}", "th": "จะบันทึกลงวันที่ {0}" },
@@ -11176,14 +11176,17 @@
   "From meal prep": { "en": "From meal prep", "th": "จากกับข้าวเตรียมไว้" },
   "Meal type": { "en": "Meal type", "th": "มื้ออาหาร" },
   "Daily target updated": { "en": "Daily target updated", "th": "ปรับเป้าต่อวันแล้ว" },
-  "{0} → {1} kcal a day: about {2} kcal used, {3} for your goal. Protein {4} g · Carbs {5} g · Fat {6} g.": { "en": "{0} → {1} kcal a day: about {2} kcal used, {3} for your goal. Protein {4} g · Carbs {5} g · Fat {6} g.", "th": "จาก {0} เป็น {1} kcal ต่อวัน: ใช้พลังงานประมาณ {2} kcal และปรับ {3} ตามเป้าหมาย โปรตีน {4} กรัม · คาร์บ {5} กรัม · ไขมัน {6} กรัม" },
-  "Keep {0} kcal": { "en": "Keep {0} kcal", "th": "ใช้ {0} kcal เดิม" },
+  "{0} → {1} kcal a day: about {2} kcal used, {3} for your goal. Protein {4} g · Carbs {5} g · Fat {6} g.": { "en": "{0} → {1} kcal a day: about {2} kcal used, {3} for your goal. Protein {4} g · Carbs {5} g · Fat {6} g.", "th": "จาก {0} เป็น {1} กิโลแคลอรีต่อวัน: ใช้พลังงานประมาณ {2} กิโลแคลอรี และปรับ {3} ตามเป้าหมาย โปรตีน {4} กรัม · คาร์บ {5} กรัม · ไขมัน {6} กรัม" },
+  "Keep {0} kcal": { "en": "Keep {0} kcal", "th": "ใช้ {0} กิโลแคลอรีเดิม" },
   "OK": { "en": "OK", "th": "ตกลง" },
   "Daily target not changed": { "en": "Daily target not changed", "th": "ยังไม่ได้ปรับเป้าต่อวัน" },
   "This plan's protein and fat targets do not fit your estimated energy. Review your goal or set the target yourself.": { "en": "This plan's protein and fat targets do not fit your estimated energy. Review your goal or set the target yourself.", "th": "เป้าโปรตีนและไขมันของแผนนี้เกินพลังงานที่ประมาณได้ ลองทบทวนเป้าหมายหรือตั้งค่าเอง" },
   "Add details": { "en": "Add details", "th": "กรอกข้อมูล" },
   "Set target": { "en": "Set target", "th": "ตั้งค่าเอง" },
-  "Saving updates your daily calories and macros to match this goal.": { "en": "Saving updates your daily calories and macros to match this goal.", "th": "เมื่อบันทึก แคลอรี่และสารอาหารต่อวันจะปรับตามเป้าหมายนี้" },
+  "Saving updates your daily calories and macros to match this goal.": { "en": "Saving updates your daily calories and macros to match this goal.", "th": "เมื่อบันทึก แคลอรีและสารอาหารต่อวันจะปรับตามเป้าหมายนี้" },
   "Choose the tier that best matches your typical weekly routine. Saving a new level updates your daily targets unless you choose Keep Current.": { "en": "Choose the tier that best matches your typical weekly routine. Saving a new level updates your daily targets unless you choose Keep Current.", "th": "เลือกระดับที่ตรงกับกิจวัตรในแต่ละสัปดาห์ เมื่อบันทึกระดับใหม่ เป้าต่อวันจะปรับตาม เว้นแต่คุณเลือกใช้ค่าเดิม" },
-  "Targets entered here update your Home dashboard, Diary calorie progress rings, and Insights compliance trends immediately. Saving Goal Settings or a new Activity Level recalculates them.": { "en": "Targets entered here update your Home dashboard, Diary calorie progress rings, and Insights compliance trends immediately. Saving Goal Settings or a new Activity Level recalculates them.", "th": "เป้าที่กรอกที่นี่จะอัปเดตหน้าหลัก วงแหวนแคลอรี่ในไดอารี่ และแนวโน้มในภาพรวมทันที เมื่อบันทึกเป้าหมายหรือระดับกิจกรรมใหม่ ระบบจะคำนวณค่าเหล่านี้ให้ใหม่" }
+  "Targets entered here update your Home dashboard, Diary calorie progress rings, and Insights compliance trends immediately. Saving Goal Settings or a new Activity Level recalculates them.": { "en": "Targets entered here update your Home dashboard, Diary calorie progress rings, and Insights compliance trends immediately. Saving Goal Settings or a new Activity Level recalculates them.", "th": "เป้าที่กรอกที่นี่จะอัปเดตหน้าหลัก วงแหวนแคลอรีในบันทึกอาหาร และแนวโน้มในภาพรวมทันที เมื่อบันทึกเป้าหมายหรือระดับกิจกรรมใหม่ ระบบจะคำนวณค่าเหล่านี้ให้ใหม่" },
+  "Clear chat": { "en": "Clear chat", "th": "ล้างแชต" },
+  "Scan food": { "en": "Scan food", "th": "สแกนอาหาร" },
+  "Send message": { "en": "Send message", "th": "ส่งข้อความ" }
 }

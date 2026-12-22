@@ -1,11 +1,16 @@
+/** The space the floating bar covers, from its top edge to the bottom of the viewport. */
+export function bottomNavigationClearance(nav: HTMLElement | null): number {
+  const bounds = nav?.getBoundingClientRect();
+  return bounds?.height ? Math.max(0, Math.ceil(window.innerHeight - bounds.top)) : 0;
+}
+
 /** Measures public navigation geometry only; no profile or screen markup is retained. */
 export class NavigationLayout {
   private navigation: HTMLElement | null = null;
   private observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => this.measure());
 
   private measure() {
-    const height = this.navigation?.getBoundingClientRect().height ?? 0;
-    document.documentElement.style.setProperty('--ui-bottom-nav-height', `${Math.ceil(height)}px`);
+    document.documentElement.style.setProperty('--ui-bottom-nav-height', `${bottomNavigationClearance(this.navigation)}px`);
   }
 
   sync(app: HTMLElement) {

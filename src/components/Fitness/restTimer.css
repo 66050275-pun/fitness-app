@@ -25,7 +25,6 @@
 .rest-timer-control { flex: 1 1 0; min-width: 0; max-width: 140px; }
 .rest-timer-control > span { font-size: 14px; overflow-wrap: anywhere; }
 .rest-timer-primary { background: var(--ui-action); color: var(--ui-on-action); }
-.rest-timer-secondary { border-color: var(--ui-control-border); }
 .rest-timer-body .workout-assistant-heading h4 { font-size: 14px; }
 .rest-timer-body .workout-assistant-reason { font-size: 14px; }
 .rest-timer-body .workout-assistant-estimate { font-size: 12px; }

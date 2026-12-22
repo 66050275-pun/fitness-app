@@ -29,11 +29,11 @@ export function renderDeleteWorkoutModal(): string {
           </div>
           <div>
             <h3 id="delete-workout-title" class="font-heading font-extrabold text-sm text-on-surface dark:text-white leading-snug">${title}</h3>
-            <span class="text-[11px] text-error font-semibold">${trHtml("Irreversible action")}</span>
+            <span class="text-xs text-error font-semibold">${trHtml("Irreversible action")}</span>
           </div>
         </div>
 
-        <p class="text-xs text-on-surface-variant dark:text-gray-300 leading-relaxed">
+        <p class="text-xs text-ui-muted leading-relaxed">
           ${escapeHtml(message)}
         </p>
 

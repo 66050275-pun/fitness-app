@@ -212,7 +212,7 @@ export function renderProfileScreen(): string {
   ].join('');
 
   return `
-    <div class="profile-screen flex flex-col min-h-screen pb-32 bg-surface dark:bg-dark-surface transition-colors">
+    <div class="profile-screen flex flex-col min-h-screen bg-surface dark:bg-dark-surface transition-colors">
       
       <!-- Top App Bar -->
       <header class="sticky top-0 z-40 bg-surface/90 dark:bg-dark-surface/90 backdrop-blur-md px-screen-gutter pt-4 pb-3 flex items-center justify-between border-b border-outline-variant/20">
@@ -231,7 +231,7 @@ export function renderProfileScreen(): string {
         <button 
           type="button"
           onclick="window.openProfileSubpage('personal_info')" 
-          class="nutrition-secondary-button"
+          class="nutrition-secondary-button ui-secondary-button"
         >
           ${trHtml("Edit Profile")}
         </button>
@@ -246,7 +246,7 @@ export function renderProfileScreen(): string {
             <button type="button" onclick="document.getElementById('profile-photo-input')?.click()" aria-label="${trHtml("Change profile photo")}" class="relative w-14 h-14 overflow-hidden rounded-full bg-gradient-to-tr from-primary to-primary-container text-on-primary flex items-center justify-center shadow-md border-2 border-surface dark:border-dark-surface shrink-0 cursor-pointer hover:scale-105 transition-transform">
               ${profileImageUrl ? `<img src="${escapeHtml(profileImageUrl)}" class="w-full h-full object-cover" alt="${trHtml("Profile photo")}">` : `<span class="font-heading font-extrabold text-base tracking-wider select-none">${escapeHtml(initials)}</span>`}
               <span class="absolute bottom-0 right-0 w-3.5 h-3.5 rounded-full bg-primary ring-2 ring-surface dark:ring-dark-surface flex items-center justify-center">
-                <span class="material-symbols-outlined text-[10px] text-white">edit</span>
+                <span class="material-symbols-outlined text-[11px] text-white">edit</span>
               </span>
             </button>
             <input id="profile-photo-input" type="file" accept="image/jpeg,image/png,image/webp" class="sr-only" onchange="window.handleProfilePhotoSelected(this)">
@@ -257,14 +257,14 @@ export function renderProfileScreen(): string {
                 ${escapeHtml(displayName)}
               </h2>
               <div class="flex items-center gap-1.5 mt-1 flex-wrap">
-                <span class="px-2 py-0.5 rounded-full bg-primary/10 text-primary dark:text-primary-container text-[10px] font-bold">
+                <span class="px-2 py-0.5 rounded-full bg-primary/10 text-primary dark:text-primary-container text-[11px] font-bold">
                   ${escapeHtml(goalLabel)}
                 </span>
-                <span class="text-[10px] text-on-surface-variant dark:text-gray-400">
+                <span class="text-xs text-ui-muted">
                   ${trHtml("• Local Profile")}
                 </span>
               </div>
-              ${profileImageUrl ? `<button type="button" onclick="window.removeProfilePhoto()" class="mt-1.5 text-[10px] font-bold text-error text-left">${trHtml("Remove photo")}</button>` : ''}
+              ${profileImageUrl ? `<button type="button" onclick="window.removeProfilePhoto()" class="mt-1.5 text-xs font-bold text-error text-left">${trHtml("Remove photo")}</button>` : ''}
             </div>
           </div>
 
@@ -319,13 +319,13 @@ export function renderProfileScreen(): string {
                 <span class="font-heading font-bold text-xs text-on-surface dark:text-white block">
                   ${trHtml("Account Status: Local Profile")}
                 </span>
-                <span class="text-[11px] text-on-surface-variant dark:text-gray-400 block mt-0.5">
+                <span class="text-xs text-ui-muted block mt-0.5">
                   ${trHtml("Stored exclusively on this physical device")}
                 </span>
               </div>
             </div>
 
-            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-surface-container-low dark:bg-dark-surface-card-high text-on-surface-variant border border-outline-variant/30">
+            <span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-surface-container-low dark:bg-dark-surface-card-high text-on-surface-variant border border-outline-variant/30">
               ${trHtml("Offline")}
             </span>
           </div>
@@ -333,7 +333,7 @@ export function renderProfileScreen(): string {
           <button 
             type="button" 
             disabled 
-            class="w-full py-2.5 rounded-xl bg-surface-container-low dark:bg-dark-surface-card-high text-on-surface-variant/40 dark:text-gray-500 border border-outline-variant/30 text-xs font-bold cursor-not-allowed text-center"
+            class="w-full py-2.5 rounded-xl bg-surface-container-low dark:bg-dark-surface-card-high text-ui-muted border border-outline-variant/30 text-xs font-bold cursor-not-allowed text-center"
           >
             ${trHtml("Cloud Account Sync • Coming Soon")}
           </button>
@@ -341,10 +341,10 @@ export function renderProfileScreen(): string {
 
         <!-- App Metadata Footer -->
         <footer class="text-center py-4 flex flex-col gap-0.5 select-none">
-          <p class="text-[11px] font-semibold text-on-surface-variant dark:text-gray-500">
+          <p class="text-xs font-semibold text-ui-muted">
             ${trHtml("NutriAI for Android • Version")} ${APP_METADATA.version} ${trHtml("(Build")} ${APP_METADATA.build})
           </p>
-          <p class="text-[10px] text-on-surface-variant/70 dark:text-gray-600">
+          <p class="text-xs text-ui-muted">
             ${trHtml("Vital Intelligence • On-Device Engine")}
           </p>
         </footer>

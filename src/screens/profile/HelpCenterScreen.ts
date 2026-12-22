@@ -66,7 +66,7 @@ export function renderHelpCenterScreen(): string {
                 </span>
               </summary>
 
-              <div class="px-4 pb-4 pt-1 text-xs text-on-surface-variant dark:text-gray-300 leading-relaxed border-t border-outline-variant/10">
+              <div class="px-4 pb-4 pt-1 text-xs text-ui-muted leading-relaxed border-t border-outline-variant/10">
                 ${escapeHtml(faq.answer)}
               </div>
             </details>

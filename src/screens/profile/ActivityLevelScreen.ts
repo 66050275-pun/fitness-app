@@ -89,12 +89,12 @@ export function renderActivityLevelScreen(): string {
         <!-- Explanation Banner -->
         <div class="p-3.5 rounded-2xl bg-surface-container-lowest dark:bg-dark-surface-card border border-outline-variant/30 flex items-start gap-3 shadow-ambient">
           <span class="material-symbols-outlined text-[20px] text-primary shrink-0 mt-0.5">fitness_center</span>
-          <p class="text-xs text-on-surface-variant dark:text-gray-300 leading-relaxed">
+          <p class="text-xs text-ui-muted leading-relaxed">
             ${trHtml("Choose the tier that best matches your typical weekly routine. Saving a new level updates your daily targets unless you choose Keep Current.")}
           </p>
         </div>
 
-        ${incomplete ? `<p class="px-1 text-xs text-on-surface-variant dark:text-gray-300 leading-relaxed">${trHtml('Automatic estimates need your age, height, weight and a female or male calculation profile.')}</p>` : ''}
+        ${incomplete ? `<p class="px-1 text-xs text-ui-muted leading-relaxed">${trHtml('Automatic estimates need your age, height, weight and a female or male calculation profile.')}</p>` : ''}
 
         <!-- Activity Options List -->
         <div class="flex flex-col gap-2.5">
@@ -125,15 +125,15 @@ export function renderActivityLevelScreen(): string {
                     </span>
                   </div>
 
-                  <span class="max-w-[35%] text-right text-[11px] font-mono font-bold text-on-surface-variant dark:text-gray-400 shrink-0">
+                  <span class="max-w-[35%] text-right text-xs font-mono font-bold text-ui-muted shrink-0">
                     ${suggestedCalories === null ? trHtml('Manual target') : `~${suggestedCalories} ${trHtml("kcal")}`}
                   </span>
                 </div>
 
-                <p class="text-xs text-on-surface-variant dark:text-gray-300 pl-9 leading-relaxed">
+                <p class="text-xs text-ui-muted pl-9 leading-relaxed">
                   ${trHtml(opt.description)}
                 </p>
-                ${'issue' in targets && targets.issue === 'plan_does_not_fit' ? `<p class="text-[11px] text-on-surface-variant dark:text-gray-300 pl-9 leading-relaxed">${trHtml('This activity estimate cannot fit your selected program. Keep your current target or review your goal settings.')}</p>` : ''}
+                ${'issue' in targets && targets.issue === 'plan_does_not_fit' ? `<p class="text-xs text-ui-muted pl-9 leading-relaxed">${trHtml('This activity estimate cannot fit your selected program. Keep your current target or review your goal settings.')}</p>` : ''}
               </button>
             `;
           }).join('')}
@@ -147,7 +147,7 @@ export function renderActivityLevelScreen(): string {
               <span class="font-heading font-bold text-xs text-on-surface dark:text-white block">
                 ${trHtml("Update Daily Calorie Target?")}
               </span>
-              <p class="text-xs text-on-surface-variant dark:text-gray-300 mt-0.5 leading-relaxed" id="activity-suggestion-text">
+              <p class="text-xs text-ui-muted mt-0.5 leading-relaxed" id="activity-suggestion-text">
                 ${trHtml("Your current daily goal is")} <strong>${currentTarget} ${trHtml("kcal")}</strong>${trHtml(". Would you like to recalibrate it to the suggested amount?")}
               </p>
             </div>

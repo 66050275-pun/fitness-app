@@ -18,7 +18,7 @@ export function renderFoodScanActivity(): string {
       </span>
       <span class="min-w-0 flex-1 text-left">
         <span class="block font-heading font-bold text-sm leading-snug" id="scan-activity-label" role="status">${escapeHtml(scanActivityLabel(scan))}</span>
-        <span class="block text-xs text-on-surface-variant dark:text-gray-300" id="scan-activity-detail">${escapeHtml(scanActivityDetail(scan))}</span>
+        <span class="block text-xs text-ui-muted" id="scan-activity-detail">${escapeHtml(scanActivityDetail(scan))}</span>
         <span class="sr-only" id="scan-activity-progress">${trHtml('Workflow progress: {0}%. Open the queue for individual results.', percent)}</span>
       </span>
       <span class="material-symbols-outlined shrink-0" aria-hidden="true">chevron_right</span>

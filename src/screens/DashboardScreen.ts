@@ -71,7 +71,7 @@ export function renderDashboardScreen(): string {
       </nav>
       <div class="dashboard-toolbar">
         <p class="dashboard-note">${formatDisplayNumber(visibleWidgets.length, 0)} ${trHtml('widgets on Home')}</p>
-        <button id="dashboard-customize" type="button" class="dashboard-text-action" aria-haspopup="dialog" onclick="window.toggleDashboardWidgetDrawer(true)"><span class="material-symbols-outlined" aria-hidden="true">tune</span>${trHtml('Customize')}</button>
+        <button id="dashboard-customize" type="button" class="dashboard-text-action ui-text-button" aria-haspopup="dialog" onclick="window.toggleDashboardWidgetDrawer(true)"><span class="material-symbols-outlined" aria-hidden="true">tune</span>${trHtml('Customize')}</button>
       </div>
       ${visibleWidgets.map(id => widgets[id]()).join('')}
       ${visibleWidgets.length === 0 ? `<section class="dashboard-card dashboard-empty"><span class="material-symbols-outlined" aria-hidden="true">widgets</span><h2>${trHtml('Your dashboard is empty')}</h2><p>${trHtml('Choose Customize to show the widgets you want on Home.')}</p><button id="dashboard-restore-widgets" type="button" class="ui-primary-button" onclick="window.toggleDashboardWidgetDrawer(true)">${trHtml('Customize Home')}</button></section>` : ''}
