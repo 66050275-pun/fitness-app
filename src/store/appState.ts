@@ -1,3 +1,4 @@
+import { calculateProfileTargets, type ProfileTargetIssue } from '../utils/profileTargets.ts';
 import { MAX_MEAL_PREP_BATCHES, buildMealPrepBatch, sanitizeMealPrepBatches, type MealPrepBatchInput } from '../services/mealPrepBatches.ts';
 import { boxNutrition, nextOpenBox, validateShares } from '../utils/mealPrep.ts';
 import { mergeWidgetOrder, sanitizeDayContextMap, withDayContext } from '../services/dayContext.ts';
@@ -107,11 +108,15 @@ import { loadProfileImageBlob, deleteProfileImageDB } from '../utils/profileImag
 import { clampNonNegative, safeFiniteNumber, formatDisplayNumber } from '../utils/safeNumbers';
 import { createWeightGoalDraft, isSpecialProgramUnlocked } from '../utils/dietPrograms';
 import { SPECIAL_PROGRAM_ACTIONS } from '../components/BottomSheets/specialProgramActions';
-import { calculateAge, estimateBasalEnergy, estimateMaintenanceCalories, resolveCalculationSex } from '../utils/goalCalculations';
-import { NutritionPlanService } from '../services/nutritionPlanService';
+import { calculateAge } from '../utils/goalCalculations';
 import { estimateHiddenFat, getPhaseCycleProgress } from '../services/phasicRecompService';
-import { getOnboardingTargets, getOnboardingWaterTarget, validateOnboardingDraft } from '../utils/onboardingGoals';
+import { getOnboardingTargets, validateOnboardingDraft } from '../utils/onboardingGoals';
 import { buildScanMealAnalysis, createScanReview, resolveCookingFatDraft, reviewedNutrition, sanitizeScanMealAnalysis, validateScanReview } from '../services/foodScanService.ts';
+
+/** What saving a goal or activity level did to the daily targets. */
+export type TargetUpdate =
+  | { status: 'updated'; previous: NutritionGoals; next: NutritionGoals; maintenance: number; adjustment: number }
+  | { status: 'unchanged' | ProfileTargetIssue };
 
 const today = getTodayKey();
 const WORKOUT_HISTORY_STORAGE_KEY = 'nutriai_workout_history';
@@ -780,8 +785,9 @@ class Store {
     if (notify) this.notify();
   }
 
-  public saveWeightGoalDraft() {
-    if (!this.state.weightGoalDraft || this.state.profileSubpage !== 'weight_goal') return;
+  /** Saves the goal and brings the daily targets in line with it. */
+  public saveWeightGoalDraft(): TargetUpdate | null {
+    if (!this.state.weightGoalDraft || this.state.profileSubpage !== 'weight_goal') return null;
     const goal = createWeightGoalDraft(this.state.weightGoalDraft);
     this.state.userProfile = {
       ...this.state.userProfile,
@@ -791,8 +797,10 @@ class Store {
     };
     this.clearIncompatiblePhasicCycle();
     this.persistState();
+    const update = this.recalculateNutritionTargets();
     // Goal Settings entered through More returns to that menu after saving.
     this.goBackFromProfileSubpage();
+    return update;
   }
 
   public updateUserProfile(profile: Partial<UserProfile>) {
@@ -968,37 +976,20 @@ class Store {
     this.notify();
   }
 
-  /** Keep a saved special program's macro and hydration targets in sync with an accepted activity estimate. */
-  public applyActivityCalorieSuggestion(calories: number, activity: ActivityLevel | null): boolean {
-    if (!Number.isInteger(calories) || calories < 800 || calories > 10000) return false;
+  /**
+   * Recalculates the daily targets from the saved goal and activity level (or the one passed in).
+   * Nothing changes when they cannot be calculated; the status says why.
+   */
+  public recalculateNutritionTargets(activityLevel?: ActivityLevel): TargetUpdate {
     const profile = this.state.userProfile;
-    const program = profile.dietProgram;
-    let goals: Partial<NutritionGoals> = { calorieTarget: calories };
-    if (program === 'mini_cut' || program === 'lean_bulk') {
-      const weight = profile.currentWeightKg;
-      if (typeof weight !== 'number' || !Number.isFinite(weight) || weight < 30 || weight > 250) return false;
-      const age = calculateAge(profile.dateOfBirth) ?? profile.ageYears;
-      const bmr = typeof profile.heightCm === 'number' && typeof age === 'number'
-        ? estimateBasalEnergy(weight, profile.heightCm, age, resolveCalculationSex(profile.biologicalSex)) : null;
-      const level = activity ?? profile.activityLevel;
-      const tdee = level ? estimateMaintenanceCalories(bmr, level) : null;
-      if (program === 'mini_cut') {
-        const floor = profile.biologicalSex === 'female' ? 1200 : 1500;
-        if (calories < floor) return false;
-        if (tdee !== null && calories >= tdee) return false;
-      }
-      if (program === 'lean_bulk' && tdee !== null && calories <= tdee) return false;
-      try {
-        const macros = program === 'mini_cut' ? NutritionPlanService.calculateMiniCutMacros(calories, weight)
-          : NutritionPlanService.calculateLeanBulkMacros(calories, weight);
-        const waterTarget = getOnboardingWaterTarget(weight, program);
-        if (waterTarget === null) return false;
-        goals = { calorieTarget: calories, proteinTarget: macros.proteinGrams,
-          carbsTarget: macros.carbsGrams, fatTarget: macros.fatGrams, waterTarget };
-      } catch { return false; }
-    }
-    this.updateNutritionGoals(goals);
-    return true;
+    const targets = calculateProfileTargets(activityLevel ? { ...profile, activityLevel } : profile);
+    if ('issue' in targets) return { status: targets.issue };
+    const previous = { ...this.state.nutritionGoals };
+    const changed = (Object.keys(targets.goals) as (keyof NutritionGoals)[]).some(key => targets.goals[key] !== previous[key]);
+    if (!changed) return { status: 'unchanged' };
+    this.updateNutritionGoals(targets.goals);
+    return { status: 'updated', previous, next: { ...this.state.nutritionGoals },
+      maintenance: targets.maintenance, adjustment: targets.adjustment };
   }
 
   public addWeightEntry(weight: number, unit: WeightUnit, date: string, time: string, note?: string) {

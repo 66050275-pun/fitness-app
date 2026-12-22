@@ -5544,10 +5544,6 @@
     "en": "Save",
     "th": "บันทึก"
   },
-  "Choose the tier that best matches your typical weekly routine. Changing your activity level will calculate an estimated suggestion without altering your existing calorie target unless you choose to apply it.": {
-    "en": "Choose the tier that best matches your typical weekly routine. Changing your activity level will calculate an estimated suggestion without altering your existing calorie target unless you choose to apply it.",
-    "th": "เลือกระดับที่ตรงกับกิจกรรมประจำสัปดาห์ ระบบจะคำนวณข้อเสนอเป้าหมายแคลอรี โดยไม่เปลี่ยนเป้าหมายเดิมจนกว่าคุณจะเลือกใช้"
-  },
   "Update Daily Calorie Target?": {
     "en": "Update Daily Calorie Target?",
     "th": "ปรับเป้าหมายแคลอรีรายวัน?"
@@ -6011,10 +6007,6 @@
   "Opted Out": {
     "en": "Opted Out",
     "th": "ไม่ยินยอม"
-  },
-  "Targets entered here update your Home dashboard, Diary calorie progress rings, and Insights compliance trends immediately.": {
-    "en": "Targets entered here update your Home dashboard, Diary calorie progress rings, and Insights compliance trends immediately.",
-    "th": "เป้าหมายที่กรอกจะปรับหน้าหลัก วงแสดงแคลอรีในบันทึก และแนวโน้มการทำตามเป้าหมายทันที"
   },
   "Daily Calorie Target": {
     "en": "Daily Calorie Target",
@@ -11182,5 +11174,16 @@
   "This batch could not be saved.": { "en": "This batch could not be saved.", "th": "บันทึกชุดนี้ไม่ได้" },
   "From meal prep: {0}, box {1} of {2}": { "en": "From meal prep: {0}, box {1} of {2}", "th": "จากกับข้าวเตรียมไว้: {0} กล่อง {1} จาก {2}" },
   "From meal prep": { "en": "From meal prep", "th": "จากกับข้าวเตรียมไว้" },
-  "Meal type": { "en": "Meal type", "th": "มื้ออาหาร" }
+  "Meal type": { "en": "Meal type", "th": "มื้ออาหาร" },
+  "Daily target updated": { "en": "Daily target updated", "th": "ปรับเป้าต่อวันแล้ว" },
+  "{0} → {1} kcal a day: about {2} kcal used, {3} for your goal. Protein {4} g · Carbs {5} g · Fat {6} g.": { "en": "{0} → {1} kcal a day: about {2} kcal used, {3} for your goal. Protein {4} g · Carbs {5} g · Fat {6} g.", "th": "จาก {0} เป็น {1} kcal ต่อวัน: ใช้พลังงานประมาณ {2} kcal และปรับ {3} ตามเป้าหมาย โปรตีน {4} กรัม · คาร์บ {5} กรัม · ไขมัน {6} กรัม" },
+  "Keep {0} kcal": { "en": "Keep {0} kcal", "th": "ใช้ {0} kcal เดิม" },
+  "OK": { "en": "OK", "th": "ตกลง" },
+  "Daily target not changed": { "en": "Daily target not changed", "th": "ยังไม่ได้ปรับเป้าต่อวัน" },
+  "This plan's protein and fat targets do not fit your estimated energy. Review your goal or set the target yourself.": { "en": "This plan's protein and fat targets do not fit your estimated energy. Review your goal or set the target yourself.", "th": "เป้าโปรตีนและไขมันของแผนนี้เกินพลังงานที่ประมาณได้ ลองทบทวนเป้าหมายหรือตั้งค่าเอง" },
+  "Add details": { "en": "Add details", "th": "กรอกข้อมูล" },
+  "Set target": { "en": "Set target", "th": "ตั้งค่าเอง" },
+  "Saving updates your daily calories and macros to match this goal.": { "en": "Saving updates your daily calories and macros to match this goal.", "th": "เมื่อบันทึก แคลอรี่และสารอาหารต่อวันจะปรับตามเป้าหมายนี้" },
+  "Choose the tier that best matches your typical weekly routine. Saving a new level updates your daily targets unless you choose Keep Current.": { "en": "Choose the tier that best matches your typical weekly routine. Saving a new level updates your daily targets unless you choose Keep Current.", "th": "เลือกระดับที่ตรงกับกิจวัตรในแต่ละสัปดาห์ เมื่อบันทึกระดับใหม่ เป้าต่อวันจะปรับตาม เว้นแต่คุณเลือกใช้ค่าเดิม" },
+  "Targets entered here update your Home dashboard, Diary calorie progress rings, and Insights compliance trends immediately. Saving Goal Settings or a new Activity Level recalculates them.": { "en": "Targets entered here update your Home dashboard, Diary calorie progress rings, and Insights compliance trends immediately. Saving Goal Settings or a new Activity Level recalculates them.", "th": "เป้าที่กรอกที่นี่จะอัปเดตหน้าหลัก วงแหวนแคลอรี่ในไดอารี่ และแนวโน้มในภาพรวมทันที เมื่อบันทึกเป้าหมายหรือระดับกิจกรรมใหม่ ระบบจะคำนวณค่าเหล่านี้ให้ใหม่" }
 }

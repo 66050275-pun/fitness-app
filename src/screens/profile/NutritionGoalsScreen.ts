@@ -57,7 +57,7 @@ export function renderNutritionGoalsScreen(): string {
         <div class="p-3.5 rounded-2xl bg-surface-container-lowest dark:bg-dark-surface-card border border-outline-variant/30 flex items-start gap-3 shadow-ambient">
           <span class="material-symbols-outlined text-[20px] text-primary shrink-0 mt-0.5">track_changes</span>
           <p class="text-xs text-on-surface-variant dark:text-gray-300 leading-relaxed">
-            ${trHtml("Targets entered here update your Home dashboard, Diary calorie progress rings, and Insights compliance trends immediately.")}
+            ${trHtml("Targets entered here update your Home dashboard, Diary calorie progress rings, and Insights compliance trends immediately. Saving Goal Settings or a new Activity Level recalculates them.")}
           </p>
         </div>
 

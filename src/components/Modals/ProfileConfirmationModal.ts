@@ -22,7 +22,10 @@ export function renderProfileConfirmationModal(): string {
     message,
     confirmLabel,
     confirmColorClass = 'bg-error text-white',
-    requireTypingText
+    requireTypingText,
+    icon,
+    cancelLabel,
+    onCancel
   } = modal;
 
   return `
@@ -38,8 +41,8 @@ export function renderProfileConfirmationModal(): string {
         
         <!-- Header -->
         <div class="flex items-start gap-3">
-          <div class="w-10 h-10 rounded-xl bg-error/10 text-error flex items-center justify-center shrink-0">
-            <span class="material-symbols-outlined text-[24px]">warning</span>
+          <div class="w-10 h-10 rounded-xl ${icon ? 'bg-primary/10 text-primary' : 'bg-error/10 text-error'} flex items-center justify-center shrink-0">
+            <span class="material-symbols-outlined text-[24px]" aria-hidden="true">${escapeHtml(icon ?? 'warning')}</span>
           </div>
           <div>
             <h3 id="confirm-modal-title" class="font-heading font-bold text-base text-on-surface dark:text-white leading-tight">
@@ -71,10 +74,11 @@ export function renderProfileConfirmationModal(): string {
         <div class="flex items-center justify-end gap-2.5 pt-2 border-t border-outline-variant/20">
           <button
             type="button"
-            onclick="window.closeProfileConfirmModal()"
+            id="confirm-cancel-button"
+            onclick="${onCancel ? 'window.cancelProfileConfirmModal()' : 'window.closeProfileConfirmModal()'}"
             class="px-4 py-2.5 rounded-xl border border-outline-variant/40 text-xs font-bold text-on-surface dark:text-gray-300 hover:bg-surface-container transition-colors"
           >
-            ${trHtml("Cancel")}
+            ${cancelLabel ? escapeHtml(cancelLabel) : trHtml("Cancel")}
           </button>
           
           <button

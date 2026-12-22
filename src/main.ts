@@ -65,6 +65,7 @@ import { renderCustomFoodModal } from './components/Modals/CustomFoodModal';
 import { renderDiaryCalendarModal } from './components/Modals/DiaryCalendarModal';
 import { renderPersonalInformationScreen } from './screens/profile/PersonalInformationScreen';
 import { renderWeightGoalScreen } from './screens/profile/WeightGoalScreen';
+import { announceTargetUpdate } from './screens/profile/targetNotice.ts';
 import { renderNutritionGoalsScreen } from './screens/profile/NutritionGoalsScreen';
 import { renderActivityLevelScreen } from './screens/profile/ActivityLevelScreen';
 import { renderWeightHistoryScreen } from './screens/profile/WeightHistoryScreen';
@@ -323,6 +324,7 @@ declare global {
     selectActivityTier: (level: ActivityLevel, suggestedTdee: number | null) => void;
     dismissActivitySuggestion: () => void;
     applySuggestedCalorieTarget: () => void;
+    cancelProfileConfirmModal: () => void;
     saveActivityLevel: () => void;
 
     // Weight History & Weight Modal
@@ -1308,6 +1310,8 @@ window.openProfileSubpage = (subpage: ProfileSubpage, param?: string) => {
   } else if (subpage === 'feedback') {
     activeFeedbackCategory = tr("Bug Report");
   }
+  // A tier tapped on an earlier visit and never saved must not be applied now.
+  if (subpage === 'activity_level') pendingActivityLevel = pendingSuggestedTdee = null;
   store.setProfileSubpage(subpage);
 };
 
@@ -1440,7 +1444,7 @@ window.updateWeightGoalPreview = () => { captureWeightGoalForm(); };
 window.submitWeightGoal = () => {
   const form = document.getElementById('weight-goal-form') as HTMLFormElement | null;
   if (!form?.reportValidity() || !captureWeightGoalForm()) return;
-  store.saveWeightGoalDraft();
+  announceTargetUpdate(store.saveWeightGoalDraft());
 };
 
 // --- Nutrition Goals ---
@@ -1506,10 +1510,12 @@ window.confirmResetNutritionGoals = () => {
 // --- Activity Level ---
 let pendingActivityLevel: ActivityLevel | null = null;
 let pendingSuggestedTdee: number | null = null;
+let keepCurrentTarget = false;
 
 window.selectActivityTier = (level: ActivityLevel, suggestedTdee: number | null) => {
   pendingActivityLevel = level;
   pendingSuggestedTdee = suggestedTdee;
+  keepCurrentTarget = false;
 
   document.querySelectorAll<HTMLElement>('[id^="activity-card-"]').forEach(card => {
     card.setAttribute('aria-pressed', 'false');
@@ -1550,18 +1556,20 @@ window.selectActivityTier = (level: ActivityLevel, suggestedTdee: number | null)
 };
 
 window.dismissActivitySuggestion = () => {
+  keepCurrentTarget = true;
   const suggestionCard = document.getElementById('activity-suggestion-card');
   if (suggestionCard) suggestionCard.classList.add('hidden');
 };
 
 window.applySuggestedCalorieTarget = () => {
-  if (pendingSuggestedTdee !== null && Number.isFinite(pendingSuggestedTdee)) {
-    if (!store.applyActivityCalorieSuggestion(pendingSuggestedTdee, pendingActivityLevel)) {
+  if (pendingActivityLevel && pendingSuggestedTdee !== null) {
+    const update = store.recalculateNutritionTargets(pendingActivityLevel);
+    if (update.status === 'missing_profile' || update.status === 'plan_does_not_fit') {
       alert(tr('This calorie target cannot fit your program. Review your metrics or choose a different target.'));
       return;
     }
     // The store notification renders the saved tier; retain the visible unsaved selection until Confirm.
-    if (pendingActivityLevel) window.selectActivityTier(pendingActivityLevel, pendingSuggestedTdee);
+    window.selectActivityTier(pendingActivityLevel, pendingSuggestedTdee);
   }
   const suggestionCard = document.getElementById('activity-suggestion-card');
   if (suggestionCard) suggestionCard.classList.add('hidden');
@@ -1569,10 +1577,14 @@ window.applySuggestedCalorieTarget = () => {
 
 window.saveActivityLevel = () => {
   const levelToSave = pendingActivityLevel || store.getState().userProfile.activityLevel || 'moderate';
+  // Only a tier the user tapped updates the target, and not after "Keep Current".
+  const recalculate = pendingActivityLevel !== null && !keepCurrentTarget;
   store.setActivityLevel(levelToSave);
   pendingActivityLevel = null;
   pendingSuggestedTdee = null;
+  const update = recalculate ? store.recalculateNutritionTargets() : null;
   store.goBackFromProfileSubpage();
+  announceTargetUpdate(update);
 };
 
 // --- Weight History & Weight Entry Modal ---
@@ -1900,6 +1912,12 @@ window.confirmDeleteAllLocalData = () => {
 
 window.closeProfileConfirmModal = () => {
   store.closeProfileConfirmModal();
+};
+
+window.cancelProfileConfirmModal = () => {
+  const modal = store.getState().profileConfirmModal;
+  if (modal?.onCancel) modal.onCancel();
+  else store.closeProfileConfirmModal();
 };
 
 window.executeProfileConfirmModalAction = () => {

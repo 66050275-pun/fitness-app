@@ -281,6 +281,8 @@ export function renderWeightGoalScreen(): string {
             ${trHtml("NutriAI provides general nutritional tracking tools. Weight progression varies based on individual metabolism, body composition, and genetics. No specific outcome is guaranteed.")}
           </p>
 
+          <p class="text-xs leading-relaxed text-on-surface-variant dark:text-gray-300 px-1">${trHtml('Saving updates your daily calories and macros to match this goal.')}</p>
+
           <!-- Save Button -->
           <button 
             type="submit" 

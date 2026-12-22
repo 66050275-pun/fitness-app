@@ -957,6 +957,11 @@ export interface ProfileConfirmModalState {
   confirmLabel: string;
   confirmColorClass?: string;
   requireTypingText?: string;
+  /** A neutral Material Symbol for notices; without it the dialog warns. */
+  icon?: string;
+  cancelLabel?: string;
+  /** Runs when the second button is tapped. Escape and the backdrop only close. */
+  onCancel?: () => void;
   onConfirm: () => void;
 }
 

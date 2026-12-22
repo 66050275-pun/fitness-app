@@ -1,8 +1,6 @@
 import { trHtml } from '../../i18n/index.ts';
 import { htmlJsArg } from '../../utils/sanitize.ts';
-import { calculateAge, estimateBasalEnergy, estimateMaintenanceCalories, resolveCalculationSex } from '../../utils/goalCalculations.ts';
-import { getObjective } from '../../utils/onboardingGoals.ts';
-import { NutritionPlanError, NutritionPlanService } from '../../services/nutritionPlanService.ts';
+import { calculateProfileTargets } from '../../utils/profileTargets.ts';
 /**
  * Activity Level Sub-Screen
  * 
@@ -53,39 +51,11 @@ export function renderActivityLevelScreen(): string {
   const state = store.getState();
   const profile = state.userProfile;
   const currentLevel = profile?.activityLevel ?? null;
-  const weightKg = profile?.currentWeightKg;
-  const heightCm = profile?.heightCm;
-  const ageYears = calculateAge(profile?.dateOfBirth) ?? profile?.ageYears;
   const currentTarget = state.calorieTarget;
-  const calculationSex = resolveCalculationSex(profile?.biologicalSex);
-  const estimatedBmr = typeof weightKg === 'number' && typeof heightCm === 'number' && typeof ageYears === 'number'
-    ? estimateBasalEnergy(weightKg, heightCm, ageYears, calculationSex)
-    : null;
-  const calorieAdjustment = getObjective(profile?.primaryObjective ?? null)?.calorieAdjustment
-    ?? (profile?.weightGoalType === 'lose' ? -400 : profile?.weightGoalType === 'gain' ? 250 : 0);
-  const program = profile?.dietProgram ?? 'standard';
-  const getSuggestedCalories = (maintenanceCalories: number | null): number | null => {
-    if (maintenanceCalories === null) return null;
-    if (program === 'standard') return Math.min(10000, Math.max(800, Math.round(maintenanceCalories + calorieAdjustment)));
-    if (typeof weightKg !== 'number' || !Number.isFinite(weightKg) || weightKg <= 0 || calculationSex === null) return null;
-    try {
-      const calculated = program === 'mini_cut'
-        ? NutritionPlanService.calculateMiniCutCalories(maintenanceCalories, calculationSex)
-        : NutritionPlanService.calculateLeanBulkCalories(maintenanceCalories, 'intermediate').calorieTarget;
-      const calories = Math.min(10000, Math.max(800, calculated));
-      if (program === 'mini_cut') {
-        if (calories >= maintenanceCalories) return null;
-        NutritionPlanService.calculateMiniCutMacros(calories, weightKg);
-      } else {
-        if (calories <= maintenanceCalories) return null;
-        NutritionPlanService.calculateLeanBulkMacros(calories, weightKg);
-      }
-      return calories;
-    } catch (error: unknown) {
-      if (error instanceof NutritionPlanError) return null;
-      throw error;
-    }
-  };
+  // The same calculation that runs on save, so a tier never shows a number it will not apply.
+  const targetsFor = (activityLevel: ActivityLevel) => calculateProfileTargets({ ...profile, activityLevel });
+  const sample = targetsFor('moderate');
+  const incomplete = 'issue' in sample && sample.issue === 'missing_profile';
 
   return `
     <div class="flex flex-col min-h-screen pb-16 bg-surface dark:bg-dark-surface transition-colors animate-fade-in">
@@ -120,18 +90,18 @@ export function renderActivityLevelScreen(): string {
         <div class="p-3.5 rounded-2xl bg-surface-container-lowest dark:bg-dark-surface-card border border-outline-variant/30 flex items-start gap-3 shadow-ambient">
           <span class="material-symbols-outlined text-[20px] text-primary shrink-0 mt-0.5">fitness_center</span>
           <p class="text-xs text-on-surface-variant dark:text-gray-300 leading-relaxed">
-            ${trHtml("Choose the tier that best matches your typical weekly routine. Changing your activity level will calculate an estimated suggestion without altering your existing calorie target unless you choose to apply it.")}
+            ${trHtml("Choose the tier that best matches your typical weekly routine. Saving a new level updates your daily targets unless you choose Keep Current.")}
           </p>
         </div>
 
-        ${estimatedBmr === null ? `<p class="px-1 text-xs text-on-surface-variant dark:text-gray-300 leading-relaxed">${trHtml('Automatic estimates need your age, height, weight and a female or male calculation profile.')}</p>` : ''}
+        ${incomplete ? `<p class="px-1 text-xs text-on-surface-variant dark:text-gray-300 leading-relaxed">${trHtml('Automatic estimates need your age, height, weight and a female or male calculation profile.')}</p>` : ''}
 
         <!-- Activity Options List -->
         <div class="flex flex-col gap-2.5">
           ${ACTIVITY_OPTIONS.map(opt => {
             const isSelected = currentLevel === opt.level;
-            const maintenanceCalories = estimateMaintenanceCalories(estimatedBmr, opt.level);
-            const suggestedCalories = getSuggestedCalories(maintenanceCalories);
+            const targets = targetsFor(opt.level);
+            const suggestedCalories = 'issue' in targets ? null : targets.goals.calorieTarget;
 
             return `
               <button
@@ -163,7 +133,7 @@ export function renderActivityLevelScreen(): string {
                 <p class="text-xs text-on-surface-variant dark:text-gray-300 pl-9 leading-relaxed">
                   ${trHtml(opt.description)}
                 </p>
-                ${suggestedCalories === null && estimatedBmr !== null ? `<p class="text-[11px] text-on-surface-variant dark:text-gray-300 pl-9 leading-relaxed">${trHtml('This activity estimate cannot fit your selected program. Keep your current target or review your goal settings.')}</p>` : ''}
+                ${'issue' in targets && targets.issue === 'plan_does_not_fit' ? `<p class="text-[11px] text-on-surface-variant dark:text-gray-300 pl-9 leading-relaxed">${trHtml('This activity estimate cannot fit your selected program. Keep your current target or review your goal settings.')}</p>` : ''}
               </button>
             `;
           }).join('')}
