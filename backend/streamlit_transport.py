@@ -21,7 +21,7 @@ from zoneinfo import ZoneInfo
 from typing import Any
 
 from .food_analysis import validate_food_result
-from .food_cache import PROVIDER, FoodLibrary, LibraryDish, WriteBackDraft, distinct_dishes
+from .food_cache import PROVIDER, FoodLibrary, LibraryDish, PhotoViews, WriteBackDraft, distinct_dishes
 from .food_embedding import EMBEDDING_MODEL_ID, centre_is_most_of, clean_vector
 from .maxplus import AnalysisError, prepare_server_photo
 from .food_scan_pipeline import TOTAL_BATCHES, analyze_food_in_batches, complete_food_in_batches
@@ -101,15 +101,16 @@ class PendingChoice:
     created_at: float
     # Each has a "meal" and a "reason". A stored library dish is under "dish" as well.
     candidates: list[dict]
-    # For saving an AI candidate the user picks. Holds fingerprints, never the photo.
+    # For saving an AI candidate the user picks. Both hold fingerprints, never the photo.
     draft: WriteBackDraft | None = None
+    views: PhotoViews | None = None
 
 
 @dataclass
 class LibraryToken:
     frame: str
     created_at: float
-    doc_id: str
+    dish_id: str
 
 
 def _public_choices(token: str, question: str, candidates: list[dict]) -> dict:
@@ -164,22 +165,23 @@ class BrowserSession:
         self.lookups.append(now)
         return True
 
-    def _count_once(self, counted: set[str], count: Callable[[str], None], doc_id: str) -> None:
-        """One session counts a dish once each way, so repeating a scan cannot push a shared dish out or keep it in."""
+    def _count_once(self, counted: set[str], count: Callable[[str], None], dish_id: str) -> None:
+        """One session counts a dish once each way, so repeating a scan cannot push a shared dish out or keep it in.
+        All views of a dish are that dish."""
         with self.lock:
             # Far more dishes than anyone scans in one visit. Then stop counting: forgetting would allow repeats.
-            if doc_id in counted or len(counted) >= MAX_COUNTED_DISHES:
+            if dish_id in counted or len(counted) >= MAX_COUNTED_DISHES:
                 return
-            counted.add(doc_id)
-        count(doc_id)
+            counted.add(dish_id)
+        count(dish_id)
 
     def _library_meal(self, dish: LibraryDish, frame: str) -> dict:
-        """The stored meal in today's result shape. The document id stays here, behind an opaque token."""
+        """The stored meal in today's result shape. The dish's id stays here, behind an opaque token."""
         token = str(uuid.uuid4())
         with self.lock:
             while len(self.library_tokens) >= 32:
                 del self.library_tokens[next(iter(self.library_tokens))]
-            self.library_tokens[token] = LibraryToken(frame, time.monotonic(), dish.doc_id)
+            self.library_tokens[token] = LibraryToken(frame, time.monotonic(), dish.dish_id)
         return {**dish.meal, "analysisProvider": PROVIDER, "analysisModel": dish.source_model,
                 "cacheMatch": {"token": token}}
 
@@ -190,7 +192,7 @@ class BrowserSession:
             return None, None
         if dishes[0].distance <= library.settings.match_distance:
             return (self._library_meal(dishes[0], job.frame),
-                    partial(self._count_once, self.hits_counted, library.count_hit, dishes[0].doc_id))
+                    partial(self._count_once, self.hits_counted, library.count_hit, dishes[0].dish_id))
         candidates = [{"meal": dish.meal, "reason": "", "dish": dish} for dish in distinct_dishes(dishes)]
         if not self._hold_choice(request_id, job, PendingChoice(job.frame, config_version, time.monotonic(), candidates)):
             return None, None
@@ -305,7 +307,7 @@ class BrowserSession:
                     finish(kind="result", result={"kind": "cache_match_rejected"})
                     if held is None or held.frame != job.frame:
                         return
-                    return partial(self._count_once, self.rejects_counted, library.reject, held.doc_id)
+                    return partial(self._count_once, self.rejects_counted, library.reject, held.dish_id)
                 if action == "lookup_food":
                     vector = clean_vector(body.get("vector"))
                     if vector is None or body.get("embeddingModel") != EMBEDDING_MODEL_ID:
@@ -320,7 +322,7 @@ class BrowserSession:
                 if not isinstance(hint, str) or len(hint) > 160:
                     raise AnalysisError("request_invalid")
                 selected = None
-                draft = None
+                draft = views = None
                 if action == "confirm_food":
                     token, candidate_id = body.get("selectionToken"), body.get("candidateId")
                     if not isinstance(token, str) or not ID.fullmatch(token) or not isinstance(candidate_id, str):
@@ -340,10 +342,10 @@ class BrowserSession:
                             del self.choices[token]
                     if dish is not None:
                         finish(kind="result", result=self._library_meal(dish, job.frame))
-                        return partial(self._count_once, self.hits_counted, library.count_hit, dish.doc_id)
+                        return partial(self._count_once, self.hits_counted, library.count_hit, dish.dish_id)
                     # A result mixed from two languages does not belong in either library.
                     if choice.draft is not None and choice.draft.language == body["language"]:
-                        draft = choice.draft
+                        draft, views = choice.draft, choice.views
                 last_progress = {"completedBatches": 0, "totalBatches": TOTAL_BATCHES}
 
                 def on_progress(progress: dict):
@@ -384,12 +386,14 @@ class BrowserSession:
                     photo = prepare_server_photo(body.get("photo"))
                 if job.cancelled:
                     return
-                fingerprint = None
                 # A dish at the edge of a wide photo is not in its fingerprint, so saving it would name the wrong dish.
                 savable = uses_library and centre_is_most_of(photo)
-                if savable and server_vector is None:
-                    # Made from the photo as the phone sent it, while the AI works, so it costs the user no time.
-                    fingerprint = asyncio.create_task(_within(5, library.fingerprint, base64.b64decode(body["photo"])))
+                if savable:
+                    # Made from the photo as the phone sent it, while the AI works. Only saving waits for them, not the answer.
+                    with self.lock:
+                        turned_down = frozenset(self.rejects_counted) if skipped else frozenset()
+                    draft = WriteBackDraft(body["language"], server_vector, client_vector, skipped, turned_down=turned_down)
+                    views = library.make_views(base64.b64decode(body["photo"]), server_vector)
 
                 outcome: dict = {}
                 if action == "confirm_food":
@@ -402,13 +406,9 @@ class BrowserSession:
                     result = await analyze_food_in_batches(settings.api_key, settings.model, photo, body["language"],
                                                           settings.base_url, on_progress, hint.strip(), outcome,
                                                           shared=savable)
-                if savable:
-                    if fingerprint is not None:
-                        server_vector = await fingerprint
-                    draft = WriteBackDraft(body["language"], server_vector, client_vector, skipped)
                 if result.get("kind") == "food_choices":
                     if self._hold_choice(request_id, job, PendingChoice(job.frame, body["configVersion"], time.monotonic(),
-                                                                        result["candidates"], draft)):
+                                                                        result["candidates"], draft, views)):
                         finish(kind="result", result=_public_choices(request_id, result["question"], result["candidates"]))
                     return
                 validated = validate_food_result(result)
@@ -419,7 +419,7 @@ class BrowserSession:
                     finish(kind="result", result=validated)
                     if library is not None and draft is not None:
                         return partial(library.write_back, validated, draft, settings.model,
-                                       picked=action == "confirm_food", complete=outcome.get("allBatches") is True)
+                                       picked=action == "confirm_food", complete=outcome.get("allBatches") is True, views=views)
             except asyncio.CancelledError:
                 pass
             except AnalysisError as error:

@@ -11297,5 +11297,6 @@
   "Earlier updates": { "en": "Earlier updates", "th": "อัปเดตก่อนหน้า" },
   "Released {0} • Build {1}": { "en": "Released {0} • Build {1}", "th": "เผยแพร่ {0} • บิลด์ {1}" },
   "{0} • Build {1} • {2} updates": { "en": "{0} • Build {1} • {2} updates", "th": "{0} • บิลด์ {1} • {2} อัปเดต" },
-  "{0} • Build {1} • 1 update": { "en": "{0} • Build {1} • 1 update", "th": "{0} • บิลด์ {1} • 1 อัปเดต" }
+  "{0} • Build {1} • 1 update": { "en": "{0} • Build {1} • 1 update", "th": "{0} • บิลด์ {1} • 1 อัปเดต" },
+  "The dish library also recognises a dish when the photo is turned or mirrored": { "en": "The dish library also recognises a dish when the photo is turned or mirrored", "th": "คลังเมนูจำเมนูได้แม้รูปถูกหมุนหรือกลับด้าน" }
 }

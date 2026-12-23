@@ -176,17 +176,17 @@ An optional, shared list of dish nutrition in Google Cloud Firestore. A small im
 
 The library is off by default (`FOOD_CACHE_ENABLED`). While it is off, requests, results, notice text, public config and config version are the same as before it was added, and its packages are not loaded. It is used only when Maxplus is configured too.
 
-It was tested with a local Firestore emulator, a local Streamlit server and desktop Chromium. It has not been run on real Google Cloud, on Streamlit Community Cloud or on real phones.
+It was tested with a local Firestore emulator, a local Streamlit server and desktop Chromium. The owner runs it on Streamlit Community Cloud with real Firestore. Nothing in this repository tests that setup.
 
 ### Flow
 
 1. The phone prepares the JPEG as before. Then a worker in the browser makes the fingerprint. The first scan downloads the model and the runtime (about 29 MB) and keeps them in Cache Storage.
 2. The phone sends `lookup_food` with the fingerprint only. The server returns one of three answers:
    - **Match** (distance up to `FOOD_CACHE_MATCH_DISTANCE`, default 0.08): the stored meal. No photo upload and no Maxplus call.
-   - **Choices** (up to `FOOD_CACHE_CHOICE_DISTANCE`, default 0.18): up to 3 stored dishes, nearest first, one per name. Picking one returns its stored meal without an AI call.
+   - **Choices** (up to `FOOD_CACHE_CHOICE_DISTANCE`, default 0.18): up to 3 stored dishes, nearest first, one per name. A dish is as near as its nearest view. Picking one returns its stored meal without an AI call.
    - **Miss**: the phone continues with step 3.
 3. The phone sends `analyze` with the photo and the fingerprint. The normal AI flow runs.
-4. After the answer is sent, the server saves a trustworthy result ([Write-back](#write-back)).
+4. After the answer is sent, the server saves a trustworthy result, with fingerprints of the photo turned, mirrored and closer ([Write-back](#write-back)).
 
 If the phone cannot make a fingerprint, it sends `analyze` with the photo only. The server then makes the fingerprint and searches the library **before** it reserves the Maxplus budget. A match or choices end the request there.
 
@@ -211,11 +211,13 @@ All actions go through the Streamlit bridge, one at a time. All of them also car
 
 ### Stored document
 
-One document per dish, in the collection `FOOD_CACHE_COLLECTION` with an automatic ID:
+One document per **view** of a dish, in the collection `FOOD_CACHE_COLLECTION`, because a Firestore vector index covers one fingerprint per document. The original has an automatic ID. Its other views have that ID plus the view's name, such as `…-rot90`, and are full copies with their own `view` and `embedding`.
 
 | Field | Content |
 | --- | --- |
-| `schemaVersion` | `1` |
+| `schemaVersion` | `2`. Version 1 documents, from before the views, are still found: each is a dish of its own with one view. |
+| `dishId` | ID of the original's document, the same in all views of a dish |
+| `view` | `original`, `flip`, `rot90`, `rot180`, `rot270` or `zoom` |
 | `language` | `en` or `th`; a search only finds dishes in the user's language |
 | `embeddingModel` | ID of the model that made the fingerprint |
 | `foodName`, `servingDescription`, `ingredients`, `warnings` | Text from the AI result |
@@ -224,8 +226,8 @@ One document per dish, in the collection `FOOD_CACHE_COLLECTION` with an automat
 | `micronutrientsPer100g` | The 40 nutrient rows, amounts per 100 g |
 | `cookingFatPer100g` | The cooking-fat estimate per 100 g, or `null` |
 | `sourceModel` | The Maxplus model that made the estimate |
-| `createdAt`, `hitCount`, `rejectCount` | Time and use counts |
-| `embedding` | The fingerprint, a Firestore vector of 384 numbers |
+| `createdAt`, `hitCount`, `rejectCount` | Time and use counts. Only the original's counts are used; in other views they stay 0. |
+| `embedding` | The fingerprint of this view, a Firestore vector of 384 numbers |
 
 Unknown values stay `null` and never become 0. Documents that are read back pass the same validation as an AI answer, and a malformed one is ignored. Library values are earlier AI estimates, not measured nutrition, and the app says so.
 
@@ -241,9 +243,29 @@ An AI result is saved only when **all** of these hold:
 - the server could make its own fingerprint from the uploaded photo
 - the phone's fingerprint, if one was sent, is within 0.02 of the server's. This keeps broken or forged fingerprints out of the shared library.
 
-The server stores its **own** fingerprint. If a saved dish is within `FOOD_CACHE_DEDUPE_DISTANCE` (0.05), that dish gets `hitCount + 1` and nothing new is added. After "Not this dish" or "None of these" it gets no hit either, because it is probably the dish the user just turned down.
+The server stores its **own** fingerprints. If any view of a saved dish is within `FOOD_CACHE_DEDUPE_DISTANCE` (0.05) of the photo, that dish gets `hitCount + 1` and nothing new is added. After "Not this dish" or "None of these" it gets no hit either, because it is probably the dish the user just turned down.
 
-"Not this dish" adds 1 to `rejectCount`. When `rejectCount` is at least 3 and `rejectCount × 3` is at least `hitCount`, the server deletes `embedding`, so searches no longer find the dish. The document stays.
+**Views.** A fingerprint changes when the photo is turned or mirrored, so a new dish is saved with up to `FOOD_CACHE_EXTRA_VIEWS` (default 5) more fingerprints of the same photo: mirrored, turned by 90°, 180° and 270°, and the middle 85%. They need no AI call and no change on the phone.
+
+- They are made on their own thread while the AI works, one at a time, and other users' lookups can go in between. The answer never waits for them. After the answer, saving waits up to 10 s and stores what is ready.
+- A view within `FOOD_CACHE_DEDUPE_DISTANCE` of one already kept is left out. A round plate seen from above looks the same when it is turned.
+- A view within `FOOD_CACHE_MATCH_DISTANCE` of **another** dish is left out, because it would take that dish's matches. So is a view that could not be checked in time. After "Not this dish", the dish that was turned down does not count here: it is probably the wrong name for this very food.
+- The closer view is left out when it is more than 0.10 from the whole photo. The AI names the dish from the whole photo, and a middle that looks different may be another dish. With photos of two dishes, 90% of the closer views would have answered for the wrong one, and with this limit 5%.
+- The original and its views are written in one batch: all of them or none.
+
+Measured with one Food-101 photo of each of 101 dishes, and new "scans" made by turning, enlarging and darkening those photos. The limit is the default match distance, 0.08:
+
+| Scan of the same picture | Found with one fingerprint | Found with the views |
+| --- | --- | --- |
+| Turned by 90° or 270° | 12% | 87% |
+| Upside down | 8% | 72% |
+| Mirrored | 82% | 90% |
+| 1.3× closer | 55% | 76% |
+| Turned by 20° to 70° | 11% | 15% |
+
+None of these matches was wrong, and no view caused a wrong match with 1,919 photos of the same dishes by other people. A dish took 4.2 documents on average. Really turning the food also changes the light, the background and the side the camera sees, which this test does not cover.
+
+"Not this dish" adds 1 to the dish's `rejectCount`, whichever view matched. When `rejectCount` is at least 3 and `rejectCount × 3` is at least `hitCount`, the server deletes `embedding` from **all** views of the dish, so searches no longer find it. The documents stay. If the original was deleted by hand, there is no count, and one rejection removes the views that are left.
 
 One browser session counts each dish at most once as a hit (shown or picked) and once as a rejection, so repeating a scan cannot push a shared dish out or keep it in.
 
@@ -262,7 +284,7 @@ A library or model problem is never shown as an error. The scan continues on the
 | The photo is longer than 8:1 | No fingerprint on either side; AI scan, nothing saved |
 | `lookup_food` is refused with `access_denied` or `consent_required` | The scan ends with that message, and the **photo is not uploaded**: the server would refuse it for the same reason |
 | Firestore is slow, fails or has no index | Counts as a miss. The server waits at most 4 s for Firestore; the phone waits at most 8 s for the whole lookup. |
-| The server's model is not ready | It waits up to 3 s for the fingerprint, then counts as a miss. Without a server fingerprint the AI result is not saved. A failed model load is tried again after 15 minutes. |
+| The server's model is not ready | It waits up to 3 s for the fingerprint, then counts as a miss. Saving waits up to 10 s for it, and without a server fingerprint the AI result is not saved. A failed model load is tried again after 15 minutes. |
 | Two other photos are already being searched by the server | This photo waits up to 1 s for a place, then goes to the AI. This limits memory and applies only to photos without a phone fingerprint. |
 | Saving, or counting a hit or rejection, fails | Ignored. This runs after the answer is sent and delays nobody. |
 | Settings are missing or invalid, the key cannot be read, or packages are missing | The library is off |
@@ -272,7 +294,7 @@ A library or model problem is never shown as an error. The scan continues on the
 | Limit | Value |
 | --- | --- |
 | `lookup_food` per browser session | 1 per second and 60 per hour, separate from the image limits. The app waits 1.2 s between lookups. |
-| Library searches per server process | `FOOD_CACHE_DAILY_LOOKUP_LIMIT` per Bangkok day (default 2,000), including searches made from a photo. After that, every search is a miss. The check before saving is not counted. |
+| Library searches per server process | `FOOD_CACHE_DAILY_LOOKUP_LIMIT` per Bangkok day (default 2,000), including searches made from a photo. After that, every search is a miss. The checks before saving are not counted. |
 | `analyze` per browser session | Unchanged: 5 s apart and 10 per hour, also when the library answers it |
 | Maxplus daily scans and active jobs | Used only when a photo goes to the AI |
 | Library tokens per session | 32, the oldest is dropped first |
@@ -286,7 +308,7 @@ Only library results have portion controls: 0.5×, 1×, 1.5×, 2× and a field f
 ### Privacy
 
 - The phone sends the fingerprint for a lookup. It sends the photo when nothing matches, when it cannot make a fingerprint, when there is a dish hint, or when the user asks for a new analysis. The photo goes on to Maxplus only when no library dish is used.
-- Stored documents hold no photo, dish hint, user, session, frame or network address. They do hold the fingerprint of the photo and the AI's text about the dish. The library is shared, so other users can see that text and the numbers. For a photo that may be saved, the AI is told to describe only the food and to leave out names and other personal text. That is an instruction, not a guarantee.
+- Stored documents hold no photo, dish hint, user, session, frame or network address. They do hold the fingerprints of the photo and its views, and the AI's text about the dish. The photo is kept in memory only until those are made. The library is shared, so other users can see that text and the numbers. For a photo that may be saved, the AI is told to describe only the food and to leave out names and other personal text. That is an instruction, not a guarantee.
 - A fingerprint is not a readable picture, but it is calculated from the user's photo. Treat it as data from the photo, not as anonymous by proof.
 - The processing notice changes while the library is on, which resets consent. An owner's custom notice is added after the library notice. If the two together exceed 5,000 characters, the library stays off.
 - The service-account key stays on the server. Logs contain error types and setting names, never keys, photos or fingerprints.
@@ -301,7 +323,7 @@ On 30 test photos, the browser's and the server's fingerprints of the same JPEG 
 ### Library code map
 
 - `backend/food_cache_settings.py`: settings and the service-account key; anything invalid means off.
-- `backend/food_embedding.py`: verified model download, preprocessing and fingerprints on the server.
+- `backend/food_embedding.py`: verified model download, preprocessing, and the server's fingerprints of a photo and its views.
 - `backend/food_cache.py`: Firestore search, stored documents, write-back, hits and rejections.
 - `backend/settings.py`: the library notice and `foodLibrary` in the public config.
 - `backend/streamlit_transport.py`: the library actions, session limits, tokens and choices.

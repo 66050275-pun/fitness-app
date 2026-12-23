@@ -27,6 +27,7 @@ export const CHANGELOG: readonly ChangelogEntry[] = [
       'Shared dishes: add the dishes on the table, pick your share and log only your part',
       'Food scan can check a shared dish library before asking the AI, once the library is switched on',
       'Library results have portion buttons and a "Not this dish" button',
+      'The dish library also recognises a dish when the photo is turned or mirrored',
       "What's New now lists every update",
     ]
   },

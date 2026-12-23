@@ -6,6 +6,7 @@ numpy and onnxruntime are imported only when a fingerprint is made, so the app s
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 import hashlib
 import io
 import json
@@ -31,14 +32,19 @@ DIMENSIONS: int = MODEL["dimensions"]
 MAX_ASPECT_RATIO = 8
 # The fingerprint sees the centre square, the AI the whole photo. Up to this shape the centre is at least half of it.
 MAX_SAVED_ASPECT_RATIO = 1.5
+# The views a saved dish can be found by. Settings choose how many come after the original.
+VIEWS = ("original", "flip", "rot90", "rot180", "rot270", "zoom")
+TURNS = {"flip": Image.Transpose.FLIP_LEFT_RIGHT, "rot90": Image.Transpose.ROTATE_90,
+         "rot180": Image.Transpose.ROTATE_180, "rot270": Image.Transpose.ROTATE_270}
+ZOOM = 0.85
 DOWNLOAD_SECONDS = 180
 RETRY_DOWNLOAD_AFTER = 900
 logger = logging.getLogger(__name__)
 
 
-def crop_pixels(image: Image.Image) -> Image.Image:
-    """Shortest edge to 256 with bicubic, then the centre 224 x 224."""
-    edge, crop = MODEL["resizeShortestEdge"], MODEL["cropSize"]
+def _shrink(image: Image.Image) -> Image.Image:
+    """Shortest edge to 256 with bicubic."""
+    edge = MODEL["resizeShortestEdge"]
     image = image.convert("RGB")
     width, height = image.size
     if max(width, height) > MAX_ASPECT_RATIO * min(width, height):
@@ -47,9 +53,29 @@ def crop_pixels(image: Image.Image) -> Image.Image:
         size = (edge, int(edge * height / width))
     else:
         size = (int(edge * width / height), edge)
-    image = image.resize(size, Image.Resampling.BICUBIC)
-    left, top = (size[0] - crop) // 2, (size[1] - crop) // 2
+    return image.resize(size, Image.Resampling.BICUBIC)
+
+
+def _centre(image: Image.Image) -> Image.Image:
+    crop = MODEL["cropSize"]
+    left, top = (image.width - crop) // 2, (image.height - crop) // 2
     return image.crop((left, top, left + crop, top + crop))
+
+
+def crop_pixels(image: Image.Image) -> Image.Image:
+    """Shortest edge to 256 with bicubic, then the centre 224 x 224."""
+    return _centre(_shrink(image))
+
+
+def view_pixels(image: Image.Image, views: tuple[str, ...]) -> dict[str, Image.Image]:
+    """The same dish as other photos would show it: turned, mirrored or closer. "original" is crop_pixels."""
+    small = _shrink(image)
+    crops = {view: _centre(small.transpose(TURNS[view]) if view in TURNS else small) for view in views if view != "zoom"}
+    if "zoom" in views:
+        # Cut from the full photo: a phone held closer sees more detail, not a blurrier picture.
+        left, top = round(image.width * (1 - ZOOM) / 2), round(image.height * (1 - ZOOM) / 2)
+        crops["zoom"] = crop_pixels(image.crop((left, top, image.width - left, image.height - top)))
+    return crops
 
 
 def centre_is_most_of(photo: bytes) -> bool:
@@ -135,6 +161,7 @@ class FoodEmbedder:
     def __init__(self):
         self._lock = threading.Lock()
         self._run_lock = threading.Lock()
+        self._extra_lock = threading.Lock()
         self._settled = threading.Event()
         self._loading = False
         self._retry_at = 0.0
@@ -174,25 +201,62 @@ class FoodEmbedder:
 
     def embed(self, photo: bytes, timeout: float) -> list[float] | None:
         """The photo's fingerprint, or None when it cannot be made within the time allowed."""
+        made = self.embed_views(photo, timeout, ("original",))
+        return made[0][1] if made else None
+
+    def embed_views(self, photo: bytes, timeout: float, views: tuple[str, ...] = VIEWS) -> list[tuple[str, list[float]]]:
+        """(view, fingerprint) for the views made within the time allowed, in the order asked for."""
+        return list(self.each_view(photo, timeout, views))
+
+    def each_view(self, photo: bytes, timeout: float, views: tuple[str, ...] = VIEWS) -> Iterator[tuple[str, list[float]]]:
+        """The same, one at a time as they are made."""
         deadline = time.monotonic() + timeout
         self.warm()
         # Returns at once when the model is ready, or when a recent attempt failed.
         self._settled.wait(max(0.0, timeout))
         session = self._session
         if session is None:
-            return None
-        # One photo at a time, opening it included, keeps memory flat when several sessions scan together.
-        if not self._run_lock.acquire(timeout=max(0.0, deadline - time.monotonic())):
-            return None
+            return
+        crops: dict[str, Image.Image] = {}
+        for view in views:
+            if crops:
+                # Without a pause this thread could take the lock straight back from a scan that waits for it.
+                time.sleep(0.01)
+            # One photo at a time, opening it included, keeps memory flat when several sessions scan together.
+            if not self._take_turn(view, deadline):
+                return
+            try:
+                crops = crops or self._crops(photo, views)
+                vector = self._vector(session, crops[view])
+            except Exception as error:
+                logger.warning("Food library: a fingerprint could not be made (%s)", type(error).__name__)
+                return
+            finally:
+                self._run_lock.release()
+            yield view, vector
+
+    def _take_turn(self, view: str, deadline: float) -> bool:
+        """Wait for the model. Extra views line up among themselves first, so a lookup has only one of them ahead of it."""
+        extra = view != VIEWS[0]
+        if deadline <= time.monotonic() or (extra and not self._extra_lock.acquire(timeout=max(0.0, deadline - time.monotonic()))):
+            return False
         try:
-            with Image.open(io.BytesIO(photo)) as image:
-                tensor = to_tensor(crop_pixels(image))
-            output = session.run([MODEL["output"]], {MODEL["input"]: tensor})[0]
-            vector = output[0, 0].astype("float64")
-            length = float((vector * vector).sum()) ** 0.5
-            return (vector / length).tolist() if math.isfinite(length) and length > 0 else None
-        except Exception as error:
-            logger.warning("Food library: a fingerprint could not be made (%s)", type(error).__name__)
-            return None
+            return self._run_lock.acquire(timeout=max(0.0, deadline - time.monotonic()))
         finally:
-            self._run_lock.release()
+            if extra:
+                self._extra_lock.release()
+
+    @staticmethod
+    def _crops(photo: bytes, views: tuple[str, ...]) -> dict[str, Image.Image]:
+        # On its own, so that the opened photo is gone before anyone else's turn.
+        with Image.open(io.BytesIO(photo)) as image:
+            return view_pixels(image, views)
+
+    @staticmethod
+    def _vector(session: Any, crop: Image.Image) -> list[float]:
+        output = session.run([MODEL["output"]], {MODEL["input"]: to_tensor(crop)})[0]
+        vector = output[0, 0].astype("float64")
+        length = float((vector * vector).sum()) ** 0.5
+        if not math.isfinite(length) or length <= 0:
+            raise ValueError("Unusable fingerprint")
+        return (vector / length).tolist()

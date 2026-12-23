@@ -17,7 +17,7 @@ from backend import food_cache, settings as app_settings, streamlit_transport
 from backend.food_cache import (FoodLibrary, StoredMatch, WriteBackDraft, build_document, open_food_library,
                                 read_document)
 from backend.food_cache_settings import FoodCacheSettings, load_food_cache_settings
-from backend.food_embedding import EMBEDDING_MODEL_ID, clean_vector, cosine_distance
+from backend.food_embedding import EMBEDDING_MODEL_ID, VIEWS, clean_vector, cosine_distance
 from backend.maxplus import AnalysisError
 from backend.nutrients import NUTRIENT_CATALOG
 from backend.settings import AnalysisSettings, load_settings, with_food_library
@@ -41,6 +41,15 @@ def vector(distance: float) -> list[float]:
 PHOTO_VECTOR = vector(0)
 
 
+def axis(number: int) -> list[float]:
+    """A unit vector at distance 1 from every other axis, and from vector(...) for numbers above 1."""
+    return [float(place == number) for place in range(384)]
+
+
+TURNED = {**{view: axis(10 + place) for place, view in enumerate(VIEWS[1:5])},
+          "zoom": [0.93, 0.0, math.sqrt(1 - 0.93 ** 2)] + [0.0] * 381}  # A closer photo is never far from the original.
+
+
 def photo(size=(64, 48)) -> str:
     output = io.BytesIO()
     Image.new("RGB", size, (180, 90, 40)).save(output, "JPEG")
@@ -62,6 +71,7 @@ def meal(**changes) -> dict:
 class FakeStore:
     def __init__(self):
         self.documents: dict[str, dict] = {}
+        self.ids = 0
         self.calls: list[str] = []
         self.failure: Exception | None = None
         self.write_gate = threading.Event()
@@ -73,9 +83,12 @@ class FakeStore:
             raise self.failure
 
     def put(self, doc_id, distance, language="en", **changes):
-        document = build_document(meal(**{"foodName": doc_id.title(), **changes}), vector(distance), language, "earlier-model")
+        document = build_document(meal(**{"foodName": doc_id.title(), **changes}), vector(distance), language, "earlier-model", doc_id)
         self.documents[doc_id] = document
         return document
+
+    def put_view(self, dish_id, view, fingerprint):
+        self.documents[f"{dish_id}-{view}"] = {**self.documents[dish_id], "view": view, "embedding": fingerprint}
 
     def warm(self):
         pass
@@ -89,27 +102,43 @@ class FakeStore:
                  if document["language"] == language and "embedding" in document]
         return sorted((m for m in found if m.distance <= within), key=lambda m: m.distance)[:limit]
 
-    def add(self, document, timeout):
+    def new_id(self):
+        self.ids += 1
+        return f"new{self.ids}"
+
+    def add(self, documents, timeout):
         self.write_gate.wait(5)
         self._call("add")
-        self.documents[f"new-{len(self.documents)}"] = document
+        assert 0 < timeout <= 5 and not documents.keys() & self.documents.keys()
+        self.documents.update(documents)
 
-    def increment(self, doc_id, counter, timeout):
+    def increment(self, dish_id, counter, timeout):
         self._call(f"{counter}+1")
-        self.documents[doc_id][counter] += 1
+        if dish_id not in self.documents:
+            return False
+        self.documents[dish_id][counter] += 1
+        return True
 
-    def counts(self, doc_id, timeout):
-        return self.documents[doc_id]["hitCount"], self.documents[doc_id]["rejectCount"]
+    def counts(self, dish_id, timeout):
+        return self.documents[dish_id]["hitCount"], self.documents[dish_id]["rejectCount"]
 
-    def drop_embedding(self, doc_id, timeout):
+    def drop_embeddings(self, dish_id, timeout):
         self._call("drop")
-        del self.documents[doc_id]["embedding"]
+        for doc_id, document in self.documents.items():
+            if document.get("dishId", doc_id) == dish_id:
+                document.pop("embedding", None)
 
 
 class FakeEmbedder:
-    def __init__(self, answer=PHOTO_VECTOR):
+    def __init__(self, answer=PHOTO_VECTOR, extra=None):
         self.answer = answer
+        self.extra = extra or {}
         self.photos = 0
+        self.asked: list[tuple[str, ...]] = []
+        self.made: list[str] = []
+        self.held_at = VIEWS[0]
+        self.gate = threading.Event()
+        self.gate.set()
 
     def warm(self):
         pass
@@ -118,6 +147,17 @@ class FakeEmbedder:
         assert photo.startswith(b"\xff\xd8")
         self.photos += 1
         return self.answer
+
+    def each_view(self, photo, timeout, views):
+        assert photo.startswith(b"\xff\xd8") and 0 < timeout <= 60
+        self.asked.append(views)
+        known = {"original": self.answer, **self.extra}
+        for view in views:
+            if view == self.held_at:
+                self.gate.wait(5)
+            if known.get(view) is not None:
+                self.made.append(view)
+                yield view, known[view]
 
 
 class Provider:
@@ -262,7 +302,7 @@ def test_off_loads_none_of_the_library_packages():
     {"FOOD_CACHE_MATCH_DISTANCE": "close"}, {"FOOD_CACHE_MATCH_DISTANCE": math.nan}, {"FOOD_CACHE_CHOICE_DISTANCE": -0.1},
     {"FOOD_CACHE_MATCH_DISTANCE": 0.2}, {"FOOD_CACHE_DEDUPE_DISTANCE": 0.3}, {"FOOD_CACHE_CHOICE_DISTANCE": 1.5},
     {"FOOD_CACHE_COLLECTION": "a/b"}, {"FOOD_CACHE_DATABASE": "Bad Name"}, {"FOOD_CACHE_DAILY_LOOKUP_LIMIT": 0},
-    {"FOOD_CACHE_DAILY_LOOKUP_LIMIT": "many"},
+    {"FOOD_CACHE_DAILY_LOOKUP_LIMIT": "many"}, {"FOOD_CACHE_EXTRA_VIEWS": 6}, {"FOOD_CACHE_EXTRA_VIEWS": "all"},
 ])
 def test_invalid_settings_switch_the_library_off(changes, caplog):
     assert load_food_cache_settings({**CACHE_SECRETS, **changes}).enabled is False
@@ -418,7 +458,7 @@ def test_lookup_limits_per_session_and_per_day(phone, store):
 
 
 @pytest.mark.parametrize("changes", [
-    {"schemaVersion": 2}, {"embeddingModel": "other"}, {"language": "th"}, {"referenceGrams": 0}, {"referenceGrams": "350"},
+    {"schemaVersion": 3}, {"schemaVersion": None}, {"dishId": None}, {"dishId": 7}, {"dishId": "a/b"}, {"embeddingModel": "other"}, {"language": "th"}, {"referenceGrams": 0}, {"referenceGrams": "350"},
     {"nutritionPer100g": {"calories": -1, "protein": 1, "carbs": 1, "fat": 1}},
     {"nutritionPer100g": {"calories": None, "protein": 1, "carbs": 1, "fat": 9}}, {"nutritionPer100g": {"calories": 100}},
     {"nutritionPer100g": {"calories": math.nan, "protein": 1, "carbs": 1, "fat": 9}},
@@ -427,7 +467,7 @@ def test_lookup_limits_per_session_and_per_day(phone, store):
     {"micronutrientsPer100g": [1]}, {"ingredients": "rice"}, {"sourceModel": "https://x"}, {"sourceModel": None},
 ])
 def test_malformed_documents_are_ignored(changes):
-    document = {**build_document(meal(), PHOTO_VECTOR, "en", "vision-model"), **changes}
+    document = {**build_document(meal(), PHOTO_VECTOR, "en", "vision-model", "a"), **changes}
     assert read_document(StoredMatch("a", document, 0.0), "en") is None
     assert read_document(StoredMatch("a", {}, 0.0), "en") is None
 
@@ -436,7 +476,7 @@ def test_stored_values_come_back_exactly():
     # Scaling to 100 g and back drifts in the last digits for many of these, which would show on screen.
     for grams in (130.0, 170.0, 330.0):
         original = meal(servingWeightGrams=grams, calories=481.7, protein=0.7, carbs=None, fat=10.1)
-        dish = read_document(StoredMatch("a", build_document(original, PHOTO_VECTOR, "en", "vision-model"), 0.0), "en")
+        dish = read_document(StoredMatch("a", build_document(original, PHOTO_VECTOR, "en", "vision-model", "a"), 0.0), "en")
         assert dish.meal == {**original, "overallConfidence": None}
 
 
@@ -458,13 +498,14 @@ def test_miss_runs_ai_and_saves_the_server_vector(phone, store, provider):
 
 
 def test_stored_documents_hold_nothing_about_the_user(phone, store):
+    phone.library._embedder.extra = TURNED
     phone.analyze(accessCode="access-secret")
-    (document,) = store.documents.values()
-    assert set(document) == {
-        "schemaVersion", "language", "embeddingModel", "foodName", "servingDescription", "referenceGrams",
+    assert len(store.documents) == 6
+    assert all(set(document) == {
+        "schemaVersion", "dishId", "view", "language", "embeddingModel", "foodName", "servingDescription", "referenceGrams",
         "nutritionPer100g", "micronutrientsPer100g", "cookingFatPer100g", "ingredients", "warnings", "sourceModel",
-        "createdAt", "hitCount", "rejectCount", "embedding"}
-    text = json.dumps(document, default=str)
+        "createdAt", "hitCount", "rejectCount", "embedding"} for document in store.documents.values())
+    text = json.dumps(store.documents, default=str)
     assert "secret" not in text and photo()[:40] not in text and "overallConfidence" not in text
 
 
@@ -556,6 +597,271 @@ def test_a_dish_outside_the_dedupe_distance_is_a_new_entry(store):
     store.put("similar", 0.06)  # Close enough to be offered as a choice, but another dish.
     library.write_back(meal(), WriteBackDraft("en", PHOTO_VECTOR, None, False), "vision-model", picked=False, complete=True)
     assert store.documents["similar"]["hitCount"] == 0 and len(store.documents) == 2
+
+
+# --- Several views of one dish ---------------------------------------------------------------------------------
+
+def save(store, extra, settings=SETTINGS, **draft):
+    library = FoodLibrary(settings, store, FakeEmbedder())
+    fields = {"language": "en", "vector": PHOTO_VECTOR, "client_vector": None, "skipped_library": False, **draft}
+    library.write_back(meal(), WriteBackDraft(**fields, extra_vectors=tuple(extra.items())), "vision-model",
+                       picked=False, complete=True)
+    return library
+
+
+def test_a_new_dish_is_saved_with_all_its_views_at_once(phone, store, provider):
+    phone.library._embedder.extra = TURNED
+    assert phone.analyze()["analysisProvider"] == "Maxplus"
+    assert store.calls.count("add") == 1 and len(provider.requests) == 7
+    assert {name: document["view"] for name, document in store.documents.items()} == {
+        "new1": "original", **{f"new1-{view}": view for view in VIEWS[1:]}}
+    assert {document["dishId"] for document in store.documents.values()} == {"new1"}
+    assert {document["view"]: document["embedding"] for document in store.documents.values()} == {"original": PHOTO_VECTOR, **TURNED}
+    shared = [{k: v for k, v in document.items() if k not in ("view", "embedding")} for document in store.documents.values()]
+    assert all(document == shared[0] for document in shared)
+    # The turned dish is now free, and the hit counts on the dish, not on the view.
+    found = phone.send("lookup_food", vector=TURNED["rot90"], embeddingModel=EMBEDDING_MODEL_ID)
+    assert found["analysisProvider"] == "NutriAI food library" and found["calories"] == 612 and len(provider.requests) == 7
+    assert store.documents["new1"]["hitCount"] == 1 and store.documents["new1-rot90"]["hitCount"] == 0
+    # The same session finding it from another side is still one hit.
+    phone.send("lookup_food", vector=TURNED["flip"], embeddingModel=EMBEDDING_MODEL_ID)
+    assert store.documents["new1"]["hitCount"] == 1
+
+
+def test_views_that_look_alike_are_stored_once(store):
+    nearly = [0.99, 0.0, math.sqrt(1 - 0.99 ** 2)] + [0.0] * 381  # 0.01 from the original.
+    beside = [0.0] * 11 + [0.98, math.sqrt(1 - 0.98 ** 2)] + [0.0] * 371  # 0.02 from rot90.
+    save(store, {"flip": nearly, "rot90": axis(11), "rot180": beside, "zoom": TURNED["zoom"]})
+    assert [document["view"] for document in store.documents.values()] == ["original", "rot90", "zoom"]
+
+
+def test_a_view_that_lands_on_another_dish_is_left_out(store):
+    store.put("other", 0)
+    store.documents["other"]["embedding"] = axis(11)
+    store.put("thai", 0, language="th")
+    store.documents["thai"]["embedding"] = axis(12)
+    save(store, {"flip": axis(10), "rot90": axis(11), "rot180": axis(12)})
+    assert [name for name in store.documents if name.startswith("new")] == ["new1", "new1-flip", "new1-rot180"]
+    # The other dish keeps its own matches.
+    found = FoodLibrary(SETTINGS, store, FakeEmbedder()).lookup(axis(11), "en")
+    assert [dish.dish_id for dish in found] == ["other"]
+
+
+@pytest.mark.parametrize(("distance", "kept"), [(0.079, False), (0.081, True)])
+def test_only_a_match_with_another_dish_keeps_a_view_out(store, distance, kept):
+    store.put("other", 0)
+    store.documents["other"]["embedding"] = [0.0] * 10 + [1 - distance, math.sqrt(1 - (1 - distance) ** 2)] + [0.0] * 372
+    save(store, {"flip": axis(10)})
+    assert ("new1-flip" in store.documents) is kept
+
+
+def test_a_known_dish_gets_no_new_views(store):
+    store.put("known", 0.5)
+    store.put_view("known", "rot90", PHOTO_VECTOR)
+    save(store, TURNED)
+    assert set(store.documents) == {"known", "known-rot90"} and store.documents["known"]["hitCount"] == 1
+    assert store.documents["known-rot90"]["hitCount"] == 0
+    save(store, TURNED, skipped_library=True)
+    assert set(store.documents) == {"known", "known-rot90"} and store.documents["known"]["hitCount"] == 1
+
+
+@pytest.mark.parametrize("trouble", ["one check fails", "checks are slow"])
+def test_the_original_is_saved_whatever_happens_to_its_views(store, monkeypatch, trouble):
+    nearest, asked = store.nearest, []
+
+    def checked(query, language, limit, within, timeout):
+        asked.append(timeout)
+        if len(asked) == 3 and trouble == "one check fails":
+            raise TimeoutError
+        if len(asked) == 2 and trouble == "checks are slow":
+            time.sleep(1.1)
+        return nearest(query, language, limit, within, timeout)
+
+    if trouble == "checks are slow":
+        monkeypatch.setattr(food_cache, "CHECK_SECONDS", 1)
+    monkeypatch.setattr(store, "nearest", checked)
+    save(store, TURNED)
+    expected = ["original", "flip", "rot180", "rot270", "zoom"] if trouble == "one check fails" else ["original", "flip"]
+    assert [document["view"] for document in store.documents.values()] == expected
+    assert all(timeout <= food_cache.CHECK_SECONDS for timeout in asked[1:])
+
+
+def test_the_answer_does_not_wait_for_the_views(phone, store, provider):
+    embedder = phone.library._embedder
+    embedder.extra = TURNED
+    embedder.gate.clear()
+    request_id = phone.start("analyze", photo=photo(), clientVector=PHOTO_VECTOR, embeddingModel=EMBEDDING_MODEL_ID, skipCache=True)
+    assert phone.answer(request_id)["result"]["analysisProvider"] == "Maxplus"
+    assert store.documents == {} and phone.slots_at_answer == [(0, 0)]
+    # The next photo is not held up either.
+    assert phone.answer(phone.start("lookup_food", vector=axis(50), embeddingModel=EMBEDDING_MODEL_ID))["result"]["kind"] == "food_library_miss"
+    embedder.gate.set()
+    settle_threads()
+    assert len(store.documents) == 6
+
+
+@pytest.mark.parametrize("sent", [{}, {"clientVector": PHOTO_VECTOR, "embeddingModel": EMBEDDING_MODEL_ID, "skipCache": True}])
+def test_views_that_are_late_are_missing(phone, store, provider, monkeypatch, sent):
+    embedder = phone.library._embedder
+    embedder.extra = {"flip": axis(10)}
+    phone.analyze(**sent)
+    assert [document["view"] for document in store.documents.values()] == ["original", "flip"]
+    # Whatever is ready when saving stops waiting is saved, and the rest is not made any more.
+    store.documents.clear()
+    monkeypatch.setattr(food_cache, "VIEW_SECONDS", 0.05)
+    embedder.extra, embedder.held_at = TURNED, "rot180"
+    embedder.gate.clear()
+    embedder.made.clear()
+    phone.analyze(**sent)
+    assert [document["view"] for document in store.documents.values()] == ["original", "flip", "rot90"]
+    embedder.gate.set()
+    for thread in threading.enumerate():
+        if thread.name == "nutriai-food-views":
+            thread.join(5)
+    assert embedder.made[-1] == "rot180"
+
+
+def test_a_scan_goes_on_when_the_views_cannot_be_made(phone, store, provider, monkeypatch, caplog):
+    start = threading.Thread.start
+
+    def no_thread(thread):
+        if thread.name == "nutriai-food-views":
+            raise RuntimeError("can't start new thread")
+        start(thread)
+
+    monkeypatch.setattr(threading.Thread, "start", no_thread)
+    assert phone.analyze()["analysisProvider"] == "Maxplus"
+    assert [document["view"] for document in store.documents.values()] == ["original"]
+    monkeypatch.undo()
+    store.documents.clear()
+    monkeypatch.setattr("backend.maxplus._request_json", provider)
+    monkeypatch.setattr(FakeEmbedder, "each_view", lambda *args: 1 / 0)
+    assert phone.analyze()["analysisProvider"] == "Maxplus"
+    assert "making a fingerprint failed (ZeroDivisionError)" in caplog.text and "division by" not in caplog.text
+
+
+@pytest.mark.parametrize(("distance", "kept"), [(0.07, True), (0.099, True), (0.101, False), (0.35, False)])
+def test_a_zoom_that_looks_different_is_left_out(store, distance, kept):
+    # Two dishes in one photo: the AI may name the outer one, and the zoom shows only the middle one.
+    save(store, {"flip": axis(10), "zoom": vector(distance)})
+    assert ("new1-zoom" in store.documents) is kept and "new1-flip" in store.documents
+
+
+def test_a_dish_just_turned_down_does_not_block_the_right_one(phone, store, provider):
+    store.put("wrong", 0.5)
+    store.put_view("wrong", "flip", TURNED["flip"])
+    store.put_view("wrong", "rot90", TURNED["rot90"])
+    store.put_view("wrong", "rot270", TURNED["rot270"])
+    store.put("third", 0.5)
+    store.put_view("third", "flip", TURNED["rot180"])
+    behind = [0.0] * 384  # 0.02 from rot270, where the wrong dish is nearer still.
+    behind[13], behind[14] = 0.98, math.sqrt(1 - 0.98 ** 2)
+    store.put_view("third", "rot90", behind)
+    embedder = phone.library._embedder
+    embedder.extra, embedder.answer = TURNED, vector(0)
+    token = phone.send("lookup_food", vector=TURNED["flip"], embeddingModel=EMBEDDING_MODEL_ID)["cacheMatch"]["token"]
+    phone.send("reject_cache_match", cacheToken=token)
+    phone.analyze(skipCache=True)
+    saved = [document["view"] for name, document in store.documents.items() if name.startswith("new")]
+    assert saved == ["original", "flip", "rot90", "zoom"]  # The rest belongs to the third dish, which was not turned down.
+    # An ordinary scan of the same session still respects every dish.
+    for name in [name for name in store.documents if name.startswith("new")]:
+        del store.documents[name]
+    phone.analyze()
+    assert [document["view"] for name, document in store.documents.items() if name.startswith("new")] == ["original", "zoom"]
+
+
+def test_no_extra_views_saves_one_document_as_before(store, provider):
+    for sent, asked in (({"clientVector": PHOTO_VECTOR, "embeddingModel": EMBEDDING_MODEL_ID, "skipCache": True}, [("original",)]), ({}, [])):
+        embedder = FakeEmbedder(extra=TURNED)
+        phone = Phone(FoodLibrary(FoodCacheSettings(enabled=True, extra_views=0), store, embedder))
+        phone.analyze(**sent)
+        assert embedder.asked == asked and [document["view"] for document in store.documents.values()] == ["original"]
+        store.documents.clear()
+
+
+def test_the_setting_chooses_how_many_views_are_made(store, provider):
+    for extra, wanted in ((1, ("flip",)), (3, ("flip", "rot90", "rot180")), (5, VIEWS[1:])):
+        embedder = FakeEmbedder()
+        Phone(FoodLibrary(FoodCacheSettings(enabled=True, extra_views=extra), store, embedder)).analyze(photo=photo())
+        assert embedder.asked == [wanted]
+        store.documents.clear()
+    assert load_food_cache_settings(CACHE_SECRETS).extra_views == 5
+    for value in (0, "0", 5, 2.0):
+        settings = load_food_cache_settings({**CACHE_SECRETS, "FOOD_CACHE_EXTRA_VIEWS": value})
+        assert settings.enabled is (value != 2.0) and (value == 2.0 or settings.extra_views == int(value))
+
+
+def test_an_uncertain_dish_keeps_its_views_for_the_pick(phone, store, provider):
+    phone.library._embedder.extra = TURNED
+    provider.recognition["overallConfidence"] = 0.3
+    choices = phone.analyze()
+    assert store.documents == {}
+    held = phone.session.choices[choices["selectionToken"]]
+    assert held.views._done.wait(5)
+    assert b"\xff\xd8" not in repr((held, vars(held.views))).encode() and photo()[:40] not in repr((held, vars(held.views)))
+    phone.send("confirm_food", selectionToken=choices["selectionToken"], candidateId="option-1")
+    assert len(store.documents) == 6
+
+
+def test_choices_are_dishes_not_views(phone, store, provider):
+    store.put("burger", 0.10)
+    store.put_view("burger", "flip", vector(0.11))
+    store.put_view("burger", "rot90", vector(0.12))
+    store.put("noodles", 0.15)
+    result = phone.lookup()
+    assert [candidate["name"] for candidate in result["candidates"]] == ["Burger", "Noodles"]
+
+
+def test_ten_near_views_still_leave_room_for_other_dishes(store):
+    place = 0
+    for name, views in (("a", 5), ("b", 2), ("c", 0), ("d", 0)):
+        for view in VIEWS[:1 + views]:
+            place += 1
+            if view == "original":
+                store.put(name, 0.09 + place / 1000)
+            else:
+                store.put_view(name, view, vector(0.09 + place / 1000))
+    found = FoodLibrary(SETTINGS, store, FakeEmbedder()).lookup(PHOTO_VECTOR, "en")
+    # The third dish is only the tenth document.
+    assert [(dish.dish_id, round(dish.distance, 3)) for dish in found] == [("a", 0.091), ("b", 0.097), ("c", 0.1)]
+
+
+def test_enough_rejections_drop_every_view(phone, store):
+    store.put("wrong", 0.5).update(rejectCount=2)
+    store.put_view("wrong", "flip", axis(10))
+    store.put_view("wrong", "rot90", axis(11))
+    store.put("right", 0.5)
+    token = phone.send("lookup_food", vector=axis(11), embeddingModel=EMBEDDING_MODEL_ID)["cacheMatch"]["token"]
+    phone.send("reject_cache_match", cacheToken=token)
+    assert store.documents["wrong"]["rejectCount"] == 3
+    assert [name for name, document in store.documents.items() if "embedding" in document] == ["right"]
+
+
+def test_views_left_without_their_original_still_work(phone, store):
+    # The owner deleted only the original in the console.
+    store.put("orphan", 0.5)
+    store.put_view("orphan", "flip", PHOTO_VECTOR)
+    store.put_view("orphan", "rot90", axis(11))
+    del store.documents["orphan"]
+    result = phone.lookup()
+    assert result["foodName"] == "Orphan" and result["analysisProvider"] == "NutriAI food library"
+    phone.send("reject_cache_match", cacheToken=result["cacheMatch"]["token"])
+    assert phone.lookup() == {"kind": "food_library_miss"}
+
+
+def test_entries_from_before_the_views_still_match_and_count(phone, store):
+    old = store.put("old", 0.01)
+    for name in ("dishId", "view"):
+        del old[name]
+    old.update(schemaVersion=1, rejectCount=2)
+    result = phone.lookup()
+    assert result["foodName"] == "Old" and old["hitCount"] == 1
+    phone.send("reject_cache_match", cacheToken=result["cacheMatch"]["token"])
+    assert old["rejectCount"] == 3 and "embedding" not in old
+    old.update(embedding=vector(0.04), rejectCount=0)
+    save(store, TURNED)
+    assert set(store.documents) == {"old"} and old["hitCount"] == 2
 
 
 # --- A phone that sends only the photo -------------------------------------------------------------------------
@@ -787,6 +1093,118 @@ def test_enough_rejections_take_a_dish_out_of_the_index(store, hits, rejects, dr
     document = store.documents["dish"]
     assert document["rejectCount"] == rejects + 1 and ("embedding" not in document) is dropped
     assert library.lookup(PHOTO_VECTOR, "en") == [] if dropped else library.lookup(PHOTO_VECTOR, "en")
+
+
+# --- What Firestore is asked -----------------------------------------------------------------------------------
+
+class Client:
+    """Records the calls FirestoreStore makes on a Firestore client."""
+
+    def __init__(self, found=(), missing=()):
+        self.found, self.missing, self.log = found, missing, []
+
+    def collection(self, name):
+        return self
+
+    def document(self, doc_id="auto-id"):
+        return Document(self, doc_id)
+
+    def where(self, *, filter):
+        self.log.append(("where", filter.field_path, filter.op_string, filter.value))
+        return self
+
+    def select(self, fields):
+        return self
+
+    def find_nearest(self, **options):
+        self.log.append(("nearest", options["limit"], options["distance_threshold"], options["distance_measure"].name))
+        return self
+
+    def get(self, *, retry, timeout):
+        assert retry is None and 0 < timeout <= 5
+        return [Snapshot(self, doc_id, document) for doc_id, document in self.found]
+
+    def batch(self):
+        return Batch(self)
+
+
+class Document:
+    def __init__(self, client, doc_id):
+        self.client, self.id = client, doc_id
+
+    def update(self, changes, *, retry, timeout):
+        from google.api_core.exceptions import NotFound
+
+        assert retry is None and 0 < timeout <= 5
+        if self.id in self.client.missing:
+            raise NotFound("gone")
+        self.client.log.append(("update", self.id, list(changes)))
+
+
+class Snapshot:
+    def __init__(self, client, doc_id, document):
+        self.id, self.reference, self._document = doc_id, Document(client, doc_id), document
+
+    def to_dict(self):
+        return dict(self._document)
+
+
+class Batch:
+    def __init__(self, client):
+        self.client, self.writes = client, []
+
+    def create(self, reference, document):
+        self.writes.append(("create", reference.id, document))
+
+    def update(self, reference, changes):
+        self.writes.append(("update", reference.id, list(changes)))
+
+    def commit(self, *, retry, timeout):
+        assert retry is None and 0 < timeout <= 5
+        self.client.log.append(("commit", self.writes))
+
+
+def firestore(client):
+    pytest.importorskip("google.cloud.firestore")
+    store = object.__new__(food_cache.FirestoreStore)
+    store._settings, store._lock, store._client = SETTINGS, threading.Lock(), client
+    return store
+
+
+def test_firestore_saves_all_views_in_one_commit():
+    client = Client()
+    document = build_document(meal(), PHOTO_VECTOR, "en", "vision-model", "dish")
+    firestore(client).add({"dish": document, "dish-flip": {**document, "view": "flip", "embedding": axis(10)}}, 5)
+    ((kind, writes),) = client.log
+    assert kind == "commit" and [write[:2] for write in writes] == [("create", "dish"), ("create", "dish-flip")]
+    assert [list(write[2]["embedding"].to_map_value()["value"]) for write in writes] == [PHOTO_VECTOR, axis(10)]
+    assert writes[1][2]["dishId"] == "dish" and firestore(client).new_id() == "auto-id"
+
+
+def test_firestore_searches_the_right_dishes():
+    client = Client(found=[("dish-flip", {"dishId": "dish", "embedding": "x", "distance": 0.02})])
+    found = firestore(client).nearest(PHOTO_VECTOR, "th", 10, 0.18, 4)
+    assert found == [StoredMatch("dish-flip", {"dishId": "dish"}, 0.02)]
+    assert client.log == [("where", "language", "==", "th"), ("where", "embeddingModel", "==", EMBEDDING_MODEL_ID),
+                          ("nearest", 10, 0.18, "COSINE")]
+
+
+def test_firestore_takes_every_view_out_of_the_index():
+    client = Client(found=[("dish", {}), ("dish-flip", {}), ("dish-rot90", {})])
+    firestore(client).drop_embeddings("dish", 5)
+    assert client.log == [("where", "dishId", "==", "dish"),
+                          ("commit", [("update", name, ["embedding"]) for name in ("dish", "dish-flip", "dish-rot90")])]
+    # A version 1 document is not found by dishId. It is the whole dish.
+    client = Client()
+    firestore(client).drop_embeddings("old", 5)
+    assert client.log[-1] == ("commit", [("update", "old", ["embedding"])])
+
+
+def test_firestore_counts_on_the_original_and_notices_when_it_is_gone():
+    client = Client(missing=("gone",))
+    store = firestore(client)
+    assert store.increment("dish", "hitCount", 4) is True and store.increment("gone", "rejectCount", 4) is False
+    assert client.log == [("update", "dish", ["hitCount"])]
 
 
 def test_frozen_settings_never_print_secrets():

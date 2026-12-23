@@ -7,7 +7,7 @@ Documents describe a dish only. No photo, dish hint, user, session, frame or add
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 from functools import lru_cache
 from importlib.util import find_spec
@@ -21,15 +21,25 @@ from zoneinfo import ZoneInfo
 
 from .food_analysis import validate_food_result
 from .food_cache_settings import FoodCacheSettings
-from .food_embedding import EMBEDDING_MODEL_ID, FoodEmbedder, cosine_distance
+from .food_embedding import EMBEDDING_MODEL_ID, VIEWS, FoodEmbedder, cosine_distance
 from .maxplus import AnalysisError, normalize_model
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 PROVIDER = "NutriAI food library"
 MACROS = ("calories", "protein", "carbs", "fat")
 COOKING_GRAMS = ("estimatedGrams", "rangeMinGrams", "rangeMaxGrams")
 LOOKUP_SECONDS = 4
 WRITE_SECONDS = 5
+# A new dish's views are made while the AI works. Once the answer is out, saving waits this long for the rest.
+VIEW_SECONDS = 10
+MAKING_SECONDS = 60
+# For comparing the extra views with the dishes already saved. The save itself has its own WRITE_SECONDS.
+CHECK_SECONDS = 3
+# The middle of a photo looks much like all of it, unless it leaves out something important, such as a second dish.
+MAX_ZOOM_DISTANCE = 0.10
+# A dish can fill six places with its views, so a search asks for more than the three dishes it needs.
+SEARCH_LIMIT = 10
+OFFERED_DISHES = 3
 # Scanning one photo: up to 3 s for its fingerprint, then the lookup, within 5.5 s together.
 PHOTO_LOOKUP_SECONDS = 5.5
 FINGERPRINT_SECONDS = 3
@@ -55,7 +65,8 @@ class StoredMatch:
 
 @dataclass(frozen=True)
 class LibraryDish:
-    doc_id: str
+    # The dish the matched document belongs to. Its views share it, and its original holds the counters.
+    dish_id: str
     meal: dict
     source_model: str
     distance: float
@@ -69,6 +80,48 @@ class WriteBackDraft:
     vector: list[float] | None
     client_vector: list[float] | None
     skipped_library: bool
+    extra_vectors: tuple[tuple[str, list[float]], ...] = ()
+
+    # Dishes this session said are wrong, when it asked the AI again because of that.
+    turned_down: frozenset[str] = frozenset()
+
+    def with_views(self, made: dict[str, list[float]]) -> WriteBackDraft:
+        extra = tuple((view, vector) for view, vector in made.items() if view != VIEWS[0])
+        return replace(self, vector=self.vector or made.get(VIEWS[0]), extra_vectors=extra)
+
+
+class PhotoViews:
+    """The fingerprints of one photo, made on a thread of their own while the AI works. Holds numbers, never the photo."""
+
+    def __init__(self, embedder: Any, photo: bytes, wanted: tuple[str, ...]):
+        self._made: list[tuple[str, list[float]]] = []
+        self._done = threading.Event()
+        self._enough = threading.Event()
+        if not wanted:
+            self._done.set()
+            return
+        try:
+            threading.Thread(target=self._make, args=(embedder, photo, wanted), name="nutriai-food-views", daemon=True).start()
+        except RuntimeError:
+            # The host has no thread to spare. The scan goes on, and only its dish is not saved.
+            self._done.set()
+
+    def _make(self, embedder: Any, photo: bytes, wanted: tuple[str, ...]) -> None:
+        try:
+            for made in embedder.each_view(photo, MAKING_SECONDS, wanted):
+                self._made.append(made)
+                if self._enough.is_set():
+                    break
+        except Exception as error:
+            _warn_once("making a fingerprint", type(error).__name__)
+        finally:
+            self._done.set()
+
+    def take(self, seconds: float) -> dict[str, list[float]]:
+        """What is ready within this time. After that no more are made."""
+        self._done.wait(seconds)
+        self._enough.set()
+        return dict(tuple(self._made))
 
 
 def _scale(value: Any, factor: float) -> float | None:
@@ -91,11 +144,12 @@ def _scale_nutrition(source: dict, factor: float) -> tuple[dict, dict | None, di
     return {name: _scale(source[name], factor) for name in MACROS}, cooking, rows
 
 
-def build_document(meal: dict, vector: list[float], language: str, source_model: str) -> dict:
+def build_document(meal: dict, vector: list[float], language: str, source_model: str, dish_id: str) -> dict:
+    """The original view. The others are copies of it with their own view name and fingerprint."""
     grams = meal["servingWeightGrams"]
     nutrition, cooking, rows = _scale_nutrition(meal, 100 / grams)
     return {
-        "schemaVersion": SCHEMA_VERSION, "language": language, "embeddingModel": EMBEDDING_MODEL_ID,
+        "schemaVersion": SCHEMA_VERSION, "dishId": dish_id, "view": VIEWS[0], "language": language, "embeddingModel": EMBEDDING_MODEL_ID,
         "foodName": meal["foodName"], "servingDescription": meal["servingDescription"], "referenceGrams": grams,
         "nutritionPer100g": nutrition, "micronutrientsPer100g": rows, "cookingFatPer100g": cooking,
         "ingredients": meal["ingredients"], "warnings": meal["warnings"], "sourceModel": source_model,
@@ -116,7 +170,11 @@ def read_document(match: StoredMatch, language: str) -> LibraryDish | None:
     """Stored values pass the same checks as an AI answer. A document that fails them is ignored."""
     document = match.document
     try:
-        if (document["schemaVersion"] != SCHEMA_VERSION or document["language"] != language
+        version = document["schemaVersion"]
+        # Version 1 had one document per dish, so its own id is the dish.
+        dish_id = match.doc_id if version == 1 else document["dishId"]
+        if (version not in (1, SCHEMA_VERSION) or not isinstance(dish_id, str) or "/" in dish_id
+                or document["language"] != language
                 or document["embeddingModel"] != EMBEDDING_MODEL_ID or not math.isfinite(match.distance)):
             return None
         grams, source_model = document["referenceGrams"], normalize_model(document["sourceModel"])
@@ -130,7 +188,7 @@ def read_document(match: StoredMatch, language: str) -> LibraryDish | None:
             "servingWeightGrams": grams, **_tidy(nutrition), "cookingFat": _tidy(cooking), "micronutrients": _tidy(rows),
             "ingredients": document["ingredients"], "warnings": document["warnings"], "overallConfidence": None,
         })
-        return LibraryDish(match.doc_id, meal, source_model, match.distance) if meal["calories"] is not None else None
+        return LibraryDish(dish_id, meal, source_model, match.distance) if meal["calories"] is not None else None
     except (AnalysisError, KeyError, TypeError, ValueError, AttributeError, OverflowError):
         return None
 
@@ -176,25 +234,48 @@ class FirestoreStore:
             found.append(StoredMatch(snapshot.id, document, float(document.pop("distance"))))
         return found
 
-    def add(self, document: dict, timeout: float) -> None:
+    def new_id(self) -> str:
+        return self._collection().document().id
+
+    def add(self, documents: dict[str, dict], timeout: float) -> None:
+        """All views of a dish or none of them."""
         from google.cloud.firestore_v1.vector import Vector
 
-        self._collection().document().create({**document, "embedding": Vector(document["embedding"])},
-                                             retry=None, timeout=timeout)
+        collection = self._collection()
+        batch = self._client.batch()
+        for doc_id, document in documents.items():
+            batch.create(collection.document(doc_id), {**document, "embedding": Vector(document["embedding"])})
+        batch.commit(retry=None, timeout=timeout)
 
-    def increment(self, doc_id: str, counter: str, timeout: float) -> None:
+    def increment(self, dish_id: str, counter: str, timeout: float) -> bool:
+        """False when the dish's original document is gone."""
+        from google.api_core.exceptions import NotFound
         from google.cloud.firestore import Increment
 
-        self._collection().document(doc_id).update({counter: Increment(1)}, retry=None, timeout=timeout)
+        try:
+            self._collection().document(dish_id).update({counter: Increment(1)}, retry=None, timeout=timeout)
+        except NotFound:
+            return False
+        return True
 
-    def counts(self, doc_id: str, timeout: float) -> tuple[int, int]:
-        snapshot = self._collection().document(doc_id).get(["hitCount", "rejectCount"], retry=None, timeout=timeout)
+    def counts(self, dish_id: str, timeout: float) -> tuple[int, int]:
+        snapshot = self._collection().document(dish_id).get(["hitCount", "rejectCount"], retry=None, timeout=timeout)
         return int(snapshot.get("hitCount")), int(snapshot.get("rejectCount"))
 
-    def drop_embedding(self, doc_id: str, timeout: float) -> None:
+    def drop_embeddings(self, dish_id: str, timeout: float) -> None:
+        """Take every view of a dish out of the index."""
         from google.cloud.firestore import DELETE_FIELD
+        from google.cloud.firestore_v1.base_query import FieldFilter
 
-        self._collection().document(doc_id).update({"embedding": DELETE_FIELD}, retry=None, timeout=timeout)
+        deadline = time.monotonic() + timeout
+        collection = self._collection()
+        views = collection.where(filter=FieldFilter("dishId", "==", dish_id)).select(["dishId"])
+        # A version 1 document has no dishId and is the whole dish.
+        found = [snapshot.reference for snapshot in views.get(retry=None, timeout=timeout)] or [collection.document(dish_id)]
+        batch = self._client.batch()
+        for reference in found:
+            batch.update(reference, {"embedding": DELETE_FIELD})
+        batch.commit(retry=None, timeout=max(0.1, deadline - time.monotonic()))
 
 
 class FoodLibrary:
@@ -236,12 +317,16 @@ class FoodLibrary:
         return self._quietly("making a fingerprint", lambda: self._embedder.embed(photo, timeout), None)
 
     def lookup(self, vector: list[float], language: str, timeout: float = LOOKUP_SECONDS) -> list[LibraryDish]:
-        """Usable dishes within the choice distance, nearest first. Empty means a miss, whatever the reason."""
+        """Up to three usable dishes within the choice distance, nearest first. Empty means a miss, whatever the reason."""
         def find() -> list[LibraryDish]:
-            matches = self._store.nearest(vector, language, 3, self.settings.choice_distance, timeout)
+            matches = self._store.nearest(vector, language, SEARCH_LIMIT, self.settings.choice_distance, timeout)
             dishes = [dish for match in matches if (dish := read_document(match, language)) is not None
                       and dish.distance <= self.settings.choice_distance]
-            return sorted(dishes, key=lambda dish: dish.distance)
+            # Several views of one dish are one dish, as near as its nearest view.
+            nearest: dict[str, LibraryDish] = {}
+            for dish in sorted(dishes, key=lambda dish: dish.distance):
+                nearest.setdefault(dish.dish_id, dish)
+            return list(nearest.values())[:OFFERED_DISHES]
 
         return self._quietly("lookup", find, []) if self._within_daily_limit() else []
 
@@ -252,25 +337,40 @@ class FoodLibrary:
         remaining = min(LOOKUP_SECONDS, deadline - time.monotonic())
         return vector, self.lookup(vector, language, remaining) if vector is not None and remaining > 0 else []
 
-    def count_hit(self, doc_id: str) -> None:
-        self._quietly("counting a hit", lambda: self._store.increment(doc_id, "hitCount", LOOKUP_SECONDS), None)
+    def make_views(self, photo: bytes, vector: list[float] | None) -> PhotoViews:
+        """Start making the fingerprints to save with this photo's dish.
 
-    def reject(self, doc_id: str) -> None:
-        """Enough rejections take a dish out of the index. The document itself stays for the owner to review."""
+        `vector` is the original's fingerprint when a lookup has made it already. The photo is let go when they are done.
+        """
+        wanted = (VIEWS[:1] if vector is None else ()) + VIEWS[1:1 + self.settings.extra_views]
+        return PhotoViews(self._embedder, photo, wanted)
+
+    def count_hit(self, dish_id: str) -> None:
+        self._quietly("counting a hit", lambda: self._store.increment(dish_id, "hitCount", LOOKUP_SECONDS), None)
+
+    def reject(self, dish_id: str) -> None:
+        """Enough rejections take a dish out of the index, all its views at once. The documents stay for the owner to review."""
         def work() -> None:
             deadline = time.monotonic() + WRITE_SECONDS
-            self._store.increment(doc_id, "rejectCount", WRITE_SECONDS)
-            hits, rejects = self._store.counts(doc_id, max(0.1, deadline - time.monotonic()))
-            if rejects >= 3 and rejects * 3 >= hits:
-                self._store.drop_embedding(doc_id, max(0.1, deadline - time.monotonic()))
+            # Without its original (deleted by hand) a dish has no counters, and no other way out of the index.
+            if self._store.increment(dish_id, "rejectCount", WRITE_SECONDS):
+                hits, rejects = self._store.counts(dish_id, max(0.1, deadline - time.monotonic()))
+                if rejects < 3 or rejects * 3 < hits:
+                    return
+            self._store.drop_embeddings(dish_id, max(0.1, deadline - time.monotonic()))
 
         self._quietly("counting a rejection", work, None)
 
-    def write_back(self, meal: dict, draft: WriteBackDraft, source_model: str, *, picked: bool, complete: bool) -> None:
+    def write_back(self, meal: dict, draft: WriteBackDraft, source_model: str, *, picked: bool, complete: bool,
+                   views: PhotoViews | None = None) -> None:
         """Save a trustworthy AI result for later scans. The caller has already ruled out dish hints."""
         confidence, grams = meal["overallConfidence"], meal["servingWeightGrams"]
-        if (not complete or draft.vector is None or meal["calories"] is None or not grams
+        if (not complete or meal["calories"] is None or not grams
                 or not (picked or (confidence is not None and confidence >= MIN_CONFIDENCE))):
+            return
+        if views is not None:
+            draft = draft.with_views(views.take(VIEW_SECONDS))
+        if draft.vector is None:
             return
         # A phone whose fingerprint disagrees with the photo is broken or forged. Keep it out of the shared library.
         if draft.client_vector is not None and cosine_distance(draft.client_vector, draft.vector) > MAX_VECTOR_DRIFT:
@@ -278,18 +378,51 @@ class FoodLibrary:
 
         def work() -> None:
             deadline = time.monotonic() + WRITE_SECONDS
-            nearest = self._store.nearest(draft.vector, draft.language, 1, self.settings.dedupe_distance, WRITE_SECONDS)
-            remaining = max(0.1, deadline - time.monotonic())
-            if not any(read_document(match, draft.language) for match in nearest):
-                document = build_document(meal, draft.vector, draft.language, source_model)
+            near = self._store.nearest(draft.vector, draft.language, 1, self.settings.dedupe_distance, WRITE_SECONDS)
+            known = next((dish for match in near if (dish := read_document(match, draft.language)) is not None), None)
+            if known is None:
+                dish_id = self._store.new_id()
+                document = build_document(meal, draft.vector, draft.language, source_model, dish_id)
                 # Never add an entry that a later lookup would have to ignore.
-                if read_document(StoredMatch("", document, 0.0), draft.language) is not None:
-                    self._store.add(document, remaining)
+                if read_document(StoredMatch(dish_id, document, 0.0), draft.language) is not None:
+                    documents = {dish_id: document}
+                    for view, vector in self._views_to_save(draft):
+                        documents[f"{dish_id}-{view}"] = {**document, "view": view, "embedding": vector}
+                    self._store.add(documents, WRITE_SECONDS)
             elif not draft.skipped_library:
                 # After "Not this dish" the nearest entry is probably the one just turned down: no hit for it.
-                self._store.increment(nearest[0].doc_id, "hitCount", remaining)
+                self._store.increment(known.dish_id, "hitCount", max(0.1, deadline - time.monotonic()))
 
         self._quietly("saving a dish", work, None)
+
+    def _views_to_save(self, draft: WriteBackDraft) -> list[tuple[str, list[float]]]:
+        """The extra views worth an entry of their own. One that cannot be checked in time is left out."""
+        deadline = time.monotonic() + CHECK_SECONDS
+        kept: list[tuple[str, list[float]]] = []
+        for view, vector in draft.extra_vectors:
+            # A round plate seen from above looks the same when it is turned.
+            if any(cosine_distance(vector, other) <= self.settings.dedupe_distance
+                   for other in (draft.vector, *(saved for _, saved in kept))):
+                continue
+            # The AI named the dish from the whole photo. A middle that looks different may be another dish.
+            if view == "zoom" and cosine_distance(vector, draft.vector) > MAX_ZOOM_DISTANCE:
+                continue
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                break
+            if self._quietly("checking a view", lambda: self._is_free(vector, draft, remaining), False):
+                kept.append((view, vector))
+        return kept
+
+    def _is_free(self, vector: list[float], draft: WriteBackDraft, timeout: float) -> bool:
+        """Turned around, a dish may look like another saved one. A view there would take that dish's matches.
+
+        A dish the user has just turned down has no such claim: it is probably the wrong name for this very food.
+        """
+        near = self._store.nearest(vector, draft.language, SEARCH_LIMIT if draft.turned_down else 1,
+                                   self.settings.match_distance, timeout)
+        return not any((dish := read_document(match, draft.language)) is not None and dish.dish_id not in draft.turned_down
+                       for match in near)
 
 
 def distinct_dishes(dishes: list[LibraryDish]) -> list[LibraryDish]:

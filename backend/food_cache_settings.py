@@ -27,6 +27,7 @@ class FoodCacheSettings:
     choice_distance: float = 0.18
     dedupe_distance: float = 0.05
     daily_lookup_limit: int = 2000
+    extra_views: int = 5
     service_account: dict[str, str] = field(default_factory=dict, repr=False)
 
 
@@ -102,8 +103,12 @@ def load_food_cache_settings(secrets: Mapping[str, Any] | None = None) -> FoodCa
     if not re.fullmatch(r"[0-9]{1,7}", limit) or int(limit) < 1:
         _warn_once("FOOD_CACHE_DAILY_LOOKUP_LIMIT")
         return OFF
+    views = read_value(secrets, "FOOD_CACHE_EXTRA_VIEWS", str(OFF.extra_views))
+    if not re.fullmatch(r"[0-5]", views):
+        _warn_once("FOOD_CACHE_EXTRA_VIEWS (0 to 5)")
+        return OFF
     account = _service_account(secrets)
     if account is None:
         _warn_once("the [gcp_service_account] table")
         return OFF
-    return FoodCacheSettings(True, collection, database, match, choice, dedupe, int(limit), account)
+    return FoodCacheSettings(True, collection, database, match, choice, dedupe, int(limit), int(views), account)

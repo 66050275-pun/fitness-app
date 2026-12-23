@@ -2,7 +2,7 @@
 
 The food library is optional and is **off** until you finish these steps. When it is on, a scan first looks for the same dish in a shared list of dish nutrition. A match answers without a Maxplus call, and usually without uploading the photo. How it works inside is described in [FOOD_SCAN_BACKEND.md](FOOD_SCAN_BACKEND.md#food-library).
 
-**What has been checked so far:** the code was tested with a local Firestore emulator, a local Streamlit server and desktop Chromium. It has **not** been run against real Google Cloud, on Streamlit Community Cloud or on a real phone. The emulator answered searches without any index, so it does not prove that the index or the service account's role is right. Do the check in step 8 before you rely on the library.
+**What has been checked so far:** the code was tested with a local Firestore emulator, a local Streamlit server and desktop Chromium. The owner runs it on Streamlit Community Cloud with real Firestore, but nothing in this repository tests that setup. The emulator answers searches without any index, so it does not prove that your index or your service account's role is right. Do the check in step 8 before you rely on the library.
 
 You need:
 
@@ -77,6 +77,7 @@ FOOD_CACHE_MATCH_DISTANCE = 0.08
 FOOD_CACHE_CHOICE_DISTANCE = 0.18
 FOOD_CACHE_DEDUPE_DISTANCE = 0.05
 FOOD_CACHE_DAILY_LOOKUP_LIMIT = 2000
+FOOD_CACHE_EXTRA_VIEWS = 5
 
 [gcp_service_account]
 type = "service_account"
@@ -117,6 +118,7 @@ What the settings mean:
 | `FOOD_CACHE_CHOICE_DISTANCE` | `0.18` | Up to this distance, up to 3 dishes are offered as choices |
 | `FOOD_CACHE_DEDUPE_DISTANCE` | `0.05` | A new AI result this close to a saved dish counts as the same dish and is not saved again |
 | `FOOD_CACHE_DAILY_LOOKUP_LIMIT` | `2000` | Library searches per Bangkok day in one server process. After that, scans use the AI. A restart resets the count. |
+| `FOOD_CACHE_EXTRA_VIEWS` | `5` | How many turned, mirrored and closer views are saved with a new dish, 0 to 5. See [Write-back](FOOD_SCAN_BACKEND.md#write-back). |
 
 The default distances are strict. [Tune the distances](#tune-the-distances) has two values to try once the library works. The distances must be from 0 to 1, and `CHOICE` must be the largest. Any invalid value turns the library off. Scans then work as they do without it.
 
@@ -136,8 +138,8 @@ If you use your own `MAXPLUS_PHOTO_NOTICE_EN` and `MAXPLUS_PHOTO_NOTICE_TH`, the
 
 1. Open **Profile → App Settings**. With the library on, there is a switch **Recognise dishes on this phone**. If it is missing, the library is off: look at the log.
 2. Scan a clear photo of one dish **without a dish name**. The first scan shows "Downloading the dish recogniser (29 MB, one time)", then "Checking the NutriAI food library…", then the normal AI steps.
-3. In the Google Cloud console, open **Firestore → `food_cache_v1`**. There should be one new document with the dish name and `hitCount` 0. A result is saved only when all the rules in [Write-back](FOOD_SCAN_BACKEND.md#write-back) hold, so try a clear photo of another dish if nothing appears. A photo longer than 3:2, such as 16:9, is never saved.
-4. Clear the queue and scan the **same photo** again. The result should show **From the NutriAI food library**, and `hitCount` should become 1.
+3. In the Google Cloud console, open **Firestore → `food_cache_v1`**. There should be up to 6 new documents with the dish name and the same `dishId`, one for each view of the photo (`view`). The one with `view` = `original` has the counts, now `hitCount` 0. A result is saved only when all the rules in [Write-back](FOOD_SCAN_BACKEND.md#write-back) hold, so try a clear photo of another dish if nothing appears. A photo longer than 3:2, such as 16:9, is never saved.
+4. Clear the queue and scan the **same photo** again. The result should show **From the NutriAI food library**, and `hitCount` of the original should become 1. Then turn the food or the phone by a quarter or half turn and scan once more: that should come from the library too.
 5. Change the portion with the 0.5× to 2× buttons, then try **Not this dish**. `rejectCount` should become 1, and the photo should go through a normal AI scan.
 
 If something is wrong, open the app's log (**Manage app**). Most problems are logged only once until the app restarts, with the error type and no details. Keys and photos are never logged.
@@ -172,16 +174,23 @@ Google's free quota, for one database per project, is 50,000 reads and 20,000 wr
 
 | Action | Estimated use |
 | --- | --- |
-| One library search | 1 read per 100 saved dishes in that language, plus 1 read per dish found (at most 3) |
-| Check before saving a new dish | The same search, plus at most 1 dish |
-| Saving a dish, or counting a hit | 1 write |
-| **Not this dish** | 1 write and 1 read, plus 1 write if the dish is removed from search |
-| One saved dish | Roughly 10 KB of data, plus Firestore's own indexes |
+| One library search | 1 read per 100 saved **views** in that language, plus 1 read per view found (at most 10) |
+| Checks before saving a new dish | Up to 6 such searches, each finding at most 1 view |
+| Saving a dish | Up to 6 writes, one per view |
+| Counting a hit | 1 write |
+| **Not this dish** | 1 write and 1 read, plus up to 6 reads and 6 writes if the dish is removed from search |
+| One saved dish | Up to 6 views of roughly 10 KB each, plus Firestore's own indexes |
+
+A dish has up to 6 views (`FOOD_CACHE_EXTRA_VIEWS` + 1). In a test with 101 dishes it was 4.2 on average, because views that look alike are not saved twice. Dishes saved before the views were added have one, because there is no photo left to turn. A scan of such a dish from another side adds it again, as a dish of its own with all its views. The views need no new index and no other step in Google Cloud.
 
 Two examples, counting searches only:
 
-- 1,000 dishes in one language and 2,000 searches a day (the default limit) is about 26,000 reads. That fits in the free quota.
-- 5,000 dishes and 2,000 searches a day is about 106,000 reads. The part above the free quota costs about $0.02 to $0.04 a day, at $0.03 to $0.06 per 100,000 reads.
+- 1,000 dishes in one language are at most 6,000 views, or about 70 reads per search. The free quota covers about 700 searches a day.
+- At 2,000 searches a day (the default limit), that is about 140,000 reads. The part above the free quota costs about $0.03 to $0.05 a day, at $0.03 to $0.06 per 100,000 reads.
+
+Saving a new dish costs more reads than looking one up, because every view is compared with the saved dishes first. In a library of 1,000 dishes that is up to 6 writes and about 370 reads, so the free quota covers about 130 new dishes a day.
+
+To spend fewer reads, lower `FOOD_CACHE_EXTRA_VIEWS`. It is a number from 0 to 5 and stands for the first views of this list: mirrored, 90°, 180°, 270°, closer. **0** saves only the photo as it was taken. This changes new dishes only.
 
 A library answer saves up to seven Maxplus calls and does not count toward `MAXPLUS_DAILY_SCAN_LIMIT`. The photo fingerprint has no fee: the phone or your own server makes it, with a free model.
 
@@ -209,6 +218,7 @@ Read these numbers with care:
 
 - The photos come from the web and were taken by different people. Photos of one person's regular plate, or of the same shop, should be closer to each other, so the library may answer more often than in this test. That was not measured.
 - Most dishes in the set are Western, and pad thai is its only Thai dish. With many similar dishes, such as rice plates and curries, expect more wrong matches.
+- The table is for one fingerprint per photo. The views of a dish make a search find a little more, right and wrong. In a separate test with one library of 1 photo per dish, they raised the scans that were offered choices at 0.30 from 13% to 17%, and the share of those whose nearest dish was wrong from 15% to 22%. Up to 0.15 they added no wrong match.
 - "The same dish" means the same name. It says nothing about the same recipe, oil or portion. People still have to check the portion.
 
 Change one value at a time, and wait for some scans before the next change:
@@ -231,9 +241,9 @@ Changing a distance does not change saved dishes and needs no new index.
 
 When users press **Not this dish**, `rejectCount` goes up. A dish leaves the search when `rejectCount` is at least 3 **and** at least one third of `hitCount`. For example, a dish with 9 hits leaves at the third rejection, and a dish with 21 hits needs 7. One open page can add only one rejection to a dish, so a single user cannot easily push a dish out.
 
-The app then deletes only the `embedding` field. The document stays, so you can see what went wrong. It cannot be put back, because the photo was never stored. A later AI scan of the dish can save it as a new document.
+The app then deletes only the `embedding` field, in all views of the dish at once. The documents stay, so you can see what went wrong. It cannot be put back, because the photo was never stored. A later AI scan of the dish can save it as a new document.
 
-You can do the same by hand in the Firestore console: delete the `embedding` field to hide a dish, or delete the document. You can also correct a dish's numbers by hand. All of them are **per 100 g**, except `referenceGrams`. The app ignores a document whose values are not valid, for example a negative number or more cooking fat than total fat.
+You can do the same by hand in the Firestore console, but a dish has several documents. Filter by its `dishId`, then delete the `embedding` field in **each** of them to hide the dish, or delete them all. You can also correct a dish's numbers by hand, again in each document. All of them are **per 100 g**, except `referenceGrams`. The app ignores a document whose values are not valid, for example a negative number or more cooking fat than total fat.
 
 ## Changing the model
 
