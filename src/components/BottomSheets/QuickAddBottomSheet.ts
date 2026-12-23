@@ -52,7 +52,7 @@ function renderWideAction(action: QuickAddAction): string {
   `;
 }
 
-const WIDE_ACTIONS: readonly QuickAddAction['id'][] = ['meal-prep', 'more'];
+const WIDE_ACTIONS: readonly QuickAddAction['id'][] = ['meal-prep', 'shared-table', 'more'];
 
 function renderPrimaryMenu(): string {
   return `

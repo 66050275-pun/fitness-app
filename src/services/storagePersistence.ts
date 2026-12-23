@@ -2,6 +2,7 @@ import { sanitizeDayContextMap } from './dayContext.ts';
 import { sanitizeWeeklyFocusMap } from './weeklyFocus.ts';
 import { sanitizeActiveTrainingPlaceId, sanitizeTrainingPlaces } from './trainingPlaces.ts';
 import { sanitizeMealPrepBatches, sanitizeMealPrepRef } from './mealPrepBatches.ts';
+import { sanitizeSharedTableDraft, sanitizeSharedTableRef } from './sharedTableDraft.ts';
 import { privateStorage } from './privateStorage.ts';
 /**
  * Storage Persistence & Data Migration Service
@@ -223,7 +224,8 @@ export function migrateLegacyMealItem(raw: any): MealItem | null {
       micronutrients: nutritionSnapshot.micronutrients,
       hiddenFatEstimate: sanitizeHiddenFatEstimate(raw.hiddenFatEstimate),
       scanAnalysis: sanitizeScanMealAnalysis(raw.scanAnalysis, nutritionSnapshot.fat),
-      mealPrepRef: sanitizeMealPrepRef(raw.mealPrepRef)
+      mealPrepRef: sanitizeMealPrepRef(raw.mealPrepRef),
+      sharedTableRef: sanitizeSharedTableRef(raw.sharedTableRef)
     };
   } catch {
     console.warn('Invalid meal record was skipped.');
@@ -746,7 +748,8 @@ export function loadPersistedAppData(_initialDefaultMeals: MealItem[] = []): Per
           scheduledWorkouts: sanitizeScheduledWorkoutsMap(parsed.scheduledWorkouts),
           trainingPlaces,
           activeTrainingPlaceId: sanitizeActiveTrainingPlaceId(parsed.activeTrainingPlaceId, trainingPlaces),
-          mealPrepBatches: sanitizeMealPrepBatches(parsed.mealPrepBatches)
+          mealPrepBatches: sanitizeMealPrepBatches(parsed.mealPrepBatches),
+          sharedTableDraft: sanitizeSharedTableDraft(parsed.sharedTableDraft)
         };
       }
     }
@@ -852,6 +855,7 @@ export function deleteNutriAILocalData(target: 'meals' | 'workouts' | 'weights' 
       parsed.meals = [];
       parsed.recentFoods = [];
       parsed.mealPrepBatches = [];
+      parsed.sharedTableDraft = null;
       privateStorage.setItem(APP_STORAGE_KEY, JSON.stringify(parsed));
       privateStorage.removeItem(LEGACY_MEALS_KEY);
       privateStorage.removeItem('nutriai_recent_food_searches');

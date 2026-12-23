@@ -44,6 +44,12 @@ export function tr(key: string, ...values: unknown[]): string {
   const template = entry ? entry[language] : key;
   return template.replace(/\{(\d+)\}/g, (match, index: string) => Number(index) < values.length ? String(values[Number(index)] ?? '') : match);
 }
+/** A label in a given language, whatever the screen language is. */
+export function trIn(target: Language, key: string, ...values: unknown[]): string {
+  const entry = dictionary[key];
+  const template = entry ? entry[target] : key;
+  return template.replace(/\{(\d+)\}/g, (match, index: string) => Number(index) < values.length ? String(values[Number(index)] ?? '') : match);
+}
 /** Escapes translated labels and interpolated values before insertion into HTML. */
 export function trHtml(key: string, ...values: unknown[]): string { return escapeHtml(tr(key, ...values)); }
 /** Local search can match either supported language without changing the selected UI language. */

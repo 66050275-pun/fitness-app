@@ -26,6 +26,7 @@ import './components/Fitness/restTimer.css';
 import './components/Fitness/workoutHistory.css';
 import './components/Fitness/trainingPlaces.css';
 import './components/Food/mealPrep.css';
+import './components/Food/sharedTable.css';
 import './components/PhasicTools/phasicTools.css';
 import './components/Insights/insightsProfile.css';
 import './components/Coach/coach.css';
@@ -47,6 +48,8 @@ import { runSpecialProgramToolCallback, resetSpecialProgramToolCallbacks } from 
 import { activatePhasicTools, bindPhasicToolHandlers, deactivatePhasicTools, refreshPhasicToolFeedback } from './components/PhasicTools/phasicToolController';
 import { renderMealPrepScreen } from './screens/MealPrepScreen.ts';
 import { bindMealPrep } from './screens/mealPrepController.ts';
+import { renderSharedTableScreen, renderSharedDishSheet, renderSharedTableToast } from './screens/SharedTableScreen.ts';
+import { bindSharedTable } from './screens/sharedTableController.ts';
 import { renderMealPrepBatchModal, renderMealPrepLogSheet } from './components/Modals/MealPrepBatchModal.ts';
 import { renderDashboardScreen } from './screens/DashboardScreen';
 import { renderScannerScreen } from './screens/ScannerScreen';
@@ -860,6 +863,7 @@ window.selectQuickAddAction = (actionId: QuickAddActionId) => {
       case 'create-food': store.openCreateCustomFoodModal(); break;
       case 'log-weight': store.openWeightModal(); break;
       case 'meal-prep': store.setScreen('mealPrep'); break;
+      case 'shared-table': store.openSharedTable(); break;
     }
   });
 };
@@ -1083,7 +1087,7 @@ window.addAgainMeal = (mealId: string) => {
       id: meal.foodId || `legacy-${meal.id}`,
       name: meal.name,
       category: meal.category,
-      source: (meal.foodSource === 'quick_log' || meal.foodSource === 'ai_estimate' || meal.foodSource === 'meal_prep' ? 'custom' : meal.foodSource) || 'custom',
+      source: (meal.foodSource === 'quick_log' || meal.foodSource === 'ai_estimate' || meal.foodSource === 'meal_prep' || meal.foodSource === 'shared_table' ? 'custom' : meal.foodSource) || 'custom',
       nutritionBasis: {
         amount: meal.portion?.quantity || 1,
         unit: (meal.portion?.unit === 'g' || meal.portion?.unit === 'ml' ? meal.portion.unit : 'serving') as 'g' | 'ml' | 'serving',
@@ -1968,6 +1972,7 @@ window.removeProfilePhoto = async () => {
 
 window.restartGoalSetup = () => store.restartGoalSetup();
 bindMealPrep();
+bindSharedTable();
 
 // ==========================================
 // HARDWARE BACK BUTTON & KEYBOARD ESCAPE
@@ -1983,7 +1988,7 @@ function goBackFromScreen(): boolean {
     else store.setScreen('dashboard');
     return true;
   }
-  if (['foodSearch', 'quickLog', 'mealPrep', 'scanner', 'foodResult'].includes(state.currentScreen)) {
+  if (['foodSearch', 'quickLog', 'mealPrep', 'sharedTable', 'scanner', 'foodResult'].includes(state.currentScreen)) {
     store.setScreen('dashboard'); return true;
   }
   return false;
@@ -2213,6 +2218,9 @@ function renderApp() {
     case 'mealPrep':
       screenHtml = renderMealPrepScreen();
       break;
+    case 'sharedTable':
+      screenHtml = renderSharedTableScreen();
+      break;
     default:
       screenHtml = renderDashboardScreen();
   }
@@ -2233,6 +2241,7 @@ function renderApp() {
     ${renderMealDetailModal()}
     ${renderMealPrepBatchModal()}
     ${renderMealPrepLogSheet()}
+    ${renderSharedDishSheet()}
     ${renderSetPortionModal()}
     ${renderCustomFoodModal()}
     ${renderDiaryCalendarModal()}
@@ -2241,6 +2250,7 @@ function renderApp() {
     ${renderRestTimerDialog()}
     ${renderDeleteWorkoutModal()}
     ${renderProfileConfirmationModal()}
+    ${renderSharedTableToast()}
   `);
 
   if (currentScreen === 'onboarding') refreshOnboardingFeedback();

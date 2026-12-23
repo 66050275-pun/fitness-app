@@ -164,6 +164,7 @@ export function renderDayContextCard(date: string, selected: DayContextId | null
   }).join('');
   const tips = selected ? `<div id="dashboard-day-context-tips" class="dashboard-context-tips">
       <ul>${getDayContextTips(selected).map(tip => `<li>${escapeHtml(tip)}</li>`).join('')}</ul>
+      ${selected === 'eating_out' ? `<button id="dashboard-shared-table" type="button" class="dashboard-text-action ui-text-button" onclick="window.openSharedTableToday()"><span class="material-symbols-outlined" aria-hidden="true">groups</span>${trHtml('Sharing dishes? Log just your part')}</button>` : ''}
       <button id="dashboard-day-context-clear" type="button" class="dashboard-text-action ui-text-button" onclick="window.setDayContext(${htmlJsArg(date)}, null)"><span class="material-symbols-outlined" aria-hidden="true">undo</span>${trHtml('Back to a normal day')}</button>
     </div>` : `<p class="dashboard-context-hint">${trHtml('Pick what changed. Your targets stay the same.')}</p>`;
   // One row until it is needed; a day with a reason always shows it.

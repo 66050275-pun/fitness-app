@@ -12,6 +12,7 @@ export type ActiveScreen =
   | 'foodSearch'
   | 'quickLog'
   | 'mealPrep'
+  | 'sharedTable'
   | 'onboarding';
 
 export type MealType = 'breakfast' | 'lunch' | 'dinner' | 'snack';
@@ -184,6 +185,42 @@ export interface PersistedAppData {
   trainingPlaces?: TrainingPlace[];
   activeTrainingPlaceId?: string | null;
   mealPrepBatches?: MealPrepBatch[];
+  sharedTableDraft?: SharedTableDraft | null;
+}
+
+export type ShareChoice =
+  | { kind: 'equal' }
+  | { kind: 'fraction'; value: 0.25 | 0.3333 | 0.5 | 1 }
+  | { kind: 'percent'; value: number /* 5-100, step 5 */ }
+  | { kind: 'none' };
+
+export interface SharedDish {
+  id: string;
+  foodId?: string;
+  name: string;
+  amountLabel: string; // e.g. "1 pot", "2 plates"
+  /** The whole dish on the table. Null means unknown, never zero. */
+  totalNutrition: NutritionValues;
+  micronutrients?: MicronutrientProfile;
+  choice: ShareChoice;
+}
+
+/** A shared meal that has not been logged yet. */
+export interface SharedTableDraft {
+  id: string;
+  people: number; // 2-20
+  mealType: MealType;
+  date: string; // YYYY-MM-DD
+  dishes: SharedDish[]; // max 12
+  updatedAt: string;
+}
+
+/** The add / edit dish sheet. In memory only. */
+export interface SharedDishSheet {
+  editingId: string | null;
+  query: string;
+  manual: { name: string; amountLabel: string; calories: string; protein: string; carbs: string; fat: string };
+  error: string | null;
 }
 
 export interface MealPrepIngredient {
@@ -238,9 +275,11 @@ export interface MealItem {
   foodName: string;
   portion: LoggedFoodPortion;
   nutritionSnapshot: NutritionValues;
-  foodSource?: 'built_in' | 'custom' | 'database' | 'demo' | 'quick_log' | 'ai_estimate' | 'meal_prep';
+  foodSource?: 'built_in' | 'custom' | 'database' | 'demo' | 'quick_log' | 'ai_estimate' | 'meal_prep' | 'shared_table';
   /** Set when the meal is one box of a meal prep batch. */
   mealPrepRef?: { batchId: string; boxIndex: number };
+  /** Set when the meal is the user's share of a dish on a shared table. */
+  sharedTableRef?: { tableId: string; fraction: number; amountLabel?: string };
   loggedAt: string;
 
   // Preserved for backwards compatibility with existing views
@@ -665,6 +704,9 @@ export interface AppState {
   mealPrepBatches: MealPrepBatch[];
   mealPrepDraft: MealPrepDraft | null;
   mealPrepLogTarget: { batchId: string; boxIndex: number; mealType: MealType } | null;
+  sharedTableDraft: SharedTableDraft | null;
+  sharedDishSheet: SharedDishSheet | null;
+  sharedTableToast: { count: number; mealType: MealType; date: string } | null;
   trainingPlaceEditorOpen: boolean;
   editingTrainingPlaceId: string | null; // null while adding a new place
   recommendationFocus: RecommendationFocus;

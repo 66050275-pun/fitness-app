@@ -49,7 +49,8 @@ export function renderSetPortionModal(): string {
     : tr("per {0} {1}", formatDisplayNumber(food.nutritionBasis.amount), tr(food.nutritionBasis.unit));
 
   // Opened from the batch editor, the amount becomes an ingredient: no meal type, date or time.
-  const forIngredient = !!state.mealPrepDraft;
+  const forDish = !!state.sharedDishSheet;
+  const forIngredient = !!state.mealPrepDraft || forDish;
   const hasMicronutrients = food.nutrition.micronutrients && (
     food.nutrition.micronutrients.vitamins.length > 0 || 
     food.nutrition.micronutrients.minerals.length > 0
@@ -287,12 +288,12 @@ export function renderSetPortionModal(): string {
           <button 
             type="button" 
             id="set-portion-submit-btn"
-            onclick="${forIngredient ? 'window.addMealPrepIngredient()' : 'window.confirmAddPortionToDiary()'}" 
+            onclick="${forDish ? 'window.addSharedTableFood()' : forIngredient ? 'window.addMealPrepIngredient()' : 'window.confirmAddPortionToDiary()'}" 
             ${(errorMsg || qty <= 0) ? 'disabled' : ''}
             class="ui-primary-button flex-1 flex items-center justify-center gap-1.5"
           >
             <span class="material-symbols-outlined text-[18px]">add_circle</span>
-            <span>${trHtml(forIngredient ? 'Add ingredient' : 'Add to Diary')}</span>
+            <span>${trHtml(forDish ? 'Add dish' : forIngredient ? 'Add ingredient' : 'Add to Diary')}</span>
           </button>
         </div>
 

@@ -245,3 +245,11 @@ export function getMonthCalendarGrid(
 export function getWeekStartKey(dateKey: string): string {
   return formatLocalDateKey(getStartOfWeek(parseLocalDateKey(dateKey), 1));
 }
+
+export function mealTypeForTime(now = new Date()): 'breakfast' | 'lunch' | 'dinner' | 'snack' {
+  const minutes = now.getHours() * 60 + now.getMinutes();
+  if (minutes >= 4 * 60 && minutes < 10 * 60 + 30) return 'breakfast';
+  if (minutes >= 10 * 60 + 30 && minutes < 15 * 60) return 'lunch';
+  if (minutes >= 17 * 60 && minutes < 21 * 60 + 30) return 'dinner';
+  return 'snack';
+}

@@ -1,6 +1,9 @@
 import { calculateProfileTargets, type ProfileTargetIssue } from '../utils/profileTargets.ts';
 import { MAX_MEAL_PREP_BATCHES, buildMealPrepBatch, sanitizeMealPrepBatches, type MealPrepBatchInput } from '../services/mealPrepBatches.ts';
 import { boxNutrition, nextOpenBox, validateShares } from '../utils/mealPrep.ts';
+import { myShare, shareFraction, shareLabel, shortShare, validateDraft } from '../utils/sharedTable.ts';
+import { MAX_SHARED_DISHES, cleanSharedDish, clampPeople, sanitizeSharedTableDraft } from '../services/sharedTableDraft.ts';
+import type { SharedDish, SharedDishSheet, SharedTableDraft } from '../types/index.ts';
 import { mergeWidgetOrder, sanitizeDayContextMap, withDayContext } from '../services/dayContext.ts';
 import { sanitizeWeeklyFocusMap, withWeeklyFocus } from '../services/weeklyFocus.ts';
 import { MAX_TRAINING_PLACES, activeTrainingPlace, sanitizeActiveTrainingPlaceId, sanitizeTrainingPlaces } from '../services/trainingPlaces.ts';
@@ -67,6 +70,7 @@ import { expandWeeklyTemplateToMonth, expandWeeklyTemplateToWeek, resetFitnessPl
 import { FOOD_CATEGORIES } from '../data/foodCategories';
 import { 
   getTodayKey, 
+  mealTypeForTime, 
   formatLocalDateKey, 
   parseLocalDateKey, 
   getStartOfWeek, 
@@ -473,6 +477,7 @@ class Store {
   private workoutTimerInterval: ReturnType<typeof setInterval> | null = null;
   private workoutTimerLastTick: number | null = null;
   private workoutTimerListeners = new Set<(workout: ActiveWorkoutSessionState) => void>();
+  private sharedTableLogging = false;
   private externalFoodSearchController: AbortController | null = null;
   private foodSearchListeners = new Set<() => void>();
   private automaticSetAdjustments = new Map<string, {
@@ -542,6 +547,9 @@ class Store {
       mealPrepBatches: sanitizeMealPrepBatches(persisted.mealPrepBatches),
       mealPrepDraft: null,
       mealPrepLogTarget: null,
+      sharedTableDraft: sanitizeSharedTableDraft(persisted.sharedTableDraft),
+      sharedDishSheet: null,
+      sharedTableToast: null,
       trainingPlaceEditorOpen: false,
       editingTrainingPlaceId: null,
       recommendationFocus: 'full_body',
@@ -702,6 +710,8 @@ class Store {
     this.state.editingTrainingPlaceId = null;
     this.state.mealPrepDraft = null;
     this.state.mealPrepLogTarget = null;
+    this.state.sharedDishSheet = null;
+    this.state.sharedTableToast = null;
     this.state.profileConfirmModal = null;
     this.state.deleteConfirmationWorkoutId = null;
     if (this.state.activeWorkout) this.state.activeWorkout.restTimerOpen = false;
@@ -1333,6 +1343,8 @@ class Store {
       this.state.meals = [];
       this.state.recentFoods = [];
       this.state.mealPrepBatches = [];
+      this.state.sharedTableDraft = null;
+      this.state.sharedDishSheet = null;
     } else if (target === 'workouts') {
       this.state.workoutHistory = [];
     } else if (target === 'weights') {
@@ -1343,6 +1355,9 @@ class Store {
       this.state.mealPrepBatches = [];
       this.state.mealPrepDraft = null;
       this.state.mealPrepLogTarget = null;
+      this.state.sharedTableDraft = null;
+      this.state.sharedDishSheet = null;
+      this.state.sharedTableToast = null;
       this.state.waterByDate = {};
       this.state.burnedByDate = {};
       this.state.dayContextByDate = {};
@@ -1574,7 +1589,8 @@ class Store {
       scheduledWorkouts: this.state.scheduledWorkouts,
       trainingPlaces: this.state.trainingPlaces,
       activeTrainingPlaceId: this.state.activeTrainingPlaceId,
-      mealPrepBatches: this.state.mealPrepBatches
+      mealPrepBatches: this.state.mealPrepBatches,
+      sharedTableDraft: this.state.sharedTableDraft
     });
   }
 
@@ -2275,6 +2291,173 @@ class Store {
       nutrition,
     }] });
     return true;
+  }
+
+  // --- Shared dishes ---
+
+  private saveSharedTable(table: SharedTableDraft | null) {
+    this.state.sharedTableDraft = table ? { ...table, updatedAt: new Date().toISOString() } : null;
+    this.persistState();
+    this.notify();
+  }
+
+  public startSharedTable(mealType: MealType = mealTypeForTime(), date: string = getTodayKey()): void {
+    this.saveSharedTable({ id: `table-${crypto.randomUUID()}`, people: 2, mealType, date, dishes: [], updatedAt: '' });
+  }
+
+  /** Resumes the unlogged table, or starts one. `date` moves it to that day. */
+  public openSharedTable(date?: string): void {
+    const table = this.state.sharedTableDraft;
+    if (!table) this.startSharedTable(undefined, date);
+    else if (date && table.date !== date) this.saveSharedTable({ ...table, date });
+    this.setScreen('sharedTable');
+  }
+
+  public updateSharedTable(patch: Partial<Pick<SharedTableDraft, 'people' | 'mealType' | 'date'>>): void {
+    const table = this.state.sharedTableDraft;
+    if (!table) return;
+    const next = { ...table, ...patch };
+    this.saveSharedTable({ ...next, people: clampPeople(next.people) });
+  }
+
+  /** False when there is no table, it is full, or the dish has no usable name. */
+  public addSharedDish(dish: SharedDish): boolean {
+    const table = this.state.sharedTableDraft;
+    const clean = cleanSharedDish(dish);
+    if (!table || !clean || table.dishes.length >= MAX_SHARED_DISHES) return false;
+    this.saveSharedTable({ ...table, dishes: [...table.dishes, clean] });
+    return true;
+  }
+
+  public updateSharedDish(id: string, patch: Partial<Omit<SharedDish, 'id'>>): boolean {
+    const table = this.state.sharedTableDraft;
+    const current = table?.dishes.find(dish => dish.id === id);
+    const clean = current && cleanSharedDish({ ...current, ...patch });
+    if (!table || !clean) return false;
+    this.saveSharedTable({ ...table, dishes: table.dishes.map(dish => dish.id === id ? clean : dish) });
+    return true;
+  }
+
+  public removeSharedDish(id: string): void {
+    const table = this.state.sharedTableDraft;
+    if (table) this.saveSharedTable({ ...table, dishes: table.dishes.filter(dish => dish.id !== id) });
+  }
+
+  public clearSharedTable(): void {
+    this.state.sharedDishSheet = null;
+    this.saveSharedTable(null);
+  }
+
+  /** Logs the user's share of each eaten dish. Returns how many meals were added. */
+  public logSharedTable(): number {
+    const table = this.state.sharedTableDraft;
+    if (this.sharedTableLogging || !table || validateDraft(table)) return 0;
+    this.sharedTableLogging = true;
+    try {
+      // Cleared first: a second tap finds no table to log again.
+      this.state.sharedTableDraft = null;
+      const language = getLanguage();
+      let logged = 0;
+      for (const dish of table.dishes) {
+        const fraction = shareFraction(dish.choice, table.people);
+        if (fraction <= 0) continue;
+        const nutrition = myShare(dish, table.people);
+        const name = tr('{0} · my share ({1})', dish.name, shortShare(dish.choice, table.people, language));
+        const before = this.state.meals.length;
+        this.logMeal({
+          name, mealType: table.mealType, date: table.date,
+          calories: nutrition.calories ?? 0,
+          protein: nutrition.protein ?? undefined,
+          carbs: nutrition.carbs ?? undefined,
+          fat: nutrition.fat ?? undefined,
+          micronutrients: nutrition.micronutrients,
+          nutritionSnapshot: nutrition,
+          portion: { foodId: dish.id, quantity: 1, unit: 'serving', baseAmount: fraction, baseUnit: 'serving',
+            servingDescription: shareLabel(dish.choice, table.people, language) },
+          foodSource: 'shared_table',
+          category: dish.amountLabel || tr('Shared dishes'),
+          icon: 'groups',
+        });
+        if (this.state.meals.length === before) continue;
+        this.state.meals[0]!.sharedTableRef = { tableId: table.id, fraction, ...(dish.amountLabel ? { amountLabel: dish.amountLabel } : {}) };
+        logged++;
+      }
+      this.persistState();
+      this.notify();
+      return logged;
+    } finally {
+      this.sharedTableLogging = false;
+    }
+  }
+
+  public openSharedDishSheet(dishId?: string): void {
+    const dish = this.state.sharedTableDraft?.dishes.find(item => item.id === dishId);
+    const text = (value: number | null | undefined) => typeof value === 'number' ? String(value) : '';
+    this.state.sharedDishSheet = {
+      editingId: dish?.id ?? null, query: '', error: null,
+      manual: { name: dish?.name ?? '', amountLabel: dish?.amountLabel ?? '',
+        calories: text(dish?.totalNutrition.calories), protein: text(dish?.totalNutrition.protein),
+        carbs: text(dish?.totalNutrition.carbs), fat: text(dish?.totalNutrition.fat) },
+    };
+    this.notify();
+  }
+
+  public closeSharedDishSheet(): void {
+    this.state.sharedDishSheet = null;
+    this.state.isSetPortionOpen = false;
+    this.state.activePortionFood = null;
+    this.notify();
+  }
+
+  /** Typing changes the sheet quietly so focus stays put. */
+  public updateSharedDishSheet(patch: Partial<SharedDishSheet>, redraw = false): void {
+    if (!this.state.sharedDishSheet) return;
+    Object.assign(this.state.sharedDishSheet, { error: null }, patch);
+    if (redraw) this.notify();
+  }
+
+  public saveManualSharedDish(): boolean {
+    const sheet = this.state.sharedDishSheet;
+    if (!sheet) return false;
+    const { name, amountLabel, ...numbers } = sheet.manual;
+    const amount = (value: string) => value.trim() && Number.isFinite(Number(value)) && Number(value) >= 0 ? Number(value) : null;
+    const macros = { calories: amount(numbers.calories), protein: amount(numbers.protein), carbs: amount(numbers.carbs), fat: amount(numbers.fat) };
+    const current = this.state.sharedTableDraft?.dishes.find(dish => dish.id === sheet.editingId);
+    let saved = false;
+    if (current) {
+      // Changed numbers no longer match the database food's other nutrients.
+      const same = (['calories', 'protein', 'carbs', 'fat'] as const).every(key => current.totalNutrition[key] === macros[key]);
+      saved = this.updateSharedDish(current.id, { name, amountLabel,
+        totalNutrition: same ? current.totalNutrition : macros, micronutrients: same ? current.micronutrients : undefined });
+    } else {
+      saved = this.addSharedDish({ id: `dish-${crypto.randomUUID()}`, name, amountLabel, totalNutrition: macros, choice: { kind: 'equal' } });
+    }
+    if (!saved) {
+      this.updateSharedDishSheet({ error: name.trim() ? 'A table can hold up to 12 dishes.' : 'Give the dish a name first.' }, true);
+      return false;
+    }
+    this.closeSharedDishSheet();
+    return true;
+  }
+
+  /** Takes the food and amount chosen in the portion sheet as a whole dish on the table. */
+  public addSelectedFoodToSharedTable(): boolean {
+    const food = this.state.activePortionFood;
+    const calc = this.calculateSelectedPortionNutrition();
+    if (!this.state.sharedDishSheet || !food || !calc || calc.error || calc.multiplier <= 0) return false;
+    const { micronutrients, ...totalNutrition } = calc.nutrition;
+    const added = this.addSharedDish({
+      id: `dish-${crypto.randomUUID()}`, foodId: food.id, name: foodLabel(food, food.name),
+      amountLabel: `${formatDisplayNumber(this.state.activePortionQuantity)} ${tr(this.state.activePortionUnit)}`,
+      totalNutrition, micronutrients, choice: { kind: 'equal' },
+    });
+    if (added) this.closeSharedDishSheet();
+    return added;
+  }
+
+  public showSharedTableToast(toast: AppState['sharedTableToast']): void {
+    this.state.sharedTableToast = toast;
+    this.notify();
   }
 
   // --- Training places ---

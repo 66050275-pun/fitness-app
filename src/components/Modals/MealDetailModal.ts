@@ -32,6 +32,13 @@ function mealPrepOrigin(meal: MealItem): string {
   return batch ? tr('From meal prep: {0}, box {1} of {2}', batch.name, boxIndex + 1, batch.shares.length) : tr('From meal prep');
 }
 
+function sharedOrigin(meal: MealItem): string {
+  const { fraction, amountLabel } = meal.sharedTableRef!;
+  const parts = 1 / fraction;
+  const share = fraction >= 1 ? tr('Whole dish') : Math.abs(parts - Math.round(parts)) < 0.001 ? `1/${Math.round(parts)}` : `${Math.round(fraction * 100)}%`;
+  return amountLabel ? tr('Shared dish: your share {0} of {1}', share, amountLabel) : tr('Shared dish: your share {0}', share);
+}
+
 export function renderMealDetailModal(): string {
   const meal = store.getSelectedMealDetail();
   if (!meal) return '';
@@ -87,6 +94,7 @@ export function renderMealDetailModal(): string {
         <!-- Scrollable Content -->
         <div class="ui-dialog-body px-5 py-4 overflow-y-auto flex flex-col gap-4">
           ${meal.mealPrepRef ? `<p class="text-xs text-ui-muted">${escapeHtml(mealPrepOrigin(meal))}</p>` : ''}
+          ${meal.sharedTableRef ? `<p class="text-xs text-ui-muted">${escapeHtml(sharedOrigin(meal))}</p>` : ''}
           
           <!-- Energy & Core Macros -->
           <section class="flex flex-col gap-2">

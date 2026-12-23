@@ -3,6 +3,7 @@ import { tr } from '../i18n/index.ts';
 import { store } from '../store/appState.ts';
 import { renderMealPrepResults, renderMealPrepSummary } from '../components/Modals/MealPrepBatchModal.ts';
 import { MAX_BOXES } from '../utils/mealPrep.ts';
+import { mealTypeForTime } from '../utils/dateUtils.ts';
 import type { MealPrepDraft, MealType } from '../types/index.ts';
 
 type ManualKey = keyof MealPrepDraft['manual'];
@@ -31,14 +32,6 @@ declare global {
     closeMealPrepLog: () => void;
     confirmMealPrepLog: () => void;
   }
-}
-
-export function mealTypeForTime(now = new Date()): MealType {
-  const minutes = now.getHours() * 60 + now.getMinutes();
-  if (minutes >= 4 * 60 && minutes < 10 * 60 + 30) return 'breakfast';
-  if (minutes >= 10 * 60 + 30 && minutes < 15 * 60) return 'lunch';
-  if (minutes >= 17 * 60 && minutes < 21 * 60 + 30) return 'dinner';
-  return 'snack';
 }
 
 const draft = () => store.getState().mealPrepDraft;

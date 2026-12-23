@@ -11,6 +11,7 @@ export type QuickAddActionId =
   | 'create-food'
   | 'log-weight'
   | 'meal-prep'
+  | 'shared-table'
   | 'more';
 
 export interface QuickAddAction {
@@ -21,7 +22,7 @@ export interface QuickAddAction {
   readonly badge?: 'Setup pending' | 'Prototype';
 }
 
-/** Six standard destinations in a grid, then full-width Meal prep and More rows. */
+/** Six standard destinations in a grid, then full-width Meal prep, Shared dishes and More rows. */
 export const QUICK_ADD_ACTIONS: readonly QuickAddAction[] = [
   {
     id: 'scan-food',
@@ -66,6 +67,12 @@ export const QUICK_ADD_ACTIONS: readonly QuickAddAction[] = [
     icon: 'kitchen',
     label: 'Meal prep',
     description: 'Log a box from food you cooked ahead',
+  },
+  {
+    id: 'shared-table',
+    icon: 'groups',
+    label: 'Shared dishes',
+    description: 'Log your share of dishes everyone ate from',
   },
   {
     id: 'more',
