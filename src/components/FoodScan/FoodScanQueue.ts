@@ -3,6 +3,7 @@ import { store } from '../../store/appState.ts';
 import { escapeHtml } from '../../utils/sanitize.ts';
 import { foodScanProgressLabel } from '../../utils/foodScanProgress.ts';
 import { scanActivityDetail, scanActivityLabel, scanItemStatus, scanQueuePercent } from '../../utils/foodScanQueue.ts';
+import { renderLibraryBadge } from './LibraryPortion.ts';
 import type { FoodScanItem } from '../../types/index.ts';
 
 function renderItem(item: FoodScanItem, index: number, canSelect: boolean): string {
@@ -10,6 +11,7 @@ function renderItem(item: FoodScanItem, index: number, canSelect: boolean): stri
   const finished = item.status === 'saved' || item.status === 'skipped';
   const hintEditable = ['ready', 'error', 'needs_choice'].includes(item.status);
   const progress = item.progress;
+  const libraryChoices = item.status === 'needs_choice' && item.choices?.source === 'library';
   const statusIcon: Record<FoodScanItem['status'], string> = { ready: 'image', queued: 'schedule', analyzing: 'progress_activity',
     needs_choice: 'help', review: 'fact_check', error: 'error', saved: 'check_circle', skipped: 'skip_next' };
   return `<article class="phasic-tool-card food-scan-queue-item flex flex-col gap-3" aria-labelledby="scan-item-${id}-title">
@@ -34,22 +36,25 @@ function renderItem(item: FoodScanItem, index: number, canSelect: boolean): stri
         <div id="scan-item-${id}-fill" class="food-scan-progress-fill" style="width:${progress.percent}%"></div>
       </div></div>` : ''}
     ${item.status === 'needs_choice' && item.choices ? `<div class="food-scan-choices flex flex-col gap-2">
-      <h4 class="font-heading font-bold">${trHtml('Which food is in this photo?')}</h4>
+      ${libraryChoices ? renderLibraryBadge() : ''}
+      <h4 class="font-heading font-bold">${trHtml(libraryChoices ? 'Similar dishes in the NutriAI food library' : 'Which food is in this photo?')}</h4>
       ${item.choices.question ? `<p class="phasic-tool-muted text-sm">${escapeHtml(item.choices.question)}</p>` : ''}
-      <p class="phasic-tool-muted text-sm">${trHtml('Choose one portion. Nutrition is calculated only for your selection.')}</p>
+      <p class="phasic-tool-muted text-sm">${trHtml(libraryChoices ? 'Library values are earlier AI estimates of the same dish.' : 'Choose one portion. Nutrition is calculated only for your selection.')}</p>
       ${item.choices.candidates.map(candidate => `<button type="button" id="scan-choice-${id}-${candidate.id}" class="food-scan-choice" onclick="window.scanChooseFood('${id}','${candidate.id}')" ${canSelect ? '' : 'disabled'}>
         <span class="material-symbols-outlined text-primary shrink-0" aria-hidden="true">restaurant</span>
         <span class="min-w-0 flex-1 text-left"><span class="block font-heading font-bold">${escapeHtml(candidate.name)}</span>
           <span class="block text-sm phasic-tool-muted">${escapeHtml(candidate.description)}</span>
           ${candidate.reason ? `<span class="block mt-1 text-xs phasic-tool-muted">${escapeHtml(candidate.reason)}</span>` : ''}
         </span><span class="material-symbols-outlined shrink-0" aria-hidden="true">chevron_right</span></button>`).join('')}
-      <p class="phasic-tool-muted text-xs">${trHtml('None of these? Add a dish name and retry, or enter nutrition manually.')}</p>
+      ${libraryChoices ? `<button type="button" id="scan-library-none-${id}" class="ui-secondary-button" aria-describedby="scan-library-none-help-${id}" onclick="window.scanAnalyzeWithAI('${id}')" ${canSelect ? '' : 'disabled'}>${trHtml('None of these, analyze with AI')}</button>
+      <p id="scan-library-none-help-${id}" class="scan-help">${trHtml('Sends this photo for a new AI analysis.')}</p>`
+        : `<p class="phasic-tool-muted text-xs">${trHtml('None of these? Add a dish name and retry, or enter nutrition manually.')}</p>`}
     </div>` : ''}
     ${item.status === 'review' && item.result ? `<p class="font-heading font-bold">${escapeHtml(item.review?.name || item.result.name || '')}</p>
       <button type="button" id="scan-review-photo-${id}" class="ui-primary-button" onclick="window.scanReviewPhoto('${id}')">${trHtml('Review and log this meal')}</button>` : ''}
     ${item.error ? `<p class="phasic-tool-error text-sm" role="alert">${trHtml(item.error)}</p>` : ''}
-    ${item.status === 'error' || item.status === 'needs_choice' ? `<div class="scan-primary-actions">
-      <button type="button" class="phasic-tool-secondary ui-secondary-button text-sm" id="scan-retry-${id}" onclick="window.scanRetryPhoto('${id}')" ${canSelect ? '' : 'disabled'}>${trHtml('Retry this photo')}</button>
+    ${item.status === 'error' || item.status === 'needs_choice' ? `<div class="${libraryChoices ? 'grid' : 'scan-primary-actions'}">
+      ${libraryChoices ? '' : `<button type="button" class="phasic-tool-secondary ui-secondary-button text-sm" id="scan-retry-${id}" onclick="window.scanRetryPhoto('${id}')" ${canSelect ? '' : 'disabled'}>${trHtml('Retry this photo')}</button>`}
       <button type="button" class="phasic-tool-secondary ui-secondary-button text-sm" id="scan-manual-${id}" onclick="window.scanManualReview('${id}')">${trHtml('Enter manually')}</button></div>` : ''}
     ${!finished ? `<button type="button" class="scan-skip-link" onclick="window.scanSkipPhoto('${id}')">${trHtml('Skip this photo / duplicate dish')}</button>` : ''}
   </article>`;

@@ -1,4 +1,4 @@
-import { trHtml } from '../../i18n/index.ts';
+import { getLanguage, trHtml } from '../../i18n/index.ts';
 /**
  * Data & Privacy Sub-Screen
  * 
@@ -13,6 +13,8 @@ import { trHtml } from '../../i18n/index.ts';
  */
 
 import { store } from '../../store/appState';
+import { getFoodAnalysisBackend } from '../../services/foodAnalysisBackend.ts';
+import { escapeHtml } from '../../utils/sanitize.ts';
 
 export function renderDataPrivacyScreen(): string {
   const state = store.getState();
@@ -20,6 +22,8 @@ export function renderDataPrivacyScreen(): string {
   const workoutCount = state.workoutHistory.length;
   const weightCount = state.weightHistory.length;
   const customFoodCount = state.customFoods.length;
+  // With the shared food library on, the server's own notice says where a photo and its fingerprint go.
+  const analysisBackend = getFoodAnalysisBackend();
 
   return `
     <div class="flex flex-col min-h-screen pb-16 bg-surface dark:bg-dark-surface transition-colors animate-fade-in">
@@ -54,7 +58,9 @@ export function renderDataPrivacyScreen(): string {
 
         <section class="bg-surface-container-lowest dark:bg-dark-surface-card rounded-2xl p-5 border border-outline-variant/30 shadow-ambient flex flex-col gap-3">
           <h2 class="font-heading font-bold text-sm text-on-surface dark:text-white">${trHtml('Food photo AI processing')}</h2>
-          <p class="text-sm text-ui-muted leading-relaxed">${trHtml('When you approve AI analysis, the selected food photo passes through NutriAI’s server to Maxplus and its model service. NutriAI does not save food photos. Provider processing and retention follow their own policies. Reviewed nutrition stays in your encrypted browser vault; your profile and vault PIN are not sent for analysis.')}</p>
+          <p class="text-sm text-ui-muted leading-relaxed">${analysisBackend?.library
+            ? `${escapeHtml(analysisBackend.photoProcessingNotice[getLanguage()])} ${trHtml('Reviewed nutrition stays in your encrypted browser vault; your profile and vault PIN are not sent for analysis.')}`
+            : trHtml('When you approve AI analysis, the selected food photo passes through NutriAI’s server to Maxplus and its model service. NutriAI does not save food photos. Provider processing and retention follow their own policies. Reviewed nutrition stays in your encrypted browser vault; your profile and vault PIN are not sent for analysis.')}</p>
         </section>
 
         <!-- Local Storage Architecture Card -->

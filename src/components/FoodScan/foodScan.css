@@ -10,6 +10,8 @@
 .food-scan-layout :where(p,label,li) { line-height: 1.6; }
 .food-scan-layout :where(h2,h3,h4) { line-height: 1.5; }
 .food-scan-layout .food-scan-photo { height: auto; min-height: 200px; padding: 24px 20px; }
+.scan-library-badge { display: inline-flex; align-items: center; align-self: start; gap: 6px; max-width: 100%; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; background: var(--ui-primary-soft); color: var(--ui-primary-label); overflow-wrap: anywhere; }
+.scan-library-badge .material-symbols-outlined { font-size: 18px; flex-shrink: 0; }
 .scan-primary-actions { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
 .scan-primary-actions button { flex-wrap: wrap; }
 .scan-consent { min-height: 48px; padding: 12px; border-radius: 14px; background: var(--ui-card); color: var(--ui-text); cursor: pointer; }

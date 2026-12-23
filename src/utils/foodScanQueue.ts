@@ -3,6 +3,16 @@ import type { FoodScanItem, FoodScanState } from '../types/index.ts';
 
 export const MAX_SCAN_PHOTOS = 5;
 
+/** Resolves after the delay, or rejects as soon as the scan is cancelled. */
+export function waitUnlessAborted(delay: number, signal: AbortSignal): Promise<void> {
+  if (signal.aborted) return Promise.reject(new DOMException('Aborted', 'AbortError'));
+  return new Promise((resolve, reject) => {
+    const abort = () => { window.clearTimeout(timer); reject(new DOMException('Aborted', 'AbortError')); };
+    const timer = window.setTimeout(() => { signal.removeEventListener('abort', abort); resolve(); }, Math.max(0, delay));
+    signal.addEventListener('abort', abort, { once: true });
+  });
+}
+
 export function createFoodScanItem(photoUrl: string | null): FoodScanItem {
   return { id: crypto.randomUUID(), photoUrl, dishHint: '', status: 'ready', progress: null, error: null,
     choices: null, selectedCandidateId: null, result: null, review: null };

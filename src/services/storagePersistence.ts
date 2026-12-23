@@ -403,6 +403,7 @@ export function sanitizeUserPreferences(raw: any): UserPreferences {
     language: 'en',
     reduceMotion: false,
     hapticFeedback: true,
+    onDeviceFoodRecognition: true,
     marketingConsent: false,
     marketingConsentUpdatedAt: null
   };
@@ -419,6 +420,7 @@ export function sanitizeUserPreferences(raw: any): UserPreferences {
     language: raw.language === 'th' ? 'th' : 'en',
     reduceMotion: typeof raw.reduceMotion === 'boolean' ? raw.reduceMotion : false,
     hapticFeedback: typeof raw.hapticFeedback === 'boolean' ? raw.hapticFeedback : true,
+    onDeviceFoodRecognition: typeof raw.onDeviceFoodRecognition === 'boolean' ? raw.onDeviceFoodRecognition : true,
     marketingConsent: typeof raw.marketingConsent === 'boolean' ? raw.marketingConsent : false,
     marketingConsentUpdatedAt: typeof raw.marketingConsentUpdatedAt === 'string' ? raw.marketingConsentUpdatedAt : null
   };

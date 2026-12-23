@@ -6,22 +6,49 @@ No second network listener, credential fallback in the browser, image files or s
 from __future__ import annotations
 
 import asyncio
+import base64
 from collections import deque
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
+from functools import partial
 import hmac
 import re
 import threading
 import time
+import uuid
 from zoneinfo import ZoneInfo
 from typing import Any
 
 from .food_analysis import validate_food_result
+from .food_cache import PROVIDER, FoodLibrary, LibraryDish, WriteBackDraft, distinct_dishes
+from .food_embedding import EMBEDDING_MODEL_ID, centre_is_most_of, clean_vector
 from .maxplus import AnalysisError, prepare_server_photo
 from .food_scan_pipeline import TOTAL_BATCHES, analyze_food_in_batches, complete_food_in_batches
 from .settings import AnalysisSettings
 
 ID = re.compile(r"[a-zA-Z0-9-]{1,80}")
+SESSION_ITEM_SECONDS = 1200
+MAX_COUNTED_DISHES = 512
+PHOTO_SLOT_SECONDS = 1
+
+
+async def _within(seconds: float, work: Callable, *args: Any) -> Any:
+    """Library work in a thread, or None when it is slow or fails: neither may end a scan."""
+    try:
+        return await asyncio.wait_for(asyncio.to_thread(work, *args), seconds)
+    except Exception:
+        return None
+
+
+async def _take_slot(slots: threading.Semaphore, seconds: float) -> bool:
+    """Wait for a free slot without holding up a cancel. Nothing is awaited once it is taken, so none gets lost."""
+    deadline = time.monotonic() + seconds
+    while not slots.acquire(blocking=False):
+        if time.monotonic() >= deadline:
+            return False
+        await asyncio.sleep(0.05)
+    return True
 
 
 class ScanBudget:
@@ -72,7 +99,25 @@ class PendingChoice:
     frame: str
     config_version: str
     created_at: float
+    # Each has a "meal" and a "reason". A stored library dish is under "dish" as well.
     candidates: list[dict]
+    # For saving an AI candidate the user picks. Holds fingerprints, never the photo.
+    draft: WriteBackDraft | None = None
+
+
+@dataclass
+class LibraryToken:
+    frame: str
+    created_at: float
+    doc_id: str
+
+
+def _public_choices(token: str, question: str, candidates: list[dict]) -> dict:
+    return {"kind": "food_choices", "selectionToken": token, "question": question,
+            "candidates": [{"id": f"option-{index + 1}", "name": item["meal"]["foodName"],
+                            "description": item["meal"]["servingDescription"],
+                            "confidence": item["meal"]["overallConfidence"], "reason": item["reason"]}
+                           for index, item in enumerate(candidates)]}
 
 
 class BrowserSession:
@@ -88,12 +133,68 @@ class BrowserSession:
         self.attempts: deque[float] = deque()
         self.last_attempt = 0.0
         self.choices: dict[str, PendingChoice] = {}
+        self.lookups: deque[float] = deque()
+        self.library_tokens: dict[str, LibraryToken] = {}
+        # Dishes this session has counted as a hit, and as a rejection. A new frame does not clear them.
+        self.hits_counted: set[str] = set()
+        self.rejects_counted: set[str] = set()
 
-    def _prune_choices(self):
+    def _prune_expired(self):
         now = time.monotonic()
-        for token in list(self.choices):
-            if now - self.choices[token].created_at > 1200:
-                del self.choices[token]
+        for held in (self.choices, self.library_tokens):
+            for token in list(held):
+                if now - held[token].created_at > SESSION_ITEM_SECONDS:
+                    del held[token]
+
+    def _hold_choice(self, token: str, job: Job, choice: PendingChoice) -> bool:
+        with self.lock:
+            if job.cancelled or job.frame != self.frame:
+                return False
+            self._prune_expired()
+            if len(self.choices) >= 5:
+                del self.choices[min(self.choices, key=lambda held: self.choices[held].created_at)]
+            self.choices[token] = choice
+            return True
+
+    def _admit_lookup(self, now: float) -> bool:
+        while self.lookups and now - self.lookups[0] > 3600:
+            self.lookups.popleft()
+        if len(self.lookups) >= 60 or (self.lookups and now - self.lookups[-1] < 1):
+            return False
+        self.lookups.append(now)
+        return True
+
+    def _count_once(self, counted: set[str], count: Callable[[str], None], doc_id: str) -> None:
+        """One session counts a dish once each way, so repeating a scan cannot push a shared dish out or keep it in."""
+        with self.lock:
+            # Far more dishes than anyone scans in one visit. Then stop counting: forgetting would allow repeats.
+            if doc_id in counted or len(counted) >= MAX_COUNTED_DISHES:
+                return
+            counted.add(doc_id)
+        count(doc_id)
+
+    def _library_meal(self, dish: LibraryDish, frame: str) -> dict:
+        """The stored meal in today's result shape. The document id stays here, behind an opaque token."""
+        token = str(uuid.uuid4())
+        with self.lock:
+            while len(self.library_tokens) >= 32:
+                del self.library_tokens[next(iter(self.library_tokens))]
+            self.library_tokens[token] = LibraryToken(frame, time.monotonic(), dish.doc_id)
+        return {**dish.meal, "analysisProvider": PROVIDER, "analysisModel": dish.source_model,
+                "cacheMatch": {"token": token}}
+
+    def _library_answer(self, request_id: str, job: Job, config_version: str, dishes: list[LibraryDish],
+                        library: FoodLibrary) -> tuple[dict | None, Callable[[], None] | None]:
+        """A meal, or choices, or None when nothing is close enough. Second: what to record once it is sent."""
+        if not dishes or job.cancelled:
+            return None, None
+        if dishes[0].distance <= library.settings.match_distance:
+            return (self._library_meal(dishes[0], job.frame),
+                    partial(self._count_once, self.hits_counted, library.count_hit, dishes[0].doc_id))
+        candidates = [{"meal": dish.meal, "reason": "", "dish": dish} for dish in distinct_dishes(dishes)]
+        if not self._hold_choice(request_id, job, PendingChoice(job.frame, config_version, time.monotonic(), candidates)):
+            return None, None
+        return {**_public_choices(request_id, "", candidates), "source": "library"}, None
 
     def _remember(self, request_id: str):
         self.seen.add(request_id)
@@ -111,7 +212,7 @@ class BrowserSession:
             while len(self.events) > 64:
                 self.events.popleft()
 
-    def _submit(self, message: dict, settings: AnalysisSettings, budget: ScanBudget):
+    def _submit(self, message: dict, settings: AnalysisSettings, budget: ScanBudget, library: FoodLibrary | None):
         request_id = message.get("id")
         if not isinstance(request_id, str) or not ID.fullmatch(request_id):
             return
@@ -125,11 +226,16 @@ class BrowserSession:
             if len(self.jobs) >= 1:
                 self._emit(request_id, frame, kind="error", code="service_busy")
                 return
-            self._prune_choices()
+            self._prune_expired()
             now = time.monotonic()
             while self.attempts and now - self.attempts[0] > 3600:
                 self.attempts.popleft()
-            is_confirmation = message.get("action") == "confirm_food"
+            # With the library off its two actions are unknown input, handled as they always were.
+            from_library = library is not None and message.get("action") in ("lookup_food", "reject_cache_match")
+            if from_library and message["action"] == "lookup_food" and not self._admit_lookup(now):
+                self._emit(request_id, frame, kind="error", code="session_rate_limit")
+                return
+            is_confirmation = message.get("action") == "confirm_food" or from_library
             if not is_confirmation and ((self.last_attempt and now - self.last_attempt < 5) or len(self.attempts) >= 10):
                 self._emit(request_id, frame, kind="error", code="session_rate_limit")
                 return
@@ -139,20 +245,42 @@ class BrowserSession:
             job = Job(frame)
             self.jobs[request_id] = job
 
-        async def execute():
+        reserved = False
+
+        def settle():
+            """Give back the owner budget slot and this session's job slot. Safe to call twice."""
+            nonlocal reserved
+            if reserved:
+                reserved = False
+                budget.release()
+            with self.lock:
+                if self.jobs.get(request_id) is job:
+                    self.jobs.pop(request_id, None)
+
+        def finish(**payload):
+            # A library answer is quick, so the next photo can arrive right after it: free the slot first.
+            if library is not None:
+                settle()
+            self._emit(request_id, job.frame, **payload)
+
+        async def execute() -> Callable[[], None] | None:
+            """Runs the request. What it returns is library bookkeeping for after the answer."""
+            nonlocal reserved
             job.loop, job.task = asyncio.get_running_loop(), asyncio.current_task()
-            reserved = False
             try:
                 if job.cancelled:
                     return
                 if settings.error:
                     raise AnalysisError(settings.error)
                 action = message.get("action")
-                if action not in ("analyze", "confirm_food"):
+                fields = {"analyze": {"photo", "dishHint"}, "confirm_food": {"selectionToken", "candidateId"}}
+                if library is not None:
+                    fields["analyze"] |= {"clientVector", "embeddingModel", "skipCache"}
+                    fields |= {"lookup_food": {"vector", "embeddingModel"}, "reject_cache_match": {"cacheToken"}}
+                if not isinstance(action, str) or action not in fields:
                     raise AnalysisError("request_invalid")
                 body = message.get("payload")
-                allowed = {"language", "consent", "configVersion", "accessCode"} | (
-                    {"photo", "dishHint"} if action == "analyze" else {"selectionToken", "candidateId"})
+                allowed = {"language", "consent", "configVersion", "accessCode"} | fields[action]
                 if not isinstance(body, dict) or set(body) - allowed:
                     raise AnalysisError("request_invalid")
                 if body.get("consent") is not True or body.get("configVersion") != settings.public_config()["version"]:
@@ -166,28 +294,56 @@ class BrowserSession:
                     raise AnalysisError("access_denied")
                 if job.cancelled:
                     return
+                if action == "reject_cache_match":
+                    token = body.get("cacheToken")
+                    if not isinstance(token, str) or not ID.fullmatch(token):
+                        raise AnalysisError("request_invalid")
+                    with self.lock:
+                        self._prune_expired()
+                        held = self.library_tokens.pop(token, None)
+                    # An expired or used token changes nothing, and the user can still go on to the AI scan.
+                    finish(kind="result", result={"kind": "cache_match_rejected"})
+                    if held is None or held.frame != job.frame:
+                        return
+                    return partial(self._count_once, self.rejects_counted, library.reject, held.doc_id)
+                if action == "lookup_food":
+                    vector = clean_vector(body.get("vector"))
+                    if vector is None or body.get("embeddingModel") != EMBEDDING_MODEL_ID:
+                        raise AnalysisError("request_invalid")
+                    dishes = await _within(5, library.lookup, vector, body["language"])
+                    found, record = self._library_answer(request_id, job, body["configVersion"], dishes or [], library)
+                    if job.cancelled:
+                        return
+                    finish(kind="result", result=found or {"kind": "food_library_miss"})
+                    return record
                 hint = body.get("dishHint", "")
                 if not isinstance(hint, str) or len(hint) > 160:
                     raise AnalysisError("request_invalid")
                 selected = None
+                draft = None
                 if action == "confirm_food":
                     token, candidate_id = body.get("selectionToken"), body.get("candidateId")
                     if not isinstance(token, str) or not ID.fullmatch(token) or not isinstance(candidate_id, str):
                         raise AnalysisError("selection_expired")
                     with self.lock:
-                        self._prune_choices()
+                        self._prune_expired()
                         choice = self.choices.get(token)
                         if choice is None or choice.frame != job.frame or choice.config_version != body["configVersion"]:
                             raise AnalysisError("selection_expired")
                         match = re.fullmatch(r"option-([1-3])", candidate_id)
                         if not match or int(match[1]) > len(choice.candidates):
                             raise AnalysisError("request_invalid")
-                        selected = choice.candidates[int(match[1]) - 1]["meal"]
-                budget.reserve(settings.daily_limit, count_scan=action == "analyze")
-                reserved = True
-                photo = prepare_server_photo(body.get("photo")) if action == "analyze" else None
-                if job.cancelled:
-                    return
+                        candidate = choice.candidates[int(match[1]) - 1]
+                        selected = candidate["meal"]
+                        dish = candidate.get("dish")
+                        if dish is not None:
+                            del self.choices[token]
+                    if dish is not None:
+                        finish(kind="result", result=self._library_meal(dish, job.frame))
+                        return partial(self._count_once, self.hits_counted, library.count_hit, dish.doc_id)
+                    # A result mixed from two languages does not belong in either library.
+                    if choice.draft is not None and choice.draft.language == body["language"]:
+                        draft = choice.draft
                 last_progress = {"completedBatches": 0, "totalBatches": TOTAL_BATCHES}
 
                 def on_progress(progress: dict):
@@ -195,62 +351,102 @@ class BrowserSession:
                     if not job.cancelled:
                         self._emit(request_id, job.frame, kind="progress", progress=progress)
 
+                photo = None
+                # A dish hint tells the AI something the library cannot know, so such a scan never reads or writes it.
+                uses_library = library is not None and action == "analyze" and not hint.strip()
+                server_vector = client_vector = None
+                skipped = body.get("skipCache", False)
+                if type(skipped) is not bool:
+                    raise AnalysisError("request_invalid")
+                if uses_library:
+                    # An unusable phone vector is a model problem, so it counts as none instead of ending the scan.
+                    if body.get("embeddingModel") == EMBEDDING_MODEL_ID:
+                        client_vector = clean_vector(body.get("clientVector"))
+                    # The owner budget does not guard this photo work yet, so it has its own limit. When that is full,
+                    # the scan goes on to the AI.
+                    if client_vector is None and not skipped and await _take_slot(library.photo_slots, PHOTO_SLOT_SECONDS):
+                        try:
+                            photo = prepare_server_photo(body.get("photo"))
+                            on_progress({"percent": 12, "stage": "matching", **last_progress})
+                            server_vector, dishes = await _within(
+                                6, library.lookup_photo, base64.b64decode(body["photo"]), body["language"]) or (None, [])
+                        finally:
+                            library.photo_slots.release()
+                        found, record = self._library_answer(request_id, job, body["configVersion"], dishes, library)
+                        if job.cancelled:
+                            return
+                        if found:
+                            finish(kind="result", result=found)
+                            return record
+                budget.reserve(settings.daily_limit, count_scan=action == "analyze")
+                reserved = True
+                if action == "analyze" and photo is None:
+                    photo = prepare_server_photo(body.get("photo"))
+                if job.cancelled:
+                    return
+                fingerprint = None
+                # A dish at the edge of a wide photo is not in its fingerprint, so saving it would name the wrong dish.
+                savable = uses_library and centre_is_most_of(photo)
+                if savable and server_vector is None:
+                    # Made from the photo as the phone sent it, while the AI works, so it costs the user no time.
+                    fingerprint = asyncio.create_task(_within(5, library.fingerprint, base64.b64decode(body["photo"])))
+
+                outcome: dict = {}
                 if action == "confirm_food":
                     with self.lock:
                         if self.choices.pop(body["selectionToken"], None) is not choice or job.cancelled:
                             raise AnalysisError("selection_expired")
                     result = await complete_food_in_batches(settings.api_key, settings.model, selected, body["language"],
-                                                           settings.base_url, on_progress)
+                                                           settings.base_url, on_progress, outcome)
                 else:
                     result = await analyze_food_in_batches(settings.api_key, settings.model, photo, body["language"],
-                                                          settings.base_url, on_progress, hint.strip())
+                                                          settings.base_url, on_progress, hint.strip(), outcome,
+                                                          shared=savable)
+                if savable:
+                    if fingerprint is not None:
+                        server_vector = await fingerprint
+                    draft = WriteBackDraft(body["language"], server_vector, client_vector, skipped)
                 if result.get("kind") == "food_choices":
-                    with self.lock:
-                        if job.cancelled or job.frame != self.frame:
-                            return
-                        self._prune_choices()
-                        if len(self.choices) >= 5:
-                            oldest = min(self.choices, key=lambda token: self.choices[token].created_at)
-                            del self.choices[oldest]
-                        self.choices[request_id] = PendingChoice(job.frame, body["configVersion"],
-                                                                 time.monotonic(), result["candidates"])
-                    public = [{"id": f"option-{index + 1}", "name": item["meal"]["foodName"],
-                               "description": item["meal"]["servingDescription"], "confidence": item["meal"]["overallConfidence"],
-                               "reason": item["reason"]} for index, item in enumerate(result["candidates"])]
-                    self._emit(request_id, job.frame, kind="result", result={"kind": "food_choices",
-                               "selectionToken": request_id, "question": result["question"], "candidates": public})
+                    if self._hold_choice(request_id, job, PendingChoice(job.frame, body["configVersion"], time.monotonic(),
+                                                                        result["candidates"], draft)):
+                        finish(kind="result", result=_public_choices(request_id, result["question"], result["candidates"]))
                     return
                 validated = validate_food_result(result)
                 validated["analysisProvider"] = "Maxplus"
                 validated["analysisModel"] = settings.model
                 if not job.cancelled:
                     on_progress({**last_progress, "percent": 100, "stage": "complete"})
-                    self._emit(request_id, job.frame, kind="result", result=validated)
+                    finish(kind="result", result=validated)
+                    if library is not None and draft is not None:
+                        return partial(library.write_back, validated, draft, settings.model,
+                                       picked=action == "confirm_food", complete=outcome.get("allBatches") is True)
             except asyncio.CancelledError:
                 pass
             except AnalysisError as error:
                 if not job.cancelled:
-                    self._emit(request_id, job.frame, kind="error", code=error.code, retryAfter=error.retry_after)
+                    finish(kind="error", code=error.code, retryAfter=error.retry_after)
             except Exception:
                 if not job.cancelled:
-                    self._emit(request_id, job.frame, kind="error", code="service_error")
+                    finish(kind="error", code="service_error")
             finally:
-                if reserved:
-                    budget.release()
                 # Drop the payload reference (photo/access code) as soon as processing ends.
                 message.clear()
-                with self.lock:
-                    if self.jobs.get(request_id) is job:
-                        self.jobs.pop(request_id, None)
+                settle()
 
         def run():
-            asyncio.run(execute())
+            record = asyncio.run(execute())
+            # The answer is out and both slots are free, so a slow library delays nobody.
+            if record is not None:
+                record()
 
         threading.Thread(target=run, name="nutriai-food-analysis", daemon=True).start()
 
-    def accept(self, message: Any, settings: AnalysisSettings, budget: ScanBudget):
+    def accept(self, message: Any, settings: AnalysisSettings, budget: ScanBudget, library: FoodLibrary | None = None):
         if not isinstance(message, dict) or message.get("nonce") == self.last_nonce:
             return
+        # The settings carry the library's notice. Without it on screen the library stays unused.
+        if settings.food_library_model != EMBEDDING_MODEL_ID:
+            library = None
         nonce, frame = message.get("nonce"), message.get("frame")
         if not isinstance(nonce, str) or not ID.fullmatch(nonce) or not isinstance(frame, str) or not ID.fullmatch(frame):
             return
@@ -264,6 +460,7 @@ class BrowserSession:
                 self.seen_order.clear()
                 self.events.clear()
                 self.choices.clear()
+                self.library_tokens.clear()
                 self.frame = frame
             if message.get("type") == "boot":
                 return
@@ -288,9 +485,9 @@ class BrowserSession:
             for request in requests[:4]:
                 if isinstance(request, dict):
                     # Own a copy: clearing a job cannot mutate Streamlit's widget state or another request.
-                    self._submit({**request, "payload": dict(request["payload"]) if isinstance(request.get("payload"), dict) else None}, settings, budget)
+                    self._submit({**request, "payload": dict(request["payload"]) if isinstance(request.get("payload"), dict) else None}, settings, budget, library)
 
     def snapshot(self):
         with self.lock:
-            self._prune_choices()
+            self._prune_expired()
             return {"frame": self.frame, "events": list(self.events), "accepted": list(self.seen)}

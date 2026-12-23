@@ -37,7 +37,8 @@ class NutrientContractTests(unittest.TestCase):
 
 class PromptTests(unittest.IsolatedAsyncioTestCase):
     async def test_provider_prompt_requests_every_supported_nutrient_in_selected_language(self):
-        responses = [{"foodName": "Meal", "servingDescription": "One plate"}]
+        # A confident answer: without one the scan stops to ask which dish it is, before any nutrient batch.
+        responses = [{"foodName": "Meal", "servingDescription": "One plate", "overallConfidence": .8}]
         responses += [{"nutrients": [{"key": row["key"], "amount": None} for row in definitions]}
                       for _, definitions in NUTRIENT_BATCHES]
         fake = AsyncMock(side_effect=[{"choices": [{"message": {"content": json.dumps(result)}}]} for result in responses])

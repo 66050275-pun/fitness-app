@@ -19,22 +19,28 @@ STOP_BATCH_ERRORS = {
 
 
 async def analyze_food_in_batches(key: str, model: str, photo: bytes, language: str, base_url: str | None = None,
-                                  on_progress: Callable[[dict], None] | None = None, dish_hint: str = "") -> dict:
+                                  on_progress: Callable[[dict], None] | None = None, dish_hint: str = "",
+                                  outcome: dict | None = None, shared: bool = False) -> dict:
     if on_progress:
         on_progress({"percent": 15, "stage": "meal", "completedBatches": 0, "totalBatches": TOTAL_BATCHES})
     try:
-        raw = await asyncio.wait_for(analyze_food_photo(key, model, photo, language, base_url, dish_hint), 45)
+        raw = await asyncio.wait_for(analyze_food_photo(key, model, photo, language, base_url, dish_hint, shared), 45)
     except asyncio.TimeoutError:
         raise AnalysisError("provider_timeout") from None
     recognition = validate_recognition_result(raw)
     if recognition["requiresConfirmation"]:
         return {"kind": "food_choices", "question": recognition["question"], "candidates": recognition["candidates"]}
-    return await complete_food_in_batches(key, model, recognition["candidates"][0]["meal"], language, base_url, on_progress)
+    return await complete_food_in_batches(key, model, recognition["candidates"][0]["meal"], language, base_url, on_progress,
+                                          outcome)
 
 
 async def complete_food_in_batches(key: str, model: str, primary: dict, language: str, base_url: str | None = None,
-                                   on_progress: Callable[[dict], None] | None = None) -> dict:
-    """A failed detailed batch leaves its values unknown; a failed primary meal aborts the scan."""
+                                   on_progress: Callable[[dict], None] | None = None,
+                                   outcome: dict | None = None) -> dict:
+    """A failed detailed batch leaves its values unknown; a failed primary meal aborts the scan.
+
+    `outcome["allBatches"]` tells the caller whether every batch succeeded, without changing the meal.
+    """
     def progress(percent: int, stage: str, handled: int = 0):
         if on_progress is not None:
             on_progress({"percent": percent, "stage": stage, "completedBatches": handled, "totalBatches": TOTAL_BATCHES})
@@ -74,6 +80,8 @@ async def complete_food_in_batches(key: str, model: str, primary: dict, language
 
     progress(95, "combining", handled)
     meal["micronutrients"] = complete_micronutrients(profile)
+    if outcome is not None:
+        outcome["allBatches"] = not incomplete and handled == TOTAL_BATCHES
     if incomplete or handled < TOTAL_BATCHES:
         warning = ("วิเคราะห์สารอาหารรองบางชุดไม่สำเร็จ ค่าที่ไม่มีข้อมูลยังไม่ทราบค่า โปรดตรวจสอบยอดอาหารก่อนบันทึก"
                    if language == "th" else

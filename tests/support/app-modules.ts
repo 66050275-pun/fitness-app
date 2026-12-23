@@ -1,7 +1,7 @@
 /**
  * Loads app modules that plain `node --test` cannot: the store, the vault and the screens use extensionless
  * imports, TypeScript parameter properties, stylesheets and image files, which Vite handles but Node does not.
- * Stylesheets load as nothing and an image as a harmless data: URL naming the file.
+ * Stylesheets load as nothing, and an image, the recogniser runtime or its worker as a harmless data: URL naming the file.
  * Test-only; nothing under src/ knows about it.
  */
 import { existsSync, readFileSync, statSync } from 'node:fs';
@@ -9,7 +9,7 @@ import { registerHooks, stripTypeScriptTypes } from 'node:module';
 import { fileURLToPath } from 'node:url';
 
 const isFile = (url: URL) => existsSync(url) && statSync(url).isFile();
-const ASSET = /\.(?:css|png)(?:\?.*)?$/;
+const ASSET = /\.(?:css|png|wasm)(?:\?.*)?$|\?worker&inline$/;
 
 registerHooks({
   resolve(specifier, context, nextResolve) {

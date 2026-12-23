@@ -494,9 +494,13 @@ export interface ScannedFood {
   warnings: string[];
   analysisProvider?: string;
   analysisModel?: string;
+  /** Only on a food-library result: an opaque session token for "Not this dish". Never saved to the diary. */
+  cacheMatch?: FoodLibraryMatch;
   imageUrl?: string;
   micronutrients?: MicronutrientProfile;
 }
+
+export interface FoodLibraryMatch { token: string }
 
 export interface CatalogFoodItem {
   id: string;
@@ -536,6 +540,8 @@ export interface FoodAnalysisResult {
   /** Server-controlled provenance, rather than a provider-generated claim. */
   analysisProvider?: string;
   analysisModel?: string;
+  /** Present when the meal came from the shared food library instead of a new AI analysis. */
+  cacheMatch?: FoodLibraryMatch;
 }
 
 export interface CookingFatAnalysis {
@@ -564,9 +570,12 @@ export interface FoodScanReview {
 /** Completed workflow milestones supplied by the current analysis request. */
 export interface FoodAnalysisProgress {
   percent: number;
-  stage: 'preparing' | 'meal' | 'nutrients' | 'combining' | 'complete';
+  /** downloading, fingerprint and matching belong to the food library and come before any AI work. */
+  stage: 'preparing' | 'downloading' | 'fingerprint' | 'matching' | 'meal' | 'nutrients' | 'combining' | 'complete';
   completedBatches: number;
   totalBatches: number;
+  /** Only while downloading the dish recogniser: 0-100. */
+  downloadPercent?: number;
 }
 
 /** A choice is an alternative identity for ONE portion, never another meal to add automatically. */
@@ -583,6 +592,8 @@ export interface FoodRecognitionChoices {
   selectionToken: string;
   question: string;
   candidates: FoodRecognitionCandidate[];
+  /** Set when the choices are stored library dishes; choosing one needs no AI call. */
+  source?: 'library';
 }
 
 export interface FoodScanItem {
@@ -596,7 +607,20 @@ export interface FoodScanItem {
   selectedCandidateId: string | null;
   result: ScannedFood | null;
   review: FoodScanReview | null;
+  /** The user turned down the library's answer for this photo, so analyze it with AI. */
+  skipLibrary?: boolean;
+  /** A library result as it arrived. Every portion is scaled from this meal, never from a scaled one. */
+  libraryMeal?: ScannedFood;
+  /** Text in the grams field, kept across redraws even while it is not a usable portion. */
+  portionInput?: string;
+  portionCorrections?: PortionCorrections;
 }
+
+/**
+ * Numbers the user typed over the library's, converted to the library's own serving. Later portions start from these,
+ * so rounding does not add up. Null is a field the user emptied.
+ */
+export type PortionCorrections = Partial<Record<'calories' | 'protein' | 'carbs' | 'fat' | 'cookingFatGrams' | 'cookingFatInput', number | null>>;
 
 /** Ephemeral: image URLs, progress, consent and unfinished edits never enter the vault snapshot. */
 export interface FoodScanState {
@@ -946,6 +970,8 @@ export interface UserPreferences {
   language: string;
   reduceMotion: boolean;
   hapticFeedback: boolean;
+  /** Recognise dishes on this phone. When off, the server makes the photo's fingerprint instead. */
+  onDeviceFoodRecognition: boolean;
   marketingConsent: boolean;
   marketingConsentUpdatedAt?: string | null;
 }

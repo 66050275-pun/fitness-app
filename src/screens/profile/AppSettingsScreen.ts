@@ -9,10 +9,13 @@ import { htmlJsArg } from '../../utils/sanitize.ts';
  * - Calendar week start: Monday / Sunday
  * - Language selector UI
  * - Accessibility toggles: Reduce Motion, Haptic Feedback
+ * - On-device dish recognition, while the food library is available
  * - Reset local preferences with modal confirmation
  */
 
 import { store } from '../../store/appState';
+import { getFoodAnalysisBackend } from '../../services/foodAnalysisBackend.ts';
+import { FOOD_RECOGNISER_DOWNLOAD_MB } from '../../services/foodEmbedding.ts';
 
 export function renderAppSettingsScreen(): string {
   const state = store.getState();
@@ -26,6 +29,7 @@ export function renderAppSettingsScreen(): string {
     language: 'en',
     reduceMotion: false,
     hapticFeedback: true,
+    onDeviceFoodRecognition: true,
     marketingConsent: false
   };
 
@@ -253,6 +257,23 @@ export function renderAppSettingsScreen(): string {
               <span class="settings-switch-track ${prefs.hapticFeedback ? 'is-on' : ''}" aria-hidden="true"><span class="settings-switch-knob"></span></span>
             </button>
           </div>
+
+          ${getFoodAnalysisBackend()?.library ? `
+          <!-- Dish Recognition -->
+          <div class="settings-row flex items-center justify-between py-1 border-t border-outline-variant/20 pt-2.5">
+            <div class="flex-1">
+              <span class="text-xs font-semibold text-ui-text block">${trHtml("Recognise dishes on this phone")}</span>
+              <span class="text-xs text-ui-muted block">${trHtml("Downloads a {0} MB dish recogniser once from Hugging Face. When off, photos go to the NutriAI server instead.", FOOD_RECOGNISER_DOWNLOAD_MB)}</span>
+            </div>
+
+            <button
+              type="button"
+              id="settings-food-recognition" role="switch" aria-checked="${prefs.onDeviceFoodRecognition}" aria-label="${trHtml("Recognise dishes on this phone")}"
+              onclick="window.toggleOnDeviceFoodRecognition()" class="settings-switch"
+            >
+              <span class="settings-switch-track ${prefs.onDeviceFoodRecognition ? 'is-on' : ''}" aria-hidden="true"><span class="settings-switch-knob"></span></span>
+            </button>
+          </div>` : ''}
 
         </div>
 

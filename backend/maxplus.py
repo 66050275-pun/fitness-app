@@ -184,7 +184,7 @@ async def _completion(key: str, model: str, messages: list[dict], max_tokens: in
 
 
 async def analyze_food_photo(key: str, model: str, photo: bytes, language: str, base_url: str | None = None,
-                             dish_hint: str = "") -> dict[str, Any]:
+                             dish_hint: str = "", shared: bool = False) -> dict[str, Any]:
     """Recognize the portion and primary nutrition first; detailed nutrients are separate requests."""
     selected_language = "Thai" if language == "th" else "English"
     system = (
@@ -197,6 +197,10 @@ async def analyze_food_photo(key: str, model: str, photo: bytes, language: str, 
         "A known cooking-fat amount cannot exceed total fat. Give honest assumptions and uncertainty. "
         "If no food can be recognized, return only {\"error\":\"no_food\"}."
     )
+    if shared:
+        # The answer may be saved in the food library, where other users see its text.
+        system += (" Other people may read this answer: describe only the food. Never repeat names of people, "
+                   "or any other personal text visible in the photo, in any field.")
     prompt = (
         f"Use {selected_language} for food names, serving descriptions, ingredients, sources, assumptions and warnings. "
         "Return {requiresConfirmation:boolean, question:string, candidates:[...]} with 1–3 candidates. "

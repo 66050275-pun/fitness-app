@@ -13,7 +13,10 @@ from pathlib import Path
 import streamlit as st
 import streamlit.components.v1 as components
 
-from backend.settings import load_settings
+from backend.food_cache import FoodLibrary, open_food_library
+from backend.food_cache_settings import FoodCacheSettings, load_food_cache_settings
+from backend.food_embedding import EMBEDDING_MODEL_ID
+from backend.settings import load_settings, with_food_library
 from backend.streamlit_transport import BrowserSession, ScanBudget
 
 
@@ -61,11 +64,11 @@ def prepare_frontend(source_signature: str, dependency_signature: str) -> str:
     if not index_file.is_file():
         raise FileNotFoundError("Vite did not create dist/index.html")
 
-    # Serve public exercise PNGs through the existing local component route. Keep the app/vault
+    # Serve public exercise PNGs and the dish recogniser's runtime through the existing local component route. Keep the app/vault
     # in its original iframe; do not embed the whole artwork library in its JavaScript payload.
     image_directory = ROOT / "streamlit_component" / "exercise-assets"
     image_directory.mkdir(parents=True, exist_ok=True)
-    for image in (DIST / "assets").glob("*.png"):
+    for image in [*(DIST / "assets").glob("*.png"), *(DIST / "assets").glob("*.wasm")]:
         target = image_directory / image.name
         if not target.is_file() or target.stat().st_size != image.stat().st_size:
             shutil.copyfile(image, target)
@@ -160,6 +163,12 @@ def scan_budget() -> ScanBudget:
     return ScanBudget()
 
 
+@st.cache_resource(show_spinner=False, max_entries=1)
+def shared_food_library(cache_settings: FoodCacheSettings) -> FoodLibrary | None:
+    # One Firestore client and one recogniser for the whole process. It holds no user data.
+    return open_food_library(cache_settings)
+
+
 if "nutriai_food_transport" not in st.session_state:
     st.session_state.nutriai_food_transport = BrowserSession()
 
@@ -168,13 +177,17 @@ if "nutriai_food_transport" not in st.session_state:
 def render_workspace() -> None:
     session = st.session_state.nutriai_food_transport
     settings = load_settings(st.secrets)
+    cache_settings = load_food_cache_settings(st.secrets)
+    library = shared_food_library(cache_settings) if cache_settings.enabled else None
+    if library is not None:
+        settings = with_food_library(settings, EMBEDDING_MODEL_ID)
     value = workspace(
         config=settings.public_config(),
         **session.snapshot(),
         key="nutriai-workspace",
         default=None,
     )
-    session.accept(value, settings, scan_budget())
+    session.accept(value, settings, scan_budget(), library)
 
 
 render_workspace()

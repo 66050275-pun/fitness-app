@@ -46,7 +46,7 @@ export function renderScannerScreen(): string {
       ${scan.status === 'preparing' ? `<p class="flex items-center gap-2 text-sm" role="status"><span class="material-symbols-outlined animate-spin" aria-hidden="true">progress_activity</span>${trHtml('Preparing your photos…')}</p>` : ''}
       <section class="phasic-tool-note text-sm flex flex-col gap-3" aria-labelledby="scan-analysis-title">
         <h2 id="scan-analysis-title" class="font-heading font-bold">${trHtml(backend ? 'AI food analysis' : 'AI analysis is awaiting backend setup.')}</h2>
-        <p>${backend ? trHtml('Your photos will be processed by {0}.', backend.label)
+        <p>${backend ? trHtml(backend.library ? 'NutriAI checks its food library first. Only photos that need AI go to {0}.' : 'Your photos will be processed by {0}.', backend.label)
           : trHtml('You can prepare a photo and enter nutrition yourself. AI results will become available when the service is connected.')}</p>
         <p>${trHtml('Analysis continues while you use this app. Keep it open and unlocked; closing or locking clears unfinished scans.')}</p>
         <details class="scan-privacy"><summary class="font-heading font-bold">${trHtml('Photo privacy')}</summary>

@@ -2,13 +2,36 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
+from functools import lru_cache
 import hashlib
 import json
+import logging
 import os
 from typing import Any, Mapping
 
 from .maxplus import AnalysisError, normalize_base_url, normalize_key, normalize_model
+
+logger = logging.getLogger(__name__)
+
+LIBRARY_NOTICE_EN = (
+    "Your phone turns the food photo into a numeric fingerprint and sends only that to NutriAI, to match a shared library "
+    "of dish nutrition kept on Google Cloud. The photo itself goes to the NutriAI server when nothing matches, when the "
+    "phone cannot make the fingerprint, or when you add a dish name or ask for a new analysis. It goes on to Maxplus and "
+    "its model service only when no library dish is used. NutriAI does not save photos. For a new dish, the AI's "
+    "description and nutrition estimate may be saved in the shared library with the fingerprint, and other users can see "
+    "them. The photo and who scanned it are never saved there. The dish recogniser is downloaded once from Hugging Face. "
+    "Provider processing and retention follow their own policies."
+)
+LIBRARY_NOTICE_TH = (
+    "มือถือจะแปลงรูปอาหารเป็นรหัสตัวเลข แล้วส่งเฉพาะรหัสนั้นให้ NutriAI เพื่อหาเมนูที่ตรงกันในคลังอาหารส่วนกลางบน Google Cloud "
+    "รูปจะถูกส่งไปเซิร์ฟเวอร์ NutriAI เมื่อไม่พบเมนูที่ตรงกัน เมื่อมือถือสร้างรหัสไม่ได้ หรือเมื่อคุณใส่ชื่อเมนูหรือขอวิเคราะห์ใหม่ "
+    "และจะส่งต่อไปยัง Maxplus และบริการโมเดลเฉพาะเมื่อไม่ได้ใช้เมนูจากคลังอาหาร NutriAI ไม่เก็บรูป "
+    "ถ้าเป็นเมนูใหม่ คำอธิบายเมนูและค่าประมาณโภชนาการจาก AI อาจถูกเก็บในคลังอาหารพร้อมรหัสตัวเลข และผู้ใช้คนอื่นจะเห็นได้ "
+    "แต่จะไม่เก็บรูปหรือข้อมูลว่าใครเป็นคนสแกน "
+    "ตัวจำเมนูจะโหลดจาก Hugging Face ครั้งเดียว ส่วนการประมวลผลและการเก็บข้อมูลของผู้ให้บริการเป็นไปตามนโยบายของผู้ให้บริการนั้น"
+)
+MAX_NOTICE_LENGTH = 5000
 
 
 @dataclass(frozen=True)
@@ -22,23 +45,54 @@ class AnalysisSettings:
     notice_en: str = "Your food photo passes through NutriAI's server to Maxplus and its model service. NutriAI does not save the photo. Provider processing and retention follow their own policies."
     notice_th: str = "รูปอาหารจะผ่านเซิร์ฟเวอร์ NutriAI ไปยัง Maxplus และบริการโมเดล แอปไม่บันทึกรูป ส่วนการประมวลผลและการเก็บข้อมูลของผู้ให้บริการเป็นไปตามนโยบายของผู้ให้บริการนั้น"
 
+    # Set only while the shared food library is on: the model whose fingerprints it understands.
+    food_library_model: str | None = None
+
     def public_config(self) -> dict:
         public = {"ready": self.error is None, "provider": "Maxplus", "model": self.model if self.error is None else None,
                   "analysisProtocol": "food-choices-v3",
                   "accessCodeRequired": bool(self.access_code), "error": self.error,
                   "notice": {"en": self.notice_en, "th": self.notice_th}}
+        if self.food_library_model:
+            public["foodLibrary"] = {"enabled": True, "embeddingModel": self.food_library_model}
         # Version only public metadata. Never hash/return the provider key or access code.
         public["version"] = hashlib.sha256(json.dumps(public, ensure_ascii=False, sort_keys=True).encode()).hexdigest()[:24]
         return public
 
 
+@lru_cache(maxsize=1)
+def _warn_long_notice() -> None:
+    # Settings are read twice a second, so this is said once. Only setting names are logged, never their text.
+    logger.warning("Food library is off: check the length of MAXPLUS_PHOTO_NOTICE_EN and MAXPLUS_PHOTO_NOTICE_TH")
+
+
+def with_food_library(settings: AnalysisSettings, embedding_model: str) -> AnalysisSettings:
+    """The same settings with the shared food library announced. The owner's own notice stays, after the library's."""
+    notices = {}
+    for name, library_notice in (("notice_en", LIBRARY_NOTICE_EN), ("notice_th", LIBRARY_NOTICE_TH)):
+        current = getattr(settings, name)
+        notices[name] = library_notice if current == getattr(AnalysisSettings, name) else f"{library_notice} {current}"
+    if settings.error:
+        return settings
+    # The app refuses a longer notice, and the library must not run without its notice.
+    if max(map(len, notices.values())) > MAX_NOTICE_LENGTH:
+        _warn_long_notice()
+        return settings
+    return replace(settings, food_library_model=embedding_model, **notices)
+
+
+def read_value(secrets: Mapping[str, Any] | None, name: str, default: str = "") -> str:
+    """One setting as text, from Streamlit secrets or else the environment. A missing secrets file is fine."""
+    try:
+        item = secrets[name] if secrets is not None and name in secrets else os.environ.get(name, default)
+    except (KeyError, FileNotFoundError):
+        item = os.environ.get(name, default)
+    return item.strip() if isinstance(item, str) else str(item)
+
+
 def load_settings(secrets: Mapping[str, Any] | None = None) -> AnalysisSettings:
     def value(name: str, default: str = "") -> str:
-        try:
-            item = secrets[name] if secrets is not None and name in secrets else os.environ.get(name, default)
-        except (KeyError, FileNotFoundError):
-            item = os.environ.get(name, default)
-        return item.strip() if isinstance(item, str) else str(item)
+        return read_value(secrets, name, default)
 
     key = value("MAXPLUS_API_KEY")
     model = value("MAXPLUS_MODEL")
@@ -67,7 +121,7 @@ def load_settings(secrets: Mapping[str, Any] | None = None) -> AnalysisSettings:
     notice_th = value("MAXPLUS_PHOTO_NOTICE_TH")
     options: dict[str, Any] = {}
     if notice_en or notice_th:
-        if not notice_en or not notice_th or max(len(notice_en), len(notice_th)) > 5000:
+        if not notice_en or not notice_th or max(len(notice_en), len(notice_th)) > MAX_NOTICE_LENGTH:
             error = "configuration_invalid"
         else:
             options = {"notice_en": notice_en, "notice_th": notice_th}

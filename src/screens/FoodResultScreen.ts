@@ -7,6 +7,8 @@ import { formatDisplayNumber } from '../utils/safeNumbers.ts';
 import { escapeHtml } from '../utils/sanitize.ts';
 import type { MealType } from '../types/index.ts';
 
+import { portionTexts, renderLibraryBadge, renderLibraryPortion } from '../components/FoodScan/LibraryPortion.ts';
+import { isLibraryMeal } from '../services/aiFoodAnalysisAdapter.ts';
 import { renderFoodScanHeader } from '../components/FoodScan/FoodScanHeader.ts';
 import { renderScanReviewField as field, renderScanReviewErrorSummary } from '../components/FoodScan/FoodScanReviewForm.ts';
 
@@ -32,8 +34,8 @@ export function renderFoodResultScreen(): string {
     state.userProfile.dietProgram ?? 'standard', state.userProfile.currentWeightKg);
   const fatBalance = nutrition.fat === null ? null : gauge.ceilingGrams - gauge.consumedKnownGrams - nutrition.fat;
   const cookingKnown = cooking?.estimatedGrams !== null && cooking?.estimatedGrams !== undefined;
-  const rangeKnown = cooking?.rangeMinGrams !== null && cooking?.rangeMinGrams !== undefined
-    && cooking?.rangeMaxGrams !== null && cooking?.rangeMaxGrams !== undefined;
+  const texts = portionTexts(food);
+  const fromLibrary = isLibraryMeal(food);
 
   return `
     <div class="food-scan-screen food-scan-layout nutrition-screen min-h-screen flex flex-col">
@@ -48,20 +50,25 @@ export function renderFoodResultScreen(): string {
       </section>` : ''}
       ${state.foodScan.photoUrl ? `<img src="${escapeHtml(state.foodScan.photoUrl)}" alt="${trHtml('Selected food photo')}" class="food-result-photo w-full rounded-3xl object-contain" />` : ''}
       <section class="phasic-tool-note text-sm flex flex-col gap-2">
+        ${fromLibrary ? `${renderLibraryBadge()}<p class="font-heading font-bold text-base">${escapeHtml(food.name)}</p><p>${trHtml('Library values are earlier AI estimates of the same dish.')}</p>
+        ${food.analysisModel ? `<p>${trHtml('Analyzed with {0}', food.analysisModel)}</p>` : ''}` : `
         <p class="font-heading font-bold">${trHtml(food.source === 'ai_estimate' ? 'AI estimate' : food.source === 'manual' ? 'Manual nutrition entry' : 'Demo estimate')}</p>
-        ${food.analysisProvider ? `<p>${trHtml('Analyzed with {0}', [food.analysisProvider, food.analysisModel].filter(Boolean).join(' · '))}</p>` : ''}
+        ${food.analysisProvider ? `<p>${trHtml('Analyzed with {0}', [food.analysisProvider, food.analysisModel].filter(Boolean).join(' · '))}</p>` : ''}`}
         ${food.confidence !== null ? `<p>${trHtml('Analysis confidence: {0}%', formatDisplayNumber(food.confidence * 100, 0))}</p>` : ''}
         <p>${trHtml(food.source === 'manual' ? 'Enter nutrition for the entire portion. Blank macro values stay unknown.'
           : 'Check the portion, nutrition and cooking-fat assumptions before saving.')}</p>
         ${food.warnings.length ? `<ul class="list-disc pl-5">${food.warnings.map(warning => `<li>${escapeHtml(warning)}</li>`).join('')}</ul>` : ''}
+        ${fromLibrary && state.foodScan.photoUrl ? `<button type="button" id="scan-reject-library" class="ui-secondary-button" aria-describedby="scan-reject-help" onclick="window.scanRejectLibraryMeal()">${trHtml('Not this dish')}</button>
+        <p id="scan-reject-help" class="scan-help">${trHtml('Sends this photo for a new AI analysis.')}</p>` : ''}
       </section>
+      ${renderLibraryPortion(queue[currentIndex])}
 
       <section class="phasic-tool-card flex flex-col gap-4">
         <h2 class="font-heading font-bold text-base">${trHtml('Food and portion')}</h2>
         ${field(review, 'name', 'Food name')}
         ${field(review, 'servingDescription', 'Serving description')}
         <p class="phasic-tool-muted text-sm">${trHtml('All nutrition values below describe this entire portion.')}</p>
-        ${food.servingWeightGrams !== null ? `<p class="phasic-tool-muted text-sm">${trHtml('Estimated portion weight: {0} g', formatDisplayNumber(food.servingWeightGrams))}</p>` : ''}
+        ${texts['scan-portion-weight'] ? `<p id="scan-portion-weight" class="phasic-tool-muted text-sm">${escapeHtml(texts['scan-portion-weight'])}</p>` : ''}
       </section>
 
       <section class="phasic-tool-card flex flex-col gap-4">
@@ -80,9 +87,9 @@ export function renderFoodResultScreen(): string {
         <div class="flex items-start gap-3"><span class="material-symbols-outlined text-primary shrink-0" aria-hidden="true">manage_search</span>
           <div class="min-w-0"><h2 class="font-heading font-bold text-base">${trHtml('Hidden Fat Scanner')}</h2>
             <p class="phasic-tool-muted text-sm mt-1">${trHtml('Cooking fat is part of the meal’s total fat.')}</p></div></div>
-        <p class="font-heading font-bold">${cookingKnown ? trHtml('AI cooking-fat estimate: {0} g', formatDisplayNumber(cooking!.estimatedGrams))
+        <p id="scan-cooking-estimate" class="font-heading font-bold">${cookingKnown ? escapeHtml(texts['scan-cooking-estimate'])
           : trHtml(special ? 'Cooking fat was not estimated. You may enter the included amount yourself.' : 'Cooking fat: not estimated')}</p>
-        ${rangeKnown ? `<p class="phasic-tool-muted text-sm">${trHtml('Estimated range: {0}–{1} g', formatDisplayNumber(cooking!.rangeMinGrams), formatDisplayNumber(cooking!.rangeMaxGrams))}</p>` : ''}
+        ${texts['scan-cooking-range'] ? `<p id="scan-cooking-range" class="phasic-tool-muted text-sm">${escapeHtml(texts['scan-cooking-range'])}</p>` : ''}
         ${cooking?.confidence !== null && cooking?.confidence !== undefined ? `<p class="phasic-tool-muted text-sm">${trHtml('Cooking-fat confidence: {0}%', formatDisplayNumber(cooking.confidence * 100, 0))}</p>` : ''}
         ${cooking?.sources.length ? `<div><h3 class="font-heading font-bold text-sm">${trHtml('Likely cooking-fat sources')}</h3><ul class="phasic-tool-muted text-sm list-disc pl-5 mt-1">${cooking.sources.map(source => `<li>${escapeHtml(source)}</li>`).join('')}</ul></div>` : ''}
         ${cooking?.assumptions.length ? `<div><h3 class="font-heading font-bold text-sm">${trHtml('Analysis assumptions')}</h3><ul class="phasic-tool-muted text-sm list-disc pl-5 mt-1">${cooking.assumptions.map(assumption => `<li>${escapeHtml(assumption)}</li>`).join('')}</ul></div>` : ''}
@@ -103,7 +110,8 @@ export function renderFoodResultScreen(): string {
       ${food.micronutrients ? `<section class="phasic-tool-card space-y-3">
         <button type="button" class="phasic-tool-secondary ui-secondary-button w-full" onclick="window.openNutrientsFromScanned()">${trHtml('View All Nutrients')}</button>
         <p class="phasic-tool-muted text-sm">${trHtml('{0} of {1} nutrients estimated; the rest are unknown.', [...food.micronutrients.vitamins, ...food.micronutrients.minerals, ...food.micronutrients.otherNutrients].filter(n => n.amount !== null).length, [...food.micronutrients.vitamins, ...food.micronutrients.minerals, ...food.micronutrients.otherNutrients].length)}</p>
-        <p class="phasic-tool-muted text-sm">${trHtml('AI nutrient values are estimates for the original analyzed portion. Unknown values stay unavailable and are excluded from totals.')}</p>
+        <p class="phasic-tool-muted text-sm">${trHtml(fromLibrary ? 'Nutrient values follow the portion you choose. Unknown values stay unavailable and are excluded from totals.'
+          : 'AI nutrient values are estimates for the original analyzed portion. Unknown values stay unavailable and are excluded from totals.')}</p>
       </section>` : ''}
 
       <section class="phasic-tool-card flex flex-col gap-3">

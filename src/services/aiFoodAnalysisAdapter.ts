@@ -1,4 +1,4 @@
-import type { CookingFatAnalysis, FoodAnalysisResult, FoodRecognitionChoices, MicronutrientProfile, NutrientUnit, NutrientValue, ScannedFood } from '../types/index.ts';
+import type { CookingFatAnalysis, FoodAnalysisResult, FoodLibraryMatch, FoodRecognitionChoices, MicronutrientProfile, NutrientUnit, NutrientValue, ScannedFood } from '../types/index.ts';
 import nutrientCatalog from '../data/foodAnalysisNutrients.json' with { type: 'json' };
 import { getNutrientReference } from '../data/nutrientReferenceValues.ts';
 import { calculateDailyValuePercent } from '../utils/nutrientCalculations.ts';
@@ -12,6 +12,20 @@ function optionalProvenance(value: unknown): string | undefined {
   if (value === undefined || value === null) return undefined;
   if (typeof value !== 'string' || !value.trim() || value.length > 100) throw new Error('Invalid food analysis response.');
   return value.trim();
+}
+
+/** Opaque session token on a food-library result. */
+export const FOOD_LIBRARY_TOKEN = /^[A-Za-z0-9_-]{1,80}$/;
+const FOOD_LIBRARY_PROVIDER = 'NutriAI food library';
+
+/** The token only feeds "Not this dish", so an unusable one is dropped and the meal is kept. */
+function normalizeCacheMatch(value: unknown): FoodLibraryMatch | undefined {
+  const token = value && typeof value === 'object' ? (value as Record<string, unknown>).token : undefined;
+  return typeof token === 'string' && FOOD_LIBRARY_TOKEN.test(token) ? { token } : undefined;
+}
+
+export function isLibraryMeal(food: Pick<ScannedFood, 'cacheMatch' | 'analysisProvider'>): boolean {
+  return !!food.cacheMatch || food.analysisProvider === FOOD_LIBRARY_PROVIDER;
 }
 
 /** Validate the alternative-identity envelope before displaying any provider-controlled text. */
@@ -34,7 +48,8 @@ export function normalizeFoodRecognitionChoices(value: unknown): FoodRecognition
     return { id: candidate.id, name: candidate.name.trim(), description: candidate.description.trim(),
       reason: candidate.reason.trim(), confidence: analysisNumber(candidate.confidence, 1) };
   });
-  return { kind: 'food_choices', selectionToken: raw.selectionToken, question: raw.question.trim(), candidates };
+  return { kind: 'food_choices', selectionToken: raw.selectionToken, question: raw.question.trim(), candidates,
+    ...(raw.source === 'library' ? { source: 'library' as const } : {}) };
 }
 
 export function analysisNumber(value: unknown, maximum = 2000): number | null {
@@ -109,13 +124,14 @@ export function normalizeFoodAnalysisResult(value: unknown): FoodAnalysisResult 
   if (typeof raw.foodName !== 'string' || !raw.foodName.trim() || typeof raw.servingDescription !== 'string' || !raw.servingDescription.trim())
     throw new Error('Invalid food analysis response.');
   const fat = analysisNumber(raw.fat);
+  const cacheMatch = normalizeCacheMatch(raw.cacheMatch);
   return { foodName: raw.foodName.trim().slice(0, 200), servingDescription: raw.servingDescription.trim().slice(0, 300),
     servingWeightGrams: analysisNumber(raw.servingWeightGrams, 10_000), calories: analysisNumber(raw.calories, 20_000),
     protein: analysisNumber(raw.protein), carbs: analysisNumber(raw.carbs), fat,
     ingredients: analysisTextList(raw.ingredients), overallConfidence: analysisNumber(raw.overallConfidence, 1),
     cookingFat: normalizeCookingFat(raw.cookingFat, fat), warnings: analysisTextList(raw.warnings),
     micronutrients: normalizeMicronutrients(raw.micronutrients), analysisProvider: optionalProvenance(raw.analysisProvider),
-    analysisModel: optionalProvenance(raw.analysisModel) };
+    analysisModel: optionalProvenance(raw.analysisModel), ...(cacheMatch ? { cacheMatch } : {}) };
 }
 
 /** Pure conversion only. The transport is supplied later by the trusted backend integration. */
@@ -126,5 +142,6 @@ export function adaptFoodAnalysisResultToScannedFood(response: unknown, scanId: 
     calories: result.calories, protein: result.protein, carbs: result.carbs, fat: result.fat,
     confidence: result.overallConfidence ?? null, glycemicIndex: null, ingredients: result.ingredients,
     suggestedMealType: 'lunch', cookingFat: result.cookingFat ?? null, warnings: result.warnings ?? [],
-    micronutrients: result.micronutrients, analysisProvider: result.analysisProvider, analysisModel: result.analysisModel };
+    micronutrients: result.micronutrients, analysisProvider: result.analysisProvider, analysisModel: result.analysisModel,
+    ...(result.cacheMatch ? { cacheMatch: result.cacheMatch } : {}) };
 }

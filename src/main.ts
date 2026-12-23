@@ -59,6 +59,8 @@ import { renderFoodScanActivity, refreshFoodScanActivity } from './components/Fo
 import { bindExerciseCatalogHandlers, resetExerciseCatalog } from './components/Fitness/ExerciseCatalog.ts';
 import { getTodayKey } from './utils/dateUtils.ts';
 import { initializeStreamlitFoodAnalysis } from './services/streamlitFoodAnalysis.ts';
+import { registerFoodEmbedder } from './services/foodEmbedding.ts';
+import { createBrowserFoodEmbedder } from './services/foodEmbeddingWorker.ts';
 import { renderDiaryScreen } from './screens/DiaryScreen';
 import { renderAICoachScreen } from './screens/AICoachScreen';
 import { renderFitnessScreen } from './screens/FitnessScreen';
@@ -359,6 +361,7 @@ declare global {
     setAppLanguage: (lang: string) => void;
     toggleAppReduceMotion: () => void;
     toggleAppHapticFeedback: () => void;
+    toggleOnDeviceFoodRecognition: () => void;
     confirmResetPreferences: () => void;
 
     // Feedback
@@ -1756,6 +1759,12 @@ window.toggleAppHapticFeedback = () => {
   store.updateUserPreferences({ hapticFeedback: !cur });
 };
 
+window.toggleOnDeviceFoodRecognition = () => {
+  const cur = store.getState().userPreferences?.onDeviceFoodRecognition ?? true;
+  if (cur) foodEmbedder.turnOff();
+  store.updateUserPreferences({ onDeviceFoodRecognition: !cur });
+};
+
 window.confirmResetPreferences = () => {
   store.openProfileConfirmModal({
     title: tr("Reset Preferences?"),
@@ -1772,7 +1781,8 @@ window.confirmResetPreferences = () => {
         weekStart: 'monday',
         language: 'en',
         reduceMotion: false,
-        hapticFeedback: true
+        hapticFeedback: true,
+        onDeviceFoodRecognition: true
       });
       store.closeProfileConfirmModal();
     }
@@ -2269,6 +2279,9 @@ function renderApp() {
 }
 
 initializeStreamlitFoodAnalysis();
+// Nothing is downloaded or started until a scan asks for a fingerprint.
+const foodEmbedder = createBrowserFoodEmbedder();
+registerFoodEmbedder(foodEmbedder);
 document.addEventListener('nutriai:food-backend-change', () => {
   if (isVaultUnlocked() && store) store.updateFoodScan({ consent: false, error: null });
 });
@@ -2282,4 +2295,4 @@ void startPrivateApp(() => {
   store.subscribeWorkoutTimer(updateRestTimerDisplay);
   store.subscribeFoodSearch(updateFoodSearchContent);
   renderApp();
-}, () => { deactivateFoodScanner(); deactivatePhasicTools(); screenTransitions.reset(); resetSpecialProgramToolCallbacks(); disposeStore(); });
+}, () => { deactivateFoodScanner(); foodEmbedder.release(); deactivatePhasicTools(); screenTransitions.reset(); resetSpecialProgramToolCallbacks(); disposeStore(); });

@@ -2,6 +2,8 @@
 
 Scope: `66050275-pun/fitness-app`. Maxplus server integration is implemented following `66050275-pun/subject-ai` at commit `96f83e50c93887cb9075bf28ae1077ef49893b58` (read-only reference). The owner selected **Streamlit Secrets** credentials, rather than browser API-key entry. Actual provider credentials/model access and live vision compatibility must be configured/confirmed by the owner. Without complete server configuration the scanner remains available for manual entry and sends no food photos to Maxplus.
 
+An optional [food library](#food-library) can answer a scan before any Maxplus call. It is off by default. Unless a paragraph mentions the library, this document describes the AI flow, which is unchanged while the library is off.
+
 ## Enable Maxplus on Streamlit
 
 In **fitness-app's** Streamlit Cloud app, open **Settings → Secrets** and set:
@@ -20,8 +22,8 @@ The complete template is `.streamlit/secrets.toml.example`. For local Streamlit,
 Optional protections and notices:
 
 - `MAXPLUS_ACCESS_CODE`: a separate service code of 16–256 characters. If set, callers enter it in the scan screen before analysis. It is not the vault PIN, is not written to local storage and clears on vault lock/page close. The server checks it with a constant-time comparison.
-- `MAXPLUS_DAILY_SCAN_LIMIT`: 1–1,000 scan attempts per **Asia/Bangkok** calendar day, default 20, shared by this server process. It includes rejected photos after admission, can reset on a process restart, and is not a provider billing guarantee. Configure spending limits in Maxplus too.
-- Each browser session permits one in-flight request, at least five seconds between image attempts, and at most ten image attempts/hour. Candidate confirmation continues an already-admitted image attempt and does not count as another scan. The owner budget also bounds four active requests across sessions, including confirmations.
+- `MAXPLUS_DAILY_SCAN_LIMIT`: 1–1,000 scan attempts per **Asia/Bangkok** calendar day, default 20, shared by this server process. It includes rejected photos after admission (with the food library on, a photo that fails validation before the library search is not counted), can reset on a process restart, and is not a provider billing guarantee. Configure spending limits in Maxplus too.
+- Each browser session permits one in-flight request, at least five seconds between image attempts, and at most ten image attempts/hour. Candidate confirmation continues an already-admitted image attempt and does not count as another scan. Food library searches have their own limits and never use the owner budget; see [Limits](#limits). The owner budget also bounds four active requests across sessions, including confirmations.
 - `MAXPLUS_PHOTO_NOTICE_EN` and `MAXPLUS_PHOTO_NOTICE_TH`: optional accurate processing/retention notices; supply both together. Default copy explains NutriAI → Maxplus → model-service processing without promising a provider retention policy.
 
 ## Maxplus API method taken from Subject AI
@@ -37,9 +39,9 @@ Optional protections and notices:
 
 `streamlit_component/index.html` is a small, invisible handshaking component based on Subject AI's session bridge pattern. It runs alongside the existing `st.iframe`, forwarding only the typed food-analysis RPC. The application stays in its original srcdoc iframe and original storage origin, with its existing scrolling/viewport behavior; catalog fetches keep their existing CSP destination.
 
-The Python `BrowserSession` is held in `st.session_state`, with request-ID deduplication, frame binding, acknowledgement, per-session events and cancellation. No separate Uvicorn port, public proxy endpoint, global photo/result cache or frontend provider key is introduced. The RPC fragment reruns/polls independently of the app iframe and discards acknowledged upload payloads in the bridge. Jobs release owned photo payloads after completion. For ambiguous recognition, this session temporarily holds at most five sets of validated candidate nutrition (no photos), expiring after 20 minutes, cleared on cancellation/frame replacement and consumed once on confirmation. Acknowledged response events are removed; remaining session/widget memory is subject to Streamlit's session lifetime.
+The Python `BrowserSession` is held in `st.session_state`, with request-ID deduplication, frame binding, acknowledgement, per-session events and cancellation. No separate Uvicorn port, public proxy endpoint, global photo cache or frontend provider key is introduced. Results are shared between sessions only through the optional food library, which stores dish text, nutrition and photo fingerprints in Firestore, never photos or who scanned them. The RPC fragment reruns/polls independently of the app iframe and discards acknowledged upload payloads in the bridge. Jobs release owned photo payloads after completion. For ambiguous recognition, this session temporarily holds at most five sets of validated candidate nutrition (no photos; with the library on, also the photo's fingerprints), expiring after 20 minutes, cleared on cancellation/frame replacement and consumed once on confirmation. Acknowledged response events are removed; remaining session/widget memory is subject to Streamlit's session lifetime.
 
-The backend is registered in the client only when the public configuration is ready. Public config includes provider/model, processing notice and service-code requirement; never the API key or service code. Changing its version resets client consent. Plain `npm run dev` has no Streamlit parent and retains manual entry; use `python -m streamlit run streamlit_app.py` for the connected server flow.
+The backend is registered in the client only when the public configuration is ready. Public config includes provider/model, processing notice and service-code requirement, plus `foodLibrary` while the library is on; never the API key, service code or service-account key. Changing its version resets client consent. Plain `npm run dev` has no Streamlit parent and retains manual entry; use `python -m streamlit run streamlit_app.py` for the connected server flow.
 
 ## Client flow
 
@@ -47,7 +49,7 @@ The backend is registered in the client only when the public configuration is re
 2. Locally decode, resize to at most 1,600px per side and re-encode as JPEG. Reject input files over 12 MiB, unreasonable decoded dimensions and prepared payloads over 4 MiB. Re-encoding removes original EXIF metadata and the original filename; visible content in the photo remains visible.
 3. Show the configured backend label and EN/TH processing notice. Require explicit consent for the selected queue. Adding photos or changing backend registration resets consent. An optional dish hint (160 characters) is treated as untrusted data, not instructions.
 4. Analyze starts a sequential queue and returns to Home. A floating activity pill displays completed milestones and opens the queue. Navigation inside the unlocked app preserves work; Cancel, Clear, page close and vault lock stop work and ignore late responses. Each image/confirmation RPC has a 240-second client deadline. No OS background worker or cross-device job exists; ordinary privacy/idle locking remains active.
-5. Validate the JSON. A clear high-confidence single dish proceeds to detailed nutrients. An uncertain/low-or-unknown-confidence dish or multiple identities pauses that photo with 1–3 choices, while other photos continue. Selecting ONE candidate resumes its detailed nutrients via a text-only confirmation RPC without another photo upload. None fitting allows a user-initiated hint/retry or manual entry. Genuine non-food/unrecognizable images remain errors, not forced invented choices.
+5. With the food library on, search it first ([flow](#flow)). Otherwise, or when nothing matches, analyze with AI and validate the JSON. A clear high-confidence single dish proceeds to detailed nutrients. An uncertain/low-or-unknown-confidence dish or multiple identities pauses that photo with 1–3 choices, while other photos continue. Selecting ONE candidate resumes its detailed nutrients via a text-only confirmation RPC without another photo upload. Selecting a library dish returns its stored meal with no AI call. None fitting allows a user-initiated hint/retry or manual entry. Genuine non-food/unrecognizable images remain errors, not forced invented choices.
 6. Review and confirm each portion separately in the actual local day's diary. Alternatives and unfinished results never add calories. Scan IDs prevent duplicate confirmation of that draft; different photos of the same dish need the explicit Skip action. Saving one leaves the other results available; a rejected persistence queue restores the draft. Missing nutrition/confidence stays `null`; accepted writes use existing vault status/retry controls.
 
 Manual nutrition entry is available before backend setup and after analysis errors. It uses the same review/accounting flow and is labeled manual. Blank macro values remain unknown; calories, a name and a portion description are required to save.
@@ -63,16 +65,22 @@ interface FoodAnalysisRequest {
   language: 'en' | 'th';
   signal: AbortSignal;
   onProgress?: (progress: FoodAnalysisProgress) => void;
+  // Used only while the food library is on:
+  skipLibrary?: boolean;                      // the user turned down the library for this photo
+  recogniseOnDevice?: boolean;                // the user's setting; false leaves the fingerprint to the server
+  beforePhotoUpload?: () => Promise<void>;    // awaited right before a photo is sent, for the 5.5 s spacing
 }
 
 interface FoodAnalysisBackend {
   label: string;
   photoProcessingNotice: { en: string; th: string };
   analyze(request: FoodAnalysisRequest): Promise<unknown>;
-  confirmSelection?(request: Omit<FoodAnalysisRequest, 'photo' | 'dishHint'> & {
+  confirmSelection?(request: Pick<FoodAnalysisRequest, 'language' | 'signal' | 'onProgress'> & {
     selectionToken: string; candidateId: string;
   }): Promise<unknown>;
   discardSelection?(selectionToken: string): void;
+  // Present only while the server offers the food library:
+  library?: { rejectMatch(token: string, options: { language: 'en' | 'th'; signal: AbortSignal }): Promise<void> };
 }
 ```
 
@@ -86,7 +94,7 @@ The built-in registration is now `initializeStreamlitFoodAnalysis` in `src/servi
 
 Final nutrition uses `FoodAnalysisResult` in `src/types/index.ts`. Numbers are finite/non-negative; unknowns are `null`. Bounds are 20,000 kcal, 2,000g per macro and 10,000g serving weight. Confidence is 0–1. The provider prompt includes a JSON shape with `requiresConfirmation`, `question` and 1–3 `candidates`, each with its own whole-portion primary nutrition. Server validation also accepts older flat single-meal replies. A known confidence below 0.65 or missing confidence requires user confirmation; the number is only an AI estimate, not a calibrated accuracy guarantee.
 
-Before detailed nutrients, an ambiguous result uses the public `FoodRecognitionChoices` envelope: `kind: "food_choices"`, opaque `selectionToken`, `question` and 1–3 `{id, name, description, confidence, reason}` items. Macros for all alternatives remain server-side and are not logged. `confirm_food` sends only the token and an `option-1`/`option-2`/`option-3` ID with the same consent/config/access checks. Server-held candidates cannot be replaced by client-supplied nutrition. Expired/used tokens require explicit photo retry. Names/notes are requested in the selected language and escaped when rendered.
+Before detailed nutrients, an ambiguous result uses the public `FoodRecognitionChoices` envelope: `kind: "food_choices"`, opaque `selectionToken`, `question` and 1–3 `{id, name, description, confidence, reason}` items. Macros for all alternatives remain server-side and are not logged. `confirm_food` sends only the token and an `option-1`/`option-2`/`option-3` ID with the same consent/config/access checks. Server-held candidates cannot be replaced by client-supplied nutrition. Expired/used tokens require explicit photo retry. Library choices use the same envelope with `source: "library"`, an empty `question` and `reason`, and `confidence: null`. Names/notes are requested in the selected language and escaped when rendered.
 
 Example response, for explaining the contract:
 
@@ -122,8 +130,8 @@ Ask the provider to estimate likely cooking method/oil/coconut/dressing contribu
 - Cooking fat is a subset of `fat`, not a second food log. In the example, saving unchanged logs **28 g fat once**, including the **10 g** cooking estimate.
 - Special Program users can change a known included estimate. Changing **10 → 13 g** changes total fat **28 → 31 g** and calories **612 → 639 kcal**. Repeating the same choice adds nothing. Other food macros remain unchanged.
 - When no included amount is known, the user's first included amount identifies part of the existing total. It cannot silently increase the total. Further changes to a known amount use the difference rule. Clearing an included amount removes its classification while retaining current nutrition totals.
-- The portion description is editable, with explicit instructions to update totals if the portion changes. Micronutrients retain their original analysis basis and are not automatically rescaled.
-- Schema 9 adds optional `MealItem.scanAnalysis`: scan ID, source, original nutrition/portion/cooking-fat estimates, confidence/warnings, reviewed included cooking grams and edited fields. The meal snapshot stores reviewed nutrition; server-controlled provider/model provenance is preserved in optional metadata, and legacy aggregate zeros are only a display/aggregation fallback for unknown values.
+- The portion description is editable, with explicit instructions to update totals if the portion changes. For AI and manual results, micronutrients retain their original analysis basis and are not automatically rescaled. Food library results have portion controls that rescale everything together; see [Portions](#portions).
+- Schema 9 adds optional `MealItem.scanAnalysis`: scan ID, source, original nutrition/portion/cooking-fat estimates, confidence/warnings, reviewed included cooking grams and edited fields. The meal snapshot stores reviewed nutrition; server-controlled provider/model provenance is preserved in optional metadata (`NutriAI food library` and the original AI model for a library meal; the session token is not saved), and legacy aggregate zeros are only a display/aggregation fallback for unknown values.
 - Photo bytes/object URLs, hints, choices, consent, queue state and unfinished review strings are ephemeral and excluded from encrypted snapshots/backups. App navigation preserves them until Clear, page close or vault lock. Saved/skipped items release their photos immediately; finishing all items clears the queue. A server/provider request already accepted may still complete or be billed; Maxplus/model-service retention follows their policies.
 - Fat Gauge, Protein Radar and diary totals read the ordinary meal snapshot. The optional standalone extra-fat calculator remains for fat genuinely missing from another logged meal, with a visible instruction to avoid applying it to already-reviewed scan totals.
 
@@ -143,6 +151,7 @@ Ask the provider to estimate likely cooking method/oil/coconut/dressing contribu
 - `backend/food_scan_pipeline.py`: six sequential nutrient batches, bounded cancellation, partial-result handling and real stage progress.
 - `backend/food_analysis.py`: strict server response schema and included-fat validation.
 - `backend/streamlit_transport.py`: session jobs, cancellation, deduplication and bounded owner request budget.
+- Food library files: see [its own code map](#library-code-map).
 
 ## Batched analysis and percentage progress
 
@@ -155,8 +164,154 @@ The current workflow:
 3. Merge each validated group into the same 40-row profile. Batch replies cannot replace the food, serving, calories or macros. If a batch is invalid/incomplete, continue with other batches; if a provider timeout/quota/auth/availability error occurs, stop further detail requests. Preserve the primary meal and successful groups, fill unavailable rows with null and show a localized warning before confirmation. There are no automatic paid retries.
 4. Retain one scan ID and one final review/diary confirmation. Partial results are not logged while the workflow is running.
 
-Progress is completed-workflow progress, not elapsed time or upload-byte progress: 0% local preparation, 10% ready to send, 15% server photo accepted, 30% primary meal validated, 40–90% after handled nutrient batches, 95% combining, and 100% once the final combined result is validated. A partial-result fallback can advance to combination early; its batch counter remains the actual number handled. The result's warning explains unavailable groups.
+Progress is completed-workflow progress, not elapsed time or upload-byte progress: 0% local preparation, 10% ready to send, 15% server photo accepted, 30% primary meal validated, 40–90% after handled nutrient batches, 95% combining, and 100% once the final combined result is validated. With the food library on, 10% also covers downloading the recogniser, 11% is the fingerprint on the phone, 12% the library search and 14% ready to send after a miss; a library answer then goes straight to 100% or to the choices. A partial-result fallback can advance to combination early; its batch counter remains the actual number handled. The result's warning explains unavailable groups.
 
 Both sidecar and client keep pending requests alive for progress events. Frame/request/generation binding and monotonic per-photo validation ignore stale progress. Cancel and vault lock stop later requests; an already accepted call may still be billed. Back/navigation now preserves the queue. The activity pill and per-photo meters update in place, respect Reduce Motion, and do not replace the current screen/form on every milestone. The queue percentage averages completed milestones; errors/skips count as handled, with separate ready/choice/error labels. 100% does not imply every photo produced a valid result.
 
-The daily limit counts **image scan attempts**, per photo. One full portion makes at most **seven provider calls** (one image + six text), including an ambiguous image resumed after selection. Selecting a candidate does not restart recognition or consume another logical scan; an explicit retry does. Five photos may therefore make up to 35 provider calls. The default 20-scan allowance permits up to 140 calls per process/day, with four active jobs globally and one per browser session. This bounds work but is not a provider billing guarantee. No automatic paid retry is added.
+The daily limit counts **image scan attempts that go to the AI**, per photo. A photo answered by the food library does not count. One full portion makes at most **seven provider calls** (one image + six text), including an ambiguous image resumed after selection. Selecting a candidate does not restart recognition or consume another logical scan; an explicit retry does. Five photos may therefore make up to 35 provider calls. The default 20-scan allowance permits up to 140 calls per process/day, with four active jobs globally and one per browser session. This bounds work but is not a provider billing guarantee. No automatic paid retry is added.
+
+## Food library
+
+An optional, shared list of dish nutrition in Google Cloud Firestore. A small image model turns a photo into a **fingerprint** (384 numbers), and the server finds saved dishes with a similar fingerprint. A close match replaces the AI scan. Owner steps, costs and tuning are in [FOOD_CACHE_SETUP.md](FOOD_CACHE_SETUP.md).
+
+The library is off by default (`FOOD_CACHE_ENABLED`). While it is off, requests, results, notice text, public config and config version are the same as before it was added, and its packages are not loaded. It is used only when Maxplus is configured too.
+
+It was tested with a local Firestore emulator, a local Streamlit server and desktop Chromium. It has not been run on real Google Cloud, on Streamlit Community Cloud or on real phones.
+
+### Flow
+
+1. The phone prepares the JPEG as before. Then a worker in the browser makes the fingerprint. The first scan downloads the model and the runtime (about 29 MB) and keeps them in Cache Storage.
+2. The phone sends `lookup_food` with the fingerprint only. The server returns one of three answers:
+   - **Match** (distance up to `FOOD_CACHE_MATCH_DISTANCE`, default 0.08): the stored meal. No photo upload and no Maxplus call.
+   - **Choices** (up to `FOOD_CACHE_CHOICE_DISTANCE`, default 0.18): up to 3 stored dishes, nearest first, one per name. Picking one returns its stored meal without an AI call.
+   - **Miss**: the phone continues with step 3.
+3. The phone sends `analyze` with the photo and the fingerprint. The normal AI flow runs.
+4. After the answer is sent, the server saves a trustworthy result ([Write-back](#write-back)).
+
+If the phone cannot make a fingerprint, it sends `analyze` with the photo only. The server then makes the fingerprint and searches the library **before** it reserves the Maxplus budget. A match or choices end the request there.
+
+The library is skipped, for reading and for writing, when the photo has a **dish name (hint)**: the hint tells the AI something the library cannot know. "Not this dish" and "None of these, analyze with AI" send the same photo again with `skipCache: true`, which skips the search. Its result can still be saved.
+
+### RPC
+
+All actions go through the Streamlit bridge, one at a time. All of them also carry `language`, `consent`, `configVersion` and `accessCode`, with the same checks as before.
+
+| Action | Payload | Result |
+| --- | --- | --- |
+| `lookup_food` | `vector` (384 finite numbers, length 1 ± 0.02), `embeddingModel` | A meal, library choices, or `{"kind": "food_library_miss"}` |
+| `analyze` | `photo`, `dishHint`, and optionally `clientVector` + `embeddingModel`, `skipCache` | As before, or a library meal, or library choices |
+| `confirm_food` | `selectionToken`, `candidateId` | As before, or the stored meal for a library choice |
+| `reject_cache_match` | `cacheToken` | `{"kind": "cache_match_rejected"}` |
+
+- A library meal has the normal result shape plus `cacheMatch: {"token": "…"}`, with `analysisProvider: "NutriAI food library"`, `analysisModel` set to the AI model that made the estimate, and `overallConfidence: null`.
+- The token is random, valid for 20 minutes in one session and frame, and used up by one rejection. The Firestore document ID never leaves the server. An unknown or expired token still gets the normal answer but changes nothing.
+- `lookup_food` refuses a wrong length, model or value with `request_invalid`. In `analyze`, an unusable `clientVector` counts as none, and the server makes its own.
+- While the library is on, the public config has `foodLibrary: {"enabled": true, "embeddingModel": "<id>"}`. If that ID differs from the app's own, the phone does not make fingerprints.
+- While the library is off, the two new actions and the three new `analyze` fields are refused with `request_invalid`.
+
+### Stored document
+
+One document per dish, in the collection `FOOD_CACHE_COLLECTION` with an automatic ID:
+
+| Field | Content |
+| --- | --- |
+| `schemaVersion` | `1` |
+| `language` | `en` or `th`; a search only finds dishes in the user's language |
+| `embeddingModel` | ID of the model that made the fingerprint |
+| `foodName`, `servingDescription`, `ingredients`, `warnings` | Text from the AI result |
+| `referenceGrams` | Weight of the analyzed portion, also the portion shown first |
+| `nutritionPer100g` | `calories`, `protein`, `carbs`, `fat` |
+| `micronutrientsPer100g` | The 40 nutrient rows, amounts per 100 g |
+| `cookingFatPer100g` | The cooking-fat estimate per 100 g, or `null` |
+| `sourceModel` | The Maxplus model that made the estimate |
+| `createdAt`, `hitCount`, `rejectCount` | Time and use counts |
+| `embedding` | The fingerprint, a Firestore vector of 384 numbers |
+
+Unknown values stay `null` and never become 0. Documents that are read back pass the same validation as an AI answer, and a malformed one is ignored. Library values are earlier AI estimates, not measured nutrition, and the app says so.
+
+### Write-back
+
+An AI result is saved only when **all** of these hold:
+
+- no dish hint
+- calories and portion weight are known, and the weight is above 0
+- all six nutrient batches completed without a failure
+- confidence is at least 0.65, or the user picked this dish from the AI's choices in the same language
+- the photo is not longer than 1.5:1. The fingerprint sees only the middle square, so a dish at the edge of a longer photo would be saved under the wrong picture.
+- the server could make its own fingerprint from the uploaded photo
+- the phone's fingerprint, if one was sent, is within 0.02 of the server's. This keeps broken or forged fingerprints out of the shared library.
+
+The server stores its **own** fingerprint. If a saved dish is within `FOOD_CACHE_DEDUPE_DISTANCE` (0.05), that dish gets `hitCount + 1` and nothing new is added. After "Not this dish" or "None of these" it gets no hit either, because it is probably the dish the user just turned down.
+
+"Not this dish" adds 1 to `rejectCount`. When `rejectCount` is at least 3 and `rejectCount × 3` is at least `hitCount`, the server deletes `embedding`, so searches no longer find the dish. The document stays.
+
+One browser session counts each dish at most once as a hit (shown or picked) and once as a rejection, so repeating a scan cannot push a shared dish out or keep it in.
+
+### Fallbacks
+
+A library or model problem is never shown as an error. The scan continues on the next path. Only a refusal that also applies to the photo ends the scan: a wrong access code, or a consent that is no longer valid.
+
+| Situation | What happens |
+| --- | --- |
+| The phone has no WebAssembly SIMD, Worker, Cache Storage or `crypto.subtle`, reports less than 2 GB of memory, has Save-Data on, or the user turned **Recognise dishes on this phone** off | The photo is sent; the server makes the fingerprint |
+| The recogniser download takes over 20 s | The same for this photo. The download continues, and later photos do not wait for it again. |
+| The download fails | The same. The next photo tries again. |
+| The user turns **Recognise dishes on this phone** off during the download | The download stops, and the photo is sent |
+| The app is locked during the download | The download finishes and is saved, but the recogniser starts only with the next photo |
+| Wrong checksum, a runtime that does not start, or a fingerprint that takes over 5 s | The same, for the rest of the session |
+| The photo is longer than 8:1 | No fingerprint on either side; AI scan, nothing saved |
+| `lookup_food` is refused with `access_denied` or `consent_required` | The scan ends with that message, and the **photo is not uploaded**: the server would refuse it for the same reason |
+| Firestore is slow, fails or has no index | Counts as a miss. The server waits at most 4 s for Firestore; the phone waits at most 8 s for the whole lookup. |
+| The server's model is not ready | It waits up to 3 s for the fingerprint, then counts as a miss. Without a server fingerprint the AI result is not saved. A failed model load is tried again after 15 minutes. |
+| Two other photos are already being searched by the server | This photo waits up to 1 s for a place, then goes to the AI. This limits memory and applies only to photos without a phone fingerprint. |
+| Saving, or counting a hit or rejection, fails | Ignored. This runs after the answer is sent and delays nobody. |
+| Settings are missing or invalid, the key cannot be read, or packages are missing | The library is off |
+
+### Limits
+
+| Limit | Value |
+| --- | --- |
+| `lookup_food` per browser session | 1 per second and 60 per hour, separate from the image limits. The app waits 1.2 s between lookups. |
+| Library searches per server process | `FOOD_CACHE_DAILY_LOOKUP_LIMIT` per Bangkok day (default 2,000), including searches made from a photo. After that, every search is a miss. The check before saving is not counted. |
+| `analyze` per browser session | Unchanged: 5 s apart and 10 per hour, also when the library answers it |
+| Maxplus daily scans and active jobs | Used only when a photo goes to the AI |
+| Library tokens per session | 32, the oldest is dropped first |
+
+With the library on, the app's 5.5 s pause between photos applies only to photos that are really uploaded.
+
+### Portions
+
+Only library results have portion controls: 0.5×, 1×, 1.5×, 2× and a field for grams. Calories, macros, cooking fat with its range, and all nutrients change in proportion to the stored weight, and unknown values stay unknown. Every change starts from the meal as it arrived, so rounding does not add up. A calorie, macro or cooking-fat number that the user corrected changes in proportion too, instead of going back to the library's value, and a field the user emptied stays empty. The nutrient table always follows the library's values. The name, the meal type and an edited portion description stay.
+
+### Privacy
+
+- The phone sends the fingerprint for a lookup. It sends the photo when nothing matches, when it cannot make a fingerprint, when there is a dish hint, or when the user asks for a new analysis. The photo goes on to Maxplus only when no library dish is used.
+- Stored documents hold no photo, dish hint, user, session, frame or network address. They do hold the fingerprint of the photo and the AI's text about the dish. The library is shared, so other users can see that text and the numbers. For a photo that may be saved, the AI is told to describe only the food and to leave out names and other personal text. That is an instruction, not a guarantee.
+- A fingerprint is not a readable picture, but it is calculated from the user's photo. Treat it as data from the photo, not as anonymous by proof.
+- The processing notice changes while the library is on, which resets consent. An owner's custom notice is added after the library notice. If the two together exceed 5,000 characters, the library stays off.
+- The service-account key stays on the server. Logs contain error types and setting names, never keys, photos or fingerprints.
+- The recogniser is downloaded from Hugging Face, which sees an ordinary request with the user's network address. No photo or fingerprint goes there.
+
+### Model
+
+One pin in `src/data/foodEmbeddingModel.json` is used by the browser and the server: the file, its exact revision, its SHA-256, its size and the preprocessing. The ID is `dinov2-small-q8@8b1f705a3a7f6f062f6bdd21986c1583d3ef105d-cls-v1`. The photo is resized to 256 px on the shorter side, cropped to the middle 224 × 224, and normalized. The fingerprint is the first (CLS) output token, scaled to length 1.
+
+On 30 test photos, the browser's and the server's fingerprints of the same JPEG were 0.0012 to 0.0064 apart, in desktop Chromium. A different model needs a new ID and starts with an empty library; see [Changing the model](FOOD_CACHE_SETUP.md#changing-the-model). Licences are listed in [PRIVACY_AUDIT.md](PRIVACY_AUDIT.md#food-library-and-on-device-recogniser--2026-12-23).
+
+### Library code map
+
+- `backend/food_cache_settings.py`: settings and the service-account key; anything invalid means off.
+- `backend/food_embedding.py`: verified model download, preprocessing and fingerprints on the server.
+- `backend/food_cache.py`: Firestore search, stored documents, write-back, hits and rejections.
+- `backend/settings.py`: the library notice and `foodLibrary` in the public config.
+- `backend/streamlit_transport.py`: the library actions, session limits, tokens and choices.
+- `src/services/foodEmbedding.ts` and `foodEmbeddingRules.ts`: the app's entry point, and the rules for using the photo path instead.
+- `src/services/foodEmbeddingFiles.ts` and `foodEmbeddingWorker.ts`: verified download, storage, and the worker that runs the model.
+- `src/workers/foodEmbedding.worker.ts` and `src/utils/foodPhotoTensor.ts`: running the model, and preprocessing that matches Python.
+- `src/services/streamlitFoodAnalysis.ts`: the order of fingerprint, lookup and photo upload.
+- `src/screens/foodScanController.ts`: photo spacing, "Not this dish" reports and portion changes.
+- `src/components/FoodScan/LibraryPortion.ts` and `src/utils/libraryPortion.ts`: badge, portion controls and scaling.
+- `vite.config.ts`: the page's content security policy, with the recogniser's sources.
+- Tests: `tests/test_food_cache.py`, `tests/test_food_embedding.py`, `tests/food-embedding.test.ts`, `tests/food-library.test.ts`, `tests/privacy.spec.ts`.
+
+When `onnxruntime-web` is upgraded, update `RUNTIME_PIN` in `foodEmbeddingWorker.ts` too. A test fails if they do not match.

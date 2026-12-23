@@ -17,6 +17,7 @@ import { htmlJsArg } from '../../utils/sanitize.ts';
 import { store } from '../../store/appState';
 import { getNutrientReference } from '../../data/nutrientReferenceValues';
 import { calculateDailyValuePercent } from '../../utils/nutrientCalculations.ts';
+import { isLibraryMeal } from '../../services/aiFoodAnalysisAdapter.ts';
 import type { MicronutrientProfile, NutrientValue } from '../../types/index.ts';
 
 function escapeHtml(str: string): string {
@@ -36,6 +37,13 @@ export function renderNutrientDetailModal(): string {
   const activeCategory = state.nutrientModalCategoryFilter;
   const profile = modalData.profile;
   const isDemo = modalData.sourceBadge.includes('DEMO');
+  const source = state.activeNutrientModalSource;
+  const analysis = source?.type === 'scanned' ? state.lastScannedFood
+    : source?.type === 'meal' ? state.meals.find(meal => meal.id === source.mealId)?.scanAnalysis : null;
+  // Only food-library results are rescaled with the portion.
+  const estimateNote = analysis && isLibraryMeal(analysis)
+    ? 'Nutrient values follow the portion you choose. Unknown values stay unavailable and are excluded from totals.'
+    : 'AI nutrient values are estimates for the original analyzed portion. Unknown values stay unavailable and are excluded from totals.';
 
   const vitamins = profile?.vitamins || [];
   const minerals = profile?.minerals || [];
@@ -162,7 +170,7 @@ export function renderNutrientDetailModal(): string {
           ` : ''}
 
           <!-- Vitamins Category -->
-          ${modalData.sourceBadge === 'AI ESTIMATE' ? `<p class="text-sm text-ui-muted leading-relaxed">${trHtml('AI nutrient values are estimates for the original analyzed portion. Unknown values stay unavailable and are excluded from totals.')}</p>` : ''}
+          ${modalData.sourceBadge === 'AI ESTIMATE' ? `<p class="text-sm text-ui-muted leading-relaxed">${trHtml(estimateNote)}</p>` : ''}
           ${(activeCategory === 'all' || activeCategory === 'vitamins') ? renderNutrientCategoryBlock(tr("Vitamins"), vitamins) : ''}
 
           <!-- Minerals Category -->

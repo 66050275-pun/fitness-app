@@ -3,8 +3,15 @@ import { registerFoodAnalysisBackend } from './foodAnalysisBackend.ts';
 import type { FoodAnalysisRequest, FoodSelectionRequest } from './foodAnalysisBackend.ts';
 import type { FoodAnalysisProgress } from '../types/index.ts';
 import { normalizeFoodScanProgress } from '../utils/foodScanProgress.ts';
+import { waitUnlessAborted } from '../utils/foodScanQueue.ts';
+import { FOOD_EMBEDDING_MODEL_ID, fingerprintFoodPhoto } from './foodEmbedding.ts';
+import { FOOD_LIBRARY_TOKEN, normalizeFoodAnalysisResult, normalizeFoodRecognitionChoices } from './aiFoodAnalysisAdapter.ts';
 
 const CHANNEL = 'nutriai-food-analysis-v1';
+/** The server takes one lookup per second. */
+const LOOKUP_SPACING_MS = 1200;
+/** The server gives up on its store after 4 s. Past this the bridge itself is stuck, so use the photo path. */
+const LOOKUP_TIMEOUT_MS = 8000;
 interface PublicConfig {
   ready: boolean;
   provider: 'Maxplus';
@@ -12,7 +19,11 @@ interface PublicConfig {
   accessCodeRequired: boolean;
   notice: { en: string; th: string };
   version: string;
+  /** Absent unless the server has the shared food library switched on. */
+  foodLibrary?: { enabled: true; embeddingModel: string };
 }
+type BridgeAction = 'analyze' | 'confirm_food' | 'lookup_food' | 'reject_cache_match';
+type RequestOptions = Pick<FoodAnalysisRequest, 'language' | 'signal' | 'onProgress'>;
 interface PendingRequest {
   resolve: (result: unknown) => void;
   reject: (reason: Error) => void;
@@ -60,6 +71,7 @@ let accessCode = '';
 let initialized = false;
 let bridgeWindow: Window | null = null;
 let bridgeOrigin = '';
+let lastLookup = -Infinity;
 const pending = new Map<string, PendingRequest>();
 
 export function isFoodAnalysisAccessCodeRequired(): boolean { return config?.ready === true && config.accessCodeRequired; }
@@ -84,6 +96,13 @@ function locateBridge(): boolean {
 function release(id: string, item: PendingRequest): void {
   pending.delete(id); item.signal.removeEventListener('abort', item.abort);
 }
+/** An unusable library entry only switches the library off; photo analysis stays available. */
+function normalizeFoodLibrary(value: unknown): PublicConfig['foodLibrary'] {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined;
+  const raw = value as Record<string, unknown>;
+  return raw.enabled === true && typeof raw.embeddingModel === 'string' && /^[A-Za-z0-9@._:/-]{1,160}$/.test(raw.embeddingModel)
+    ? { enabled: true, embeddingModel: raw.embeddingModel } : undefined;
+}
 function normalizeConfig(value: unknown): PublicConfig | null {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
   const raw = value as Record<string, unknown>;
@@ -93,12 +112,14 @@ function normalizeConfig(value: unknown): PublicConfig | null {
     || !notice || typeof notice.en !== 'string' || typeof notice.th !== 'string'
     || notice.en.length > 5000 || notice.th.length > 5000
     || (raw.ready && (typeof raw.model !== 'string' || !/^[A-Za-z0-9._:/-]{1,100}$/.test(raw.model)))) return null;
+  const foodLibrary = normalizeFoodLibrary(raw.foodLibrary);
   return { ready: raw.ready, provider: 'Maxplus', model: typeof raw.model === 'string' ? raw.model : null,
-    accessCodeRequired: raw.accessCodeRequired, notice: { en: notice.en, th: notice.th }, version: raw.version };
+    accessCodeRequired: raw.accessCodeRequired, notice: { en: notice.en, th: notice.th }, version: raw.version,
+    ...(foodLibrary ? { foodLibrary } : {}) };
 }
 
-function requestAnalysis(action: 'analyze' | 'confirm_food', payload: Record<string, unknown>,
-  { language, signal, onProgress }: Omit<FoodAnalysisRequest, 'photo'>, selectedConfig = config, selectedFrame = frame): Promise<unknown> {
+function requestAnalysis(action: BridgeAction, payload: Record<string, unknown>,
+  { language, signal, onProgress }: RequestOptions, selectedConfig = config, selectedFrame = frame): Promise<unknown> {
   if (!selectedConfig?.ready || !selectedFrame) return Promise.reject(new FoodAnalysisServiceError('service_not_configured'));
   if (signal.aborted || frame !== selectedFrame || config?.version !== selectedConfig.version)
     return Promise.reject(new DOMException('Aborted', 'AbortError'));
@@ -115,12 +136,74 @@ function requestAnalysis(action: 'analyze' | 'confirm_food', payload: Record<str
   });
 }
 
-async function analyze({ photo, language, signal, onProgress, dishHint }: FoodAnalysisRequest): Promise<unknown> {
+/** The matching meal or choices, or null for a miss. A failed lookup is a miss: only a cancelled or refused scan throws. */
+async function findInLibrary(vector: number[], { language, signal, onProgress }: RequestOptions,
+  selectedConfig: PublicConfig, selectedFrame: string): Promise<{ found: unknown; vectorRefused?: boolean }> {
+  await waitUnlessAborted(LOOKUP_SPACING_MS - (performance.now() - lastLookup), signal);
+  lastLookup = performance.now();
+  const lookup = new AbortController();
+  const stop = () => lookup.abort();
+  signal.addEventListener('abort', stop, { once: true });
+  const timer = window.setTimeout(stop, LOOKUP_TIMEOUT_MS);
+  try {
+    const found = await requestAnalysis('lookup_food', { vector, embeddingModel: FOOD_EMBEDDING_MODEL_ID },
+      { language, signal: lookup.signal, onProgress }, selectedConfig, selectedFrame) as { kind?: unknown } | null;
+    if (found?.kind === 'food_library_miss') return { found: null };
+    // A stored meal the app cannot read is a library problem, so it must not end the scan either.
+    if (!normalizeFoodRecognitionChoices(found)) normalizeFoodAnalysisResult(found);
+    return { found };
+  } catch (error) {
+    const timedOut = lookup.signal.aborted && !signal.aborted;
+    if (!timedOut && error instanceof DOMException && error.name === 'AbortError') throw error;
+    // The server would refuse the photo for the same reason, so it stays on the phone and the user sees why.
+    if (error instanceof FoodAnalysisServiceError && ['access_denied', 'consent_required'].includes(error.code)) throw error;
+    // The cancelled lookup must leave the server's single job slot before the photo is sent.
+    if (timedOut) await waitUnlessAborted(750, signal);
+    return { found: null, vectorRefused: error instanceof FoodAnalysisServiceError && error.code === 'request_invalid' };
+  } finally {
+    window.clearTimeout(timer); signal.removeEventListener('abort', stop);
+  }
+}
+
+async function analyze(request: FoodAnalysisRequest): Promise<unknown> {
+  const { photo, signal, onProgress } = request;
   const selectedConfig = config;
   const selectedFrame = frame;
   if (!selectedConfig?.ready || !selectedFrame) throw new FoodAnalysisServiceError('service_not_configured');
   if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
   if (photo.type !== 'image/jpeg' || photo.size > 4 * 1024 * 1024) throw new FoodAnalysisServiceError('photo_invalid');
+  const library = selectedConfig.foodLibrary;
+  if (!library) return uploadPhoto(request, {}, selectedConfig, selectedFrame);
+  // A hint tells the AI something the library cannot know.
+  if (request.skipLibrary || request.dishHint?.trim()) return uploadPhoto(request, { skipCache: true }, selectedConfig, selectedFrame);
+
+  const report = (percent: number, stage: FoodAnalysisProgress['stage'], downloadPercent?: number) => {
+    try {
+      onProgress?.({ percent, stage, completedBatches: 0, totalBatches: 6, ...(downloadPercent === undefined ? {} : { downloadPercent }) });
+    } catch { /* A view callback cannot fail the analysis request. */ }
+  };
+  let reading = true;
+  const vector = library.embeddingModel !== FOOD_EMBEDDING_MODEL_ID ? null
+    : await fingerprintFoodPhoto(photo, { enabled: request.recogniseOnDevice !== false, signal, onProgress: progress => {
+      // A slow download goes on in the background; it no longer describes this scan.
+      if (!reading) return;
+      if (progress.phase === 'downloading') report(10, 'downloading', Math.max(0, Math.min(100, Math.round(progress.percent))));
+      else report(11, 'fingerprint');
+    } });
+  reading = false;
+  if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
+  report(12, 'matching');
+  // Without a fingerprint the server makes one from the photo and looks it up before any AI work.
+  if (!vector) return uploadPhoto(request, {}, selectedConfig, selectedFrame);
+  const { found, vectorRefused } = await findInLibrary(vector, request, selectedConfig, selectedFrame);
+  if (found) return found;
+  report(14, 'meal');
+  return uploadPhoto(request, vectorRefused ? {} : { clientVector: vector, embeddingModel: FOOD_EMBEDDING_MODEL_ID }, selectedConfig, selectedFrame);
+}
+
+async function uploadPhoto({ photo, language, signal, onProgress, dishHint, beforePhotoUpload }: FoodAnalysisRequest,
+  libraryFields: Record<string, unknown>, selectedConfig: PublicConfig, selectedFrame: string): Promise<unknown> {
+  await beforePhotoUpload?.();
   const bytes = new Uint8Array(await photo.arrayBuffer());
   if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
   let binary = '';
@@ -129,12 +212,16 @@ async function analyze({ photo, language, signal, onProgress, dishHint }: FoodAn
   const encoded = btoa(binary);
   if (signal.aborted || frame !== selectedFrame || config?.version !== selectedConfig.version)
     throw new DOMException('Aborted', 'AbortError');
-  return requestAnalysis('analyze', { photo: encoded, dishHint: (dishHint ?? '').slice(0, 160) },
+  return requestAnalysis('analyze', { photo: encoded, dishHint: (dishHint ?? '').slice(0, 160), ...libraryFields },
     { language, signal, onProgress }, selectedConfig, selectedFrame);
 }
 
 function confirmSelection(request: FoodSelectionRequest): Promise<unknown> {
   return requestAnalysis('confirm_food', { selectionToken: request.selectionToken, candidateId: request.candidateId }, request);
+}
+
+async function rejectMatch(token: string, options: RequestOptions): Promise<void> {
+  if (FOOD_LIBRARY_TOKEN.test(token)) await requestAnalysis('reject_cache_match', { cacheToken: token }, options);
 }
 
 function discardSelection(selectionToken: string): void {
@@ -157,7 +244,8 @@ export function initializeStreamlitFoodAnalysis(): void {
       for (const item of pending.values()) item.abort();
       config = next; frame = message.frame; configurationSignature = signature; accessCode = '';
       registerFoodAnalysisBackend(next.ready ? { label: next.model ? `Maxplus · ${next.model}` : 'Maxplus',
-        photoProcessingNotice: next.notice, analyze, confirmSelection, discardSelection } : null);
+        photoProcessingNotice: next.notice, analyze, confirmSelection, discardSelection,
+        ...(next.foodLibrary ? { library: { rejectMatch } } : {}) } : null);
       document.dispatchEvent(new Event('nutriai:food-backend-change'));
       return;
     }

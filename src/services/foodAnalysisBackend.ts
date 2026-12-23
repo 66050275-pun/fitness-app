@@ -10,11 +10,22 @@ export interface FoodAnalysisRequest {
   signal: AbortSignal;
   /** Completed workflow milestones from the backend, never a simulated provider percentage. */
   onProgress?: (progress: FoodAnalysisProgress) => void;
+  /** Go straight to the AI: the user already turned down the food library for this photo. */
+  skipLibrary?: boolean;
+  /** The user's setting. False leaves the photo's fingerprint to the server. */
+  recogniseOnDevice?: boolean;
+  /** Awaited right before the photo is sent, so only real image requests are spaced out. Used with the library on. */
+  beforePhotoUpload?: () => Promise<void>;
 }
 
-export interface FoodSelectionRequest extends Omit<FoodAnalysisRequest, 'photo' | 'dishHint'> {
+export interface FoodSelectionRequest extends Pick<FoodAnalysisRequest, 'language' | 'signal' | 'onProgress'> {
   selectionToken: string;
   candidateId: string;
+}
+
+export interface FoodLibraryBackend {
+  /** Reports a wrong library match. The token came with that result and is only valid in this session. */
+  rejectMatch(token: string, options: { language: Language; signal: AbortSignal }): Promise<void>;
 }
 
 export interface FoodAnalysisBackend {
@@ -25,6 +36,8 @@ export interface FoodAnalysisBackend {
   /** Resume detailed nutrition for one server-validated candidate without uploading the photo again. */
   confirmSelection?(request: FoodSelectionRequest): Promise<unknown>;
   discardSelection?(selectionToken: string): void;
+  /** Present only while the server offers the shared food library. */
+  library?: FoodLibraryBackend;
 }
 
 let backend: FoodAnalysisBackend | null = null;
