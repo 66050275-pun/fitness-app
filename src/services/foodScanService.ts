@@ -1,5 +1,5 @@
 import type { FoodScanReview, FoodScanReviewField, NutritionValues, ScanMealAnalysis, ScannedFood } from '../types/index.ts';
-import { analysisNumber, analysisTextList, normalizeCookingFat } from './aiFoodAnalysisAdapter.ts';
+import { analysisNumber, analysisTextList, normalizeCookingFat, normalizePhotoViews } from './aiFoodAnalysisAdapter.ts';
 
 export const SCAN_REVIEW_FIELDS: readonly FoodScanReviewField[] = ['name', 'servingDescription', 'calories', 'protein', 'carbs', 'fat', 'cookingFatGrams'];
 
@@ -76,7 +76,7 @@ export function buildScanMealAnalysis(food: ScannedFood, review: FoodScanReview)
     originalNutrition: { calories: food.calories, protein: food.protein, carbs: food.carbs, fat: food.fat },
     originalCookingFat: food.cookingFat, reviewedCookingFatGrams: readReviewNumber(review.cookingFatGrams),
     confidence: food.confidence, warnings: [...food.warnings], editedFields,
-    analysisProvider: food.analysisProvider, analysisModel: food.analysisModel };
+    analysisProvider: food.analysisProvider, analysisModel: food.analysisModel, ...normalizePhotoViews(food.views) };
 }
 
 /** Metadata is optional for old diaries; malformed metadata does not discard the meal. */
@@ -101,6 +101,7 @@ export function sanitizeScanMealAnalysis(value: unknown, recordedFat: number | n
       reviewedCookingFatGrams, confidence: analysisNumber(raw.confidence, 1), warnings: analysisTextList(raw.warnings),
       editedFields: Array.isArray(raw.editedFields) ? SCAN_REVIEW_FIELDS.filter(field => (raw.editedFields as unknown[]).includes(field)) : [],
       analysisProvider: typeof raw.analysisProvider === 'string' && raw.analysisProvider.trim() && raw.analysisProvider.length <= 100 ? raw.analysisProvider.trim() : undefined,
-      analysisModel: typeof raw.analysisModel === 'string' && raw.analysisModel.trim() && raw.analysisModel.length <= 100 ? raw.analysisModel.trim() : undefined };
+      analysisModel: typeof raw.analysisModel === 'string' && raw.analysisModel.trim() && raw.analysisModel.length <= 100 ? raw.analysisModel.trim() : undefined,
+      ...normalizePhotoViews(raw.views) };
   } catch { return undefined; }
 }

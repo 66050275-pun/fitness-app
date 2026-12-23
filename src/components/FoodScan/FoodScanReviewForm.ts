@@ -5,12 +5,12 @@ import type { FoodScanReview, FoodScanReviewField } from '../../types/index.ts';
 
 type FieldError = { field: FoodScanReviewField; message: string };
 
-export function renderScanReviewField(review: FoodScanReview, key: FoodScanReviewField, label: string, numeric = false): string {
+export function renderScanReviewField(review: FoodScanReview, key: FoodScanReviewField, label: string, numeric = false, nutritionHelp = numeric): string {
   const required = key === 'name' || key === 'servingDescription' || key === 'calories';
   return `<div class="nutrition-field-group"><label for="scan-review-${key}">${trHtml(label)}${required ? ` <span class="nutrition-required">${trHtml('(required)')}</span>` : ''}</label>
     <input id="scan-review-${key}" class="ui-field" type="text" ${required ? 'required' : ''}
       ${numeric ? 'inputmode="decimal" maxlength="24"' : `maxlength="${key === 'name' ? 200 : 300}"`}
-      aria-describedby="scan-review-${key}-error${numeric ? ' scan-review-nutrition-help' : ''}"
+      aria-describedby="scan-review-${key}-error${nutritionHelp ? ' scan-review-nutrition-help' : ''}"
       value="${escapeHtml(key === 'cookingFatGrams' ? review.cookingFatInput : review[key])}" ${key === 'cookingFatGrams' ? 'oninput="window.scanCookingDraft(this.value)" onchange' : 'oninput'}="window.scanReviewInput('${key}', this.value)"
       ${numeric ? `placeholder="${trHtml('Unknown')}"` : ''} />
     <p id="scan-review-${key}-error" class="nutrition-field-error" role="alert"></p></div>`;
@@ -74,6 +74,8 @@ export function showScanReviewErrors(review: FoodScanReview, focus = false): boo
     };
     item.append(link); return item;
   }));
+  // In simple mode the cooking-fat field is inside the closed analysis details, where its message would not be seen.
+  if (focus) for (const error of errors) document.getElementById(`scan-review-${error.field}`)?.closest('details')?.setAttribute('open', '');
   if (focus && errors.length) { summary.focus({ preventScroll: true }); summary.scrollIntoView({ block: 'start', behavior: 'auto' }); }
   return errors.length > 0;
 }

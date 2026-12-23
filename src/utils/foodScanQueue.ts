@@ -18,6 +18,11 @@ export function createFoodScanItem(photoUrl: string | null): FoodScanItem {
     choices: null, selectedCandidateId: null, result: null, review: null };
 }
 
+/** Before an analysis, and on a library result, where a side photo is the reason to ask the AI about the portion. */
+export function canChangeSidePhoto(item: FoodScanItem): boolean {
+  return !!item.photoUrl && (item.status === 'ready' || item.status === 'error' || (item.status === 'review' && !!item.libraryMeal));
+}
+
 export function scanItemStatus(item: FoodScanItem): string {
   const labels: Record<FoodScanItem['status'], string> = {
     ready: 'Ready to analyze', queued: 'Waiting in queue', analyzing: 'Analyzing food',

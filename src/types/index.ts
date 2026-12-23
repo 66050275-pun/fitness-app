@@ -496,11 +496,16 @@ export interface ScannedFood {
   analysisModel?: string;
   /** Only on a food-library result: an opaque session token for "Not this dish". Never saved to the diary. */
   cacheMatch?: FoodLibraryMatch;
+  /** Missing means 'top', as in every meal analyzed before the side photo existed. */
+  views?: FoodPhotoViews;
   imageUrl?: string;
   micronutrients?: MicronutrientProfile;
 }
 
 export interface FoodLibraryMatch { token: string }
+
+/** Which photos an AI analysis saw: the main one from above, or a side photo of the same serving as well. */
+export type FoodPhotoViews = 'top' | 'top_side';
 
 export interface CatalogFoodItem {
   id: string;
@@ -542,6 +547,7 @@ export interface FoodAnalysisResult {
   analysisModel?: string;
   /** Present when the meal came from the shared food library instead of a new AI analysis. */
   cacheMatch?: FoodLibraryMatch;
+  views?: FoodPhotoViews;
 }
 
 export interface CookingFatAnalysis {
@@ -599,6 +605,10 @@ export interface FoodRecognitionChoices {
 export interface FoodScanItem {
   id: string;
   photoUrl: string | null;
+  /** Optional side photo of the same serving, in memory only like photoUrl. It is not one of the five photos. */
+  sidePhotoUrl?: string | null;
+  /** Why the last side photo could not be used. Shown next to its button. */
+  sidePhotoError?: string;
   dishHint: string;
   status: 'ready' | 'queued' | 'analyzing' | 'needs_choice' | 'review' | 'error' | 'saved' | 'skipped';
   progress: FoodAnalysisProgress | null;
@@ -651,6 +661,7 @@ export interface ScanMealAnalysis {
   confidence: number | null;
   warnings: string[];
   editedFields: FoodScanReviewField[];
+  views?: FoodPhotoViews;
   analysisProvider?: string;
   analysisModel?: string;
 }
@@ -972,6 +983,8 @@ export interface UserPreferences {
   hapticFeedback: boolean;
   /** Recognise dishes on this phone. When off, the server makes the photo's fingerprint instead. */
   onDeviceFoodRecognition: boolean;
+  /** Side photos and every analysis detail. Off keeps the scan screens to what most people need. */
+  detailedMode: boolean;
   marketingConsent: boolean;
   marketingConsentUpdatedAt?: string | null;
 }

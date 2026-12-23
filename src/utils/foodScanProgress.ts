@@ -17,8 +17,19 @@ export function normalizeFoodScanProgress(value: unknown): FoodAnalysisProgress 
     completedBatches: p.completedBatches, totalBatches: p.totalBatches, ...(showsDownload ? { downloadPercent: downloaded } : {}) };
 }
 
+function simpleProgressLabel(progress: FoodAnalysisProgress): string {
+  switch (progress.stage) {
+    case 'preparing': case 'fingerprint': case 'matching': return tr('Preparing photo');
+    // Slow the first time, so people should see that it moves and that it happens once.
+    case 'downloading': return progress.downloadPercent === undefined ? tr('Downloading once') : tr('Downloading once ({0}%)', progress.downloadPercent);
+    case 'meal': case 'nutrients': return tr('Analyzing your food');
+    case 'combining': case 'complete': return tr('Almost done');
+  }
+}
+
 /** The percentage is a completed-workflow milestone, not a clock or an upload-byte estimate. */
-export function foodScanProgressLabel(progress: FoodAnalysisProgress): string {
+export function foodScanProgressLabel(progress: FoodAnalysisProgress, detailed = true): string {
+  if (!detailed) return simpleProgressLabel(progress);
   switch (progress.stage) {
     case 'preparing': return tr('Preparing photo locally…');
     case 'downloading': return tr('Downloading the dish recogniser ({0} MB, one time)', FOOD_RECOGNISER_DOWNLOAD_MB)

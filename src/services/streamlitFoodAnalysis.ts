@@ -171,7 +171,8 @@ async function analyze(request: FoodAnalysisRequest): Promise<unknown> {
   const selectedFrame = frame;
   if (!selectedConfig?.ready || !selectedFrame) throw new FoodAnalysisServiceError('service_not_configured');
   if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
-  if (photo.type !== 'image/jpeg' || photo.size > 4 * 1024 * 1024) throw new FoodAnalysisServiceError('photo_invalid');
+  for (const image of [photo, request.sidePhoto])
+    if (image && (image.type !== 'image/jpeg' || image.size > 4 * 1024 * 1024)) throw new FoodAnalysisServiceError('photo_invalid');
   const library = selectedConfig.foodLibrary;
   if (!library) return uploadPhoto(request, {}, selectedConfig, selectedFrame);
   // A hint tells the AI something the library cannot know.
@@ -201,18 +202,23 @@ async function analyze(request: FoodAnalysisRequest): Promise<unknown> {
   return uploadPhoto(request, vectorRefused ? {} : { clientVector: vector, embeddingModel: FOOD_EMBEDDING_MODEL_ID }, selectedConfig, selectedFrame);
 }
 
-async function uploadPhoto({ photo, language, signal, onProgress, dishHint, beforePhotoUpload }: FoodAnalysisRequest,
-  libraryFields: Record<string, unknown>, selectedConfig: PublicConfig, selectedFrame: string): Promise<unknown> {
-  await beforePhotoUpload?.();
+async function encodePhoto(photo: Blob, signal: AbortSignal): Promise<string> {
   const bytes = new Uint8Array(await photo.arrayBuffer());
   if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
   let binary = '';
   for (let offset = 0; offset < bytes.length; offset += 32768)
     binary += String.fromCharCode(...bytes.subarray(offset, offset + 32768));
-  const encoded = btoa(binary);
+  return btoa(binary);
+}
+
+async function uploadPhoto({ photo, sidePhoto, maySendSidePhoto, language, signal, onProgress, dishHint, beforePhotoUpload }: FoodAnalysisRequest,
+  libraryFields: Record<string, unknown>, selectedConfig: PublicConfig, selectedFrame: string): Promise<unknown> {
+  await beforePhotoUpload?.();
+  const encoded = await encodePhoto(photo, signal);
+  const side = sidePhoto && maySendSidePhoto?.() !== false ? { sidePhoto: await encodePhoto(sidePhoto, signal) } : {};
   if (signal.aborted || frame !== selectedFrame || config?.version !== selectedConfig.version)
     throw new DOMException('Aborted', 'AbortError');
-  return requestAnalysis('analyze', { photo: encoded, dishHint: (dishHint ?? '').slice(0, 160), ...libraryFields },
+  return requestAnalysis('analyze', { photo: encoded, ...side, dishHint: (dishHint ?? '').slice(0, 160), ...libraryFields },
     { language, signal, onProgress }, selectedConfig, selectedFrame);
 }
 

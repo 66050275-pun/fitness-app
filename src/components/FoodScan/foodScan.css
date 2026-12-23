@@ -60,3 +60,13 @@
 .scan-nutrient-filters button { white-space: normal; min-width: 0; }
 .scan-nutrients-dialog .ui-icon-button { width: 48px; min-width: 48px; padding: 0; }
 .food-scan-progress-fill { transition: none; }
+.scan-side-photo { display: flex; flex-direction: column; gap: 4px; margin: 0; width: 96px; flex-shrink: 0; }
+.scan-side-photo img { width: 96px; height: 72px; object-fit: cover; border-radius: 12px; border: 1px solid var(--ui-border); }
+.scan-side-photo figcaption { font-size: 12px; line-height: 1.5; color: var(--ui-muted); text-align: center; }
+.analysis-details { border: 1px solid var(--ui-border); border-radius: 18px; background: var(--ui-panel); }
+.analysis-details > summary { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 48px; padding: 12px 16px; cursor: pointer; list-style: none; font: 700 14px/1.5 var(--ui-font-heading); color: var(--ui-primary); border-radius: 18px; }
+.analysis-details > summary::-webkit-details-marker { display: none; }
+.analysis-details[open] > summary > .material-symbols-outlined { transform: rotate(180deg); }
+.analysis-details > div { display: flex; flex-direction: column; gap: 16px; padding: 4px 16px 16px; }
+.food-scan-layout .nutrition-error-summary { scroll-margin-top: calc(var(--vault-bar-height) + 120px); }
+@media (max-width: 350px) { .analysis-details .grid-cols-2 { grid-template-columns: minmax(0,1fr); } }

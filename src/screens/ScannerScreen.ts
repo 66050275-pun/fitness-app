@@ -6,15 +6,19 @@ import { escapeHtml } from '../utils/sanitize.ts';
 import { renderFoodScanQueue } from '../components/FoodScan/FoodScanQueue.ts';
 import { renderFoodScanHeader } from '../components/FoodScan/FoodScanHeader.ts';
 import { MAX_SCAN_PHOTOS } from '../utils/foodScanQueue.ts';
+import { isDetailedMode } from '../utils/displayMode.ts';
 
 export function renderScannerScreen(): string {
   const state = store.getState();
   const scan = state.foodScan;
   const barcode = state.scannerMode === 'barcode';
   const backend = getFoodAnalysisBackend();
+  const detailed = isDetailedMode();
   const busy = scan.status === 'preparing' || scan.running;
   const disabled = busy ? 'disabled' : '';
   const readyCount = scan.items.filter(item => item.status === 'ready' && item.photoUrl).length;
+  // Retry and the food choices need the consent box too, and adding a photo clears it.
+  const needsConsent = !!backend && !scan.consent && scan.items.some(item => item.photoUrl && ['error', 'needs_choice'].includes(item.status));
   const canAdd = !busy && scan.items.length < MAX_SCAN_PHOTOS;
 
   return `<div class="food-scan-screen food-scan-layout nutrition-screen min-h-screen flex flex-col">
@@ -46,8 +50,8 @@ export function renderScannerScreen(): string {
       ${scan.status === 'preparing' ? `<p class="flex items-center gap-2 text-sm" role="status"><span class="material-symbols-outlined animate-spin" aria-hidden="true">progress_activity</span>${trHtml('Preparing your photos…')}</p>` : ''}
       <section class="phasic-tool-note text-sm flex flex-col gap-3" aria-labelledby="scan-analysis-title">
         <h2 id="scan-analysis-title" class="font-heading font-bold">${trHtml(backend ? 'AI food analysis' : 'AI analysis is awaiting backend setup.')}</h2>
-        <p>${backend ? trHtml(backend.library ? 'NutriAI checks its food library first. Only photos that need AI go to {0}.' : 'Your photos will be processed by {0}.', backend.label)
-          : trHtml('You can prepare a photo and enter nutrition yourself. AI results will become available when the service is connected.')}</p>
+        ${backend && !detailed ? '' : `<p>${backend ? trHtml(backend.library ? 'NutriAI checks its food library first. Only photos that need AI go to {0}.' : 'Your photos will be processed by {0}.', backend.label)
+          : trHtml('You can prepare a photo and enter nutrition yourself. AI results will become available when the service is connected.')}</p>`}
         <p>${trHtml('Analysis continues while you use this app. Keep it open and unlocked; closing or locking clears unfinished scans.')}</p>
         <details class="scan-privacy"><summary class="font-heading font-bold">${trHtml('Photo privacy')}</summary>
           <p>${trHtml('Photos and unfinished results stay in memory until you clear this queue, close or lock the app. Saved meals contain nutrition, not photos.')}</p>
@@ -62,14 +66,14 @@ export function renderScannerScreen(): string {
       <p id="scan-queue-error" class="phasic-tool-error text-sm empty:hidden" role="alert">${scan.error ? trHtml(scan.error) : ''}</p>
       ${readyCount ? `<button type="button" class="ui-primary-button flex items-center justify-center gap-2" id="scan-analyze-photos" onclick="window.scanAnalyzePhoto()" aria-describedby="scan-analysis-explanation" ${busy || !backend || !scan.consent ? 'disabled' : ''}>
         <span class="material-symbols-outlined" aria-hidden="true">auto_awesome</span>${trHtml('Analyze {0} photo(s)', readyCount)}</button>` : ''}
-      ${readyCount ? `<p id="scan-analysis-explanation" class="scan-help">${trHtml(!backend ? 'AI analysis is awaiting backend setup.' : !scan.consent ? 'Agree to photo analysis above to enable AI scanning.' : 'Analysis opens Home; tap the activity card to return to this queue.')}</p>` : ''}
+      ${readyCount || needsConsent ? `<p id="scan-analysis-explanation" class="scan-help">${trHtml(!backend ? 'AI analysis is awaiting backend setup.' : !scan.consent ? 'Agree to photo analysis above to enable AI scanning.' : 'Analysis opens Home; tap the activity card to return to this queue.')}</p>` : ''}
       ${scan.started ? `<button type="button" class="phasic-tool-secondary ui-secondary-button" onclick="window.navigateApp('dashboard')">${trHtml('Continue on Home')}</button>` : ''}
       ${scan.running ? `<button id="scan-stop-analysis" type="button" class="phasic-tool-secondary ui-secondary-button" onclick="window.scanCancelAnalysis()">${trHtml('Stop food analysis')}</button>` : ''}
       ${renderFoodScanQueue()}
       <button type="button" class="phasic-tool-secondary ui-secondary-button" onclick="window.scanManualReview()" ${scan.status === 'preparing' ? 'disabled' : ''}>${trHtml('Enter nutrition manually')}</button>
       ${scan.items.length ? `<button type="button" class="phasic-tool-secondary ui-secondary-button scan-clear" id="scan-clear-queue" onclick="window.scanDiscard()">${trHtml('Clear photos and unfinished results')}</button>` : ''}
-      <p class="phasic-tool-muted text-sm leading-relaxed">${trHtml('Each confirmed photo logs one meal. Skip repeated photos of the same dish to avoid counting it twice.')}</p>
-      <p class="phasic-tool-muted text-sm leading-relaxed">${trHtml('Photo analysis estimates portions and cooking fats. Check the values before saving; hidden oil quantities may be uncertain.')}</p>
+      ${detailed ? `<p class="phasic-tool-muted text-sm leading-relaxed">${trHtml('Each confirmed photo logs one meal. Skip repeated photos of the same dish to avoid counting it twice.')}</p>
+      <p class="phasic-tool-muted text-sm leading-relaxed">${trHtml('Photo analysis estimates portions and cooking fats. Check the values before saving; hidden oil quantities may be uncertain.')}</p>` : `<p class="phasic-tool-muted text-sm leading-relaxed">${trHtml('Check the values before saving.')}</p>`}
     `}
     </main>
   </div>`;

@@ -23,7 +23,7 @@ from typing import Any
 from .food_analysis import validate_food_result
 from .food_cache import PROVIDER, FoodLibrary, LibraryDish, PhotoViews, WriteBackDraft, distinct_dishes
 from .food_embedding import EMBEDDING_MODEL_ID, centre_is_most_of, clean_vector
-from .maxplus import AnalysisError, prepare_server_photo
+from .maxplus import MAX_IMAGE_BYTES, AnalysisError, prepare_server_photo
 from .food_scan_pipeline import TOTAL_BATCHES, analyze_food_in_batches, complete_food_in_batches
 from .settings import AnalysisSettings
 
@@ -31,6 +31,12 @@ ID = re.compile(r"[a-zA-Z0-9-]{1,80}")
 SESSION_ITEM_SECONDS = 1200
 MAX_COUNTED_DISHES = 512
 PHOTO_SLOT_SECONDS = 1
+SIDE_MISMATCH_WARNING = {
+    "en": "The side photo seems to show a different dish, so the portion was judged from the first photo only.",
+    "th": "รูปด้านข้างดูเหมือนเป็นคนละจาน จึงกะปริมาณจากรูปแรกอย่างเดียว",
+}
+# The bridge has the same limit: the longest base64 text of a photo that prepare_server_photo accepts.
+MAX_PHOTO_TEXT = ((MAX_IMAGE_BYTES + 2) // 3) * 4
 
 
 async def _within(seconds: float, work: Callable, *args: Any) -> Any:
@@ -104,6 +110,9 @@ class PendingChoice:
     # For saving an AI candidate the user picks. Both hold fingerprints, never the photo.
     draft: WriteBackDraft | None = None
     views: PhotoViews | None = None
+    # The candidates' portions were judged from a side photo as well.
+    from_both_sides: bool = False
+    side_mismatch: bool = False
 
 
 @dataclass
@@ -275,7 +284,7 @@ class BrowserSession:
                 if settings.error:
                     raise AnalysisError(settings.error)
                 action = message.get("action")
-                fields = {"analyze": {"photo", "dishHint"}, "confirm_food": {"selectionToken", "candidateId"}}
+                fields = {"analyze": {"photo", "dishHint", "sidePhoto"}, "confirm_food": {"selectionToken", "candidateId"}}
                 if library is not None:
                     fields["analyze"] |= {"clientVector", "embeddingModel", "skipCache"}
                     fields |= {"lookup_food": {"vector", "embeddingModel"}, "reject_cache_match": {"cacheToken"}}
@@ -321,6 +330,10 @@ class BrowserSession:
                 hint = body.get("dishHint", "")
                 if not isinstance(hint, str) or len(hint) > 160:
                     raise AnalysisError("request_invalid")
+                # An optional second photo of the same serving. It is only ever shown to the AI.
+                from_both_sides, side_mismatch = "sidePhoto" in body, False
+                if from_both_sides and (not isinstance(body["sidePhoto"], str) or len(body["sidePhoto"]) > MAX_PHOTO_TEXT):
+                    raise AnalysisError("request_invalid")
                 selected = None
                 draft = views = None
                 if action == "confirm_food":
@@ -343,6 +356,7 @@ class BrowserSession:
                     if dish is not None:
                         finish(kind="result", result=self._library_meal(dish, job.frame))
                         return partial(self._count_once, self.hits_counted, library.count_hit, dish.dish_id)
+                    from_both_sides, side_mismatch = choice.from_both_sides, choice.side_mismatch
                     # A result mixed from two languages does not belong in either library.
                     if choice.draft is not None and choice.draft.language == body["language"]:
                         draft, views = choice.draft, choice.views
@@ -384,6 +398,12 @@ class BrowserSession:
                 reserved = True
                 if action == "analyze" and photo is None:
                     photo = prepare_server_photo(body.get("photo"))
+                side_photo = None
+                if "sidePhoto" in body:
+                    try:
+                        side_photo = prepare_server_photo(body["sidePhoto"])
+                    except AnalysisError:
+                        raise AnalysisError("request_invalid") from None
                 if job.cancelled:
                     return
                 # A dish at the edge of a wide photo is not in its fingerprint, so saving it would name the wrong dish.
@@ -403,20 +423,31 @@ class BrowserSession:
                     result = await complete_food_in_batches(settings.api_key, settings.model, selected, body["language"],
                                                            settings.base_url, on_progress, outcome)
                 else:
+                    if side_photo is not None:
+                        # Shows the owner in the app's log that both photos go out together. Never what is in them.
+                        print("Food scan: 1 AI photo request with 2 images", flush=True)
                     result = await analyze_food_in_batches(settings.api_key, settings.model, photo, body["language"],
                                                           settings.base_url, on_progress, hint.strip(), outcome,
-                                                          shared=savable)
+                                                          shared=savable, side_photo=side_photo)
+                    side_mismatch = outcome["sideMismatch"]
                 if result.get("kind") == "food_choices":
                     if self._hold_choice(request_id, job, PendingChoice(job.frame, body["configVersion"], time.monotonic(),
-                                                                        result["candidates"], draft, views)):
+                                                                        result["candidates"], draft, views, from_both_sides,
+                                                                        side_mismatch)):
                         finish(kind="result", result=_public_choices(request_id, result["question"], result["candidates"]))
                     return
                 validated = validate_food_result(result)
                 validated["analysisProvider"] = "Maxplus"
                 validated["analysisModel"] = settings.model
+                validated["views"] = "top_side" if from_both_sides else "top"
+                shown = validated
+                if side_mismatch:
+                    # Only for this user. The library's copy has no side photo to talk about.
+                    warning = SIDE_MISMATCH_WARNING[body["language"]]
+                    shown = {**validated, "warnings": [warning, *validated["warnings"][:29]]}
                 if not job.cancelled:
                     on_progress({**last_progress, "percent": 100, "stage": "complete"})
-                    finish(kind="result", result=validated)
+                    finish(kind="result", result=shown)
                     if library is not None and draft is not None:
                         return partial(library.write_back, validated, draft, settings.model,
                                        picked=action == "confirm_food", complete=outcome.get("allBatches") is True, views=views)

@@ -120,7 +120,9 @@ test("What's New lists every release: the newest open and marked Latest, older o
 test("What's New reads in Thai", async () => {
   setLanguage('th');
   const text = words(await screen());
-  for (const line of ['มีอะไรใหม่', 'ล่าสุด', 'อัปเดตก่อนหน้า', 'จานแชร์และคลังเมนู', 'เผยแพร่ 23 ธ.ค. 2026 • บิลด์ 170',
+  // The top line follows the newest release, so shipping another one does not break this test.
+  const latest = `เผยแพร่ ${formatReleaseDate(CHANGELOG[0]!.date)} • บิลด์ ${CHANGELOG[0]!.build}`;
+  for (const line of ['มีอะไรใหม่', 'ล่าสุด', 'อัปเดตก่อนหน้า', 'จานแชร์และคลังเมนู', latest,
     '22 ธ.ค. 2026 • บิลด์ 160 • 5 อัปเดต', 'กันยายน 2026 • บิลด์ 100 • 8 อัปเดต']) assert.ok(text.includes(line), line);
   setLanguage('en');
 });

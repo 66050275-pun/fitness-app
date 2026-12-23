@@ -1,9 +1,9 @@
 import { tr, trHtml } from '../../i18n/index.ts';
 import { escapeHtml } from '../../utils/sanitize.ts';
 import { formatDisplayNumber } from '../../utils/safeNumbers.ts';
-import { inputNumber } from '../../services/foodScanService.ts';
+import { inputNumber, readReviewNumber, resolveCookingFatDraft } from '../../services/foodScanService.ts';
 import { PORTION_STEPS, portionBasis, portionStepGrams } from '../../utils/libraryPortion.ts';
-import type { FoodScanItem, ScannedFood } from '../../types/index.ts';
+import type { FoodScanItem, FoodScanReview, ScannedFood } from '../../types/index.ts';
 
 export function renderLibraryBadge(): string {
   return `<p class="scan-library-badge"><span class="material-symbols-outlined" aria-hidden="true">menu_book</span>${trHtml('From the NutriAI food library')}</p>`;
@@ -19,6 +19,15 @@ export function portionTexts(food: ScannedFood): Record<string, string> {
     ...(known(cooking?.rangeMinGrams) && known(cooking?.rangeMaxGrams)
       ? { 'scan-cooking-range': tr('Estimated range: {0}–{1} g', formatDisplayNumber(cooking!.rangeMinGrams), formatDisplayNumber(cooking!.rangeMaxGrams)) } : {}),
   };
+}
+
+/** Simple mode's one line about cooking oil. Empty while the amount is unknown or cannot be read. */
+export function simpleOilText(review: FoodScanReview): string {
+  let grams: number | null = null;
+  // A typing mistake in calories or fat says nothing about the oil, so that amount is also read on its own.
+  try { grams = readReviewNumber(resolveCookingFatDraft(review).cookingFatGrams); }
+  catch { try { grams = readReviewNumber(review.cookingFatInput); } catch { /* Not a number yet. */ } }
+  return grams === null ? '' : tr('Cooking oil about {0} g, already in total fat', formatDisplayNumber(grams));
 }
 
 /** Only for a library meal with a known weight; other results have no per-gram basis to scale from. */

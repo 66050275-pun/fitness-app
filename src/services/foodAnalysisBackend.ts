@@ -4,6 +4,10 @@ import type { FoodAnalysisProgress } from '../types/index.ts';
 export interface FoodAnalysisRequest {
   /** JPEG resized locally and re-encoded without the original filename/EXIF metadata. */
   photo: Blob;
+  /** Optional side view of the same serving, prepared the same way. Sent only together with the photo, when the AI is needed. */
+  sidePhoto?: Blob;
+  /** Asked right before the upload: false when the user has switched detailed mode off in the meantime. */
+  maySendSidePhoto?: () => boolean;
   /** Optional user-supplied dish name; untrusted text, bounded to 160 characters. */
   dishHint?: string;
   language: Language;

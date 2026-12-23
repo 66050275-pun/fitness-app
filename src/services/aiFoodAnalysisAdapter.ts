@@ -1,4 +1,4 @@
-import type { CookingFatAnalysis, FoodAnalysisResult, FoodLibraryMatch, FoodRecognitionChoices, MicronutrientProfile, NutrientUnit, NutrientValue, ScannedFood } from '../types/index.ts';
+import type { CookingFatAnalysis, FoodAnalysisResult, FoodPhotoViews, FoodLibraryMatch, FoodRecognitionChoices, MicronutrientProfile, NutrientUnit, NutrientValue, ScannedFood } from '../types/index.ts';
 import nutrientCatalog from '../data/foodAnalysisNutrients.json' with { type: 'json' };
 import { getNutrientReference } from '../data/nutrientReferenceValues.ts';
 import { calculateDailyValuePercent } from '../utils/nutrientCalculations.ts';
@@ -118,6 +118,10 @@ function normalizeMicronutrients(value: unknown): MicronutrientProfile | undefin
   return { vitamins: nutrients('vitamins'), minerals: nutrients('minerals'), otherNutrients: nutrients('otherNutrients') };
 }
 
+export function normalizePhotoViews(value: unknown): { views?: FoodPhotoViews } {
+  return value === 'top' || value === 'top_side' ? { views: value } : {};
+}
+
 /** Validates untrusted backend JSON. Missing nutrients remain unknown, including confidence. */
 export function normalizeFoodAnalysisResult(value: unknown): FoodAnalysisResult {
   const raw = record(value);
@@ -131,7 +135,7 @@ export function normalizeFoodAnalysisResult(value: unknown): FoodAnalysisResult 
     ingredients: analysisTextList(raw.ingredients), overallConfidence: analysisNumber(raw.overallConfidence, 1),
     cookingFat: normalizeCookingFat(raw.cookingFat, fat), warnings: analysisTextList(raw.warnings),
     micronutrients: normalizeMicronutrients(raw.micronutrients), analysisProvider: optionalProvenance(raw.analysisProvider),
-    analysisModel: optionalProvenance(raw.analysisModel), ...(cacheMatch ? { cacheMatch } : {}) };
+    analysisModel: optionalProvenance(raw.analysisModel), ...normalizePhotoViews(raw.views), ...(cacheMatch ? { cacheMatch } : {}) };
 }
 
 /** Pure conversion only. The transport is supplied later by the trusted backend integration. */
@@ -143,5 +147,5 @@ export function adaptFoodAnalysisResultToScannedFood(response: unknown, scanId: 
     confidence: result.overallConfidence ?? null, glycemicIndex: null, ingredients: result.ingredients,
     suggestedMealType: 'lunch', cookingFat: result.cookingFat ?? null, warnings: result.warnings ?? [],
     micronutrients: result.micronutrients, analysisProvider: result.analysisProvider, analysisModel: result.analysisModel,
-    ...(result.cacheMatch ? { cacheMatch: result.cacheMatch } : {}) };
+    ...normalizePhotoViews(result.views), ...(result.cacheMatch ? { cacheMatch: result.cacheMatch } : {}) };
 }

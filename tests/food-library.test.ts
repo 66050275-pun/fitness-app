@@ -115,6 +115,8 @@ const page = new Map<string, FakeInput>();
 class FakeInput {
   value = ''; files: File[] = []; attributes = new Map<string, string>(); textContent = '';
   setAttribute(name: string, value: string) { this.attributes.set(name, value); }
+  classList = { toggle(_name: string, _on?: boolean) {} };
+  querySelector(): unknown { return null; }
   querySelectorAll() { return []; }
   replaceChildren() {}
   focus() { focused = this; }
@@ -220,7 +222,7 @@ beforeEach(() => {
   window.scanDiscard?.();
   Object.assign(bridge, { sent: [], raw: [], cancelled: [], open: new Set(), answer: () => 'silence' });
   page.clear(); clock.timers.clear(); clock.now += 60_000; focused = null; embedded = 0;
-  app.store.updateUserPreferences({ onDeviceFoodRecognition: true });
+  app.store.updateUserPreferences({ onDeviceFoodRecognition: true, detailedMode: true });
   registerFoodEmbedder({ embed: async (_photo, { onProgress }) => {
     embedded++; onProgress?.({ phase: 'downloading', percent: 45.4 }); onProgress?.({ phase: 'fingerprint' }); return VECTOR;
   } });
@@ -678,4 +680,439 @@ test('an AI choice still becomes the hint, as before', async () => {
   window.scanChooseFood(items()[0]!.id, 'option-1');
   assert.equal(items()[0]!.dishHint, 'Pad kra pao');
   await until(() => items()[0]!.status === 'review', 'the result arrives');
+});
+
+// ------------------------------------------------- detailed mode, side photos and the simple screens
+
+const SIDE_FILE = () => { const input = new FakeInput(); input.files = [new File(['side'], 'side.jpg', { type: 'image/jpeg' })]; return input as unknown as HTMLInputElement; };
+/** The fake canvas makes every prepared photo alike, so side photos get their own bytes here. */
+async function addSidePhoto(id: string) {
+  const makeCanvas = document.createElement;
+  document.createElement = (() => ({ getContext: () => ({ fillRect() {}, drawImage() {} }),
+    toBlob: (done: (blob: Blob) => void) => done(new Blob(['side-bytes'], { type: 'image/jpeg' })) })) as never;
+  try {
+    window.scanSelectSidePhoto(id, SIDE_FILE());
+    await until(() => app.store.getState().foodScan.status !== 'preparing', 'the side photo is prepared');
+  } finally { document.createElement = makeCanvas; }
+}
+const SIDE = btoa('side-bytes');
+const detailed = (on: boolean) => app.store.updateUserPreferences({ detailedMode: on });
+
+test('a side photo goes to the AI together with the photo, in one request', async () => {
+  configure(ON);
+  bridge.answer = ({ action }) => ({ result: action === 'lookup_food' ? { kind: 'food_library_miss' } : { ...AI_MEAL, views: 'top_side' } });
+  await addPhotos(); const id = items()[0]!.id;
+  await addSidePhoto(id);
+  assert.deepEqual([items().length, !!items()[0]!.sidePhotoUrl], [1, true], 'it is not one of the five photos');
+  assert.equal(app.store.getState().foodScan.consent, false, 'an added photo needs a new agreement');
+  window.scanConsent(true); window.scanAnalyzePhoto();
+  await until(() => items()[0]!.status === 'review', 'the AI result arrives');
+  assert.deepEqual(actions(), ['lookup_food', 'analyze']);
+  assert.equal('sidePhoto' in bridge.sent[0]!.payload, false);
+  assert.deepEqual([bridge.sent[1]!.payload.photo, bridge.sent[1]!.payload.sidePhoto, embedded], [PHOTO, SIDE, 1]);
+  window.scanReviewPhoto(id);
+  assert.match(mount(), /scan-side-photo[\s\S]*Analyzed from top and side photos/);
+  window.scanSaveReviewedMeal();
+  assert.equal(app.store.getState().meals.find(meal => meal.scanAnalysis?.scanId === id)?.scanAnalysis?.views, 'top_side');
+});
+
+test('a side photo is optional, and a removed one is not sent', async () => {
+  configure();
+  bridge.answer = () => ({ result: AI_MEAL });
+  await addPhotos(); await addSidePhoto(items()[0]!.id);
+  window.scanRemoveSidePhoto(items()[0]!.id);
+  assert.equal(items()[0]!.sidePhotoUrl, null);
+  window.scanConsent(true); window.scanAnalyzePhoto();
+  await until(() => items()[0]!.status === 'review', 'the result arrives');
+  assert.equal('sidePhoto' in bridge.sent[0]!.payload, false);
+  assert.equal(items()[0]!.result!.views, undefined);
+});
+
+test('switching detailed mode off holds the side photo back, and on again restores it', async () => {
+  configure();
+  bridge.answer = () => ({ error: 'provider_timeout' });
+  await addPhotos(); const id = items()[0]!.id;
+  await addSidePhoto(id);
+  detailed(false);
+  assert.doesNotMatch(screens.queue(), /side/i);
+  window.scanConsent(true); window.scanAnalyzePhoto();
+  await until(() => items()[0]!.status === 'error', 'the first try fails');
+  assert.equal('sidePhoto' in bridge.sent[0]!.payload, false);
+  detailed(true); app.store.openScannerMode('food');
+  assert.match(screens.queue(), new RegExp(`scan-side-remove-${id}`));
+  window.scanRetryPhoto(id); await ticks();
+  assert.deepEqual([bridge.sent.length, app.store.getState().foodScan.consent, app.store.getState().foodScan.error],
+    [1, false, 'Confirm photo processing before analysis.'], 'the user agreed while the side photo was hidden');
+  assert.match(screens.scanner(), /Agree to photo analysis above/);
+  window.scanConsent(true); window.scanRetryPhoto(id);
+  await until(() => bridge.sent.length === 2 && items()[0]!.status === 'error', 'the second try fails');
+  assert.equal(bridge.sent[1]!.payload.sidePhoto, SIDE);
+});
+
+test('a library match does not upload the side photo, and re-checking the portion does not blame the library', async () => {
+  configure(ON);
+  bridge.answer = () => ({ result: LIBRARY_MEAL });
+  await addPhotos(); const id = items()[0]!.id;
+  await addSidePhoto(id);
+  window.scanConsent(true); window.scanAnalyzePhoto();
+  await until(() => items()[0]!.status === 'review', 'the library answers');
+  assert.deepEqual(actions(), ['lookup_food']);
+  window.scanReviewPhoto(id);
+  assert.match(screens.result(), /Re-check portion with both photos/);
+  bridge.answer = () => ({ result: { ...AI_MEAL, calories: 700, views: 'top_side' } });
+  window.scanRecheckPortion();
+  await until(() => items()[0]!.status === 'review', 'the AI result arrives');
+  assert.deepEqual(actions(), ['lookup_food', 'analyze'], 'no reject_cache_match');
+  assert.deepEqual([bridge.sent[1]!.payload.skipCache, bridge.sent[1]!.payload.photo, bridge.sent[1]!.payload.sidePhoto], [true, PHOTO, SIDE]);
+  assert.deepEqual([items()[0]!.result!.calories, items()[0]!.result!.views], [700, 'top_side']);
+});
+
+test('a side photo can be added to a library result without asking for consent again, and "Not this dish" sends both', async () => {
+  await review();
+  assert.doesNotMatch(screens.result(), /Re-check portion/);
+  app.store.openScannerMode('food');
+  const id = items()[0]!.id;
+  assert.match(screens.queue(), /Add side photo \(optional\)/);
+  await addSidePhoto(id);
+  assert.equal(app.store.getState().foodScan.consent, true);
+  window.scanReviewPhoto(id);
+  detailed(false);
+  window.scanRecheckPortion(); await ticks();
+  assert.equal(items()[0]!.status, 'review', 'the button exists in detailed mode only');
+  detailed(true);
+  bridge.answer = ({ action }) => ({ result: action === 'analyze' ? AI_MEAL : { kind: 'cache_match_rejected' } });
+  window.scanRejectLibraryMeal();
+  await until(() => items()[0]!.status === 'review', 'the AI result arrives');
+  assert.deepEqual(actions(), ['lookup_food', 'reject_cache_match', 'analyze']);
+  assert.equal(bridge.sent[2]!.payload.sidePhoto, SIDE);
+});
+
+test('side photos leave memory with their photo and never reach the vault', async () => {
+  const revoked: string[] = []; const revoke = URL.revokeObjectURL;
+  URL.revokeObjectURL = url => { revoked.push(url); revoke.call(URL, url); };
+  try {
+    configure();
+    for (const clear of [(id: string) => window.scanSkipPhoto(id), () => window.scanDiscard(),
+      () => { document.dispatchEvent(new Event('nutriai:lock-start')); document.dispatchEvent(new Event('nutriai:lock-end')); }]) {
+      await addPhotos(); const item = items()[0]!;
+      await addSidePhoto(item.id);
+      const url = item.sidePhotoUrl!;
+      app.store.updateUserPreferences({ hapticFeedback: true }); // Saves the app data.
+      const saved = vault.privateStorage.getItem('nutriai_app_data_v2')!;
+      assert.ok(saved.includes('detailedMode') && !saved.includes('sidePhoto') && !saved.includes(url) && !saved.includes(SIDE));
+      clear(item.id);
+      assert.deepEqual([revoked.includes(url), item.sidePhotoUrl], [true, null]);
+    }
+    // Nothing of a cleared photo is sent with the next one.
+    bridge.answer = () => ({ result: AI_MEAL });
+    await addPhotos(); window.scanAnalyzePhoto();
+    await until(() => items()[0]!.status === 'review', 'the result arrives');
+    assert.equal('sidePhoto' in bridge.sent.at(-1)!.payload, false);
+  } finally { URL.revokeObjectURL = revoke; }
+});
+
+test('a side photo cannot be added in simple mode, while photos are analyzed, or to a finished AI result', async () => {
+  configure();
+  await addPhotos(); const id = items()[0]!.id;
+  detailed(false);
+  window.scanSelectSidePhoto(id, SIDE_FILE()); await ticks();
+  assert.ok(!items()[0]!.sidePhotoUrl);
+  detailed(true);
+  bridge.answer = () => 'silence';
+  window.scanAnalyzePhoto(); await until(() => bridge.sent.length === 1, 'the photo is sent');
+  app.store.openScannerMode('food');
+  window.scanSelectSidePhoto(id, SIDE_FILE()); await ticks();
+  assert.ok(!items()[0]!.sidePhotoUrl);
+  assert.doesNotMatch(screens.queue(), /Add side photo/);
+  window.scanCancelAnalysis();
+  bridge.answer = () => ({ result: AI_MEAL });
+  window.scanAnalyzePhoto(); await until(() => items()[0]!.status === 'review', 'the AI result arrives');
+  app.store.openScannerMode('food');
+  assert.doesNotMatch(screens.queue(), /Add side photo/);
+});
+
+const DETAILED_ONLY = ['AI estimate', 'Analyzed with', 'Analysis confidence', 'All nutrition values below', 'Enter nutrition for the whole portion',
+  'Total fat already includes', 'Unknown fat in other logged meals', 'Saves one meal', 'Hidden Fat Scanner', 'Estimated range', 'Detected Ingredients',
+  'View All Nutrients', 'Second warning', 'Check the portion, nutrition'];
+const ALWAYS = ['scan-review-name', 'scan-review-servingDescription', 'scan-review-calories', 'scan-review-protein', 'scan-review-carbs', 'scan-review-fat',
+  'Assign to Meal', 'Meal totals to save', 'fat allowance after this meal', 'scan-save-meal', 'Back to photo queue', 'Skip this photo', 'First warning'];
+
+test('the simple result shows what is needed and folds the rest away', async () => {
+  const meal = { ...AI_MEAL, warnings: ['First warning', 'Second warning'] };
+  await review(meal);
+  const full = screens.result();
+  for (const text of [...DETAILED_ONLY, ...ALWAYS]) assert.ok(full.includes(text), `detailed: ${text}`);
+  assert.doesNotMatch(full, /<details|Cooking oil about/);
+  detailed(false);
+  const simple = screens.result();
+  const at = simple.indexOf('<details');
+  const [open, folded] = [simple.slice(0, at), simple.slice(at)];
+  for (const text of ALWAYS) assert.ok(open.includes(text), `simple: ${text}`);
+  for (const text of DETAILED_ONLY) assert.ok(!open.includes(text), `simple hides: ${text}`);
+  assert.doesNotMatch(folded, /^<details[^>]* open/);
+  for (const text of ['See analysis details', 'Analysis confidence', 'Analyzed with', 'Hidden Fat Scanner', 'Estimated range', 'Detected Ingredients', 'View All Nutrients', 'Second warning'])
+    assert.ok(folded.includes(text), `still available: ${text}`);
+  assert.match(open, /id="scan-cooking-simple"[^>]*>Cooking oil about 14 g, already in total fat</);
+  assert.doesNotMatch(open, /Less oil|aria-describedby="[^"]*nutrition-help/);
+  assert.equal(new Set(simple.match(/ id="[^"]+"/g)).size, simple.match(/ id="[^"]+"/g)!.length, 'no id twice');
+});
+
+test('the simple library result keeps the portion and "Not this dish"', async () => {
+  await review();
+  detailed(false);
+  const open = screens.result().split('<details')[0]!;
+  for (const text of ['How much did you eat?', 'scan-portion-grams', 'scan-reject-library', 'Pad kra pao']) assert.ok(open.includes(text), text);
+  for (const text of ['From the NutriAI food library', 'Library values are earlier', 'scan-reject-help', 'Re-check portion']) assert.ok(!open.includes(text), text);
+  mount();
+  window.scanPortionStep(2);
+  assert.equal(page.get('scan-cooking-simple')!.textContent, 'Cooking oil about 28 g, already in total fat');
+});
+
+test('in simple mode Special Program keeps its oil buttons, and unknown oil shows nothing', async t => {
+  const unlocked = app.store.isSpecialProgramUnlocked;
+  t.after(() => { app.store.isSpecialProgramUnlocked = unlocked; });
+  app.store.isSpecialProgramUnlocked = () => true;
+  await review(); detailed(false);
+  const [open, folded] = screens.result().split('<details') as [string, string];
+  assert.equal(open.match(/scanCookingPreset/g)?.length, 3);
+  assert.ok(!folded.includes('scanCookingPreset') && folded.includes('scan-review-cookingFatGrams'));
+  mount();
+  window.scanCookingPreset('more');
+  assert.match(page.get('scan-cooking-simple')!.textContent, /^Cooking oil about (?!14 )/);
+  app.store.isSpecialProgramUnlocked = unlocked;
+  await review({ ...AI_MEAL, cookingFat: null });
+  assert.doesNotMatch(screens.result().split('<details')[0]!, /[Cc]ooking (oil|fat)/);
+});
+
+test('the queue and the scanner speak plainly in simple mode', async () => {
+  configure(ON); detailed(false);
+  bridge.answer = () => ({ result: LIBRARY_CHOICES });
+  await addPhotos(); window.scanAnalyzePhoto();
+  await until(() => items()[0]!.status === 'needs_choice', 'choices arrive');
+  app.store.openScannerMode('food');
+  let html = screens.scanner();
+  for (const text of ['Which food is in this photo?', 'None of these, analyze with AI', 'Dish name or clue', 'scan-upload-consent', 'Photo privacy',
+    'Keep it open and unlocked', 'Enter nutrition manually', 'Check the values before saving.', 'scan-queue-percent']) assert.ok(html.includes(text), text);
+  for (const text of ['food library', 'Library values', 'Maxplus ·', 'scan-queue-detail', 'Progress counts handled steps', 'Each confirmed photo logs', 'hidden oil quantities', 'side photo'])
+    assert.ok(!html.includes(text), `simple hides: ${text}`);
+  detailed(true);
+  html = screens.scanner();
+  for (const text of ['NutriAI checks its food library first', 'Similar dishes in the NutriAI food library', 'scan-queue-detail', 'Each confirmed photo logs']) assert.ok(html.includes(text), text);
+
+  // The reason a candidate fits is analysis detail too.
+  bridge.answer = () => ({ result: { ...LIBRARY_CHOICES, source: undefined, candidates: [{ ...LIBRARY_CHOICES.candidates[0], reason: 'Basil leaves' }] } });
+  configure(); await addPhotos(); window.scanAnalyzePhoto();
+  await until(() => items()[0]!.status === 'needs_choice', 'AI choices arrive');
+  assert.match(screens.queue(), /Basil leaves/);
+  detailed(false);
+  assert.doesNotMatch(screens.queue(), /Basil leaves/);
+});
+
+test('simple progress has four plain labels', () => {
+  const label = (stage: string, downloadPercent?: number) => foodScanProgressLabel({ percent: 20, stage, completedBatches: 2, totalBatches: 6, ...(downloadPercent === undefined ? {} : { downloadPercent }) } as never, false);
+  assert.deepEqual(['preparing', 'fingerprint', 'matching', 'meal', 'nutrients', 'combining', 'complete'].map(stage => label(stage)),
+    ['Preparing photo', 'Preparing photo', 'Preparing photo', 'Analyzing your food', 'Analyzing your food', 'Almost done', 'Almost done']);
+  assert.deepEqual([label('downloading', 45), label('downloading')], ['Downloading once (45%)', 'Downloading once']);
+});
+
+test('the simple label also follows the progress of a running scan', async () => {
+  configure(); detailed(false);
+  bridge.answer = (_request, progress) => { progress({ percent: 50, stage: 'nutrients', completedBatches: 2, totalBatches: 6 }); return 'silence'; };
+  await addPhotos(); const id = items()[0]!.id;
+  page.set(`scan-item-${id}-stage`, new FakeInput());
+  window.scanAnalyzePhoto(); await until(() => items()[0]!.progress?.percent === 50, 'progress arrives');
+  assert.equal(page.get(`scan-item-${id}-stage`)!.textContent, 'Analyzing your food');
+  window.scanCancelAnalysis();
+});
+
+test('a saved meal folds its analysis away in simple mode', async () => {
+  await review(AI_MEAL); mount(); window.scanSaveReviewedMeal();
+  const meal = app.store.getState().meals.find(entry => entry.scanAnalysis)!;
+  app.store.openMealDetail(meal.id);
+  const { renderMealDetailModal } = await import('../src/components/Modals/MealDetailModal.ts');
+  assert.doesNotMatch(renderMealDetailModal(), /<details/);
+  detailed(false);
+  const [open, folded] = renderMealDetailModal().split('<details') as [string, string];
+  for (const text of ['Saved scan analysis', 'Micronutrients &amp; Minerals', 'Full Table']) assert.ok(folded.includes(text) && !open.includes(text), text);
+  assert.ok(open.includes('Macronutrient Breakdown') && folded.includes('window.deleteMeal'));
+  app.store.closeMealDetail();
+});
+
+test('switching detailed mode off during a scan also keeps the side photo on the phone', async () => {
+  configure(ON);
+  bridge.answer = ({ action }) => {
+    if (action === 'lookup_food') { detailed(false); return { result: { kind: 'food_library_miss' } }; }
+    return { result: { ...AI_MEAL, views: 'top' } };
+  };
+  await addPhotos(); await addSidePhoto(items()[0]!.id);
+  window.scanConsent(true); window.scanAnalyzePhoto();
+  await until(() => items()[0]!.status === 'review', 'the result arrives');
+  assert.deepEqual(actions(), ['lookup_food', 'analyze']);
+  assert.deepEqual([bridge.sent[1]!.payload.photo, 'sidePhoto' in bridge.sent[1]!.payload], [PHOTO, false]);
+});
+
+/** A library result with a side photo, whose portion and name the user has changed. */
+async function changedLibraryResult() {
+  await review();
+  const id = items()[0]!.id;
+  app.store.openScannerMode('food'); await addSidePhoto(id);
+  window.scanReviewPhoto(id); mount();
+  window.scanPortionStep(1.5);
+  window.scanReviewInput('name', 'My basil pork'); page.get('scan-review-name')!.value = 'My basil pork';
+  return id;
+}
+function assertStillThere(id: string) {
+  const item = items()[0]!;
+  assert.deepEqual([item.status, item.result!.calories, item.result!.servingWeightGrams, item.review!.name, !!item.libraryMeal, item.skipLibrary],
+    ['review', 918, 525, 'My basil pork', true, undefined]);
+  window.scanReviewPhoto(id);
+  assert.match(mount(), /Re-check portion with both photos[\s\S]*value="My basil pork"/);
+}
+
+test('a re-check that fails or is stopped gives the library result back with the changes', async () => {
+  const id = await changedLibraryResult();
+  bridge.answer = () => ({ error: 'provider_timeout' });
+  window.scanRecheckPortion();
+  await until(() => !app.store.getState().foodScan.running, 'the AI fails');
+  assert.ok(items()[0]!.error);
+  assert.match(screens.queue(), /The library result and your changes are still here\./);
+  assertStillThere(id);
+
+  bridge.answer = () => 'silence';
+  const before = bridge.sent.length;
+  window.scanRecheckPortion();
+  await until(() => bridge.sent.length > before, 'the photos are sent');
+  assert.equal(items()[0]!.result, null);
+  window.scanCancelAnalysis(); await ticks();
+  assert.equal(items()[0]!.error, null);
+  assertStillThere(id);
+
+  // An answer that cannot be used is a failure too, and so is a choice the AI does not finish.
+  bridge.answer = () => ({ result: { nonsense: true } });
+  window.scanRecheckPortion();
+  await until(() => !app.store.getState().foodScan.running, 'the answer is refused');
+  assertStillThere(id);
+  bridge.answer = ({ action }) => action === 'analyze' ? { result: { ...LIBRARY_CHOICES, source: undefined } } : { error: 'provider_timeout' };
+  window.scanRecheckPortion();
+  await until(() => items()[0]!.status === 'needs_choice', 'the AI asks');
+  window.scanChooseFood(id, 'option-1');
+  await until(() => !app.store.getState().foodScan.running && items()[0]!.status !== 'queued', 'the choice fails');
+  assertStillThere(id);
+  assert.ok(!actions().includes('reject_cache_match'));
+
+  // And with an answer the library result is gone for good.
+  bridge.answer = () => ({ result: { ...AI_MEAL, calories: 700, views: 'top_side' } });
+  window.scanRecheckPortion();
+  await until(() => items()[0]!.status === 'review' && !items()[0]!.libraryMeal, 'the AI result arrives');
+  assert.deepEqual([items()[0]!.result!.calories, items()[0]!.review!.name, items()[0]!.error], [700, 'Pad kra pao', null]);
+});
+
+test('without consent a re-check sends nothing and leaves the library result alone', async () => {
+  const id = await changedLibraryResult();
+  app.store.openScannerMode('food'); window.scanConsent(false); window.scanReviewPhoto(id); mount();
+  const before = bridge.sent.length;
+  window.scanRecheckPortion(); await ticks();
+  const state = app.store.getState();
+  assert.deepEqual([bridge.sent.length - before, state.currentScreen, state.foodScan.error], [0, 'scanner', 'Confirm photo processing before analysis.']);
+  assert.match(screens.scanner(), /id="scan-upload-consent"/);
+  assertStillThere(id);
+});
+
+test('a side photo that cannot be used says so next to its button and changes nothing else', async () => {
+  configure();
+  await addPhotos(); const id = items()[0]!.id;
+  const input = new FakeInput(); input.files = [new File(['x'], 'notes.txt', { type: 'text/plain' })];
+  page.set(`scan-side-add-${id}`, new FakeInput());
+  window.scanSelectSidePhoto(id, input as unknown as HTMLInputElement);
+  await until(() => app.store.getState().foodScan.status !== 'preparing', 'the file is refused');
+  assert.match(screens.queue(), new RegExp(`id="scan-side-error-${id}"[^>]*role="alert">Choose a JPEG, PNG or WebP photo\\.<`));
+  assert.equal(app.store.getState().foodScan.error, null);
+  assert.equal(focused, page.get(`scan-side-add-${id}`), 'the keyboard stays at the button');
+  page.set(`scan-side-remove-${id}`, new FakeInput());
+  await addSidePhoto(id);
+  assert.doesNotMatch(screens.queue(), /scan-side-error/);
+  assert.equal(focused, page.get(`scan-side-remove-${id}`));
+  page.delete(`scan-side-remove-${id}`);
+  window.scanRemoveSidePhoto(id);
+  assert.equal(focused, page.get(`scan-side-add-${id}`));
+});
+
+test('clearing the queue while a side photo is prepared leaves nothing behind', async () => {
+  configure();
+  await addPhotos(); const old = items()[0]!;
+  window.scanSelectSidePhoto(old.id, SIDE_FILE());
+  window.scanDiscard(); await ticks();
+  assert.deepEqual([items().length, !!old.sidePhotoUrl, app.store.getState().foodScan.status], [0, false, 'idle']);
+});
+
+test('after a side photo was added to a failed photo, the screen says why Retry is off', async () => {
+  configure();
+  bridge.answer = () => ({ error: 'provider_timeout' });
+  await addPhotos(); const id = items()[0]!.id;
+  window.scanAnalyzePhoto(); await until(() => items()[0]!.status === 'error', 'it fails');
+  app.store.openScannerMode('food');
+  assert.doesNotMatch(screens.scanner(), /Agree to photo analysis above/);
+  await addSidePhoto(id);
+  assert.match(screens.scanner(), new RegExp(`Agree to photo analysis above[\\s\\S]*id="scan-retry-${id}"[^>]*disabled`));
+});
+
+test('help texts name both photos only when both would be sent', async () => {
+  const id = await changedLibraryResult();
+  assert.match(screens.result(), /id="scan-reject-help"[^>]*>Sends both photos to the AI\./);
+  app.store.openScannerMode('food'); window.scanRemoveSidePhoto(id); window.scanReviewPhoto(id);
+  assert.match(screens.result(), /id="scan-reject-help"[^>]*>Sends this photo for a new AI analysis\./);
+  assert.doesNotMatch(screens.result(), /scan-side-photo|both photos/);
+});
+
+test('simple mode hides a side photo everywhere but keeps it', async () => {
+  const id = await changedLibraryResult();
+  detailed(false);
+  assert.doesNotMatch(screens.result(), /scan-side-photo|side photo|both photos/i);
+  app.store.openScannerMode('food');
+  assert.doesNotMatch(screens.scanner(), /scan-side|side photo|both photos/i);
+  assert.ok(items()[0]!.sidePhotoUrl);
+  detailed(true);
+  assert.match(screens.scanner(), new RegExp(`scan-side-remove-${id}`));
+});
+
+test('"Analyzed from top and side photos" is shown only when both were analyzed', async () => {
+  for (const views of ['top', undefined]) {
+    await review({ ...AI_MEAL, ...(views ? { views } : {}) });
+    assert.doesNotMatch(screens.result(), /top and side/);
+  }
+  await review({ ...AI_MEAL, views: 'top_side' }); detailed(false);
+  const [open, folded] = screens.result().split('<details') as [string, string];
+  assert.ok(!open.includes('top and side') && folded.includes('Analyzed from top and side photos'));
+});
+
+test('the simple oil line follows the oil field, not mistakes in other fields', async t => {
+  const unlocked = app.store.isSpecialProgramUnlocked;
+  t.after(() => { app.store.isSpecialProgramUnlocked = unlocked; });
+  app.store.isSpecialProgramUnlocked = () => true;
+  await review(); detailed(false); mount();
+  const card = { hidden: false };
+  page.set('scan-cooking-card', Object.assign(new FakeInput(), { querySelector: () => ({}),
+    classList: { toggle(_name: string, on: boolean) { card.hidden = on; } } }));
+  const line = () => page.get('scan-cooking-simple')!.textContent;
+  window.scanReviewInput('calories', 'abc');
+  assert.equal(line(), 'Cooking oil about 14 g, already in total fat');
+  assert.match(screens.result(), /scan-cooking-simple[^>]*>Cooking oil about 14 g[\s\S]*Less oil[\s\S]*<details/);
+  window.scanReviewInput('calories', '612');
+  for (const value of ['x', '']) {
+    window.scanCookingDraft(value);
+    assert.deepEqual([line(), card.hidden], ['', false], 'the buttons stay');
+    assert.match(screens.result().split('<details')[0]!, /Less oil/);
+  }
+  window.scanCookingDraft('9');
+  assert.equal(line(), 'Cooking oil about 9 g, already in total fat');
+});
+
+test('manual entry in simple mode has no empty oil card, and Special Program can still enter oil', async t => {
+  const unlocked = app.store.isSpecialProgramUnlocked;
+  t.after(() => { app.store.isSpecialProgramUnlocked = unlocked; });
+  detailed(false); app.store.openScannerMode('food'); window.scanManualReview();
+  assert.match(screens.result(), /id="scan-cooking-card" class="[^"]*hidden"/);
+  assert.doesNotMatch(screens.result(), /<details/);
+  app.store.isSpecialProgramUnlocked = () => true;
+  assert.match(screens.result().split('<details')[1]!, /scan-review-cookingFatGrams/);
 });

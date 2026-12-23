@@ -19,6 +19,16 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    version: '1.8.0',
+    date: '2026-12-23',
+    build: 180,
+    title: 'Detailed mode',
+    highlights: [
+      'Detailed mode in Settings: add a side photo for more accurate portions',
+      'Simpler scan screens when Detailed mode is off',
+    ]
+  },
+  {
     version: '1.7.0',
     date: '2026-12-23',
     build: 170,

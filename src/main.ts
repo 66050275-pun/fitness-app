@@ -58,6 +58,8 @@ import { activateFoodScanner, bindFoodScanHandlers, deactivateFoodScanner, refre
 import { renderFoodScanActivity, refreshFoodScanActivity } from './components/FoodScan/FoodScanActivity.ts';
 import { bindExerciseCatalogHandlers, resetExerciseCatalog } from './components/Fitness/ExerciseCatalog.ts';
 import { getTodayKey } from './utils/dateUtils.ts';
+import { toggleDetailedMode } from './utils/displayMode.ts';
+import { resetPreferences } from './services/storagePersistence.ts';
 import { initializeStreamlitFoodAnalysis } from './services/streamlitFoodAnalysis.ts';
 import { registerFoodEmbedder } from './services/foodEmbedding.ts';
 import { createBrowserFoodEmbedder } from './services/foodEmbeddingWorker.ts';
@@ -362,6 +364,7 @@ declare global {
     toggleAppReduceMotion: () => void;
     toggleAppHapticFeedback: () => void;
     toggleOnDeviceFoodRecognition: () => void;
+    toggleDetailedMode: () => void;
     confirmResetPreferences: () => void;
 
     // Feedback
@@ -1765,6 +1768,8 @@ window.toggleOnDeviceFoodRecognition = () => {
   store.updateUserPreferences({ onDeviceFoodRecognition: !cur });
 };
 
+window.toggleDetailedMode = toggleDetailedMode;
+
 window.confirmResetPreferences = () => {
   store.openProfileConfirmModal({
     title: tr("Reset Preferences?"),
@@ -1772,18 +1777,7 @@ window.confirmResetPreferences = () => {
     confirmLabel: tr("Reset Preferences"),
     confirmColorClass: 'bg-error text-white',
     onConfirm: () => {
-      store.updateUserPreferences({
-        theme: 'system',
-        weightUnit: 'kg',
-        heightUnit: 'cm',
-        preferredMassUnit: 'g',
-        preferredVolumeUnit: 'ml',
-        weekStart: 'monday',
-        language: 'en',
-        reduceMotion: false,
-        hapticFeedback: true,
-        onDeviceFoodRecognition: true
-      });
+      store.updateUserPreferences(resetPreferences());
       store.closeProfileConfirmModal();
     }
   });

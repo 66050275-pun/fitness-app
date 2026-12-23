@@ -1,3 +1,5 @@
+import { isDetailedMode } from '../../utils/displayMode.ts';
+import { renderAnalysisDetails } from '../FoodScan/AnalysisDetails.ts';
 import { formatDisplayNumber } from '../../utils/safeNumbers.ts';
 import { getMealMicronutrientsForDisplay, getMealNutrientForDisplay } from '../../utils/mealNutritionDisplay.ts';
 import { mealLabel, mealDescription } from '../../i18n/foodLabels.ts';
@@ -50,6 +52,78 @@ export function renderMealDetailModal(): string {
   const vitamins = profile?.vitamins.filter(v => v.amount !== null) || [];
   const minerals = profile?.minerals.filter(m => m.amount !== null) || [];
   const otherNutrients = profile?.otherNutrients?.filter(o => o.amount !== null) || [];
+
+  // Simple mode folds these two sections away; everything else in the dialog stays the same.
+  const detailed = isDetailedMode();
+  const savedAnalysis = `${meal.scanAnalysis ? `
+            <section class="phasic-tool-card flex flex-col gap-3">
+              <h3 class="font-heading font-bold text-base">${trHtml('Saved scan analysis')}</h3>
+              ${meal.scanAnalysis.analysisProvider ? `<p class="phasic-tool-muted text-sm">${trHtml('Analyzed with {0}', [meal.scanAnalysis.analysisProvider, meal.scanAnalysis.analysisModel].filter(Boolean).join(' · '))}</p>` : ''}
+              <p class="phasic-tool-muted text-sm">${trHtml('Cooking fat is included in the recorded total, with no separate addition.')}</p>
+              <p class="text-sm">${meal.scanAnalysis.reviewedCookingFatGrams === null ? trHtml('Cooking fat: not estimated')
+                : trHtml('{0} g cooking fat included', formatDisplayNumber(meal.scanAnalysis.reviewedCookingFatGrams))}</p>
+              ${meal.scanAnalysis.source === 'ai_estimate' ? `
+                <p class="phasic-tool-muted text-sm">${trHtml('Original AI portion: {0}', meal.scanAnalysis.originalServingDescription)}</p>
+                <div class="overflow-x-auto"><table class="w-full text-sm text-left">
+                  <caption class="sr-only">${trHtml('Original estimate and saved nutrition')}</caption>
+                  <thead><tr><th class="py-2 pr-2">${trHtml('Nutrient')}</th><th class="py-2 pr-2">${trHtml('Original estimate')}</th><th class="py-2">${trHtml('Saved')}</th></tr></thead>
+                  <tbody>${(['calories', 'protein', 'carbs', 'fat'] as const).map(key => `<tr>
+                    <th class="py-2 pr-2 font-medium">${trHtml({ calories: 'Calories', protein: 'Protein', carbs: 'Carbs', fat: 'Fat' }[key])}</th>
+                    <td class="py-2 pr-2">${formatDisplayNumber(meal.scanAnalysis!.originalNutrition[key], key === 'calories' ? 0 : 1)}</td>
+                    <td class="py-2">${formatDisplayNumber(getMealNutrientForDisplay(meal, key), key === 'calories' ? 0 : 1)} ${trHtml(key === 'calories' ? 'kcal' : 'g')}</td>
+                  </tr>`).join('')}</tbody>
+                </table></div>
+                <p class="phasic-tool-muted text-sm">${trHtml('Original AI total fat: {0} g', formatDisplayNumber(meal.scanAnalysis.originalNutrition.fat))}</p>
+                <p class="phasic-tool-muted text-sm">${trHtml('Original AI cooking fat: {0} g', formatDisplayNumber(meal.scanAnalysis.originalCookingFat?.estimatedGrams ?? null))}</p>
+                ${meal.scanAnalysis.confidence !== null ? `<p class="phasic-tool-muted text-sm">${trHtml('Analysis confidence: {0}%', formatDisplayNumber(meal.scanAnalysis.confidence * 100, 0))}</p>` : ''}
+              ` : ''}
+              ${meal.scanAnalysis.editedFields.length ? `<p class="phasic-tool-muted text-sm">${trHtml('Edited before saving: {0}', meal.scanAnalysis.editedFields.map(field => tr({ name: 'Food name', servingDescription: 'Serving description', calories: 'Calories', protein: 'Protein', carbs: 'Carbs', fat: 'Total fat (g)', cookingFatGrams: 'Cooking fat included in total (g)' }[field])).join(' · '))}</p>` : ''}
+              ${meal.scanAnalysis.source === 'ai_estimate' && meal.scanAnalysis.editedFields.includes('servingDescription') && profile ? `<p class="phasic-tool-muted text-sm">${trHtml('Micronutrients refer to the original analyzed portion and were not rescaled after editing.')}</p>` : ''}
+              ${meal.scanAnalysis.originalCookingFat?.assumptions.length ? `<ul class="phasic-tool-muted text-sm list-disc pl-5">${meal.scanAnalysis.originalCookingFat.assumptions.map(text => `<li>${escapeHtml(text)}</li>`).join('')}</ul>` : ''}
+              ${meal.scanAnalysis.warnings.length ? `<ul class="phasic-tool-muted text-sm list-disc pl-5">${meal.scanAnalysis.warnings.map(text => `<li>${escapeHtml(text)}</li>`).join('')}</ul>` : ''}
+            </section>
+          ` : ''}`;
+  const nutrientSection = `<section class="flex flex-col gap-3">
+            <div class="flex items-center justify-between">
+              <div>
+                <h3 class="font-heading font-bold text-xs uppercase tracking-wider text-ui-muted">
+                  ${trHtml("Micronutrients & Minerals")}
+                </h3>
+                <p class="text-xs text-ui-muted">${trHtml("Recorded nutritional trace profile")}</p>
+              </div>
+              ${profile ? `
+                <button
+                  type="button"
+                  onclick="window.openNutrientsFromMeal(${htmlJsArg(meal.id)})"
+                  class="text-xs font-bold text-primary hover:underline flex items-center gap-0.5"
+                >
+                  <span>${trHtml("Full Table")}</span>
+                  <span class="material-symbols-outlined text-[14px]">chevron_right</span>
+                </button>
+              ` : ''}
+            </div>
+
+            ${!profile || (vitamins.length === 0 && minerals.length === 0 && otherNutrients.length === 0) ? `
+              <div class="p-4 rounded-2xl bg-surface-container-low dark:bg-dark-surface-card-high border border-dashed border-outline-variant/40 text-center">
+                <span class="material-symbols-outlined text-[24px] text-on-surface-variant mb-1 block">info</span>
+                <p class="text-xs text-on-surface dark:text-white font-semibold">${trHtml("No micronutrient profile recorded")}</p>
+                <p class="text-xs text-ui-muted mt-0.5">
+                  ${trHtml('No detailed micronutrient values were provided for this meal.')}
+                </p>
+              </div>
+            ` : `
+              <!-- Quick Grid of reported micronutrients -->
+              <div class="grid grid-cols-2 gap-2">
+                ${[...vitamins, ...minerals, ...otherNutrients].slice(0, 8).map(n => renderMiniNutrientCard(n)).join('')}
+              </div>
+
+              ${isDemo ? `
+                <p class="text-xs text-amber-700 dark:text-amber-400 italic">
+                  ${trHtml("* Sample micronutrient profile for UI preview.")}
+                </p>
+              ` : ''}
+            `}
+          </section>`;
 
   return `
     <div 
@@ -121,34 +195,7 @@ export function renderMealDetailModal(): string {
             </div>
           </section>
 
-          ${meal.scanAnalysis ? `
-            <section class="phasic-tool-card flex flex-col gap-3">
-              <h3 class="font-heading font-bold text-base">${trHtml('Saved scan analysis')}</h3>
-              ${meal.scanAnalysis.analysisProvider ? `<p class="phasic-tool-muted text-sm">${trHtml('Analyzed with {0}', [meal.scanAnalysis.analysisProvider, meal.scanAnalysis.analysisModel].filter(Boolean).join(' · '))}</p>` : ''}
-              <p class="phasic-tool-muted text-sm">${trHtml('Cooking fat is included in the recorded total, with no separate addition.')}</p>
-              <p class="text-sm">${meal.scanAnalysis.reviewedCookingFatGrams === null ? trHtml('Cooking fat: not estimated')
-                : trHtml('{0} g cooking fat included', formatDisplayNumber(meal.scanAnalysis.reviewedCookingFatGrams))}</p>
-              ${meal.scanAnalysis.source === 'ai_estimate' ? `
-                <p class="phasic-tool-muted text-sm">${trHtml('Original AI portion: {0}', meal.scanAnalysis.originalServingDescription)}</p>
-                <div class="overflow-x-auto"><table class="w-full text-sm text-left">
-                  <caption class="sr-only">${trHtml('Original estimate and saved nutrition')}</caption>
-                  <thead><tr><th class="py-2 pr-2">${trHtml('Nutrient')}</th><th class="py-2 pr-2">${trHtml('Original estimate')}</th><th class="py-2">${trHtml('Saved')}</th></tr></thead>
-                  <tbody>${(['calories', 'protein', 'carbs', 'fat'] as const).map(key => `<tr>
-                    <th class="py-2 pr-2 font-medium">${trHtml({ calories: 'Calories', protein: 'Protein', carbs: 'Carbs', fat: 'Fat' }[key])}</th>
-                    <td class="py-2 pr-2">${formatDisplayNumber(meal.scanAnalysis!.originalNutrition[key], key === 'calories' ? 0 : 1)}</td>
-                    <td class="py-2">${formatDisplayNumber(getMealNutrientForDisplay(meal, key), key === 'calories' ? 0 : 1)} ${trHtml(key === 'calories' ? 'kcal' : 'g')}</td>
-                  </tr>`).join('')}</tbody>
-                </table></div>
-                <p class="phasic-tool-muted text-sm">${trHtml('Original AI total fat: {0} g', formatDisplayNumber(meal.scanAnalysis.originalNutrition.fat))}</p>
-                <p class="phasic-tool-muted text-sm">${trHtml('Original AI cooking fat: {0} g', formatDisplayNumber(meal.scanAnalysis.originalCookingFat?.estimatedGrams ?? null))}</p>
-                ${meal.scanAnalysis.confidence !== null ? `<p class="phasic-tool-muted text-sm">${trHtml('Analysis confidence: {0}%', formatDisplayNumber(meal.scanAnalysis.confidence * 100, 0))}</p>` : ''}
-              ` : ''}
-              ${meal.scanAnalysis.editedFields.length ? `<p class="phasic-tool-muted text-sm">${trHtml('Edited before saving: {0}', meal.scanAnalysis.editedFields.map(field => tr({ name: 'Food name', servingDescription: 'Serving description', calories: 'Calories', protein: 'Protein', carbs: 'Carbs', fat: 'Total fat (g)', cookingFatGrams: 'Cooking fat included in total (g)' }[field])).join(' · '))}</p>` : ''}
-              ${meal.scanAnalysis.source === 'ai_estimate' && meal.scanAnalysis.editedFields.includes('servingDescription') && profile ? `<p class="phasic-tool-muted text-sm">${trHtml('Micronutrients refer to the original analyzed portion and were not rescaled after editing.')}</p>` : ''}
-              ${meal.scanAnalysis.originalCookingFat?.assumptions.length ? `<ul class="phasic-tool-muted text-sm list-disc pl-5">${meal.scanAnalysis.originalCookingFat.assumptions.map(text => `<li>${escapeHtml(text)}</li>`).join('')}</ul>` : ''}
-              ${meal.scanAnalysis.warnings.length ? `<ul class="phasic-tool-muted text-sm list-disc pl-5">${meal.scanAnalysis.warnings.map(text => `<li>${escapeHtml(text)}</li>`).join('')}</ul>` : ''}
-            </section>
-          ` : ''}
+          ${detailed ? savedAnalysis : ''}
 
           <!-- Ingredients -->
           ${meal.ingredients && meal.ingredients.length > 0 ? `
@@ -166,48 +213,7 @@ export function renderMealDetailModal(): string {
             </section>
           ` : ''}
 
-          <!-- Micronutrients Section -->
-          <section class="flex flex-col gap-3">
-            <div class="flex items-center justify-between">
-              <div>
-                <h3 class="font-heading font-bold text-xs uppercase tracking-wider text-ui-muted">
-                  ${trHtml("Micronutrients & Minerals")}
-                </h3>
-                <p class="text-xs text-ui-muted">${trHtml("Recorded nutritional trace profile")}</p>
-              </div>
-              ${profile ? `
-                <button 
-                  type="button"
-                  onclick="window.openNutrientsFromMeal(${htmlJsArg(meal.id)})"
-                  class="text-xs font-bold text-primary hover:underline flex items-center gap-0.5"
-                >
-                  <span>${trHtml("Full Table")}</span>
-                  <span class="material-symbols-outlined text-[14px]">chevron_right</span>
-                </button>
-              ` : ''}
-            </div>
-
-            ${!profile || (vitamins.length === 0 && minerals.length === 0 && otherNutrients.length === 0) ? `
-              <div class="p-4 rounded-2xl bg-surface-container-low dark:bg-dark-surface-card-high border border-dashed border-outline-variant/40 text-center">
-                <span class="material-symbols-outlined text-[24px] text-on-surface-variant mb-1 block">info</span>
-                <p class="text-xs text-on-surface dark:text-white font-semibold">${trHtml("No micronutrient profile recorded")}</p>
-                <p class="text-xs text-ui-muted mt-0.5">
-                  ${trHtml('No detailed micronutrient values were provided for this meal.')}
-                </p>
-              </div>
-            ` : `
-              <!-- Quick Grid of reported micronutrients -->
-              <div class="grid grid-cols-2 gap-2">
-                ${[...vitamins, ...minerals, ...otherNutrients].slice(0, 8).map(n => renderMiniNutrientCard(n)).join('')}
-              </div>
-
-              ${isDemo ? `
-                <p class="text-xs text-amber-700 dark:text-amber-400 italic">
-                  ${trHtml("* Sample micronutrient profile for UI preview.")}
-                </p>
-              ` : ''}
-            `}
-          </section>
+          ${detailed ? nutrientSection : renderAnalysisDetails(`${savedAnalysis}${nutrientSection}`)}
 
         </div>
 

@@ -404,6 +404,7 @@ export function sanitizeUserPreferences(raw: any): UserPreferences {
     reduceMotion: false,
     hapticFeedback: true,
     onDeviceFoodRecognition: true,
+    detailedMode: false,
     marketingConsent: false,
     marketingConsentUpdatedAt: null
   };
@@ -421,9 +422,17 @@ export function sanitizeUserPreferences(raw: any): UserPreferences {
     reduceMotion: typeof raw.reduceMotion === 'boolean' ? raw.reduceMotion : false,
     hapticFeedback: typeof raw.hapticFeedback === 'boolean' ? raw.hapticFeedback : true,
     onDeviceFoodRecognition: typeof raw.onDeviceFoodRecognition === 'boolean' ? raw.onDeviceFoodRecognition : true,
+    // Preferences saved before this setting belong to someone who knows the detailed screens. A new user starts simple.
+    detailedMode: typeof raw.detailedMode === 'boolean' ? raw.detailedMode : true,
     marketingConsent: typeof raw.marketingConsent === 'boolean' ? raw.marketingConsent : false,
     marketingConsentUpdatedAt: typeof raw.marketingConsentUpdatedAt === 'string' ? raw.marketingConsentUpdatedAt : null
   };
+}
+
+/** What "Reset Preferences" sets. Marketing consent is a decision of its own and stays. */
+export function resetPreferences(): Partial<UserPreferences> {
+  const { marketingConsent: _consent, marketingConsentUpdatedAt: _date, ...defaults } = sanitizeUserPreferences(null);
+  return defaults;
 }
 
 /**
@@ -706,7 +715,7 @@ export function loadPersistedAppData(_initialDefaultMeals: MealItem[] = []): Per
           : [];
 
         const userProfile = sanitizeUserProfile(parsed.userProfile);
-        const userPreferences = sanitizeUserPreferences(parsed.userPreferences);
+        const userPreferences = sanitizeUserPreferences(parsed.userPreferences ?? {});
         const weightHistory: WeightEntry[] = Array.isArray(parsed.weightHistory)
           ? parsed.weightHistory.map(sanitizeWeightEntry).filter((w: any): w is WeightEntry => w !== null)
           : [];

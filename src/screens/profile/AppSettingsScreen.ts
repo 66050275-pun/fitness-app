@@ -4,6 +4,7 @@ import { htmlJsArg } from '../../utils/sanitize.ts';
  * App Settings Sub-Screen
  * 
  * Manages:
+ * - Detailed mode: side photos and every analysis detail, or simple scan screens
  * - Theme selection: System, Light, Dark
  * - Preferred units: Weight (kg/lb), Mass (g/oz), Volume (ml/cup)
  * - Calendar week start: Monday / Sunday
@@ -30,6 +31,7 @@ export function renderAppSettingsScreen(): string {
     reduceMotion: false,
     hapticFeedback: true,
     onDeviceFoodRecognition: true,
+    detailedMode: false,
     marketingConsent: false
   };
 
@@ -53,6 +55,27 @@ export function renderAppSettingsScreen(): string {
 
       <!-- Main Canvas -->
       <main class="px-screen-gutter flex flex-col gap-4 pt-4">
+
+        <!-- Display Card -->
+        <div class="bg-surface-container-lowest dark:bg-dark-surface-card rounded-2xl p-4 border border-outline-variant/30 shadow-ambient flex flex-col gap-3">
+          <span class="font-heading font-bold text-xs uppercase tracking-wider text-ui-muted">
+            ${trHtml("Display")}
+          </span>
+          <div class="settings-row flex items-center justify-between py-1">
+            <div class="flex-1">
+              <span class="text-xs font-semibold text-ui-text block">${trHtml("Detailed mode")}</span>
+              <span id="settings-detailed-help" class="text-xs text-ui-muted block">${trHtml("Take an extra side photo for more accurate portions, and see every analysis detail. Off keeps screens simple.")}</span>
+            </div>
+
+            <button
+              type="button"
+              id="settings-detailed-mode" role="switch" aria-checked="${prefs.detailedMode}" aria-label="${trHtml("Detailed mode")}" aria-describedby="settings-detailed-help"
+              onclick="window.toggleDetailedMode()" class="settings-switch"
+            >
+              <span class="settings-switch-track ${prefs.detailedMode ? 'is-on' : ''}" aria-hidden="true"><span class="settings-switch-knob"></span></span>
+            </button>
+          </div>
+        </div>
 
         <!-- Theme Selection Card -->
         <div class="bg-surface-container-lowest dark:bg-dark-surface-card rounded-2xl p-4 border border-outline-variant/30 shadow-ambient flex flex-col gap-3">

@@ -20,13 +20,17 @@ STOP_BATCH_ERRORS = {
 
 async def analyze_food_in_batches(key: str, model: str, photo: bytes, language: str, base_url: str | None = None,
                                   on_progress: Callable[[dict], None] | None = None, dish_hint: str = "",
-                                  outcome: dict | None = None, shared: bool = False) -> dict:
+                                  outcome: dict | None = None, shared: bool = False,
+                                  side_photo: bytes | None = None) -> dict:
     if on_progress:
         on_progress({"percent": 15, "stage": "meal", "completedBatches": 0, "totalBatches": TOTAL_BATCHES})
     try:
-        raw = await asyncio.wait_for(analyze_food_photo(key, model, photo, language, base_url, dish_hint, shared), 45)
+        raw = await asyncio.wait_for(analyze_food_photo(key, model, photo, language, base_url, dish_hint, shared,
+                                                           side_photo), 45)
     except asyncio.TimeoutError:
         raise AnalysisError("provider_timeout") from None
+    if outcome is not None:
+        outcome["sideMismatch"] = side_photo is not None and isinstance(raw, dict) and raw.get("sideMismatch") is True
     recognition = validate_recognition_result(raw)
     if recognition["requiresConfirmation"]:
         return {"kind": "food_choices", "question": recognition["question"], "candidates": recognition["candidates"]}

@@ -54,6 +54,29 @@ The backend is registered in the client only when the public configuration is re
 
 Manual nutrition entry is available before backend setup and after analysis errors. It uses the same review/accounting flow and is labeled manual. Blank macro values remain unknown; calories, a name and a portion description are required to save.
 
+## Detailed mode and simple mode
+
+**Settings → Display → Detailed mode** (`userPreferences.detailedMode`, saved in the encrypted vault) decides how much the scan screens show. Everyone who used the app before the setting existed starts with it on, so their screens stay the same. A new user, and **Reset Preferences**, start with it off. Code asks `isDetailedMode()` in `src/utils/displayMode.ts`.
+
+- **Detailed** shows everything the screens showed before, plus the side photo.
+- **Simple** keeps what is needed to log the meal: name, portion, calories and macros, the first warning, one line about cooking oil, meal type, totals and the buttons. Progress has four plain labels. The service and model name, confidence, the full Hidden Fat card, ingredients, nutrients and the other warnings are in a closed **See analysis details** at the end. The saved-meal dialog folds its scan analysis and nutrients the same way. The photo privacy text, the consent box and the access code are never hidden.
+
+### Side photo
+
+In detailed mode, each photo in the queue can have **one** optional photo from the side, so the AI can see how high the food is or how full a bowl is. It does not count as one of the five photos.
+
+1. It is prepared on the phone like the main photo (JPEG, at most 1,600 px and 4 MB, no EXIF) and kept in memory only. It is released together with its photo: when the meal is saved, skipped or cleared, and when the app is locked or closed. It never enters the vault. If detailed mode is switched off, also in the middle of a scan, it stays in memory but is not sent.
+2. Adding one resets the consent box, like any added photo. On a library result it does not, because nothing is sent until the user presses a button that says it sends both photos. A consent given while the side photos were hidden (simple mode) does not cover them: the user is asked again.
+3. The food library is searched with the **main photo only**. After a match the phone does not send the side photo. If the phone cannot make a fingerprint, the server searches from the uploaded photo; both photos are then in that one upload, and the server drops the side photo when it finds a match.
+4. If the AI is needed, `analyze` carries both (`photo`, `sidePhoto`). The server checks and re-encodes the side photo like the main one and refuses a bad one with `request_invalid`. Both images go to Maxplus in **one** request, the main photo first, with instructions to judge the height from the second and to rely on the first if they show different dishes. In that case the AI only sets `sideMismatch`, and the server adds the warning to this user's result, so nothing about a side photo ends up in the shared library.
+5. The result has `views: "top_side"` (otherwise `"top"`), which is saved with the meal. Old meals without it count as `"top"`. The server log gets the line `Food scan: 1 AI photo request with 2 images`, without any content.
+
+**Re-check portion with both photos** appears on a library result that has a side photo. It asks the AI again with `skipCache: true`, but does **not** report the library dish as wrong. If the AI does not answer or the user stops it, the library result comes back with the user's changes. **Not this dish** and **None of these, analyze with AI** also send both photos.
+
+Saving to the library is unchanged: the fingerprints, the views and the shape rule use the main photo only.
+
+**Cost:** a side photo roughly doubles the image part of that one AI request. The six nutrient requests stay the same, a library match costs nothing extra, and the scan counts once toward `MAXPLUS_DAILY_SCAN_LIMIT`. Whether the estimates really get better depends on the model and was not measured.
+
 ## Transport registration
 
 `src/services/foodAnalysisBackend.ts` exports `registerFoodAnalysisBackend` and these contracts:
@@ -61,6 +84,7 @@ Manual nutrition entry is available before backend setup and after analysis erro
 ```ts
 interface FoodAnalysisRequest {
   photo: Blob;
+  sidePhoto?: Blob;
   dishHint?: string;
   language: 'en' | 'th';
   signal: AbortSignal;
@@ -199,7 +223,7 @@ All actions go through the Streamlit bridge, one at a time. All of them also car
 | Action | Payload | Result |
 | --- | --- | --- |
 | `lookup_food` | `vector` (384 finite numbers, length 1 ± 0.02), `embeddingModel` | A meal, library choices, or `{"kind": "food_library_miss"}` |
-| `analyze` | `photo`, `dishHint`, and optionally `clientVector` + `embeddingModel`, `skipCache` | As before, or a library meal, or library choices |
+| `analyze` | `photo`, `dishHint`, optionally `sidePhoto` (see [Side photo](#side-photo)), and with the library `clientVector` + `embeddingModel`, `skipCache` | As before, or a library meal, or library choices |
 | `confirm_food` | `selectionToken`, `candidateId` | As before, or the stored meal for a library choice |
 | `reject_cache_match` | `cacheToken` | `{"kind": "cache_match_rejected"}` |
 
