@@ -1,0 +1,127 @@
+/**
+ * Release history, newest first. The top entry is the app's version everywhere (APP_METADATA), and
+ * package.json carries the same number. Every user-visible change adds a line here in the same commit
+ * (README, "Releases and What's New").
+ */
+
+export interface ChangelogEntry {
+  /** Semver, e.g. "1.7.0". */
+  version: string;
+  /** "YYYY-MM-DD", or "YYYY-MM" when only the month is known. */
+  date: string;
+  /** 100 + minor * 10 + patch for 1.x. */
+  build: number;
+  /** English text, also the translation key. */
+  title: string;
+  /** English text, also the translation keys: short lines about what the user can now do. */
+  highlights: string[];
+}
+
+export const CHANGELOG: readonly ChangelogEntry[] = [
+  {
+    version: '1.7.0',
+    date: '2026-12-23',
+    build: 170,
+    title: 'Shared dishes and the food library',
+    highlights: [
+      'Shared dishes: add the dishes on the table, pick your share and log only your part',
+      'Food scan can check a shared dish library before asking the AI, once the library is switched on',
+      'Library results have portion buttons and a "Not this dish" button',
+      "What's New now lists every update",
+    ]
+  },
+  {
+    version: '1.6.0',
+    date: '2026-12-22',
+    build: 160,
+    title: 'Meal prep and easier reading',
+    highlights: [
+      'Meal prep: record a batch, split it into boxes and log one box in two taps',
+      'Daily calories and macros update when you save a new goal or activity level',
+      'Bodyweight exercises are logged by reps only',
+      'Easier to read: no tiny text, a built-in Thai font and one style for buttons and chips',
+      'Lighter glass, and AI Coach has bigger named buttons',
+    ]
+  },
+  {
+    version: '1.5.0',
+    date: '2026-12-21',
+    build: 150,
+    title: 'Liquid Glass and days that change',
+    highlights: [
+      'New Liquid Glass look for cards, dialogs and the floating bottom bar',
+      '"Plan changed today?" on Home gives tips for eating out, travelling or no time to cook',
+      '"This week\'s story" in Insights: what went well, what stood out and one thing to try',
+      'Training places: save your gyms and their equipment and get workouts that fit',
+    ]
+  },
+  {
+    version: '1.4.0',
+    date: '2026-10-29',
+    build: 140,
+    title: 'A refreshed design and better search',
+    highlights: [
+      'Every screen refined, from the header and Home to workouts, Insights and Profile',
+      'Food search understands both Thai and English names',
+      'Food pictures in search results',
+    ]
+  },
+  {
+    version: '1.3.0',
+    date: '2026-10-17',
+    build: 130,
+    title: 'AI food photo analysis',
+    highlights: [
+      'Food photos are analysed by AI with up to 40 nutrients',
+      'Add several photos of one meal and pick from the likely dishes',
+      'Scans keep going in the app with step-by-step progress',
+      'The exercise catalog grows to 254 illustrated exercises',
+    ]
+  },
+  {
+    version: '1.2.0',
+    date: '2026-10-12',
+    build: 120,
+    title: 'Thai foods, PIN and special programs',
+    highlights: [
+      'Thai food catalog',
+      'Suggested weights for your next workout, based on your past sets',
+      'The centre button opens six quick actions',
+      'Six-digit PIN with an on-screen keypad',
+      'New four-step setup that sets your daily targets for you',
+      'Special programs: special nutrition plans, six Phasic Recomp tools and the Hidden Fat Scanner',
+    ]
+  },
+  {
+    version: '1.1.0',
+    date: '2026-10-10',
+    build: 110,
+    title: 'Private data and illustrated workouts',
+    highlights: [
+      'Your private data is kept in an encrypted vault on this device',
+      'Use NutriAI on your phone through the web',
+      'Illustrated exercises in routines, the catalog and live workouts',
+      'Front and back muscle map for workout programs',
+      'Rest timer with a round clock, pause and time controls',
+      'Smoother screen changes, and Thai and English worded the same across the app',
+    ]
+  },
+  {
+    version: '1.0.0',
+    date: '2026-09',
+    build: 100,
+    title: 'Initial Android Release',
+    highlights: [
+      'Visual Nutrition Scanner with instant AI detection (demo mode)',
+      'Comprehensive Micronutrient profiles with coverage percentage tracking',
+      '4-Step Custom Food Wizard with 4–4–9 calorie validation',
+      'Dynamic Multi-Year Diary with anchored weekly strip and Calorie Progress Rings',
+      'Personal Records and Workout History tracking',
+      'Weight Goal, Activity Level, and Weight History tracking',
+      'Intermittent Eating Schedule window customization',
+      'System, Light, and Dark mode theme support',
+    ]
+  }
+];
+
+export const LATEST_RELEASE = CHANGELOG[0];

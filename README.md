@@ -73,3 +73,17 @@ The harmless `nutriai_ui_language` preference contains only `en` or `th` in loca
 ### Detailed nutrients and Insights
 
 Food scans request all **40 supported detailed nutrients**, with nullable amounts, canonical units, confidence and estimation notes. Confirmed profiles and reviewed calories feed the existing Diary and Insights; Mini Cut / Lean Bulk summaries use the same six tools and saved cycle goals. See [the complete nutrient inventory and data flow](docs/MICRONUTRIENTS_INSIGHTS.md).
+
+## Releases and What's New
+
+`src/data/changelog.ts` is the one list of releases, newest first. Its top entry is the version shown in Profile, in What's New and in feedback text.
+
+Every change a user can see adds one or two short lines to that file in the same commit:
+
+- If the newest entry is dated today, add the lines to it.
+- Otherwise add a new minor version dated today, such as 1.8.0 with build 180. A day with only bug fixes adds a patch version instead, such as 1.7.1 with build 171.
+- The build number is 100 + minor × 10 + patch.
+- Set the same version in `package.json` and `package-lock.json` with `npm version <version> --no-git-tag-version`.
+- Write what the user can now do, not code names or backlog ids, and add each title and line to `src/i18n/messages.json` in English and Thai.
+
+`npm test` checks the order, the numbers, the dates, the translations and that the package files agree.

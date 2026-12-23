@@ -1,20 +1,17 @@
 import { tr } from '../i18n/index.ts';
+import { formatReleaseDate } from '../utils/releaseDate.ts';
+import { LATEST_RELEASE } from './changelog.ts';
 /**
  * Application Configuration & Content Data
  * 
  * Centralized metadata for:
  * - App version & release information
- * - Changelog / What's New
+ * - Changelog / What's New (kept in ./changelog.ts and re-exported here)
  * - Help Center FAQs (Accordion)
  * - Legal Document texts (Draft state)
  */
 
-export interface ChangelogItem {
-  version: string;
-  releaseDate: string;
-  title: string;
-  highlights: string[];
-}
+export { CHANGELOG, LATEST_RELEASE, type ChangelogEntry } from './changelog.ts';
 
 export interface FaqItem {
   id: string;
@@ -34,32 +31,14 @@ export interface LegalDocument {
 
 export const APP_METADATA = {
   name: 'NutriAI',
-  version: '1.0.0',
-  build: '100',
+  get version() { return LATEST_RELEASE.version; },
+  get build() { return String(LATEST_RELEASE.build); },
   get platform() { return tr("Android (Capacitor Native)"); },
-  get releaseDate() { return tr("September 2026"); },
+  get releaseDate() { return formatReleaseDate(LATEST_RELEASE.date); },
   supportEmail: 'support@nutriai.app',
   playStoreListingAvailable: false,
   publicShareUrl: ''
 } as const;
-
-export const CHANGELOG: ChangelogItem[] = [
-  {
-    version: '1.0.0',
-    get releaseDate() { return tr("September 2026"); },
-    get title() { return tr("Initial Android Release"); },
-    highlights: [
-      'Visual Nutrition Scanner with instant AI detection (demo mode)',
-      'Comprehensive Micronutrient profiles with coverage percentage tracking',
-      '4-Step Custom Food Wizard with 4–4–9 calorie validation',
-      'Dynamic Multi-Year Diary with anchored weekly strip and Calorie Progress Rings',
-      'Personal Records and Workout History tracking',
-      'Weight Goal, Activity Level, and Weight History tracking',
-      'Intermittent Eating Schedule window customization',
-      'System, Light, and Dark mode theme support'
-    ]
-  }
-];
 
 export const HELP_CENTER_FAQS: FaqItem[] = [
   {
