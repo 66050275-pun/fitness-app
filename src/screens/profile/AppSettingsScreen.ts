@@ -5,6 +5,7 @@ import { htmlJsArg } from '../../utils/sanitize.ts';
  * 
  * Manages:
  * - Detailed mode: side photos and every analysis detail, or simple scan screens
+ * - Meal photos: how long full-size photos stay, and deleting them
  * - Theme selection: System, Light, Dark
  * - Preferred units: Weight (kg/lb), Mass (g/oz), Volume (ml/cup)
  * - Calendar week start: Monday / Sunday
@@ -33,6 +34,7 @@ export function renderAppSettingsScreen(): string {
     onDeviceFoodRecognition: true,
     detailedMode: false,
     mealCheckInPrompts: true,
+    fullPhotoDays: 60,
     marketingConsent: false
   };
 
@@ -89,6 +91,21 @@ export function renderAppSettingsScreen(): string {
               <span class="settings-switch-track ${prefs.mealCheckInPrompts ? 'is-on' : ''}" aria-hidden="true"><span class="settings-switch-knob"></span></span>
             </button>
           </div>
+        </div>
+
+        <!-- Meal Photos Card -->
+        <div class="bg-surface-container-lowest dark:bg-dark-surface-card rounded-2xl p-4 border border-outline-variant/30 shadow-ambient flex flex-col gap-3">
+          <span class="font-heading font-bold text-xs uppercase tracking-wider text-ui-muted">${trHtml("Meal photos")}</span>
+          <p class="text-xs text-ui-muted">${trHtml("Photos are encrypted and stay on this device. The small photo stays with the meal.")}</p>
+          <div class="settings-row flex items-center justify-between py-1">
+            <label for="settings-photo-days" class="text-xs font-semibold text-ui-text">${trHtml("Keep full-size photos")}</label>
+            <select id="settings-photo-days" class="ui-field settings-language px-3 py-2 font-bold" onchange="window.setFullPhotoDays(this.value)">
+              ${[30, 60, 90].map(days => `<option value="${days}" ${prefs.fullPhotoDays === days ? 'selected' : ''}>${trHtml("{0} days", days)}</option>`).join('')}
+            </select>
+          </div>
+          <p class="text-xs text-ui-muted" data-meal-photo-usage="total" data-meal-photo-meals="${state.meals.filter(meal => meal.photoId).length}" role="status"></p>
+          <button type="button" id="settings-delete-full-photos" class="ui-secondary-button w-full" onclick="window.confirmDeleteFullPhotos()">${trHtml("Delete full-size photos now")}</button>
+          <button type="button" id="settings-delete-photos" class="ui-text-button is-danger w-full" onclick="window.confirmDeleteAllPhotos()">${trHtml("Delete all meal photos")}</button>
         </div>
 
         <!-- Theme Selection Card -->

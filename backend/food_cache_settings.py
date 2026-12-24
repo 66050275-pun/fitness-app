@@ -15,6 +15,7 @@ from typing import Any
 from .settings import read_value
 
 logger = logging.getLogger(__name__)
+YES, NO = ("true", "1", "yes", "on"), ("false", "0", "no", "off")
 PEM_START, PEM_END = "-----BEGIN PRIVATE KEY-----", "-----END PRIVATE KEY-----"
 
 
@@ -40,7 +41,13 @@ def _warn_once(problem: str) -> None:
     logger.warning("Food library is off: check %s", problem)
 
 
-def _service_account(secrets: Mapping[str, Any] | None) -> dict[str, str] | None:
+def read_database(secrets: Mapping[str, Any] | None) -> str | None:
+    """The Firestore database of every library, or None when its name is not a valid one."""
+    database = read_value(secrets, "FOOD_CACHE_DATABASE", OFF.database)
+    return database if database == "(default)" or re.fullmatch(r"[a-z][a-z0-9-]{2,61}[a-z0-9]", database) else None
+
+
+def read_service_account(secrets: Mapping[str, Any] | None) -> dict[str, str] | None:
     raw: Any = None
     try:
         if secrets is not None and "gcp_service_account" in secrets:
@@ -71,9 +78,9 @@ def _service_account(secrets: Mapping[str, Any] | None) -> dict[str, str] | None
 
 def load_food_cache_settings(secrets: Mapping[str, Any] | None = None) -> FoodCacheSettings:
     enabled = read_value(secrets, "FOOD_CACHE_ENABLED").lower()
-    if enabled in ("", "false", "0", "no", "off"):
+    if enabled in ("", *NO):
         return OFF
-    if enabled not in ("true", "1", "yes", "on"):
+    if enabled not in YES:
         _warn_once("FOOD_CACHE_ENABLED")
         return OFF
 
@@ -85,7 +92,7 @@ def load_food_cache_settings(secrets: Mapping[str, Any] | None = None) -> FoodCa
         return number if 0 <= number <= 1 else math.nan
 
     collection = read_value(secrets, "FOOD_CACHE_COLLECTION", OFF.collection)
-    database = read_value(secrets, "FOOD_CACHE_DATABASE", OFF.database)
+    database = read_database(secrets)
     match = distance("FOOD_CACHE_MATCH_DISTANCE", OFF.match_distance)
     choice = distance("FOOD_CACHE_CHOICE_DISTANCE", OFF.choice_distance)
     dedupe = distance("FOOD_CACHE_DEDUPE_DISTANCE", OFF.dedupe_distance)
@@ -97,7 +104,7 @@ def load_food_cache_settings(secrets: Mapping[str, Any] | None = None) -> FoodCa
     if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_-]{0,99}", collection):
         _warn_once("FOOD_CACHE_COLLECTION")
         return OFF
-    if database != "(default)" and not re.fullmatch(r"[a-z][a-z0-9-]{2,61}[a-z0-9]", database):
+    if database is None:
         _warn_once("FOOD_CACHE_DATABASE")
         return OFF
     if not re.fullmatch(r"[0-9]{1,7}", limit) or int(limit) < 1:
@@ -107,7 +114,7 @@ def load_food_cache_settings(secrets: Mapping[str, Any] | None = None) -> FoodCa
     if not re.fullmatch(r"[0-5]", views):
         _warn_once("FOOD_CACHE_EXTRA_VIEWS (0 to 5)")
         return OFF
-    account = _service_account(secrets)
+    account = read_service_account(secrets)
     if account is None:
         _warn_once("the [gcp_service_account] table")
         return OFF

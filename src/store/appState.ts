@@ -5,6 +5,10 @@ import { myShare, shareFraction, shareLabel, shortShare, validateDraft } from '.
 import { MAX_SHARED_DISHES, cleanSharedDish, clampPeople, sanitizeSharedTableDraft } from '../services/sharedTableDraft.ts';
 import type { SharedDish, SharedDishSheet, SharedTableDraft } from '../types/index.ts';
 import { MAX_DISMISSED_CHECK_INS, sanitizeDismissedCheckIns, sanitizeMealCheckIns } from '../services/mealCheckInStorage.ts';
+import { MealPhotoDrafts, photoErrorText, type PhotoSlot } from '../services/mealPhotoDrafts.ts';
+import type { PreparedMealPhoto } from '../services/mealPhotoImage.ts';
+import { collectUnused, deleteAllMealPhotos, deleteFullPhotos, expireFullPhotos, PHOTO_STORAGE_FAILED, savePhoto, storeMealPhoto } from '../services/mealPhotoStore.ts';
+import { rememberOffProducts } from '../services/streamlitFoodAnalysis.ts';
 import { pendingCheckIn } from '../utils/mealCheckIn.ts';
 import { mergeWidgetOrder, sanitizeDayContextMap, withDayContext } from '../services/dayContext.ts';
 import { sanitizeWeeklyFocusMap, withWeeklyFocus } from '../services/weeklyFocus.ts';
@@ -492,6 +496,7 @@ class Store {
   dispose() {
     if (this.checkInTimer !== null) clearTimeout(this.checkInTimer);
     this.disposed = true;
+    clearInterval(this.photoTimer); this.photoDrafts.clear();
     this.externalFoodSearchController?.abort();
     this.externalFoodSearchController = null;
     this.listeners.clear(); this.foodSearchListeners.clear(); this.workoutTimerListeners.clear();
@@ -500,6 +505,7 @@ class Store {
 
   constructor() {
     const persisted = loadPersistedAppData(INITIAL_MEALS);
+    this.diaryLoaded = !persisted.loadFailed;
     const dashboardLayout = loadDashboardWidgetLayout();
     const trainingPlaces = sanitizeTrainingPlaces(persisted.trainingPlaces);
 
@@ -557,6 +563,8 @@ class Store {
       mealCheckIns: sanitizeMealCheckIns(persisted.mealCheckIns),
       dismissedCheckInMealIds: sanitizeDismissedCheckIns(persisted.dismissedCheckInMealIds),
       homeCheckIn: null,
+      mealPhotoViewer: null,
+      mealPhotoEdit: null,
       trainingPlaceEditorOpen: false,
       editingTrainingPlaceId: null,
       recommendationFocus: 'full_body',
@@ -719,6 +727,10 @@ class Store {
     this.state.mealPrepLogTarget = null;
     this.state.sharedDishSheet = null;
     this.state.sharedTableToast = null;
+    this.state.mealPhotoViewer = null;
+    this.state.mealPhotoEdit = null;
+    this.photoDrafts.clear();
+    if (screen === 'quickLog') this.photoDrafts.open('quickLog');
     this.state.profileConfirmModal = null;
     this.state.deleteConfirmationWorkoutId = null;
     if (this.state.activeWorkout) this.state.activeWorkout.restTimerOpen = false;
@@ -1353,6 +1365,7 @@ class Store {
       this.state.sharedTableDraft = null;
       this.state.sharedDishSheet = null;
       this.clearAllCheckIns();
+      void this.erasePhotos();
     } else if (target === 'workouts') {
       this.state.workoutHistory = [];
     } else if (target === 'weights') {
@@ -1367,6 +1380,7 @@ class Store {
       this.state.sharedDishSheet = null;
       this.state.sharedTableToast = null;
       this.clearAllCheckIns();
+      void this.erasePhotos();
       this.state.waterByDate = {};
       this.state.burnedByDate = {};
       this.state.dayContextByDate = {};
@@ -1659,7 +1673,8 @@ class Store {
       imageUrl: meal.imageUrl,
       micronutrients: meal.micronutrients,
       hiddenFatEstimate: sanitizeHiddenFatEstimate(meal.hiddenFatEstimate),
-      scanAnalysis: sanitizeScanMealAnalysis(meal.scanAnalysis, nutritionSnapshot.fat)
+      scanAnalysis: sanitizeScanMealAnalysis(meal.scanAnalysis, nutritionSnapshot.fat),
+      photoId: meal.photoId
     };
 
     this.state.meals.unshift(newMeal);
@@ -1672,6 +1687,7 @@ class Store {
   }
 
   public deleteMeal(id: string) {
+    if (this.state.meals.some(meal => meal.id === id && meal.photoId)) this.cleanUpPhotos();
     this.state.meals = this.state.meals.filter(m => m.id !== id);
     // A deleted box meal means that box is back in the fridge.
     this.state.mealPrepBatches = this.state.mealPrepBatches.map(batch => batch.loggedMealIds.includes(id)
@@ -1683,6 +1699,149 @@ class Store {
     if (this.state.homeCheckIn?.mealId === id) this.closeHomeCheckIn();
     this.persistState();
     this.notify();
+  }
+
+  // --- Meal photos: ids live here, the encrypted pictures in their own store ---
+
+  public readonly photoDrafts = new MealPhotoDrafts(() => { if (!this.disposed) this.notify(); });
+  private photoTimer: ReturnType<typeof setInterval> | undefined;
+  private readonly diaryLoaded: boolean;
+  private photoCleanUpQueued = false;
+
+  private photoOwners(): { photoId?: string }[] {
+    return [...this.state.meals, ...(this.state.sharedTableDraft?.dishes ?? []), ...this.state.mealPrepBatches];
+  }
+
+  /** New photo id -> the photo it takes over from, which is needed until the new one is stored. */
+  private replacedPhotos = new Map<string, string>();
+
+  private photosInUse(): string[] {
+    return [...this.photoOwners().flatMap(owner => owner.photoId ?? []), ...this.replacedPhotos.values()];
+  }
+
+  /** The item already points to `id`. If that picture cannot be kept, the item gets `replaced` back, or stays without one. */
+  private async keepPhoto(id: string, stored: Promise<unknown>, replaced?: string): Promise<boolean> {
+    if (replaced) this.replacedPhotos.set(id, replaced);
+    const kept = await stored.then(() => true, () => false);
+    if (this.disposed) return kept;
+    if (!kept) this.changePhotos(photoId => photoId === id, replaced);
+    if (this.replacedPhotos.delete(id)) this.cleanUpPhotos();
+    return kept;
+  }
+
+  private changePhotos(matches: (id: string) => boolean, instead?: string): void {
+    for (const owner of this.photoOwners()) if (owner.photoId && matches(owner.photoId)) owner.photoId = instead;
+    this.persistState();
+    this.notify();
+  }
+
+  /** Deletes pictures nothing points to any more, once the change that dropped them is safely saved. */
+  private cleanUpPhotos(): void {
+    if (this.photoCleanUpQueued) return;
+    this.photoCleanUpQueued = true;
+    setTimeout(async () => {
+      this.photoCleanUpQueued = false;
+      try {
+        if (!this.disposed) await collectUnused(this.photosInUse());
+      } catch { /* The next clean-up tries again. */ }
+    }, 0);
+  }
+
+  /** After unlock and once a day while the app stays open. */
+  public startPhotoMaintenance(): void {
+    const day = 86_400_000;
+    const expire = async () => { if (!this.disposed) await expireFullPhotos(this.state.userPreferences.fullPhotoDays); };
+    let last = Date.now();
+    // An hour's grace: another tab may have just logged a meal this one has not seen. A diary that could not be read
+    // still needs its photos.
+    void (this.diaryLoaded ? collectUnused(this.photosInUse(), { minAgeMs: 3_600_000 }) : Promise.resolve(0)).then(expire, expire).catch(() => {});
+    clearInterval(this.photoTimer);
+    this.photoTimer = setInterval(() => {
+      if (Date.now() - last < day) return;
+      last = Date.now();
+      void expire().catch(() => {});
+    }, 3_600_000);
+  }
+
+  /** Stores the photo picked in a form, now that its item is saved. */
+  public commitPhotoDraft(slot: PhotoSlot): void {
+    const { photoId, original } = this.photoDrafts.get(slot);
+    const photo = this.photoDrafts.take(slot);
+    if (photo && photoId) void this.keepPhoto(photoId, storeMealPhoto(photoId, photo), original);
+    this.photoDrafts.close(slot);
+  }
+
+  public async choosePhotoDraft(slot: PhotoSlot, file: Blob): Promise<void> {
+    if (await this.photoDrafts.choose(slot, file) && slot === 'mealPrep' && !this.disposed) this.updateMealPrepDraft({});
+  }
+
+  public removePhotoDraft(slot: PhotoSlot): void {
+    this.photoDrafts.remove(slot);
+    if (slot === 'mealPrep') this.updateMealPrepDraft({});
+  }
+
+  /** The scan's top photo, for the meal just logged with this id. */
+  public keepScanPhoto(photoId: string, photo: Blob): void {
+    void this.keepPhoto(photoId, savePhoto(photo, photoId));
+  }
+
+  /** Adds or replaces the photo of a meal that is already in the diary. */
+  public async changeMealPhoto(mealId: string, file: Blob): Promise<void> {
+    if (this.state.mealPhotoEdit?.busy || !this.state.meals.some(meal => meal.id === mealId)) return;
+    const edit = { mealId, busy: true, error: null as string | null };
+    this.state.mealPhotoEdit = edit;
+    this.notify();
+    let photo: PreparedMealPhoto | null = null;
+    try { photo = await this.photoDrafts.prepare(file); }
+    catch (error) { edit.error = photoErrorText(error); }
+    if (this.disposed) return;
+    const meal = photo && this.state.meals.find(item => item.id === mealId);
+    if (photo && meal) {
+      const photoId = crypto.randomUUID();
+      const replaced = meal.photoId;
+      meal.photoId = photoId;
+      this.persistState();
+      if (!await this.keepPhoto(photoId, storeMealPhoto(photoId, photo), replaced)) edit.error = PHOTO_STORAGE_FAILED;
+      if (this.disposed) return;
+    }
+    edit.busy = false;
+    this.notify();
+  }
+
+  public removeMealPhoto(mealId: string): void {
+    const meal = this.state.meals.find(item => item.id === mealId);
+    if (!meal?.photoId || this.state.mealPhotoEdit?.busy) return;
+    meal.photoId = undefined;
+    this.state.mealPhotoEdit = null;
+    this.persistState();
+    this.cleanUpPhotos();
+    this.notify();
+  }
+
+  public openMealPhotoViewer(photoId: string, name: string): void {
+    this.state.mealPhotoViewer = { photoId, name };
+    this.notify();
+  }
+
+  public closeMealPhotoViewer(): void {
+    this.state.mealPhotoViewer = null;
+    this.notify();
+  }
+
+  public async deleteFullMealPhotos(): Promise<void> {
+    try { await deleteFullPhotos(); } catch { /* The amount shown in settings stays, so it can be tried again. */ }
+  }
+
+  public async deleteAllPhotos(): Promise<void> {
+    const gone = this.erasePhotos();
+    this.changePhotos(() => true);
+    await gone;
+  }
+
+  private async erasePhotos(): Promise<void> {
+    this.photoDrafts.clear();
+    this.state.mealPhotoViewer = null;
+    try { await deleteAllMealPhotos(); } catch { if (!this.disposed) this.cleanUpPhotos(); }
   }
 
   // Meal check-ins (N04). They never change meals, goals, water or burned calories.
@@ -1772,7 +1931,8 @@ class Store {
     return true;
   }
 
-  public logReviewedScannedFood(): boolean {
+  /** `photoId` is where the caller keeps the scan's top photo. */
+  public logReviewedScannedFood(photoId?: string): boolean {
     if (this.disposed || !isVaultUnlocked() || this.state.currentScreen !== 'foodResult') return false;
     const food = this.state.lastScannedFood;
     const draft = this.state.foodScan.review;
@@ -1792,8 +1952,9 @@ class Store {
       portion: { foodId: `scan-${food.scanId}`, quantity: 1, unit: 'serving', baseAmount: 1, baseUnit: 'serving',
         servingDescription: review.servingDescription.trim().slice(0, 300) },
       foodSource: food.source === 'manual' ? 'quick_log' : food.source, confidence: food.confidence ?? undefined,
-      ingredients: food.ingredients, micronutrients: food.micronutrients, scanAnalysis: analysis, icon: 'restaurant'
-      // Photo bytes and transient object URLs are deliberately never persisted.
+      ingredients: food.ingredients, micronutrients: food.micronutrients, scanAnalysis: analysis, icon: 'restaurant',
+      // Photo bytes and transient object URLs never enter the main vault.
+      photoId,
     });
     if (!accepted) {
       this.state.meals = previousMeals;
@@ -2240,6 +2401,7 @@ class Store {
 
   /** Meals already logged from the batch stay in the diary. */
   public deleteMealPrepBatch(id: string): void {
+    this.cleanUpPhotos();
     this.saveMealPrepBatches(this.state.mealPrepBatches.filter(batch => batch.id !== id));
   }
 
@@ -2247,7 +2409,7 @@ class Store {
     const source = this.state.mealPrepBatches.find(batch => batch.id === id);
     if (!source) return null;
     return this.createMealPrepBatch({ name: source.name, cookedOn: getTodayKey(),
-      ingredients: structuredClone(source.ingredients), shares: [...source.shares] });
+      ingredients: structuredClone(source.ingredients), shares: [...source.shares], photoId: source.photoId });
   }
 
   /** False, with nothing logged, when the box is already logged or does not exist. */
@@ -2267,6 +2429,7 @@ class Store {
       foodSource: 'meal_prep',
       category: tr('Meal prep'),
       icon: 'kitchen',
+      photoId: batch.photoId,
     });
     if (this.state.meals.length === mealCount) return false;
     const meal = this.state.meals[0]!;
@@ -2298,6 +2461,7 @@ class Store {
 
   public openMealPrepEditor(batchId?: string): void {
     const batch = this.state.mealPrepBatches.find(item => item.id === batchId);
+    this.photoDrafts.open('mealPrep', batch?.photoId);
     this.state.mealPrepDraft = {
       batchId: batch?.id ?? null,
       name: batch?.name ?? '',
@@ -2316,6 +2480,7 @@ class Store {
   }
 
   public closeMealPrepEditor(): void {
+    this.photoDrafts.close('mealPrep');
     this.state.mealPrepDraft = null;
     this.state.isSetPortionOpen = false;
     this.state.activePortionFood = null;
@@ -2337,7 +2502,9 @@ class Store {
       : !draft.cookedOn ? 'Choose the day you cooked it.'
         : draft.ingredients.length === 0 ? 'Add at least one ingredient.'
           : validateShares(shares);
-    const input = { name: draft.name, cookedOn: draft.cookedOn, ingredients: draft.ingredients, shares };
+    const { photoId, busy } = this.photoDrafts.get('mealPrep');
+    if (busy) return false;
+    const input = { name: draft.name, cookedOn: draft.cookedOn, ingredients: draft.ingredients, shares, photoId };
     const saved = !error && (draft.batchId ? this.updateMealPrepBatch(draft.batchId, input) : this.createMealPrepBatch(input) !== null);
     if (!saved) {
       draft.error = error ?? (!draft.batchId && this.state.mealPrepBatches.length >= MAX_MEAL_PREP_BATCHES
@@ -2345,6 +2512,8 @@ class Store {
       this.notify();
       return false;
     }
+    this.commitPhotoDraft('mealPrep');
+    this.cleanUpPhotos();
     this.closeMealPrepEditor();
     return true;
   }
@@ -2375,6 +2544,7 @@ class Store {
   }
 
   public startSharedTable(mealType: MealType = mealTypeForTime(), date: string = getTodayKey()): void {
+    if (this.state.sharedTableDraft) this.cleanUpPhotos();
     this.saveSharedTable({ id: `table-${crypto.randomUUID()}`, people: 2, mealType, date, dishes: [], updatedAt: '' });
   }
 
@@ -2413,12 +2583,15 @@ class Store {
 
   public removeSharedDish(id: string): void {
     const table = this.state.sharedTableDraft;
-    if (table) this.saveSharedTable({ ...table, dishes: table.dishes.filter(dish => dish.id !== id) });
+    if (!table) return;
+    this.saveSharedTable({ ...table, dishes: table.dishes.filter(dish => dish.id !== id) });
+    this.cleanUpPhotos();
   }
 
   public clearSharedTable(): void {
     this.state.sharedDishSheet = null;
     this.saveSharedTable(null);
+    this.cleanUpPhotos();
   }
 
   /** Logs the user's share of each eaten dish. Returns how many meals were added. */
@@ -2450,12 +2623,15 @@ class Store {
           foodSource: 'shared_table',
           category: dish.amountLabel || tr('Shared dishes'),
           icon: 'groups',
+          photoId: dish.photoId,
         });
         if (this.state.meals.length === before) continue;
         this.state.meals[0]!.sharedTableRef = { tableId: table.id, fraction, ...(dish.amountLabel ? { amountLabel: dish.amountLabel } : {}) };
         logged++;
       }
       this.persistState();
+      // Dishes nobody here ate leave their photos behind.
+      this.cleanUpPhotos();
       this.notify();
       return logged;
     } finally {
@@ -2466,6 +2642,7 @@ class Store {
   public openSharedDishSheet(dishId?: string): void {
     const dish = this.state.sharedTableDraft?.dishes.find(item => item.id === dishId);
     const text = (value: number | null | undefined) => typeof value === 'number' ? String(value) : '';
+    this.photoDrafts.open('sharedDish', dish?.photoId);
     this.state.sharedDishSheet = {
       editingId: dish?.id ?? null, query: '', error: null,
       manual: { name: dish?.name ?? '', amountLabel: dish?.amountLabel ?? '',
@@ -2476,6 +2653,7 @@ class Store {
   }
 
   public closeSharedDishSheet(): void {
+    this.photoDrafts.close('sharedDish');
     this.state.sharedDishSheet = null;
     this.state.isSetPortionOpen = false;
     this.state.activePortionFood = null;
@@ -2496,19 +2674,23 @@ class Store {
     const amount = (value: string) => value.trim() && Number.isFinite(Number(value)) && Number(value) >= 0 ? Number(value) : null;
     const macros = { calories: amount(numbers.calories), protein: amount(numbers.protein), carbs: amount(numbers.carbs), fat: amount(numbers.fat) };
     const current = this.state.sharedTableDraft?.dishes.find(dish => dish.id === sheet.editingId);
+    const { photoId, busy } = this.photoDrafts.get('sharedDish');
+    if (busy) return false;
     let saved = false;
     if (current) {
       // Changed numbers no longer match the database food's other nutrients.
       const same = (['calories', 'protein', 'carbs', 'fat'] as const).every(key => current.totalNutrition[key] === macros[key]);
-      saved = this.updateSharedDish(current.id, { name, amountLabel,
+      saved = this.updateSharedDish(current.id, { name, amountLabel, photoId,
         totalNutrition: same ? current.totalNutrition : macros, micronutrients: same ? current.micronutrients : undefined });
     } else {
-      saved = this.addSharedDish({ id: `dish-${crypto.randomUUID()}`, name, amountLabel, totalNutrition: macros, choice: { kind: 'equal' } });
+      saved = this.addSharedDish({ id: `dish-${crypto.randomUUID()}`, name, amountLabel, totalNutrition: macros, choice: { kind: 'equal' }, photoId });
     }
     if (!saved) {
       this.updateSharedDishSheet({ error: name.trim() ? 'A table can hold up to 12 dishes.' : 'Give the dish a name first.' }, true);
       return false;
     }
+    this.commitPhotoDraft('sharedDish');
+    if (current) this.cleanUpPhotos();
     this.closeSharedDishSheet();
     return true;
   }
@@ -2517,14 +2699,15 @@ class Store {
   public addSelectedFoodToSharedTable(): boolean {
     const food = this.state.activePortionFood;
     const calc = this.calculateSelectedPortionNutrition();
-    if (!this.state.sharedDishSheet || !food || !calc || calc.error || calc.multiplier <= 0) return false;
+    const { photoId, busy } = this.photoDrafts.get('sharedDish');
+    if (!this.state.sharedDishSheet || busy || !food || !calc || calc.error || calc.multiplier <= 0) return false;
     const { micronutrients, ...totalNutrition } = calc.nutrition;
     const added = this.addSharedDish({
       id: `dish-${crypto.randomUUID()}`, foodId: food.id, name: foodLabel(food, food.name),
       amountLabel: `${formatDisplayNumber(this.state.activePortionQuantity)} ${tr(this.state.activePortionUnit)}`,
-      totalNutrition, micronutrients, choice: { kind: 'equal' },
+      totalNutrition, micronutrients, choice: { kind: 'equal' }, photoId,
     });
-    if (added) this.closeSharedDishSheet();
+    if (added) { this.commitPhotoDraft('sharedDish'); this.closeSharedDishSheet(); }
     return added;
   }
 
@@ -3416,6 +3599,7 @@ class Store {
 
   public closeMealDetail() {
     this.state.selectedMealDetailId = null;
+    if (!this.state.mealPhotoEdit?.busy) this.state.mealPhotoEdit = null;
     this.notify();
   }
 
@@ -3512,6 +3696,7 @@ class Store {
       if (this.disposed || this.externalFoodSearchController !== controller) return;
       this.state.externalFoodResults = foods;
       this.state.externalFoodSearchState = 'loaded';
+      rememberOffProducts(foods.flatMap(food => food.barcode ?? []));
     } catch {
       if (this.disposed || this.externalFoodSearchController !== controller) return;
       this.state.externalFoodSearchState = 'error';
@@ -4153,6 +4338,7 @@ class Store {
     dateKey?: string, 
     timeStr?: string
   ): void {
+    this.photoDrafts.open('portion');
     this.state.activePortionFood = food;
 
     // Determine initial portion quantity & unit
@@ -4189,6 +4375,7 @@ class Store {
   }
 
   public closeSetPortion(): void {
+    this.photoDrafts.close('portion');
     this.state.isSetPortionOpen = false;
     this.state.activePortionFood = null;
     this.notify();
@@ -4265,7 +4452,8 @@ class Store {
     if (!food) return null;
 
     const calc = this.calculateSelectedPortionNutrition();
-    if (!calc || calc.error || calc.multiplier <= 0) {
+    const { photoId, busy } = this.photoDrafts.get('portion');
+    if (!calc || busy || calc.error || calc.multiplier <= 0) {
       return null;
     }
 
@@ -4303,10 +4491,12 @@ class Store {
       carbs: calc.nutrition.carbs || 0,
       fat: calc.nutrition.fat || 0,
       icon: food.icon || 'restaurant',
-      micronutrients: calc.nutrition.micronutrients
+      micronutrients: calc.nutrition.micronutrients,
+      photoId
     };
 
     this.state.meals.unshift(newMeal);
+    this.commitPhotoDraft('portion');
     // Keep selected community product definitions in the same encrypted vault
     // as the diary so recents still work after reloading or locking the app.
     if (food.source === 'database' && !this.state.customFoods.some(item => item.id === food.id)) {

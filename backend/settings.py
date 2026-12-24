@@ -18,7 +18,7 @@ LIBRARY_NOTICE_EN = (
     "Your phone turns the food photo into a numeric fingerprint and sends only that to NutriAI, to match a shared library "
     "of dish nutrition kept on Google Cloud. The photo itself goes to the NutriAI server when nothing matches, when the "
     "phone cannot make the fingerprint, or when you add a dish name or ask for a new analysis. It goes on to Maxplus and "
-    "its model service only when no library dish is used. NutriAI does not save photos. For a new dish, the AI's "
+    "its model service only when no library dish is used. NutriAI's server does not save photos. For a new dish, the AI's "
     "description and nutrition estimate may be saved in the shared library with the fingerprint, and other users can see "
     "them. The photo and who scanned it are never saved there. The dish recogniser is downloaded once from Hugging Face. "
     "Provider processing and retention follow their own policies."
@@ -26,7 +26,7 @@ LIBRARY_NOTICE_EN = (
 LIBRARY_NOTICE_TH = (
     "มือถือจะแปลงรูปอาหารเป็นรหัสตัวเลข แล้วส่งเฉพาะรหัสนั้นให้ NutriAI เพื่อหาเมนูที่ตรงกันในคลังอาหารส่วนกลางบน Google Cloud "
     "รูปจะถูกส่งไปเซิร์ฟเวอร์ NutriAI เมื่อไม่พบเมนูที่ตรงกัน เมื่อมือถือสร้างรหัสไม่ได้ หรือเมื่อคุณใส่ชื่อเมนูหรือขอวิเคราะห์ใหม่ "
-    "และจะส่งต่อไปยัง Maxplus และบริการโมเดลเฉพาะเมื่อไม่ได้ใช้เมนูจากคลังอาหาร NutriAI ไม่เก็บรูป "
+    "และจะส่งต่อไปยัง Maxplus และบริการโมเดลเฉพาะเมื่อไม่ได้ใช้เมนูจากคลังอาหาร เซิร์ฟเวอร์ NutriAI ไม่เก็บรูป "
     "ถ้าเป็นเมนูใหม่ คำอธิบายเมนูและค่าประมาณโภชนาการจาก AI อาจถูกเก็บในคลังอาหารพร้อมรหัสตัวเลข และผู้ใช้คนอื่นจะเห็นได้ "
     "แต่จะไม่เก็บรูปหรือข้อมูลว่าใครเป็นคนสแกน "
     "ตัวจำเมนูจะโหลดจาก Hugging Face ครั้งเดียว ส่วนการประมวลผลและการเก็บข้อมูลของผู้ให้บริการเป็นไปตามนโยบายของผู้ให้บริการนั้น"
@@ -42,11 +42,14 @@ class AnalysisSettings:
     access_code: str = field(repr=False)
     daily_limit: int
     error: str | None = None
-    notice_en: str = "Your food photo passes through NutriAI's server to Maxplus and its model service. NutriAI does not save the photo. Provider processing and retention follow their own policies."
-    notice_th: str = "รูปอาหารจะผ่านเซิร์ฟเวอร์ NutriAI ไปยัง Maxplus และบริการโมเดล แอปไม่บันทึกรูป ส่วนการประมวลผลและการเก็บข้อมูลของผู้ให้บริการเป็นไปตามนโยบายของผู้ให้บริการนั้น"
+    notice_en: str = "Your food photo passes through NutriAI's server to Maxplus and its model service. The server does not save the photo. Provider processing and retention follow their own policies."
+    notice_th: str = "รูปอาหารจะผ่านเซิร์ฟเวอร์ NutriAI ไปยัง Maxplus และบริการโมเดล เซิร์ฟเวอร์ไม่เก็บรูป ส่วนการประมวลผลและการเก็บข้อมูลของผู้ให้บริการเป็นไปตามนโยบายของผู้ให้บริการนั้น"
 
     # Set only while the shared food library is on: the model whose fingerprints it understands.
     food_library_model: str | None = None
+
+    # Set only while products found on Open Food Facts are saved to their own library.
+    off_library: bool = False
 
     def public_config(self) -> dict:
         public = {"ready": self.error is None, "provider": "Maxplus", "model": self.model if self.error is None else None,
@@ -57,6 +60,9 @@ class AnalysisSettings:
             public["foodLibrary"] = {"enabled": True, "embeddingModel": self.food_library_model}
         # Version only public metadata. Never hash/return the provider key or access code.
         public["version"] = hashlib.sha256(json.dumps(public, ensure_ascii=False, sort_keys=True).encode()).hexdigest()[:24]
+        # Added after the version: photo consent is bound to that, and this library never sees a photo.
+        if self.off_library:
+            public["offLibrary"] = {"enabled": True}
         return public
 
 
@@ -79,6 +85,11 @@ def with_food_library(settings: AnalysisSettings, embedding_model: str) -> Analy
         _warn_long_notice()
         return settings
     return replace(settings, food_library_model=embedding_model, **notices)
+
+
+def with_off_library(settings: AnalysisSettings) -> AnalysisSettings:
+    """The same settings with the Open Food Facts library announced. It needs no AI, so it works without a Maxplus key."""
+    return replace(settings, off_library=True)
 
 
 def read_value(secrets: Mapping[str, Any] | None, name: str, default: str = "") -> str:

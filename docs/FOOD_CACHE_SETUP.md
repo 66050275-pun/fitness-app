@@ -78,6 +78,8 @@ FOOD_CACHE_CHOICE_DISTANCE = 0.18
 FOOD_CACHE_DEDUPE_DISTANCE = 0.05
 FOOD_CACHE_DAILY_LOOKUP_LIMIT = 2000
 FOOD_CACHE_EXTRA_VIEWS = 5
+# Optional: also save the products that online searches find.
+OFF_USER_AGENT = "NutriAI/1.10 (replace-with-your-contact-email)"
 
 [gcp_service_account]
 type = "service_account"
@@ -95,7 +97,7 @@ universe_domain = "googleapis.com"
 
 Copy each value from the JSON file. Three things to watch:
 
-- **`[gcp_service_account]` must be the last block.** In TOML, every line below that heading belongs to it. A `MAXPLUS_*` or `FOOD_CACHE_*` line below it is not found. The same is true for any other `[table]` you already have.
+- **`[gcp_service_account]` must be the last block.** In TOML, every line below that heading belongs to it. A `MAXPLUS_*`, `FOOD_CACHE_*` or `OFF_*` line below it is not found. The same is true for any other `[table]` you already have.
 - Copy `private_key` as one line, with its `\n` parts, inside double quotes.
 - Use the same names as the JSON file, but write `name = "value"` instead of `"name": "value",`.
 
@@ -119,6 +121,8 @@ What the settings mean:
 | `FOOD_CACHE_DEDUPE_DISTANCE` | `0.05` | A new AI result this close to a saved dish counts as the same dish and is not saved again |
 | `FOOD_CACHE_DAILY_LOOKUP_LIMIT` | `2000` | Library searches per Bangkok day in one server process. After that, scans use the AI. A restart resets the count. |
 | `FOOD_CACHE_EXTRA_VIEWS` | `5` | How many turned, mirrored and closer views are saved with a new dish, 0 to 5. See [Write-back](FOOD_SCAN_BACKEND.md#write-back). |
+
+`OFF_USER_AGENT` belongs to a second, separate library: products that online searches find on Open Food Facts are saved in `off_products_v1`. Open Food Facts asks for a contact address in this form and sees it. Leave the line out if you do not want that library. Everything about it, with its other two settings, is in [OPEN_FOOD_FACTS.md](OPEN_FOOD_FACTS.md).
 
 The default distances are strict. [Tune the distances](#tune-the-distances) has two values to try once the library works. The distances must be from 0 to 1, and `CHOICE` must be the largest. Any invalid value turns the library off. Scans then work as they do without it.
 
@@ -147,6 +151,7 @@ If something is wrong, open the app's log (**Manage app**). Most problems are lo
 | Log line or symptom | Likely cause |
 | --- | --- |
 | `Food library is off: check …` | The named setting is missing or invalid. For `the length of MAXPLUS_PHOTO_NOTICE_…`: your own notice is too long (step 7). |
+| `Open Food Facts library …` | It belongs to the other library. See [OPEN_FOOD_FACTS.md](OPEN_FOOD_FACTS.md#turn-it-on). Scans are not affected. |
 | `Food library: starting failed (…)` | The private key cannot be read, or a package from `requirements.txt` is missing |
 | `Food library: lookup failed (FailedPrecondition)` | The index is missing, still building, or made for another collection or database |
 | `… failed (PermissionDenied)` | The service account lacks the Cloud Datastore User role, or the API is off |
@@ -160,7 +165,7 @@ The error types in this table are what Google's library is expected to report. T
 
 ## Turn it off
 
-Set `FOOD_CACHE_ENABLED = false` and save. Scans go back to the AI flow, the old notice returns, and everyone is asked to agree again. The app does not touch Firestore while the library is off.
+Set `FOOD_CACHE_ENABLED = false` and save. Scans go back to the AI flow, the old notice returns, and everyone is asked to agree again. This also turns off the Open Food Facts library, unless you set `OFF_LIBRARY_ENABLED = true`. The app does not touch Firestore while both are off.
 
 - Saved dishes stay in Firestore. To remove them, delete the collection or the database in the console.
 - If you will not use the library again, also delete the service account key and remove the `[gcp_service_account]` block.

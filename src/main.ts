@@ -20,6 +20,7 @@ import './ui/theme.css';
 import './index.css';
 import './components/Dashboard/dashboard.css';
 import './components/Food/foodEntry.css';
+import './components/Food/mealPhotos.css';
 import './components/FoodScan/foodScan.css';
 import './components/Fitness/fitnessPlanner.css';
 import './components/Fitness/restTimer.css';
@@ -35,6 +36,9 @@ import './ui/liquidGlass.css';
 import { store, initializeStore, disposeStore } from './store/appState';
 import { ActiveScreen, DashboardWidgetId, FitnessObjective, MealType, RecommendationFocus, TrainingPlaceKind } from './types/index.ts';
 import type { EnergyLevel, FullnessLevel } from './types/index.ts';
+import { bindMealPhotos } from './screens/mealPhotoController.ts';
+import { hydrateMealPhotos } from './ui/mealPhotoHydration.ts';
+import { renderMealPhotoViewer } from './components/Food/MealPhoto.ts';
 import { renderBottomNav } from './components/Navigation/BottomNav';
 import { renderDashboardWidgetDrawer } from './components/Modals/DashboardWidgetDrawer';
 import { renderWeeklyProgramEditorModal } from './components/Fitness/WeeklyProgramEditorModal';
@@ -1878,7 +1882,8 @@ window.toggleMarketingConsent = () => {
 
 // --- Data & Privacy / Export / Granular Deletions ---
 window.exportAppData = () => {
-  void downloadEncryptedBackup().catch(() => alert(tr("Backup failed. Please retry saving before exporting.")));
+  const full = document.getElementById('backup-full-photos') as HTMLInputElement | null;
+  void downloadEncryptedBackup(full?.checked === true).catch(() => alert(tr("Backup failed. Please retry saving before exporting.")));
 };
 
 window.confirmDeleteFoodHistory = () => {
@@ -1991,6 +1996,7 @@ window.removeProfilePhoto = async () => {
 window.restartGoalSetup = () => store.restartGoalSetup();
 bindMealPrep();
 bindSharedTable();
+bindMealPhotos();
 
 // ==========================================
 // HARDWARE BACK BUTTON & KEYBOARD ESCAPE
@@ -2267,9 +2273,11 @@ function renderApp() {
     ${renderNutrientDetailModal()}
     ${renderRestTimerDialog()}
     ${renderDeleteWorkoutModal()}
+    ${renderMealPhotoViewer()}
     ${renderProfileConfirmationModal()}
     ${renderSharedTableToast()}
   `);
+  hydrateMealPhotos();
 
   if (currentScreen === 'onboarding') refreshOnboardingFeedback();
   if (currentScreen === 'quickLog') refreshQuickLogFeedback();
@@ -2303,4 +2311,5 @@ void startPrivateApp(() => {
   store.subscribeWorkoutTimer(updateRestTimerDisplay);
   store.subscribeFoodSearch(updateFoodSearchContent);
   renderApp();
+  store.startPhotoMaintenance();
 }, () => { deactivateFoodScanner(); foodEmbedder.release(); deactivatePhasicTools(); screenTransitions.reset(); resetSpecialProgramToolCallbacks(); disposeStore(); });

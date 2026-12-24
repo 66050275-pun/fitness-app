@@ -9508,9 +9508,9 @@
     "en": "Food photo AI processing",
     "th": "การประมวลผลรูปอาหารด้วย AI"
   },
-  "When you approve AI analysis, the selected food photo passes through NutriAI’s server to Maxplus and its model service. NutriAI does not save food photos. Provider processing and retention follow their own policies. Reviewed nutrition stays in your encrypted browser vault; your profile and vault PIN are not sent for analysis.": {
-    "en": "When you approve AI analysis, the selected food photo passes through NutriAI’s server to Maxplus and its model service. NutriAI does not save food photos. Provider processing and retention follow their own policies. Reviewed nutrition stays in your encrypted browser vault; your profile and vault PIN are not sent for analysis.",
-    "th": "เมื่อคุณยินยอมให้ AI วิเคราะห์ รูปอาหารที่เลือกจะผ่านเซิร์ฟเวอร์ NutriAI ไปยัง Maxplus และบริการโมเดล แอปไม่บันทึกรูปอาหาร ส่วนการประมวลผลและการเก็บข้อมูลของผู้ให้บริการเป็นไปตามนโยบายของผู้ให้บริการนั้น สารอาหารที่ตรวจสอบแล้วเก็บในคลังเข้ารหัสของเบราว์เซอร์ โดยไม่ส่งข้อมูลโปรไฟล์หรือ PIN ของคลังไปวิเคราะห์"
+  "When you approve AI analysis, the selected food photo passes through NutriAI’s server to Maxplus and its model service. The server does not save food photos. Provider processing and retention follow their own policies. Reviewed nutrition stays in your encrypted browser vault; your profile and vault PIN are not sent for analysis.": {
+    "en": "When you approve AI analysis, the selected food photo passes through NutriAI’s server to Maxplus and its model service. The server does not save food photos. Provider processing and retention follow their own policies. Reviewed nutrition stays in your encrypted browser vault; your profile and vault PIN are not sent for analysis.",
+    "th": "เมื่อคุณยินยอมให้ AI วิเคราะห์ รูปอาหารที่เลือกจะผ่านเซิร์ฟเวอร์ NutriAI ไปยัง Maxplus และบริการโมเดล เซิร์ฟเวอร์ไม่เก็บรูปอาหาร ส่วนการประมวลผลและการเก็บข้อมูลของผู้ให้บริการเป็นไปตามนโยบายของผู้ให้บริการนั้น สารอาหารที่ตรวจสอบแล้วเก็บในคลังเข้ารหัสของเบราว์เซอร์ โดยไม่ส่งข้อมูลโปรไฟล์หรือ PIN ของคลังไปวิเคราะห์"
   },
   "Analyzed with {0}": {
     "en": "Analyzed with {0}",
@@ -11364,5 +11364,39 @@
   "After dinner you felt just right or fuller {0} of {1} times. After other meals: {2} of {3} times.": { "en": "After dinner you felt just right or fuller {0} of {1} times. After other meals: {2} of {3} times.", "th": "หลังมื้อเย็น รู้สึกพอดีหรืออิ่มกว่านั้น {0} จาก {1} ครั้ง หลังมื้ออื่น: {2} จาก {3} ครั้ง" },
   "After dinner you marked sleepy {0} of {1} times; after other meals {2} of {3} times.": { "en": "After dinner you marked sleepy {0} of {1} times; after other meals {2} of {3} times.", "th": "หลังมื้อเย็น บันทึกว่าง่วง {0} จาก {1} ครั้ง หลังมื้ออื่น {2} จาก {3} ครั้ง" },
   "After snacks you felt just right or fuller {0} of {1} times. After other meals: {2} of {3} times.": { "en": "After snacks you felt just right or fuller {0} of {1} times. After other meals: {2} of {3} times.", "th": "หลังของว่าง รู้สึกพอดีหรืออิ่มกว่านั้น {0} จาก {1} ครั้ง หลังมื้ออื่น: {2} จาก {3} ครั้ง" },
-  "After snacks you marked sleepy {0} of {1} times; after other meals {2} of {3} times.": { "en": "After snacks you marked sleepy {0} of {1} times; after other meals {2} of {3} times.", "th": "หลังของว่าง บันทึกว่าง่วง {0} จาก {1} ครั้ง หลังมื้ออื่น {2} จาก {3} ครั้ง" }
+  "After snacks you marked sleepy {0} of {1} times; after other meals {2} of {3} times.": { "en": "After snacks you marked sleepy {0} of {1} times; after other meals {2} of {3} times.", "th": "หลังของว่าง บันทึกว่าง่วง {0} จาก {1} ครั้ง หลังมื้ออื่น {2} จาก {3} ครั้ง" },
+  "View photo of {0}": { "en": "View photo of {0}", "th": "ดูรูปของ {0}" },
+  "Photo of {0}": { "en": "Photo of {0}", "th": "รูปของ {0}" },
+  "Photo preview": { "en": "Photo preview", "th": "ตัวอย่างรูป" },
+  "Photo (optional)": { "en": "Photo (optional)", "th": "รูป (ไม่บังคับ)" },
+  "Take new photo": { "en": "Take new photo", "th": "ถ่ายใหม่" },
+  "Change photo": { "en": "Change photo", "th": "เปลี่ยนรูป" },
+  "Meal photo": { "en": "Meal photo", "th": "รูปมื้ออาหาร" },
+  "Meal photos": { "en": "Meal photos", "th": "รูปอาหาร" },
+  "This photo is not on this device.": { "en": "This photo is not on this device.", "th": "ไม่มีรูปนี้ในเครื่องนี้" },
+  "The full-size photo was removed after {0} days.": { "en": "The full-size photo was removed after {0} days.", "th": "รูปเต็มถูกลบหลังครบ {0} วัน" },
+  "Only the small photo is on this device.": { "en": "Only the small photo is on this device.", "th": "ในเครื่องนี้มีแค่รูปเล็ก" },
+  "Include full-size photos (about {0} MB)": { "en": "Include full-size photos (about {0} MB)", "th": "รวมรูปเต็มด้วย (ประมาณ {0} MB)" },
+  "{0} meals with photos · {1} MB on this device": { "en": "{0} meals with photos · {1} MB on this device", "th": "มื้อที่มีรูป {0} มื้อ · ใช้ {1} MB ในเครื่องนี้" },
+  "Delete full-size photos now?": { "en": "Delete full-size photos now?", "th": "ลบรูปเต็มตอนนี้ไหม" },
+  "The small photos on your meals stay. Full-size photos cannot be brought back.": { "en": "The small photos on your meals stay. Full-size photos cannot be brought back.", "th": "รูปเล็กในมื้ออาหารยังอยู่ แต่กู้รูปเต็มคืนไม่ได้" },
+  "Delete full-size photos": { "en": "Delete full-size photos", "th": "ลบรูปเต็ม" },
+  "Delete full-size photos now": { "en": "Delete full-size photos now", "th": "ลบรูปเต็มตอนนี้" },
+  "Delete all meal photos?": { "en": "Delete all meal photos?", "th": "ลบรูปอาหารทั้งหมดไหม" },
+  "Your meals stay. Their photos cannot be brought back.": { "en": "Your meals stay. Their photos cannot be brought back.", "th": "มื้ออาหารยังอยู่ แต่กู้รูปคืนไม่ได้" },
+  "Delete all meal photos": { "en": "Delete all meal photos", "th": "ลบรูปอาหารทั้งหมด" },
+  "Photos are encrypted and stay on this device. The small photo stays with the meal.": { "en": "Photos are encrypted and stay on this device. The small photo stays with the meal.", "th": "รูปถูกเข้ารหัสและอยู่ในเครื่องนี้เท่านั้น รูปเล็กจะอยู่คู่กับมื้อตลอด" },
+  "Keep full-size photos": { "en": "Keep full-size photos", "th": "เก็บรูปเต็มไว้" },
+  "{0} days": { "en": "{0} days", "th": "{0} วัน" },
+  "Small meal photos are always in the backup. Without this, full-size photos stay on this device only.": { "en": "Small meal photos are always in the backup. Without this, full-size photos stay on this device only.", "th": "ไฟล์สำรองมีรูปเล็กเสมอ ถ้าไม่เลือกข้อนี้ รูปเต็มจะอยู่ในเครื่องนี้เท่านั้น" },
+  "Meal photos you add, and the photo of a scan you log, are kept encrypted on this device only.": { "en": "Meal photos you add, and the photo of a scan you log, are kept encrypted on this device only.", "th": "รูปอาหารที่เพิ่มเอง และรูปของสแกนที่บันทึกแล้ว เก็บแบบเข้ารหัสในเครื่องนี้เท่านั้น" },
+  "Photos and unfinished results stay in memory until you clear this queue, close or lock the app. When you log a meal, its photo is kept encrypted on this device only.": { "en": "Photos and unfinished results stay in memory until you clear this queue, close or lock the app. When you log a meal, its photo is kept encrypted on this device only.", "th": "รูปและผลที่ยังไม่เสร็จจะอยู่ในหน่วยความจำจนกว่าจะล้างคิว ปิด หรือล็อกแอป เมื่อบันทึกมื้อแล้ว รูปของมื้อนั้นจะเก็บแบบเข้ารหัสในเครื่องนี้เท่านั้น" },
+  "Contains data from {0}, available under the {1}": { "en": "Contains data from {0}, available under the {1}", "th": "มีข้อมูลจาก {0} เผยแพร่ภายใต้ {1}" },
+  "Barcodes of the products found go to the NutriAI server, which saves those products in its product library. Your search text is not sent there.": { "en": "Barcodes of the products found go to the NutriAI server, which saves those products in its product library. Your search text is not sent there.", "th": "บาร์โค้ดของสินค้าที่ค้นเจอจะส่งไปเซิร์ฟเวอร์ NutriAI เพื่อเก็บสินค้านั้นในคลังสินค้าของ NutriAI โดยไม่ส่งคำค้นของคุณ" },
+  "Meal photos for every meal, shared dishes and meal prep": { "en": "Meal photos for every meal, shared dishes and meal prep", "th": "ใส่รูปได้ทุกมื้อ ทั้งจานแชร์และกับข้าวเตรียมไว้" },
+  "Products found online are saved to the NutriAI product library": { "en": "Products found online are saved to the NutriAI product library", "th": "สินค้าที่ค้นเจอออนไลน์จะเก็บในคลังสินค้าของ NutriAI" },
+  "Backup restored, but some meal photos are missing.": { "en": "Backup restored, but some meal photos are missing.", "th": "กู้คืนข้อมูลสำรองแล้ว แต่รูปอาหารบางรูปหายไป" },
+  "Meal photos could not be read or saved. Storage may be full or blocked.": { "en": "Meal photos could not be read or saved. Storage may be full or blocked.", "th": "อ่านหรือบันทึกรูปอาหารไม่ได้ พื้นที่จัดเก็บอาจเต็มหรือถูกบล็อก" },
+  "The key for your meal photos is damaged. Delete all meal photos to start again.": { "en": "The key for your meal photos is damaged. Delete all meal photos to start again.", "th": "กุญแจเข้ารหัสรูปอาหารเสียหาย ลบรูปอาหารทั้งหมดเพื่อเริ่มใหม่" },
+  "Meal photos were deleted.": { "en": "Meal photos were deleted.", "th": "ลบรูปอาหารแล้ว" }
 }

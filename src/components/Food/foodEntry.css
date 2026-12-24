@@ -61,7 +61,7 @@
 .diary-more-micros > summary { min-height: 48px; padding: 12px 0; color: var(--ui-primary); font-size: 14px; font-weight: 600; cursor: pointer; }
 .diary-meals, .diary-meal-list { display: flex; flex-direction: column; gap: 16px; }
 .diary-meal-group > .nutrition-section-heading { padding-top: 8px; }
-.diary-meal-heading { display: grid; grid-template-columns: minmax(0,1fr) 48px; gap: 12px; align-items: start; }
+.diary-meal-heading { display: grid; grid-template-columns: 40px minmax(0,1fr) 48px; gap: 8px; align-items: start; }
 .diary-open-meal { display: flex; flex-direction: column; align-items: start; gap: 6px; min-width: 0; min-height: 72px; text-align: left; border-radius: 12px; }
 .diary-meal-name { font: 700 16px/1.5 var(--ui-font-heading); overflow-wrap: anywhere; }
 .diary-meal-calories { font: 700 20px/1.5 var(--ui-font-heading); }

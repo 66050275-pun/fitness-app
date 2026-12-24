@@ -710,10 +710,13 @@ export function bindFoodScanHandlers(): void {
     const error = validateScanReview(scan.review!);
     if (error) { reviewError(error); document.getElementById('scan-review-error')?.focus(); return; }
     saving = true; syncReviewControls();
+    const photo = photos.get(item.id);
+    const photoId = photo && crypto.randomUUID();
     let accepted = false;
-    try { accepted = store.logReviewedScannedFood(); }
+    try { accepted = store.logReviewedScannedFood(photoId); }
     finally { saving = false; syncReviewControls(); }
     if (!accepted) { reviewError('The change could not be queued. Keep this tab open and retry.'); return; }
+    if (photo && photoId) store.keepScanPhoto(photoId, photo);
     item.status = 'saved'; discardResult(item); releaseItemPhoto(item);
     store.updateFoodScan({ photoUrl: null, reviewItemId: null }, false);
     // Consume only this draft; other photos and their results remain available in the activity widget.

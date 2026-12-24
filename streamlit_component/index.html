@@ -63,6 +63,14 @@
     if (data.type === 'cancel') {
       outgoing.delete(data.id); pending.delete(data.id); cancelled.add(data.id); send('control'); return;
     }
+    if (data.type === 'request' && data.action === 'remember_off_products') {
+      // Nobody waits for this one, so it never takes the pending slot and any trouble just drops it.
+      const barcodes = data.payload?.barcodes;
+      if (pending.size || [...outgoing.values()].some(item => item.action === data.action)
+        || !Array.isArray(barcodes) || Object.keys(data.payload).length !== 1 || barcodes.length < 1 || barcodes.length > 15
+        || !barcodes.every(code => typeof code === 'string' && /^(?:\d{8}|\d{12,14})$/.test(code))) return;
+      outgoing.set(data.id,{id:data.id,action:data.action,payload:{barcodes}}); send('requests'); return;
+    }
     if (data.type !== 'request' || !['analyze','confirm_food','lookup_food','reject_cache_match'].includes(data.action) || pending.has(data.id)) return;
     if (pending.size >= 1) { tellApp({type:'response',id:data.id,kind:'error',code:'service_busy'}); return; }
     const payload = data.payload;

@@ -14,6 +14,15 @@ function safeProductUrl(value?: string): string | undefined {
   }
 }
 
+const LINK = 'class="text-primary dark:text-primary-container underline underline-offset-2" target="_blank" rel="noopener noreferrer"';
+
+/** The attribution the Open Database License asks for, with both links inside the sentence. */
+export function renderOffAttribution(): string {
+  return trHtml('Contains data from {0}, available under the {1}', '\u0001', '\u0002')
+    .replace('\u0001', `<a href="https://world.openfoodfacts.org" ${LINK}>Open Food Facts</a>`)
+    .replace('\u0002', `<a href="https://opendatacommons.org/licenses/odbl/1-0/" ${LINK}>Open Database License (ODbL)</a>`);
+}
+
 /** Keep recipe estimates distinct from nutrition sourced from a product database. */
 export function renderFoodSourceNote(food: FoodDefinition, compact = false): string {
   const provenance = food.dataProvenance;

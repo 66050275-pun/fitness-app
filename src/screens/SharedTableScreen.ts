@@ -2,6 +2,7 @@ import { tr, trHtml } from '../i18n/index.ts';
 import { store } from '../store/appState.ts';
 import { renderFoodEntryHeader } from '../components/Food/FoodEntryHeader.ts';
 import { renderFoodThumbnail } from '../components/Food/FoodThumbnail.ts';
+import { renderPhotoButton, renderPhotoRow } from '../components/Food/MealPhoto.ts';
 import { BUILT_IN_FOOD_DEFINITIONS } from '../data/foodDefinitions.ts';
 import { foodLabel } from '../i18n/foodLabels.ts';
 import { searchFoodDefinitions } from '../utils/foodSearch.ts';
@@ -46,7 +47,7 @@ function dishCard(dish: SharedDish, people: number): string {
   const meta = [dish.amountLabel, tr('Whole dish: {0}', known(dish.totalNutrition.calories, 0, 'kcal'))].filter(Boolean).join(' · ');
   return `<li class="nutrition-card shared-dish">
     <div class="shared-dish-heading">
-      ${renderFoodThumbnail(food)}
+      ${dish.photoId ? renderPhotoButton(dish.photoId, dish.name, food?.icon || 'nutrition', `shared-photo-${dish.id}`) : renderFoodThumbnail(food)}
       <div class="shared-dish-title"><h3>${escapeHtml(dish.name)}</h3><p class="nutrition-help">${escapeHtml(meta)}</p></div>
       <div class="shared-dish-actions">
         <button type="button" id="shared-edit-${id}" class="ui-icon-button" onclick="window.openSharedDishSheet(${htmlJsArg(dish.id)})" aria-label="${trHtml('Edit {0}', dish.name)}"><span class="material-symbols-outlined" aria-hidden="true">edit</span></button>
@@ -123,6 +124,7 @@ export function renderSharedDishSheet(): string {
   const sheet = store.getState().sharedDishSheet;
   if (!sheet) return '';
   const editing = !!sheet.editingId;
+  const photoBusy = store.photoDrafts.get('sharedDish').busy;
   return `<div id="shared-dish-backdrop" class="ui-dialog-layer bg-black/60 backdrop-blur-xs" data-dialog-close="window.closeSharedDishSheet()" onclick="if(event.target === this) window.closeSharedDishSheet()" role="dialog" aria-modal="true" aria-labelledby="shared-dish-title">
     <div class="ui-dialog-panel food-entry-dialog shared-dialog bg-surface-container-lowest dark:bg-dark-surface-card shadow-modal">
       <div class="ui-dialog-header">
@@ -130,6 +132,7 @@ export function renderSharedDishSheet(): string {
         <button type="button" id="shared-dish-close" class="ui-icon-button" onclick="window.closeSharedDishSheet()" aria-label="${trHtml('Close')}"><span class="material-symbols-outlined" aria-hidden="true">close</span></button>
       </div>
       <div class="ui-dialog-body shared-dialog-body">
+        ${renderPhotoRow('sharedDish')}
         ${editing ? '' : `<div class="nutrition-field-group"><label for="shared-search">${trHtml('Search foods')}</label>
           <input id="shared-search" type="text" class="ui-field" maxlength="120" autocomplete="off" enterkeyhint="search" value="${escapeHtml(sheet.query)}" oninput="window.searchSharedFood(this.value)"></div>
         <div id="shared-results">${renderSharedResults(sheet.query)}</div>
@@ -144,7 +147,7 @@ export function renderSharedDishSheet(): string {
         </div>
         <p class="nutrition-help">${trHtml('Numbers are for the whole dish. Leave one empty if you do not know it.')}</p>
         ${sheet.error ? `<p class="nutrition-field-error" role="alert">${trHtml(sheet.error)}</p>` : ''}
-        <button type="button" id="shared-manual-save" class="ui-primary-button" onclick="window.saveSharedDish()">${trHtml(editing ? 'Save' : 'Add dish')}</button>
+        <button type="button" id="shared-manual-save" class="ui-primary-button" onclick="window.saveSharedDish()"${photoBusy ? ' disabled' : ''}>${trHtml(editing ? 'Save' : 'Add dish')}</button>
       </div>
     </div>
   </div>`;

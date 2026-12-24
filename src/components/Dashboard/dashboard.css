@@ -65,7 +65,6 @@
 .dashboard-empty p { color: var(--ui-muted); font-size: 14px; line-height: 1.6; }
 .dashboard-meal-list { display: flex; flex-direction: column; gap: 12px; }
 .dashboard-meal { display: grid; grid-template-columns: 40px minmax(0, 1fr) 48px; align-items: start; gap: 12px; padding: 16px 0; border-top: 1px solid var(--ui-border); }
-.dashboard-meal-icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 14px; background: var(--ui-panel); color: var(--ui-primary); font-size: 22px; }
 .dashboard-meal-details { min-width: 0; }
 .dashboard-meal-details h3 { font: 700 14px/1.5 var(--ui-font-heading); }
 .dashboard-meal-details p { margin-top: 4px; }
@@ -94,8 +93,8 @@
   .dashboard-energy-equation { grid-template-columns: minmax(0, 1fr); }
   .dashboard-energy-equation > div { flex-direction: row; justify-content: space-between; gap: 12px; }
   .dashboard-energy-equation dd { flex-direction: row; flex-wrap: wrap; justify-content: end; }
-  .dashboard-meal { grid-template-columns: minmax(0, 1fr) 48px; }
-  .dashboard-meal-icon { display: none; }
+  .dashboard-meal:not(:has(.meal-photo-button)) { grid-template-columns: minmax(0, 1fr) 48px; }
+  .dashboard-meal:not(:has(.meal-photo-button)) .dashboard-meal-photo { display: none; }
 }
 
 /* F05 "Plan changed today?" card. Chips are the shared .ui-chip. */

@@ -5,6 +5,7 @@ import { DAY_CONTEXT_META, getDayContextTips } from '../../data/dayContextTips.t
 import { DAY_CONTEXT_IDS } from '../../services/dayContext.ts';
 import { formatDisplayNumber, formatRemainingCalories, clampProgressRatio, safeRatio } from '../../utils/safeNumbers.ts';
 import { escapeHtml, htmlJsArg } from '../../utils/sanitize.ts';
+import { renderMealThumbnail } from '../Food/MealPhoto.ts';
 import { getMealNutrientForDisplay } from '../../utils/mealNutritionDisplay.ts';
 
 function heading(id: string, title: string, action = ''): string {
@@ -140,7 +141,7 @@ export function renderMealsCard(meals: readonly MealItem[], title: string, foote
     </div>` : `<ul class="dashboard-meal-list">${meals.map(meal => {
       const name = mealLabel(meal, meal.name);
       return `<li class="dashboard-meal">
-        <span class="dashboard-meal-icon material-symbols-outlined" aria-hidden="true">${escapeHtml(meal.icon)}</span>
+        <div class="dashboard-meal-photo">${renderMealThumbnail(meal, name, `dashboard-photo-${meal.id}`)}</div>
         <div class="dashboard-meal-details"><h3>${escapeHtml(name)}</h3>
           <p class="dashboard-note">${trHtml(meal.mealType)} · ${escapeHtml(meal.time)}</p>
           <p class="dashboard-meal-calories ui-number">${formatDisplayNumber(getMealNutrientForDisplay(meal, 'calories'), 0)} <span>${trHtml('kcal')}</span></p>

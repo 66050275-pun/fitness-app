@@ -54,7 +54,7 @@ export function renderScannerScreen(): string {
           : trHtml('You can prepare a photo and enter nutrition yourself. AI results will become available when the service is connected.')}</p>`}
         <p>${trHtml('Analysis continues while you use this app. Keep it open and unlocked; closing or locking clears unfinished scans.')}</p>
         <details class="scan-privacy"><summary class="font-heading font-bold">${trHtml('Photo privacy')}</summary>
-          <p>${trHtml('Photos and unfinished results stay in memory until you clear this queue, close or lock the app. Saved meals contain nutrition, not photos.')}</p>
+          <p>${trHtml('Photos and unfinished results stay in memory until you clear this queue, close or lock the app. When you log a meal, its photo is kept encrypted on this device only.')}</p>
           ${backend ? `<p class="mt-2">${escapeHtml(backend.photoProcessingNotice[getLanguage()])}</p>` : ''}</details>
         ${backend ? `${isFoodAnalysisAccessCodeRequired() ? `<label class="flex flex-col gap-2 font-heading font-bold" for="scan-ai-service-code">
           ${trHtml('AI access code')}<input id="scan-ai-service-code" type="password" autocomplete="off" maxlength="256" class="ui-field w-full font-sans font-normal"

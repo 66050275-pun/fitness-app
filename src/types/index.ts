@@ -163,6 +163,8 @@ export interface RecentFoodEntry {
 }
 
 export interface PersistedAppData {
+  /** The saved data could not be read. Never saved itself. */
+  loadFailed?: true;
   schemaVersion: number;
   customFoods: FoodDefinition[];
   recentFoods: RecentFoodEntry[];
@@ -217,6 +219,8 @@ export interface SharedDish {
   totalNutrition: NutritionValues;
   micronutrients?: MicronutrientProfile;
   choice: ShareChoice;
+  /** The dish's photo, kept in the separate photo store. */
+  photoId?: string;
 }
 
 /** A shared meal that has not been logged yet. */
@@ -258,6 +262,7 @@ export interface MealPrepBatch {
   /** Same length as shares; null means the box is still in the fridge. */
   loggedMealIds: (string | null)[];
   archived: boolean;
+  photoId?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -294,6 +299,8 @@ export interface MealItem {
   mealPrepRef?: { batchId: string; boxIndex: number };
   /** Set when the meal is the user's share of a dish on a shared table. */
   sharedTableRef?: { tableId: string; fraction: number; amountLabel?: string };
+  /** Points into the encrypted photo store on this device. Meals from one batch or dish share a photo. */
+  photoId?: string;
   loggedAt: string;
 
   // Preserved for backwards compatibility with existing views
@@ -756,6 +763,9 @@ export interface AppState {
   sharedTableDraft: SharedTableDraft | null;
   mealCheckIns: Record<string, MealCheckIn>;
   dismissedCheckInMealIds: string[];
+  mealPhotoViewer: { photoId: string; name: string } | null;
+  /** The photo being changed in meal details. Not saved. */
+  mealPhotoEdit: { mealId: string; busy: boolean; error: string | null } | null;
   /** The Home check-in row being answered. Not saved. */
   homeCheckIn: { mealId: string; done: boolean } | null;
   sharedDishSheet: SharedDishSheet | null;
@@ -989,6 +999,8 @@ export interface UserProfile {
   profileSetupCompleted?: boolean;
 }
 
+export type FullPhotoDays = 30 | 60 | 90;
+
 export interface UserPreferences {
   theme: ThemePreference;
   weightUnit: WeightUnit;
@@ -1005,6 +1017,8 @@ export interface UserPreferences {
   detailedMode: boolean;
   /** A short question on Home a while after a meal. */
   mealCheckInPrompts: boolean;
+  /** Days a full-size meal photo stays on this device. Its thumbnail stays with the meal. */
+  fullPhotoDays: FullPhotoDays;
   marketingConsent: boolean;
   marketingConsentUpdatedAt?: string | null;
 }

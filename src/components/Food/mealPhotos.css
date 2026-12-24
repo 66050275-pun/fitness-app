@@ -1,0 +1,25 @@
+/* Meal photos: thumbnails in rows, the "Add photo" row, and the full photo. */
+.meal-photo-button { padding: 0; cursor: pointer; }
+.meal-photo-button:disabled { cursor: default; }
+.meal-photo-button:focus-visible { outline: 3px solid var(--ui-focus); outline-offset: 2px; }
+.meal-photo-thumb { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.meal-photo-thumb[hidden], .meal-photo-full [hidden] { display: none; }
+.meal-photo-button .meal-photo-thumb { border-radius: inherit; }
+/* Rows keep the height they had without photos. */
+:is(.diary-meal-heading, .dashboard-meal-photo) > .food-thumbnail { flex-basis: 40px; width: 40px; height: 40px; border-radius: 14px; }
+.meal-prep-card-heading > .food-thumbnail { flex-basis: 48px; width: 48px; height: 48px; border-radius: 14px; }
+/* A 40 px picture with a 48 px tap area. */
+.meal-photo-button { overflow: visible; }
+.meal-photo-button::before { content: ''; position: absolute; inset: -4px; }
+.dashboard-meal-photo .food-thumbnail-fallback { font-size: 22px; }
+.dashboard-meal-photo { width: 40px; height: 40px; }
+:is(.meal-photo-row, .meal-photo-section) [aria-disabled="true"] { opacity: 0.6; cursor: not-allowed; }
+.meal-photo-row, .meal-photo-section { display: flex; flex-direction: column; gap: 10px; }
+.meal-photo-preview { display: flex; align-items: center; gap: 12px; }
+.meal-photo-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.meal-photo-actions > button { flex: 1 1 130px; min-height: 44px; }
+.meal-photo-section > .ui-text-button { align-self: flex-start; }
+.meal-photo-full { display: flex; flex-direction: column; gap: 8px; margin: 0; }
+.meal-photo-full img { width: 100%; max-height: 60vh; min-height: 128px; object-fit: contain; border-radius: 16px; background: var(--ui-panel); }
+.meal-photo-section .meal-photo-full img { max-height: 280px; }
+.meal-photo-dialog .ui-dialog-body { padding: 16px 20px; }

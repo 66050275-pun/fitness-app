@@ -64,7 +64,8 @@ function productBasisUnit(product: JsonObject): 'g' | 'ml' {
   return servingUnit === 'ml' || servingUnit === 'l' ? 'ml' : 'g';
 }
 
-function foodFromProduct(raw: unknown, retrievedAt: string): FoodDefinition | null {
+/** backend/off_library.py has the same parser. tests/fixtures/off-products.json holds both to the same results. */
+export function foodFromProduct(raw: unknown, retrievedAt: string): FoodDefinition | null {
   const product = asObject(raw);
   if (!product) return null;
   const barcode = plainText(product.code);

@@ -1,6 +1,7 @@
 /** Cleans shared dishes coming from forms or from the vault. */
 import type { MealItem, MealType, MicronutrientProfile, NutritionValues, ShareChoice, SharedDish, SharedTableDraft } from '../types/index.ts';
 import { MAX_DISH_NAME, MAX_PEOPLE, MAX_SHARED_DISHES, MIN_PEOPLE } from '../utils/sharedTable.ts';
+import { isMealPhotoId } from '../utils/mealPhotoId.ts';
 import { getTodayKey } from '../utils/dateUtils.ts';
 
 export { MAX_SHARED_DISHES };
@@ -64,6 +65,7 @@ export function cleanSharedDish(raw: unknown): SharedDish | null {
     totalNutrition: cleanNutrition(dish.totalNutrition),
     micronutrients: cleanMicronutrients(dish.micronutrients),
     choice: cleanShareChoice(dish.choice),
+    photoId: isMealPhotoId(dish.photoId) ? dish.photoId : undefined,
   };
 }
 

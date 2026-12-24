@@ -1,5 +1,6 @@
 /** Cleans meal prep batches coming from forms or from the vault. */
 import type { MealItem, MealPrepBatch, MealPrepIngredient, NutritionValues } from '../types/index.ts';
+import { isMealPhotoId } from '../utils/mealPhotoId.ts';
 import { sumIngredients, validateShares } from '../utils/mealPrep.ts';
 
 export const MAX_MEAL_PREP_BATCHES = 30;
@@ -7,7 +8,7 @@ export const MAX_INGREDIENTS = 30;
 export const MAX_MEAL_PREP_NAME = 60;
 const ISO_TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
 
-export type MealPrepBatchInput = Pick<MealPrepBatch, 'name' | 'cookedOn' | 'ingredients' | 'shares'>;
+export type MealPrepBatchInput = Pick<MealPrepBatch, 'name' | 'cookedOn' | 'ingredients' | 'shares' | 'photoId'>;
 
 const record = (raw: unknown): Record<string, unknown> => raw && typeof raw === 'object' ? raw as Record<string, unknown> : {};
 
@@ -67,6 +68,7 @@ export function sanitizeMealPrepBatches(raw: unknown): MealPrepBatch[] {
       totalNutrition: sumIngredients(ingredients),
       loggedMealIds: shares.map((_, i) => typeof logged[i] === 'string' && logged[i] ? logged[i] as string : null),
       archived: batch.archived === true,
+      photoId: isMealPhotoId(batch.photoId) ? batch.photoId : undefined,
       createdAt: timestamp(batch.createdAt), updatedAt: timestamp(batch.updatedAt),
     });
     if (batches.size === MAX_MEAL_PREP_BATCHES) break;
@@ -78,7 +80,7 @@ export function sanitizeMealPrepBatches(raw: unknown): MealPrepBatch[] {
 export function buildMealPrepBatch(id: string, input: MealPrepBatchInput, current?: MealPrepBatch): MealPrepBatch | null {
   const now = new Date().toISOString();
   const [batch] = sanitizeMealPrepBatches([{
-    id, name: input.name, cookedOn: input.cookedOn, ingredients: input.ingredients, shares: input.shares,
+    id, name: input.name, cookedOn: input.cookedOn, ingredients: input.ingredients, shares: input.shares, photoId: input.photoId,
     loggedMealIds: current?.loggedMealIds, archived: current?.archived, createdAt: current?.createdAt ?? now, updatedAt: now,
   }]);
   return batch ?? null;

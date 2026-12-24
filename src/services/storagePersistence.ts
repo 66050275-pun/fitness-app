@@ -1,4 +1,5 @@
 import { sanitizeDismissedCheckIns, sanitizeMealCheckIns } from './mealCheckInStorage.ts';
+import { isMealPhotoId } from '../utils/mealPhotoId.ts';
 import { sanitizeDayContextMap } from './dayContext.ts';
 import { sanitizeWeeklyFocusMap } from './weeklyFocus.ts';
 import { sanitizeActiveTrainingPlaceId, sanitizeTrainingPlaces } from './trainingPlaces.ts';
@@ -226,7 +227,8 @@ export function migrateLegacyMealItem(raw: any): MealItem | null {
       hiddenFatEstimate: sanitizeHiddenFatEstimate(raw.hiddenFatEstimate),
       scanAnalysis: sanitizeScanMealAnalysis(raw.scanAnalysis, nutritionSnapshot.fat),
       mealPrepRef: sanitizeMealPrepRef(raw.mealPrepRef),
-      sharedTableRef: sanitizeSharedTableRef(raw.sharedTableRef)
+      sharedTableRef: sanitizeSharedTableRef(raw.sharedTableRef),
+      photoId: isMealPhotoId(raw.photoId) ? raw.photoId : undefined
     };
   } catch {
     console.warn('Invalid meal record was skipped.');
@@ -407,6 +409,7 @@ export function sanitizeUserPreferences(raw: any): UserPreferences {
     onDeviceFoodRecognition: true,
     detailedMode: false,
     mealCheckInPrompts: true,
+    fullPhotoDays: 60,
     marketingConsent: false,
     marketingConsentUpdatedAt: null
   };
@@ -427,6 +430,7 @@ export function sanitizeUserPreferences(raw: any): UserPreferences {
     // Preferences saved before this setting belong to someone who knows the detailed screens. A new user starts simple.
     detailedMode: typeof raw.detailedMode === 'boolean' ? raw.detailedMode : true,
     mealCheckInPrompts: typeof raw.mealCheckInPrompts === 'boolean' ? raw.mealCheckInPrompts : true,
+    fullPhotoDays: [30, 60, 90].includes(raw.fullPhotoDays) ? raw.fullPhotoDays : 60,
     marketingConsent: typeof raw.marketingConsent === 'boolean' ? raw.marketingConsent : false,
     marketingConsentUpdatedAt: typeof raw.marketingConsentUpdatedAt === 'string' ? raw.marketingConsentUpdatedAt : null
   };
@@ -809,6 +813,7 @@ export function loadPersistedAppData(_initialDefaultMeals: MealItem[] = []): Per
   } catch {
     console.warn('App data could not be loaded.');
     return {
+      loadFailed: true,
       schemaVersion: CURRENT_SCHEMA_VERSION,
       customFoods: [],
       recentFoods: [],

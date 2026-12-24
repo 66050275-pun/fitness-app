@@ -21,6 +21,8 @@ interface PublicConfig {
   version: string;
   /** Absent unless the server has the shared food library switched on. */
   foodLibrary?: { enabled: true; embeddingModel: string };
+  /** Absent unless the server keeps the products an Open Food Facts search finds. */
+  offLibrary?: { enabled: true };
 }
 type BridgeAction = 'analyze' | 'confirm_food' | 'lookup_food' | 'reject_cache_match';
 type RequestOptions = Pick<FoodAnalysisRequest, 'language' | 'signal' | 'onProgress'>;
@@ -113,9 +115,10 @@ function normalizeConfig(value: unknown): PublicConfig | null {
     || notice.en.length > 5000 || notice.th.length > 5000
     || (raw.ready && (typeof raw.model !== 'string' || !/^[A-Za-z0-9._:/-]{1,100}$/.test(raw.model)))) return null;
   const foodLibrary = normalizeFoodLibrary(raw.foodLibrary);
+  const offLibrary = (raw.offLibrary as { enabled?: unknown } | null | undefined)?.enabled === true;
   return { ready: raw.ready, provider: 'Maxplus', model: typeof raw.model === 'string' ? raw.model : null,
     accessCodeRequired: raw.accessCodeRequired, notice: { en: notice.en, th: notice.th }, version: raw.version,
-    ...(foodLibrary ? { foodLibrary } : {}) };
+    ...(foodLibrary ? { foodLibrary } : {}), ...(offLibrary ? { offLibrary: { enabled: true as const } } : {}) };
 }
 
 function requestAnalysis(action: BridgeAction, payload: Record<string, unknown>,
@@ -230,6 +233,16 @@ async function rejectMatch(token: string, options: RequestOptions): Promise<void
   if (FOOD_LIBRARY_TOKEN.test(token)) await requestAnalysis('reject_cache_match', { cacheToken: token }, options);
 }
 
+export function isOffLibraryOn(): boolean { return !!config?.offLibrary; }
+
+/** Tells the server which products a search found, by barcode only. No answer is awaited; if a scan is using the
+ * bridge this is dropped, and the next search sends again. */
+export function rememberOffProducts(barcodes: readonly string[]): void {
+  const valid = [...new Set(barcodes)].filter(code => /^(?:\d{8}|\d{12,14})$/.test(code)).slice(0, 15);
+  if (!valid.length || !config?.offLibrary || !frame || pending.size) return;
+  post({ type: 'request', id: crypto.randomUUID(), action: 'remember_off_products', payload: { barcodes: valid } });
+}
+
 function discardSelection(selectionToken: string): void {
   if (/^[a-zA-Z0-9-]{1,80}$/.test(selectionToken)) post({ type: 'cancel', id: selectionToken });
 }
@@ -245,8 +258,9 @@ export function initializeStreamlitFoodAnalysis(): void {
     if (message.type === 'config') {
       const next = normalizeConfig(message.config);
       if (!next) return;
-      const signature = `${message.frame}:${JSON.stringify(next)}`;
-      if (signature === configurationSignature) return;
+      // The Open Food Facts library has nothing to do with scans: a change of it must not end one, or its consent.
+      const signature = `${message.frame}:${JSON.stringify({ ...next, offLibrary: undefined })}`;
+      if (signature === configurationSignature) { config = next; return; }
       for (const item of pending.values()) item.abort();
       config = next; frame = message.frame; configurationSignature = signature; accessCode = '';
       registerFoodAnalysisBackend(next.ready ? { label: next.model ? `Maxplus · ${next.model}` : 'Maxplus',

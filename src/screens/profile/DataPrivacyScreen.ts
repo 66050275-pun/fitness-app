@@ -60,7 +60,8 @@ export function renderDataPrivacyScreen(): string {
           <h2 class="font-heading font-bold text-sm text-on-surface dark:text-white">${trHtml('Food photo AI processing')}</h2>
           <p class="text-sm text-ui-muted leading-relaxed">${analysisBackend?.library
             ? `${escapeHtml(analysisBackend.photoProcessingNotice[getLanguage()])} ${trHtml('Reviewed nutrition stays in your encrypted browser vault; your profile and vault PIN are not sent for analysis.')}`
-            : trHtml('When you approve AI analysis, the selected food photo passes through NutriAI’s server to Maxplus and its model service. NutriAI does not save food photos. Provider processing and retention follow their own policies. Reviewed nutrition stays in your encrypted browser vault; your profile and vault PIN are not sent for analysis.')}</p>
+            : trHtml('When you approve AI analysis, the selected food photo passes through NutriAI’s server to Maxplus and its model service. The server does not save food photos. Provider processing and retention follow their own policies. Reviewed nutrition stays in your encrypted browser vault; your profile and vault PIN are not sent for analysis.')}</p>
+          <p class="text-sm text-ui-muted leading-relaxed">${trHtml('Meal photos you add, and the photo of a scan you log, are kept encrypted on this device only.')}</p>
         </section>
 
         <!-- Local Storage Architecture Card -->
@@ -123,6 +124,12 @@ export function renderDataPrivacyScreen(): string {
           <p class="text-xs text-ui-muted leading-relaxed">
             ${trHtml("The backup stays encrypted with your current passphrase. Keep the passphrase separately: there is no password recovery. Restore from the unlock screen on a browser without an existing vault. Clearing browser storage, private browsing or changing the app URL can make local data unavailable.")}
           </p>
+
+          <label class="flex items-start gap-3 text-xs text-ui-text" for="backup-full-photos">
+            <input id="backup-full-photos" type="checkbox" class="h-5 w-5 shrink-0">
+            <span><span class="font-semibold block" data-meal-photo-usage="backup"></span>
+              <span class="text-ui-muted">${trHtml("Small meal photos are always in the backup. Without this, full-size photos stay on this device only.")}</span></span>
+          </label>
 
           <button 
             type="button" 

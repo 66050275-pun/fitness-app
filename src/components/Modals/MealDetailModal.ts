@@ -1,4 +1,5 @@
 import { renderCheckInChoices } from '../Food/MealCheckInControls.ts';
+import { renderMealPhotoSection } from '../Food/MealPhoto.ts';
 import { isDetailedMode } from '../../utils/displayMode.ts';
 import { renderAnalysisDetails } from '../FoodScan/AnalysisDetails.ts';
 import { formatDisplayNumber } from '../../utils/safeNumbers.ts';
@@ -171,6 +172,8 @@ export function renderMealDetailModal(): string {
           ${meal.mealPrepRef ? `<p class="text-xs text-ui-muted">${escapeHtml(mealPrepOrigin(meal))}</p>` : ''}
           ${meal.sharedTableRef ? `<p class="text-xs text-ui-muted">${escapeHtml(sharedOrigin(meal))}</p>` : ''}
           
+          ${meal.foodSource === 'demo' ? '' : renderMealPhotoSection(meal, mealLabel(meal, meal.name))}
+
           <!-- Energy & Core Macros -->
           <section class="flex flex-col gap-2">
             <span class="text-[11px] font-bold uppercase tracking-wider text-ui-muted">

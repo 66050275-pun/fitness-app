@@ -5,6 +5,7 @@ import { boxNutrition, boxesLeft, isFinished, nextOpenBox } from '../utils/mealP
 import { getTodayKey, parseLocalDateKey } from '../utils/dateUtils.ts';
 import { escapeHtml, htmlJsArg } from '../utils/sanitize.ts';
 import { formatDisplayNumber } from '../utils/safeNumbers.ts';
+import { renderPhotoButton } from '../components/Food/MealPhoto.ts';
 import type { MealPrepBatch } from '../types/index.ts';
 
 export function cookedLabel(cookedOn: string, today = getTodayKey()): string {
@@ -18,6 +19,8 @@ export function cookedLabel(cookedOn: string, today = getTodayKey()): string {
 const known = (value: number | null, digits: number, unit: string) =>
   value === null ? tr('Unknown') : `${formatDisplayNumber(value, digits)} ${tr(unit)}`;
 
+const photo = (batch: MealPrepBatch) => batch.photoId ? renderPhotoButton(batch.photoId, batch.name, 'kitchen', `meal-prep-photo-${batch.id}`) : '';
+
 function boxIcons(batch: MealPrepBatch): string {
   return `<div class="meal-prep-boxes" aria-hidden="true">${batch.loggedMealIds.map(id =>
     `<span class="material-symbols-outlined meal-prep-box${id === null ? '' : ' is-eaten'}">${id === null ? 'check_box_outline_blank' : 'check_box'}</span>`).join('')}</div>`;
@@ -28,6 +31,7 @@ function activeCard(batch: MealPrepBatch): string {
   const uneven = batch.shares.some(share => share !== batch.shares[0]);
   return `<li class="nutrition-card meal-prep-card">
     <div class="meal-prep-card-heading">
+      ${photo(batch)}
       <div><h2 class="ui-section-title">${escapeHtml(batch.name)}</h2><p class="nutrition-help">${escapeHtml(cookedLabel(batch.cookedOn))}</p></div>
       <button type="button" id="meal-prep-edit-${escapeHtml(batch.id)}" class="ui-icon-button" onclick="window.openMealPrepEditor(${htmlJsArg(batch.id)})" aria-label="${trHtml('Edit {0}', batch.name)}"><span class="material-symbols-outlined" aria-hidden="true">edit</span></button>
     </div>
@@ -40,6 +44,7 @@ function activeCard(batch: MealPrepBatch): string {
 
 function finishedCard(batch: MealPrepBatch): string {
   return `<li class="meal-prep-finished-row">
+    ${photo(batch)}
     <div><h3>${escapeHtml(batch.name)}</h3><p class="nutrition-help">${escapeHtml(cookedLabel(batch.cookedOn))}</p></div>
     <button type="button" class="nutrition-secondary-button ui-secondary-button" onclick="window.cookMealPrepAgain(${htmlJsArg(batch.id)})"><span class="material-symbols-outlined" aria-hidden="true">replay</span>${trHtml('Cook again')}</button>
     <button type="button" class="ui-icon-button" onclick="window.openMealPrepEditor(${htmlJsArg(batch.id)})" aria-label="${trHtml('Edit {0}', batch.name)}"><span class="material-symbols-outlined" aria-hidden="true">edit</span></button>

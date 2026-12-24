@@ -1,7 +1,8 @@
 import { tr, trHtml, getLanguage, setLanguage, onLanguageChange } from '../i18n/index.ts';
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { createPrivateVault, unlockPrivateVault, getVaultAccessState, migratePassphraseVault, VaultAttemptError, VaultLockoutError, lockPrivateStorage,
-  onSaveStatus, retryPrivateStorage, encryptedBackup, restoreEncryptedBackup } from '../services/privateStorage.ts';
+  onSaveStatus, retryPrivateStorage } from '../services/privateStorage.ts';
+import { buildBackupFile, restoreBackupFile, MAX_BACKUP_BYTES } from '../services/encryptedBackupFile.ts';
 
 interface NativeHaptics {
   impact(options: { style: 'LIGHT' }): Promise<void>;
@@ -28,13 +29,13 @@ function privateError(error: unknown): string {
     ? tr('Could not access encrypted storage. Keep this tab open and try again.') : translated;
 }
 
-function download(text: string) {
-  const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+function download(file: Blob) {
+  const url = URL.createObjectURL(file);
   const anchor = document.createElement('a');
   anchor.href = url; anchor.download = `nutriai-encrypted-${new Date().toISOString().slice(0, 10)}.json`;
-  anchor.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+  anchor.click(); setTimeout(() => URL.revokeObjectURL(url), 60_000); // A file with full photos is large and slow to save.
 }
-export async function downloadEncryptedBackup() { download(await encryptedBackup()); }
+export async function downloadEncryptedBackup(includeFullPhotos = false) { download(await buildBackupFile({ includeFullPhotos })); }
 
 /** The store is created only after decryption; recreated from durable data after every lock. */
 export async function startPrivateApp(activate: () => void, deactivate: () => void) {
@@ -120,7 +121,7 @@ export async function startPrivateApp(activate: () => void, deactivate: () => vo
     if (saveStatus === 'saving' || saveStatus === 'error') { event.preventDefault(); event.returnValue = ''; }
   });
 
-  async function gate() {
+  async function gate(notice = '') {
     disposeGate();
     const generation = ++gateGeneration;
     let access: Awaited<ReturnType<typeof getVaultAccessState>>;
@@ -346,12 +347,14 @@ export async function startPrivateApp(activate: () => void, deactivate: () => vo
       const file = restore.files?.[0]; if (!file || busy) return;
       busy = true; errorLabel.textContent = ''; busyLabel.textContent = tr('Restoring encrypted backup…'); refresh();
       try {
-        if (file.size > 30 * 1024 * 1024) throw new Error(tr('Backup file is too large.'));
-        await restoreEncryptedBackup(await file.text()); await gate();
+        if (file.size > MAX_BACKUP_BYTES) throw new Error(tr('Backup file is too large.'));
+        const { photosMissing } = await restoreBackupFile(file);
+        await gate(photosMissing ? tr('Backup restored, but some meal photos are missing.') : '');
       } catch (error) { if (!disposed) errorLabel.textContent = privateError(error); }
       finally { busy = false; if (!disposed) { busyLabel.textContent = ''; refresh(); } }
     };
     refresh();
+    errorLabel.textContent = notice;
     heading.focus({ preventScroll: true });
   }
   await gate();

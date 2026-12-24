@@ -68,7 +68,7 @@ function syncControls(): void {
   const form = document.getElementById('quicklog-form');
   form?.setAttribute('aria-busy', String(saving));
   for (const control of form?.querySelectorAll<HTMLInputElement | HTMLButtonElement | HTMLSelectElement>('input, button, select') ?? [])
-    control.disabled = saving || privacyBlocked;
+    control.disabled = saving || privacyBlocked || (control.id === 'quicklog-save' && store.photoDrafts.get('quickLog').busy);
   document.getElementById('quicklog-save')?.setAttribute('aria-busy', String(saving));
 }
 
@@ -90,6 +90,8 @@ export function bindQuickLogFeedback(): void {
 /** Nutrition describes the entire entered portion, with unknown macros kept null. */
 export function submitQuickLog(): void {
   if (!isVaultUnlocked() || saving || privacyBlocked || store.getState().currentScreen !== 'quickLog') return;
+  const { photoId, busy } = store.photoDrafts.get('quickLog');
+  if (busy) return;
   const invalid = errors();
   if (invalid.length) { showErrors(invalid, true); return; }
   const name = input('ql-food-name')!.value.trim();
@@ -132,8 +134,9 @@ export function submitQuickLog(): void {
       portion: { foodId, quantity, unit, baseAmount, baseUnit, servingDescription },
       nutritionSnapshot: nutrition, foodSource: saveFood ? 'custom' : 'quick_log',
       category: servingDescription, calories: nutrition.calories!, protein: nutrition.protein ?? 0,
-      carbs: nutrition.carbs ?? 0, fat: nutrition.fat ?? 0, icon: 'edit_note',
+      carbs: nutrition.carbs ?? 0, fat: nutrition.fat ?? 0, icon: 'edit_note', photoId,
     });
+    store.commitPhotoDraft('quickLog');
     store.selectDate(date);
     store.setScreen('diary');
   } catch {

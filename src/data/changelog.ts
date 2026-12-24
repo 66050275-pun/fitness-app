@@ -19,6 +19,16 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    version: '1.10.0',
+    date: '2026-12-24',
+    build: 200,
+    title: 'Meal photos',
+    highlights: [
+      'Meal photos for every meal, shared dishes and meal prep',
+      'Products found online are saved to the NutriAI product library',
+    ]
+  },
+  {
     version: '1.9.0',
     date: '2026-12-24',
     build: 190,

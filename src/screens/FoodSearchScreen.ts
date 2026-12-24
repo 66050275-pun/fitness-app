@@ -4,7 +4,8 @@ import { tr, trHtml, getLocale } from '../i18n/index.ts';
 import { store } from '../store/appState';
 import type { FoodDefinition, RecentFoodEntry } from '../types/index.ts';
 import { htmlJsArg, escapeHtml } from '../utils/sanitize';
-import { renderFoodSourceNote } from '../components/Food/FoodSourceNote.ts';
+import { renderFoodSourceNote, renderOffAttribution } from '../components/Food/FoodSourceNote.ts';
+import { isOffLibraryOn } from '../services/streamlitFoodAnalysis.ts';
 import { renderFoodThumbnail } from '../components/Food/FoodThumbnail.ts';
 import { renderFoodEntryHeader } from '../components/Food/FoodEntryHeader.ts';
 import { calculatePortionMultiplier } from '../utils/portionCalculations.ts';
@@ -188,6 +189,7 @@ function renderOnlineFoodSearch(): string {
         <p class="mt-1 text-xs leading-relaxed text-ui-muted">${trHtml('Thai dishes are available offline. Search packaged products sold in Thailand online.')}</p>
       </div>
       <p class="text-xs leading-relaxed text-ui-muted">${trHtml('Your search text is sent to Open Food Facts.')}</p>
+      ${isOffLibraryOn() ? `<p class="text-xs leading-relaxed text-ui-muted">${trHtml('Barcodes of the products found go to the NutriAI server, which saves those products in its product library. Your search text is not sent there.')}</p>` : ''}
       <p class="text-xs leading-relaxed text-ui-muted">${trHtml('Product photos load from Open Food Facts; its image server can see the displayed products and your network address.')}</p>
       <button id="food-online-submit" type="button" onclick="window.searchThaiFoodOnline()" ${disabled ? 'disabled' : ''}
         class="w-full py-2.5 px-3 rounded-xl bg-primary text-white text-xs font-bold flex items-center justify-center gap-2 transition-all enabled:active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed">
@@ -207,9 +209,7 @@ function renderOnlineFoodSearch(): string {
         </div>
       ` : ''}
       <p class="text-xs leading-relaxed text-ui-muted">
-        ${trHtml('Data:')}
-        <a href="https://th.openfoodfacts.org/" target="_blank" rel="noopener noreferrer" class="text-primary dark:text-primary-container underline underline-offset-2">Open Food Facts</a>
-        · <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener noreferrer" class="text-primary dark:text-primary-container underline underline-offset-2">ODbL</a>
+        ${renderOffAttribution()}
       </p>
       <p class="text-xs leading-relaxed text-ui-muted">
         ${trHtml('Product photos: Open Food Facts contributors')} · <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener noreferrer" class="text-primary dark:text-primary-container underline underline-offset-2">CC BY-SA 3.0</a>

@@ -41,10 +41,10 @@ There is no application user database, account login, connected health provider 
 | Weight history, search history, dashboard layout and insight range | Plaintext localStorage | Encrypted vault |
 | Feedback subject, description, contact email and diagnostics preference | Plaintext localStorage | Encrypted vault |
 | Profile photo | Plaintext Blob in separate IndexedDB | Encrypted bytes in same vault |
-| Food scan photo | Local preview only | Ephemeral browser/Streamlit session memory; sent to Maxplus/model service only for confirmed AI analysis; not included in app snapshots/backups |
+| Food scan photo | Local preview only | Ephemeral browser/Streamlit session memory; sent to Maxplus/model service only for confirmed AI analysis; not included in app snapshots/backups. Since 2026-12-24 the photo of a logged scan is kept encrypted on the device, see "Meal photos" |
 | Maxplus owner API key | Not configured | Streamlit Secrets or server environment only; omitted from public component config, browser storage and provider errors |
 | Coach conversation, active workout and unsaved modal/form input | In memory | In memory; discarded on lock |
-| Downloaded backup | Plaintext JSON, omitted photo | Encrypted JSON, includes photo and saved drafts |
+| Downloaded backup | Plaintext JSON, omitted photo | Encrypted JSON, includes the profile photo, meal photo thumbnails and saved drafts |
 
 Only seven explicitly named legacy NutriAI localStorage keys and `nutriai_profile_db` are migrated/removed. Unrelated browser storage is not cleared. Backups already downloaded under an older version are outside the application's control and may still contain plaintext.
 
@@ -292,3 +292,28 @@ An optional shared library of dish nutrition in the owner's Google Cloud Firesto
 - **Side photo (detailed mode, optional):** treated like the main photo and sent only together with it. It is never fingerprinted, used for the library, or saved.
 - **Evidence:** Python and TypeScript tests, a local Firestore emulator, a local Streamlit server, and `tests/privacy.spec.ts` in desktop Chromium, which checks the exact CSP and that normal use makes no external request. Nothing was checked on real Google Cloud, on Streamlit Community Cloud or on real phones.
 - **Credits:** the model is `facebook/dinov2-small` by Meta, licensed under Apache-2.0, in the 8-bit ONNX export by `onnx-community`. ONNX Runtime (`onnxruntime` and `onnxruntime-web`) is by Microsoft, licensed under MIT.
+
+## Open Food Facts product library — 2026-12-24
+
+An optional library of the products that online searches find, in the owner's Google Cloud Firestore, off by default. Details: [OPEN_FOOD_FACTS.md](OPEN_FOOD_FACTS.md).
+
+- **What leaves the phone, library on:** after an online search, the barcodes of the products it returned (at most 15) go to the NutriAI server. The search text, names, nutrition, diary, profile, consent state and access code are not sent, and the server refuses a request with any other field. The barcodes do say something about what a person searched for. **Library off:** nothing is sent to the server, as before.
+- **What Open Food Facts sees:** the search still comes from the user's browser, with the user's network address, as before. The products are then fetched again by our server, with the server's address and the owner's contact from `OFF_USER_AGENT`. Those fetches carry no cookie and nothing about the user.
+- **What is stored in Firestore:** public product data, where it came from, and a count and date of the last search that found it. Never who searched or for what.
+- **In the server's memory and log:** barcodes the server tried to fetch (at most the latest 6,000) are kept in memory, without a user or session, until the app restarts. The log names the kind of trouble only, never a barcode or the contact address.
+- **No new CSP source and no change to the photo notice or to photo consent.** Product pictures are not copied: only their address at Open Food Facts is stored.
+- **Evidence:** Python and TypeScript tests, a local Firestore emulator, and one product read from the live API. Nothing was checked on real Google Cloud or on Streamlit Community Cloud.
+
+## Meal photos — 2026-12-24
+
+Meals, shared dishes and meal prep batches can have a photo. It is taken in the app, chosen from the gallery, or kept from a scan when that meal is logged. This entry updates the earlier statements that food photos are never saved or backed up.
+
+- **Where they are:** only on this device, in their own IndexedDB database `nutriai_meal_photos`. They are never uploaded for storage. A photo still reaches the server only in an AI scan the user agreed to, and the server does not keep it.
+- **Two sizes:** a 128 × 128 thumbnail stays as long as a meal, dish or batch points to it. The full photo (at most 1280 px and 700 KB) is deleted after 30, 60 (default) or 90 days, or earlier, oldest first, when there are more than 300.
+- **Before saving:** the picture is redrawn on a canvas, which drops EXIF data and with it the location. The original file is not kept, and neither is a scan's side photo.
+- **Encryption:** AES-GCM with a random 256-bit key and a new IV for every write. The photo's ID and size are part of the authenticated data, so records cannot be swapped. The key is in the main vault, so the PIN protects it. Locking revokes every photo URL and forgets the key.
+- **Not encrypted:** the photo's random ID, its date, its size in bytes and whether the full photo is still there. Someone with access to the browser profile can see how many photos there are and when they were added.
+- **Backups:** the encrypted backup file always has the thumbnails, and the full photos when the user ticks the box. The pictures are copied as they are stored, still encrypted. Anyone who has the file can read, without the PIN, how many photos it holds, their sizes and when each was added.
+- **Deleting:** a photo is deleted when nothing points to it any more. "Delete Food & Diary History" and "Delete All Local Data" delete the photo database, and App Settings can delete the full photos or all of them. Downloaded backups are not erased.
+- **No new CSP source.** Photos are shown from `blob:` URLs, which `img-src` already allowed.
+- **Evidence:** TypeScript tests with a fake IndexedDB, and desktop Chromium at phone size. Nothing was checked on a real phone or in Safari.

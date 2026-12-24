@@ -2,6 +2,7 @@ import { tr, trHtml } from '../i18n/index.ts';
 import { escapeHtml } from '../utils/sanitize.ts';
 import { store } from '../store/appState';
 import { renderFoodEntryHeader } from '../components/Food/FoodEntryHeader.ts';
+import { renderPhotoRow } from '../components/Food/MealPhoto.ts';
 import { QUICK_LOG_UNITS } from './quickLogController.ts';
 
 function field(id: string, label: string, type: string, value = '', required = false): string {
@@ -39,6 +40,7 @@ export function renderQuickLogScreen(): string {
           <div class="quicklog-macros">${(['protein','carbs','fat'] as const).map(key => field(`ql-${key}`, `${tr(key === 'protein' ? 'Protein' : key === 'carbs' ? 'Carbs' : 'Fat')} (${tr('g')})`, 'number')).join('')}</div>
         </section>
         <section class="nutrition-form-section"><div class="nutrition-field-grid">${field('ql-date', tr('Log Date'), 'date', date, true)}${field('ql-time', tr('Log Time'), 'time', time, true)}</div></section>
+        ${renderPhotoRow('quickLog')}
         <label class="nutrition-save-option" for="ql-save-to-my-foods"><input type="checkbox" id="ql-save-to-my-foods"><span><strong>${trHtml('Save this food to My Foods')}</strong><span class="nutrition-help">${trHtml('Add to your personal custom food database so you can find, edit, and log it again with portion options anytime.')}</span></span></label>
         <button id="quicklog-save" type="submit" class="ui-primary-button">${trHtml('Save Meal to Diary')}</button>
         <button id="quicklog-cancel" type="button" class="nutrition-secondary-button ui-secondary-button" onclick="window.navigateApp('dashboard')">${trHtml('Cancel')}</button>

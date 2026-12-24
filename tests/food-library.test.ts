@@ -150,10 +150,10 @@ function toApp(message: Record<string, unknown>) {
 let version = 0;
 const ON = { enabled: true, embeddingModel: FOOD_EMBEDDING_MODEL_ID };
 /** Each call is a new configuration, as when the owner changes the server settings. */
-function configure(foodLibrary?: unknown): string {
+function configure(foodLibrary?: unknown, more: Record<string, unknown> = {}): string {
   const id = (++version).toString(16).padStart(24, '0');
   toApp({ type: 'config', config: { ready: true, provider: 'Maxplus', model: 'vision-1', accessCodeRequired: false,
-    notice: { en: 'Notice', th: 'Notice' }, version: id, ...(foodLibrary === undefined ? {} : { foodLibrary }) } });
+    notice: { en: 'Notice', th: 'Notice' }, version: id, ...(foodLibrary === undefined ? {} : { foodLibrary }), ...more } });
   return id;
 }
 const ticks = async () => { for (let i = 0; i < 6; i++) await new Promise(resolve => setImmediate(resolve)); };
@@ -263,6 +263,38 @@ test('a broken library entry in the config only switches the library off', async
   }
   configure(ON);
   assert.equal(typeof backend().library?.rejectMatch, 'function');
+});
+
+test('products found online are reported by barcode only, once the server asks for them', async () => {
+  const { rememberOffProducts } = await import('../src/services/streamlitFoodAnalysis.ts');
+  const codes = ['8850987101021', '8850987101021', '12345678', '123', 'abc', '88509871010211'];
+  configure(ON);
+  rememberOffProducts(codes);
+  assert.equal(bridge.raw.length, 0);
+  // It has nothing to do with the AI service, so it works without one.
+  configure(undefined, { ready: false, model: null, offLibrary: { enabled: true } });
+  rememberOffProducts(codes);
+  assert.deepEqual(bridge.raw.map(({ action, payload }) => [action, payload]),
+    [['remember_off_products', { barcodes: ['8850987101021', '12345678', '88509871010211'] }]]);
+  bridge.open.clear();
+  rememberOffProducts(Array.from({ length: 20 }, (_, i) => String(10_000_000 + i)));
+  assert.equal((bridge.raw[1]!.payload as { barcodes: string[] }).barcodes.length, 15);
+  bridge.open.clear();
+  rememberOffProducts(['nothing usable']);
+  // A scan has the bridge: dropped, not queued.
+  configure(ON, { offLibrary: { enabled: true } });
+  const controller = new AbortController();
+  const scanning = backend().analyze(request({ dishHint: 'soup', signal: controller.signal })).catch(() => {});
+  await until(() => actions().includes('analyze'), 'the scan is sent');
+  rememberOffProducts(codes);
+  assert.equal(actions().filter(action => action === 'remember_off_products').length, 2);
+  // The owner switches the product library off: the same version, so the scan and its consent go on.
+  const same = (version).toString(16).padStart(24, '0');
+  toApp({ type: 'config', config: { ready: true, provider: 'Maxplus', model: 'vision-1', accessCodeRequired: false,
+    notice: { en: 'Notice', th: 'Notice' }, version: same, foodLibrary: ON } });
+  assert.deepEqual([bridge.cancelled, (await import('../src/services/streamlitFoodAnalysis.ts')).isOffLibraryOn()], [[], false]);
+  controller.abort();
+  await scanning;
 });
 
 test('a match returns the stored meal and the photo never leaves the phone', async () => {

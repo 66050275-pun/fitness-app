@@ -9,7 +9,7 @@ import { registerHooks, stripTypeScriptTypes } from 'node:module';
 import { fileURLToPath } from 'node:url';
 
 const isFile = (url: URL) => existsSync(url) && statSync(url).isFile();
-const ASSET = /\.(?:css|png|wasm)(?:\?.*)?$|\?worker&inline$/;
+const ASSET = /\.(?:css|png|webp|wasm)(?:\?.*)?$|\?worker&inline$/;
 
 registerHooks({
   resolve(specifier, context, nextResolve) {

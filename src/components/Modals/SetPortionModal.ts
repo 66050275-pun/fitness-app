@@ -17,6 +17,7 @@ import { store } from '../../store/appState';
 import { htmlJsArg, escapeHtml } from '../../utils/sanitize';
 import { getAvailableUnitsForFood } from '../../utils/portionCalculations';
 import type { MealType } from '../../types/index.ts';
+import { renderPhotoRow } from '../Food/MealPhoto.ts';
 import { renderFoodSourceNote } from '../Food/FoodSourceNote.ts';
 
 export function renderSetPortionModal(): string {
@@ -272,7 +273,8 @@ export function renderSetPortionModal(): string {
                 />
               </div>
             </div>
-          </div>`}
+          </div>
+          ${renderPhotoRow('portion')}`}
 
         </div>
 
@@ -289,7 +291,7 @@ export function renderSetPortionModal(): string {
             type="button" 
             id="set-portion-submit-btn"
             onclick="${forDish ? 'window.addSharedTableFood()' : forIngredient ? 'window.addMealPrepIngredient()' : 'window.confirmAddPortionToDiary()'}" 
-            ${(errorMsg || qty <= 0) ? 'disabled' : ''}
+            ${(errorMsg || qty <= 0 || store.photoDrafts.get('portion').busy) ? 'disabled' : ''}
             class="ui-primary-button flex-1 flex items-center justify-center gap-1.5"
           >
             <span class="material-symbols-outlined text-[18px]">add_circle</span>

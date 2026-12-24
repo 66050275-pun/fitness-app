@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from functools import partial
 import hmac
+import math
 import re
 import threading
 import time
@@ -25,12 +26,14 @@ from .food_cache import PROVIDER, FoodLibrary, LibraryDish, PhotoViews, WriteBac
 from .food_embedding import EMBEDDING_MODEL_ID, centre_is_most_of, clean_vector
 from .maxplus import MAX_IMAGE_BYTES, AnalysisError, prepare_server_photo
 from .food_scan_pipeline import TOTAL_BATCHES, analyze_food_in_batches, complete_food_in_batches
+from .off_library import OffLibrary, read_barcodes
 from .settings import AnalysisSettings
 
 ID = re.compile(r"[a-zA-Z0-9-]{1,80}")
 SESSION_ITEM_SECONDS = 1200
 MAX_COUNTED_DISHES = 512
 PHOTO_SLOT_SECONDS = 1
+OFF_PRODUCTS_SPACING_SECONDS = 5
 SIDE_MISMATCH_WARNING = {
     "en": "The side photo seems to show a different dish, so the portion was judged from the first photo only.",
     "th": "รูปด้านข้างดูเหมือนเป็นคนละจาน จึงกะปริมาณจากรูปแรกอย่างเดียว",
@@ -148,6 +151,7 @@ class BrowserSession:
         # Dishes this session has counted as a hit, and as a rejection. A new frame does not clear them.
         self.hits_counted: set[str] = set()
         self.rejects_counted: set[str] = set()
+        self.last_off_products = -math.inf
 
     def _prune_expired(self):
         now = time.monotonic()
@@ -223,7 +227,25 @@ class BrowserSession:
             while len(self.events) > 64:
                 self.events.popleft()
 
-    def _submit(self, message: dict, settings: AnalysisSettings, budget: ScanBudget, library: FoodLibrary | None):
+    def _remember_off_products(self, request_id: str, frame: str, payload: Any, off_library: OffLibrary) -> None:
+        """Barcodes only, so it needs no photo consent and no access code. The answer never waits for the work."""
+        barcodes = read_barcodes(payload)
+        if barcodes is None:
+            self._emit(request_id, frame, kind="error", code="request_invalid")
+            return
+        now = time.monotonic()
+        if now - self.last_off_products < OFF_PRODUCTS_SPACING_SECONDS:
+            return
+        self.last_off_products = now
+        self._emit(request_id, frame, kind="accepted")
+        try:
+            threading.Thread(target=off_library.remember, args=(barcodes,), name="nutriai-off-products", daemon=True).start()
+        except RuntimeError:
+            # The host has no thread to spare. The next search sends them again.
+            pass
+
+    def _submit(self, message: dict, settings: AnalysisSettings, budget: ScanBudget, library: FoodLibrary | None,
+                off_library: OffLibrary | None):
         request_id = message.get("id")
         if not isinstance(request_id, str) or not ID.fullmatch(request_id):
             return
@@ -233,6 +255,10 @@ class BrowserSession:
             self._remember(request_id)
             frame = self.frame
             if not frame:
+                return
+            # Uses no AI, so it stays clear of the scan's job slot, limits and budget. With the library off it is unknown input.
+            if off_library is not None and message.get("action") == "remember_off_products":
+                self._remember_off_products(request_id, frame, message.get("payload"), off_library)
                 return
             if len(self.jobs) >= 1:
                 self._emit(request_id, frame, kind="error", code="service_busy")
@@ -472,12 +498,15 @@ class BrowserSession:
 
         threading.Thread(target=run, name="nutriai-food-analysis", daemon=True).start()
 
-    def accept(self, message: Any, settings: AnalysisSettings, budget: ScanBudget, library: FoodLibrary | None = None):
+    def accept(self, message: Any, settings: AnalysisSettings, budget: ScanBudget, library: FoodLibrary | None = None,
+               off_library: OffLibrary | None = None):
         if not isinstance(message, dict) or message.get("nonce") == self.last_nonce:
             return
         # The settings carry the library's notice. Without it on screen the library stays unused.
         if settings.food_library_model != EMBEDDING_MODEL_ID:
             library = None
+        if not settings.off_library:
+            off_library = None
         nonce, frame = message.get("nonce"), message.get("frame")
         if not isinstance(nonce, str) or not ID.fullmatch(nonce) or not isinstance(frame, str) or not ID.fullmatch(frame):
             return
@@ -516,7 +545,7 @@ class BrowserSession:
             for request in requests[:4]:
                 if isinstance(request, dict):
                     # Own a copy: clearing a job cannot mutate Streamlit's widget state or another request.
-                    self._submit({**request, "payload": dict(request["payload"]) if isinstance(request.get("payload"), dict) else None}, settings, budget, library)
+                    self._submit({**request, "payload": dict(request["payload"]) if isinstance(request.get("payload"), dict) else None}, settings, budget, library, off_library)
 
     def snapshot(self):
         with self.lock:

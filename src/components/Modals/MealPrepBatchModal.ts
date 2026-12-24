@@ -8,6 +8,7 @@ import { MAX_INGREDIENTS, MAX_MEAL_PREP_NAME } from '../../services/mealPrepBatc
 import { getTodayKey } from '../../utils/dateUtils.ts';
 import { escapeHtml, htmlJsArg } from '../../utils/sanitize.ts';
 import { formatDisplayNumber } from '../../utils/safeNumbers.ts';
+import { renderPhotoButton, renderPhotoRow } from '../Food/MealPhoto.ts';
 import type { MealPrepDraft, MealType, NutritionValues } from '../../types/index.ts';
 
 function nutritionLine(nutrition: NutritionValues): string {
@@ -103,6 +104,7 @@ export function renderMealPrepBatchModal(): string {
           <input id="meal-prep-name" type="text" class="ui-field" maxlength="${MAX_MEAL_PREP_NAME}" autocomplete="off" value="${escapeHtml(draft.name)}" oninput="window.setMealPrepField('name', this.value)"></div>
         <div class="nutrition-field-group"><label for="meal-prep-date">${trHtml('Cooked on')}</label>
           <input id="meal-prep-date" type="date" class="ui-field" max="${getTodayKey()}" value="${escapeHtml(draft.cookedOn)}" oninput="window.setMealPrepField('cookedOn', this.value)"></div>
+        ${renderPhotoRow('mealPrep')}
         ${ingredientSection(draft)}
         ${boxSection(draft)}
         <section class="meal-prep-section" id="meal-prep-summary">${renderMealPrepSummary(draft)}</section>
@@ -111,7 +113,7 @@ export function renderMealPrepBatchModal(): string {
       <div class="ui-dialog-footer meal-prep-dialog-footer">
         ${draft.error ? `<p class="nutrition-field-error meal-prep-wide" role="alert">${trHtml(draft.error)}</p>` : ''}
         <button type="button" id="meal-prep-cancel" class="nutrition-secondary-button ui-secondary-button" onclick="window.cancelMealPrepEditor()">${trHtml('Cancel')}</button>
-        <button type="button" id="meal-prep-save" class="ui-primary-button" onclick="window.saveMealPrepBatch()">${trHtml('Save')}</button>
+        <button type="button" id="meal-prep-save" class="ui-primary-button" onclick="window.saveMealPrepBatch()"${store.photoDrafts.get('mealPrep').busy ? ' disabled' : ''}>${trHtml('Save')}</button>
         ${batch && !batch.archived && batch.loggedMealIds.includes(null) ? `<button type="button" id="meal-prep-archive" class="meal-prep-text-button ui-text-button meal-prep-wide" onclick="window.archiveMealPrep()">${trHtml('Move to Finished')}</button>` : ''}
         ${batch ? `<button type="button" id="meal-prep-delete" class="meal-prep-text-button ui-text-button meal-prep-wide is-danger" onclick="window.deleteMealPrep()">${trHtml('Delete batch')}</button>` : ''}
       </div>
@@ -132,6 +134,7 @@ export function renderMealPrepLogSheet(): string {
         <button type="button" id="meal-prep-log-close" class="ui-icon-button" onclick="window.closeMealPrepLog()" aria-label="${trHtml('Close')}"><span class="material-symbols-outlined" aria-hidden="true">close</span></button>
       </div>
       <div class="ui-dialog-body meal-prep-dialog-body">
+        ${batch.photoId ? renderPhotoButton(batch.photoId, batch.name, 'kitchen', 'meal-prep-log-photo') : ''}
         <dl class="meal-prep-nutrition">${nutritionLine(boxNutrition(batch, target.boxIndex))}</dl>
         <div class="meal-prep-choices" role="group" aria-label="${trHtml('Meal type')}">${MEAL_TYPES.map(type => `<button type="button" id="meal-prep-type-${type}" class="meal-prep-choice ui-chip" aria-pressed="${type === target.mealType}" onclick="window.setMealPrepLogType('${type}')">${trHtml(type)}</button>`).join('')}</div>
         ${selectedDate === getTodayKey() ? '' : `<p class="nutrition-help">${trHtml('Logs to {0}', selectedDate)}</p>`}

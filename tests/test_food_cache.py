@@ -262,10 +262,10 @@ def phone(store, provider):
 def test_off_public_config_and_version_equal_the_committed_app():
     config = OFF.public_config()
     assert list(config) == ["ready", "provider", "model", "analysisProtocol", "accessCodeRequired", "error", "notice", "version"]
-    assert config["version"] == "e45c3e5bf1c88781cf65848b"
+    assert config["version"] == "b43ff5d743c4551d6c5eb775"
     custom = {**SECRETS, "MAXPLUS_PHOTO_NOTICE_EN": "Our own notice.", "MAXPLUS_PHOTO_NOTICE_TH": "ข้อความของเราเอง"}
     assert load_settings(custom).public_config()["version"] == "48a8f203a9c7bd8a35ad01cb"
-    assert load_settings({}).public_config()["version"] == "34483dfcdf30255964bd4b97"
+    assert load_settings({}).public_config()["version"] == "120f4372831d11973dc90304"
 
 
 def test_off_scan_sends_the_same_requests_and_library_input_is_unknown(provider, store):
