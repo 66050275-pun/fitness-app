@@ -11,6 +11,7 @@ import { collectUnused, deleteAllMealPhotos, deleteFullPhotos, expireFullPhotos,
 import { rememberOffProducts } from '../services/streamlitFoodAnalysis.ts';
 import { PackagedProductSearch } from '../services/packagedProductSearch.ts';
 import { offProductIds } from '../utils/offProductIds.ts';
+import { loadProductPhoto } from '../services/productPhoto.ts';
 import { pendingCheckIn } from '../utils/mealCheckIn.ts';
 import { mergeWidgetOrder, sanitizeDayContextMap, withDayContext } from '../services/dayContext.ts';
 import { sanitizeWeeklyFocusMap, withWeeklyFocus } from '../services/weeklyFocus.ts';
@@ -490,7 +491,10 @@ class Store {
   private externalFoodSearchController: AbortController | null = null;
   private foodSearchListeners = new Set<() => void>();
   /** Results from our server's copy of Open Food Facts, for the food search screen only. */
-  public readonly packagedProducts = new PackagedProductSearch(() => this.foodSearchListeners.forEach(listener => listener()));
+  public readonly packagedProducts = new PackagedProductSearch(() => {
+    this.adoptPortions(this.packagedProducts.foods);
+    this.foodSearchListeners.forEach(listener => listener());
+  });
   private automaticSetAdjustments = new Map<string, {
     nextSetIndex: number;
     previous: Pick<ExerciseSet, 'weightKg' | 'targetReps' | 'actualReps' | 'isUserEdited'>;
@@ -569,6 +573,7 @@ class Store {
       dismissedCheckInMealIds: sanitizeDismissedCheckIns(persisted.dismissedCheckInMealIds),
       homeCheckIn: null,
       mealPhotoViewer: null,
+      foodInfo: null,
       mealPhotoEdit: null,
       trainingPlaceEditorOpen: false,
       editingTrainingPlaceId: null,
@@ -733,6 +738,7 @@ class Store {
     this.state.mealPrepLogTarget = null;
     this.state.sharedDishSheet = null;
     this.state.sharedTableToast = null;
+    this.state.foodInfo = null;
     this.state.mealPhotoViewer = null;
     this.state.mealPhotoEdit = null;
     this.photoDrafts.clear();
@@ -1715,14 +1721,16 @@ class Store {
   private photoCleanUpQueued = false;
 
   private photoOwners(): { photoId?: string }[] {
-    return [...this.state.meals, ...(this.state.sharedTableDraft?.dishes ?? []), ...this.state.mealPrepBatches];
+    return [...this.state.meals, ...(this.state.sharedTableDraft?.dishes ?? []), ...this.state.mealPrepBatches, ...this.state.customFoods];
   }
 
   /** New photo id -> the photo it takes over from, which is needed until the new one is stored. */
   private replacedPhotos = new Map<string, string>();
+  /** Product -> the id its picture gets once it is stored. Until then nothing points to it. */
+  private loadingPictures = new Map<string, string>();
 
   private photosInUse(): string[] {
-    return [...this.photoOwners().flatMap(owner => owner.photoId ?? []), ...this.replacedPhotos.values()];
+    return [...this.photoOwners().flatMap(owner => owner.photoId ?? []), ...this.replacedPhotos.values(), ...this.loadingPictures.values()];
   }
 
   /** The item already points to `id`. If that picture cannot be kept, the item gets `replaced` back, or stays without one. */
@@ -1756,11 +1764,16 @@ class Store {
   /** After unlock and once a day while the app stays open. */
   public startPhotoMaintenance(): void {
     const day = 86_400_000;
-    const expire = async () => { if (!this.disposed) await expireFullPhotos(this.state.userPreferences.fullPhotoDays); };
+    // Product pictures are small, public and shared by all meals of the product, so they do not get old.
+    const expire = async () => {
+      if (!this.disposed) await expireFullPhotos(this.state.userPreferences.fullPhotoDays, Date.now(), this.state.customFoods.flatMap(food => food.photoId ?? []));
+    };
     let last = Date.now();
     // An hour's grace: another tab may have just logged a meal this one has not seen. A diary that could not be read
     // still needs its photos.
     void (this.diaryLoaded ? collectUnused(this.photosInUse(), { minAgeMs: 3_600_000 }) : Promise.resolve(0)).then(expire, expire).catch(() => {});
+    // Those that did not arrive before the app was closed.
+    for (const food of this.state.customFoods) if (food.previewImageUrl) void this.keepProductPhoto(food);
     clearInterval(this.photoTimer);
     this.photoTimer = setInterval(() => {
       if (Date.now() - last < day) return;
@@ -1789,6 +1802,40 @@ class Store {
   /** The scan's top photo, for the meal just logged with this id. */
   public keepScanPhoto(photoId: string, photo: Blob): void {
     void this.keepPhoto(photoId, savePhoto(photo, photoId));
+  }
+
+  private readonly loadPicture = loadProductPhoto;
+  private readonly findPictureAddress = (id: string) => this.packagedProducts.lookUpPicture(id);
+
+  /** The picture of a product that is being logged. It is loaded once: the saved food keeps it for the next time. Its meals
+   * without a picture get it too. Nothing points to it before it is stored, so a lost connection leaves no gap behind. */
+  private async keepProductPhoto({ id, previewImageUrl }: FoodDefinition): Promise<void> {
+    const saved = this.state.customFoods.find(item => item.id === id);
+    if (!saved || !offProductIds([id]) || saved.photoId || this.loadingPictures.has(id)) return;
+    const photoId = crypto.randomUUID();
+    const isWanted = () => !this.disposed && this.loadingPictures.get(id) === photoId;
+    this.loadingPictures.set(id, photoId);
+    const listed = this.findProduct(id);
+    const known = previewImageUrl ?? listed?.previewImageUrl ?? saved.previewImageUrl;
+    // Kept with the saved food until the picture is here, for another try after a restart.
+    if (known) saved.previewImageUrl = known;
+    try {
+      // One from the list on the screen that has no address has no picture either.
+      const address = known ?? (listed ? undefined : await this.findPictureAddress(id));
+      if (!address || !isWanted()) return;
+      const photo = await this.loadPicture(address, id.slice('off_'.length));
+      if (!isWanted()) return;
+      await storeMealPhoto(photoId, photo);
+      if (!isWanted()) return;
+      for (const food of this.state.customFoods) if (food.id === id) { food.photoId = photoId; delete food.previewImageUrl; }
+      for (const meal of this.state.meals) if (meal.foodId === id) meal.photoId ??= photoId;
+      this.persistState();
+      // A form somewhere else is left alone. That screen shows the picture when it is drawn next.
+      if (this.state.currentScreen === 'foodSearch') this.foodSearchListeners.forEach(listener => listener());
+      else if (['dashboard', 'diary'].includes(this.state.currentScreen)) this.notify();
+    } catch { /* Tried again after a restart, and when the product is logged again. */ } finally {
+      if (this.loadingPictures.get(id) === photoId) this.loadingPictures.delete(id);
+    }
   }
 
   /** Adds or replaces the photo of a meal that is already in the diary. */
@@ -1846,6 +1893,8 @@ class Store {
 
   private async erasePhotos(): Promise<void> {
     this.photoDrafts.clear();
+    this.loadingPictures.clear();
+    for (const food of this.state.customFoods) { food.photoId = undefined; delete food.previewImageUrl; }
     this.state.mealPhotoViewer = null;
     try { await deleteAllMealPhotos(); } catch { if (!this.disposed) this.cleanUpPhotos(); }
   }
@@ -2630,7 +2679,7 @@ class Store {
           foodSource: 'shared_table',
           category: dish.amountLabel || tr('Shared dishes'),
           icon: 'groups',
-          photoId: dish.photoId,
+          photoId: dish.photoId ?? (dish.foodId ? this.getFoodDefinitionById(dish.foodId)?.photoId : undefined),
         });
         if (this.state.meals.length === before) continue;
         this.state.meals[0]!.sharedTableRef = { tableId: table.id, fraction, ...(dish.amountLabel ? { amountLabel: dish.amountLabel } : {}) };
@@ -3673,7 +3722,51 @@ class Store {
   public getFoodDefinitionById(id: string): FoodDefinition | undefined {
     const custom = this.state.customFoods.find(f => f.id === id);
     if (custom) return custom;
-    return findBuiltInFood(id) || this.state.externalFoodResults.find(food => food.id === id) || this.packagedProducts.find(id);
+    return findBuiltInFood(id) || this.findProduct(id);
+  }
+
+  /** A product that was logged before its package size was known gets the portions it has now. One the user edited stays. */
+  private adoptPortions(products: readonly FoodDefinition[]): void {
+    let isChanged = false;
+    for (const saved of this.state.customFoods) {
+      const product = saved.source === 'database' ? products.find(food => food.id === saved.id) : undefined;
+      if (!product || product.nutritionBasis.unit !== saved.nutritionBasis.unit || product.portionOptions.length <= saved.portionOptions.length) continue;
+      const before = saved.portionOptions;
+      const first = product.portionOptions[0]!;
+      saved.portionOptions = structuredClone(product.portionOptions);
+      // 100 g was the only choice, so nobody chose it.
+      const recent = this.state.recentFoods.find(entry => entry.foodId === saved.id);
+      if (recent && before.length === 1 && recent.lastPortion.quantity === 100 && recent.lastPortion.unit === saved.nutritionBasis.unit) {
+        recent.lastPortion = { foodId: saved.id, quantity: first.quantity, unit: first.unit, baseAmount: first.equivalentBaseAmount,
+          baseUnit: first.equivalentBaseUnit, servingDescription: first.label };
+      }
+      isChanged = true;
+    }
+    if (isChanged) this.persistState();
+  }
+
+  /** A product in the search results on the screen. */
+  private findProduct(id: string): FoodDefinition | undefined {
+    return this.state.externalFoodResults.find(food => food.id === id) || this.packagedProducts.find(id);
+  }
+
+  /** Where a food comes from. An empty id: the list of products as a whole. */
+  public openFoodInfo(foodId: string): void {
+    const food = foodId ? this.getFoodDefinitionById(foodId) : undefined;
+    this.state.foodInfo = { name: food?.name ?? null, productIds: offProductIds([foodId]) ?? [], isEdited: food?.dataProvenance?.modifiedLocally === true };
+    this.notify();
+  }
+
+  public openMealInfo(mealId: string): void {
+    const meal = this.state.meals.find(item => item.id === mealId);
+    if (!meal) return;
+    this.state.foodInfo = { name: meal.name, productIds: offProductIds([meal.foodId]) ?? offProductIds(meal.offProductIds ?? []) ?? [], isEdited: meal.foodSource === 'custom' };
+    this.notify();
+  }
+
+  public closeFoodInfo(): void {
+    this.state.foodInfo = null;
+    this.notify();
   }
 
   private resetExternalFoodSearch() {
@@ -3713,6 +3806,7 @@ class Store {
       const foods = await ThaiFoodService.searchOpenFoodFactsThailand(query, controller.signal);
       if (this.disposed || this.externalFoodSearchController !== controller) return;
       this.state.externalFoodResults = foods;
+      this.adoptPortions(foods);
       this.state.externalFoodSearchState = 'loaded';
       rememberOffProducts(foods.flatMap(food => food.barcode ?? []));
     } catch {
@@ -4060,7 +4154,12 @@ class Store {
     if (option.quantity <= 0 || isNaN(option.quantity) || !isFinite(option.quantity)) return false;
     if (option.equivalentBaseAmount <= 0 || isNaN(option.equivalentBaseAmount) || !isFinite(option.equivalentBaseAmount)) return false;
 
-    this.state.customFoodDraft.portionOptions.push({
+    const options = this.state.customFoodDraft.portionOptions;
+    // One unit has one size: "1 piece = 10 g" takes the place of "1 piece = 310 g".
+    const contradicts = (other: FoodPortionOption) => other.unit === option.unit
+      && other.equivalentBaseAmount / other.quantity !== option.equivalentBaseAmount / option.quantity;
+    const place = options.findIndex(contradicts);
+    const added: FoodPortionOption = {
       id: option.id || `opt-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       label: option.label.trim(),
       quantity: option.quantity,
@@ -4068,15 +4167,29 @@ class Store {
       dimension: option.dimension || getUnitDimension(option.unit),
       equivalentBaseAmount: option.equivalentBaseAmount,
       equivalentBaseUnit: option.equivalentBaseUnit
-    });
+    };
+    this.state.customFoodDraft.portionOptions = place < 0 ? [...options, added]
+      : options.flatMap((other, index) => index === place ? added : contradicts(other) ? [] : other);
     this.state.customFoodDraftDirty = true;
     this.notify();
     return true;
   }
 
+  /** The quick portions that fit the chosen basis: "1 piece = 42 g" says nothing about a food that is counted per serving. */
+  public usableDraftPortions(): FoodPortionOption[] {
+    const { basisType, portionOptions } = this.state.customFoodDraft;
+    const unit = basisType === 'per_serving' ? 'serving' : basisType === 'per_100ml' ? 'ml' : 'g';
+    // Foods that an older quick log saved have "g" where a serving is meant.
+    const isOldServing = unit === 'serving'
+      && this.state.customFoods.find(food => food.id === this.state.editingCustomFoodId)?.nutritionBasis.unit === 'serving';
+    return portionOptions.filter(option => isOldServing || option.equivalentBaseUnit === unit);
+  }
+
   public removeDraftPortionOption(index: number): void {
-    if (index >= 0 && index < this.state.customFoodDraft.portionOptions.length) {
-      this.state.customFoodDraft.portionOptions.splice(index, 1);
+    const options = this.state.customFoodDraft.portionOptions;
+    const removed = this.usableDraftPortions()[index];
+    if (removed) {
+      this.state.customFoodDraft.portionOptions = options.filter(option => option !== removed);
       this.state.customFoodDraftDirty = true;
       this.notify();
     }
@@ -4147,6 +4260,7 @@ class Store {
 
     const isPerServing = draft.basisType === 'per_serving';
     const isPer100ml = draft.basisType === 'per_100ml';
+    const portionOptions = this.usableDraftPortions();
 
     let savedFood: FoodDefinition;
 
@@ -4164,6 +4278,8 @@ class Store {
         dataProvenance: existing?.dataProvenance?.provider === 'open_food_facts'
           ? { ...existing.dataProvenance, modifiedLocally: true } : undefined,
         searchAliases: existing?.searchAliases,
+        photoId: existing?.photoId,
+        ...(existing?.previewImageUrl ? { previewImageUrl: existing.previewImageUrl } : {}),
         nutritionBasis: {
           amount: isPerServing ? draft.servingQuantity : 100,
           unit: isPerServing ? 'serving' : (isPer100ml ? 'ml' : 'g'),
@@ -4180,7 +4296,7 @@ class Store {
           sodium: draft.sodium !== null ? draft.sodium : null,
           micronutrients: micros
         },
-        portionOptions: draft.portionOptions ? [...draft.portionOptions] : [],
+        portionOptions,
         calorieSource: draft.calorieSource || 'manual',
         createdAt: existing?.createdAt || now,
         updatedAt: now
@@ -4215,7 +4331,7 @@ class Store {
           sodium: draft.sodium !== null ? draft.sodium : null,
           micronutrients: micros
         },
-        portionOptions: draft.portionOptions ? [...draft.portionOptions] : [],
+        portionOptions,
         calorieSource: draft.calorieSource || 'manual',
         createdAt: now,
         updatedAt: now
@@ -4346,6 +4462,7 @@ class Store {
     // Delete custom food definition, but NEVER delete or mutate past MealItems!
     this.state.customFoods = this.state.customFoods.filter(f => f.id !== id);
     this.persistState();
+    this.cleanUpPhotos();
     this.notify();
   }
 
@@ -4359,27 +4476,14 @@ class Store {
     this.photoDrafts.open('portion');
     this.state.activePortionFood = food;
 
-    // Determine initial portion quantity & unit
-    let initialQty = food.nutritionBasis.amount;
-    let initialUnit = food.nutritionBasis.unit as FoodUnit;
-
-    if (initialPortion && initialPortion.quantity && initialPortion.unit) {
-      initialQty = initialPortion.quantity;
-      initialUnit = initialPortion.unit;
-    } else {
-      // Check if food was recently used to restore last portion
-      const recent = this.state.recentFoods.find(r => r.foodId === food.id);
-      if (recent && recent.lastPortion) {
-        initialQty = recent.lastPortion.quantity;
-        initialUnit = recent.lastPortion.unit;
-      } else if (food.portionOptions.length > 0) {
-        initialQty = food.portionOptions[0].quantity;
-        initialUnit = food.portionOptions[0].unit;
-      }
-    }
-
-    this.state.activePortionQuantity = initialQty;
-    this.state.activePortionUnit = initialUnit;
+    // The portion asked for, else the last one, else the first of the food. An edit of the food can take a portion away,
+    // and then the next one is used.
+    const recent = this.state.recentFoods.find(r => r.foodId === food.id);
+    const { amount, unit } = food.nutritionBasis;
+    const first = [initialPortion, recent?.lastPortion, food.portionOptions[0]].find(portion => portion?.quantity && portion.unit
+      && calculatePortionMultiplier(portion.quantity, portion.unit, food) !== null);
+    this.state.activePortionQuantity = first?.quantity ?? amount;
+    this.state.activePortionUnit = first?.unit ?? unit;
     this.state.activePortionMealType = mealType || this.state.foodSearchMealType || 'lunch';
     
     // Always default date to current context (never stale historical date)
@@ -4456,7 +4560,10 @@ class Store {
     }
 
     const scaled = scaleNutritionForPortion(food.nutrition, mult);
-    const desc = formatPortionLabel(qty, unit, food.nutritionBasis.servingDescription);
+    // "2 piece (110 g)": how much a piece or serving of a packaged product is.
+    const resolved = food.dataProvenance?.provider === 'open_food_facts' && ['piece', 'serving'].includes(unit) ? resolvePortionToBaseAmount(qty, unit, food) : null;
+    const size = resolved && resolved.baseUnit !== 'serving' ? `${Math.round(resolved.baseAmount * 100) / 100} ${resolved.baseUnit}` : undefined;
+    const desc = formatPortionLabel(qty, unit, size ?? food.nutritionBasis.servingDescription);
 
     return {
       nutrition: scaled,
@@ -4518,11 +4625,10 @@ class Store {
     // Keep selected community product definitions in the same encrypted vault
     // as the diary so recents still work after reloading or locking the app.
     if (food.source === 'database' && !this.state.customFoods.some(item => item.id === food.id)) {
-      const savedFood = structuredClone(food);
-      // Provider images are used only for the search results on the screen.
-      delete savedFood.previewImageUrl;
-      this.state.customFoods.unshift(savedFood);
+      this.state.customFoods.unshift(structuredClone(food));
     }
+    newMeal.photoId ??= this.state.customFoods.find(item => item.id === food.id)?.photoId;
+    void this.keepProductPhoto(food);
     this.updateRecentFood(portion, this.state.activePortionMealType);
     this.persistState();
 

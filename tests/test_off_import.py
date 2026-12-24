@@ -50,7 +50,8 @@ def record(number: int = 1, *, kcal: float | None = 450, modified: int = START, 
     fields = {
         "_id": code(number), "code": code(number), "product_name": f"Noodles {number}", "product_name_en": f"Noodles {number}",
         "product_name_th": f"บะหมี่ {number}", "brands": "Mama,มาม่า", "countries_tags": ["en:thailand"], "lang": "th",
-        "last_modified_t": modified, "schema_version": 1004,
+        "last_modified_t": modified, "schema_version": 1004, "quantity": "55 g", "product_quantity": "55", "product_quantity_unit": "g",
+        "serving_quantity": 27.5, "serving_quantity_unit": "g",
         "nutrition": {"aggregated_set": {"preparation": "as_sold", "per": "100g", "nutrients": nutrients}} if kcal is not None else {},
         "images": {"selected": {"front": {"th": {"rev": 7, "imgid": 1, "sizes": {"200": {"w": 1, "h": 1}}}}}}, **changes}
     return {name: value for name, value in fields.items() if value is not None}
@@ -256,16 +257,16 @@ def test_a_full_run_saves_named_thai_products_only(job):
     assert (counts.read, counts.kept, counts.written, counts.unchanged, counts.removed, counts.failed) == (7, 3, 3, 0, 0, 0)
     saved = job.firestore.products[code(1)]
     assert saved == {
-        "schemaVersion": 1, "barcode": code(1), "name": "Noodles 1", "brand": "Mama, มาม่า",
+        "schemaVersion": 2, "barcode": code(1), "name": "Noodles 1", "brand": "Mama, มาม่า",
         "names": {"default": "Noodles 1", "th": "บะหมี่ 1", "en": "Noodles 1"},
         "imageUrl": "https://images.openfoodfacts.org/images/products/885/000/000/0001/front_th.7.200.jpg",
-        "nutritionBasis": {"amount": 100, "unit": "g"},
+        "nutritionBasis": {"amount": 100, "unit": "g"}, "packageSize": 55.0, "servingSize": 27.5,
         "nutrition": {"calories": 450.0, "protein": 9.5, "carbs": None, "fat": None, "fiber": None, "sugar": None, "sodium": 1500.0},
         "source": "open_food_facts", "licence": "ODbL-1.0", "imageLicence": "CC-BY-SA-3.0",
         "productUrl": f"https://world.openfoodfacts.org/product/{code(1)}", "offLastModified": START,
         "fetchedAt": job.now, "importedAt": job.now, "importSource": f"full {FULL}"}
-    # Search has only what can be logged.
-    assert [row[0] for row in job.firestore.rows()] == [code(1), code(7)]
+    # Search has only what can be logged, with how much is in the package.
+    assert [(row[0], *row[-2:]) for row in job.firestore.rows()] == [(code(1), 55, 27.5), (code(7), 55, 27.5)]
 
 
 OLD = {"energy-kcal_100g": 40, "proteins_100g": 1}
@@ -285,9 +286,10 @@ OLD = {"energy-kcal_100g": 40, "proteins_100g": 1}
     ({"nutriments": OLD, "nutrition": None, "nutrition_data_per": "100g", "product_quantity_unit": "ml"}, "100ml", OLD),
     ({"nutriments": OLD, "nutrition": None, "nutrition_data_per": "serving", "product_quantity_unit": "g", "serving_quantity_unit": "ml"},
      "100g", OLD),
-    ({"nutriments": OLD, "nutrition": None, "nutrition_data_per": "serving", "serving_quantity_unit": "ml"}, "100ml", OLD),
-    ({"nutriments": OLD, "nutrition": None, "nutrition_data_per": "serving"}, "100g", OLD),
-    ({"nutriments": OLD, "nutrition": None, "nutrition_data_per": "100ml"}, "100ml", OLD),
+    ({"nutriments": OLD, "nutrition": None, "nutrition_data_per": "serving", "product_quantity_unit": None, "serving_quantity_unit": "ml"},
+     "100ml", OLD),
+    ({"nutriments": OLD, "nutrition": None, "nutrition_data_per": "serving", "product_quantity_unit": None, "serving_quantity_unit": None}, "100g", OLD),
+    ({"nutriments": OLD, "nutrition": None, "nutrition_data_per": "100ml", "product_quantity_unit": None, "serving_quantity_unit": None}, "100ml", OLD),
 ])
 def test_both_forms_of_nutrition_become_what_the_api_answers(changes, per, nutriments):
     product = as_from_api(record(**changes))
@@ -480,6 +482,34 @@ def test_a_full_run_never_goes_back_behind_the_last_daily_file(job, capsys):
     assert job.last_file == daily(20) and job.run("delta").written == 1 and job.last_file == daily(32)
     job.web.list_daily(*range(21, 34))
     assert job.run().unchanged == 3 and job.last_file == daily(32)
+
+
+def test_documents_of_an_older_form_are_all_written_again(job):
+    job.run()
+    del job.firestore.collections[SYNC]["state"]["schemaVersion"]
+    for document in job.firestore.products.values():
+        document |= {"schemaVersion": 1}
+        del document["packageSize"]
+    # The daily files have only what changed, so a delta run reads everything, once.
+    counts = job.run("delta")
+    assert job.web.asked == ["delta/index.txt", FULL] and counts.written == 3
+    assert {document["packageSize"] for document in job.firestore.products.values()} == {55}
+    assert job.run("delta").read == 0 and FULL not in job.web.asked
+
+
+def test_a_new_form_does_not_bring_back_what_the_daily_files_had_changed(job):
+    job.run()
+    job.web.publish(f"delta/{daily(5)}", [record(1, kcal=300, modified=START + 5 * DAY + 200), record(9, modified=START + 5 * DAY + 300)])
+    job.run("delta")
+    job.firestore.collections[SYNC]["state"]["schemaVersion"] = 1
+    for document in job.firestore.products.values():
+        document |= {"schemaVersion": 1}
+    # The full export is older than that daily file, so the file is read again the night after.
+    job.run("delta")
+    job.run("delta")
+    assert job.firestore.products[code(1)]["nutrition"]["calories"] == 300
+    assert {document["schemaVersion"] for document in job.firestore.products.values()} == {2} and code(9) in job.firestore.products
+    assert job.run("delta").read == 0
 
 
 def test_only_known_file_names_become_addresses(job):

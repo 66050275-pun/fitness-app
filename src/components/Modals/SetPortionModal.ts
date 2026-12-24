@@ -1,5 +1,5 @@
 import { formatDisplayNumber } from '../../utils/safeNumbers.ts';
-import { foodLabel } from '../../i18n/foodLabels.ts';
+import { foodLabel, portionOptionLabel } from '../../i18n/foodLabels.ts';
 import { tr, trHtml } from '../../i18n/index.ts';
 /**
  * Set Portion Bottom Sheet Modal
@@ -18,7 +18,7 @@ import { htmlJsArg, escapeHtml } from '../../utils/sanitize';
 import { getAvailableUnitsForFood } from '../../utils/portionCalculations';
 import type { MealType } from '../../types/index.ts';
 import { renderPhotoRow } from '../Food/MealPhoto.ts';
-import { renderFoodSourceNote } from '../Food/FoodSourceNote.ts';
+import { renderFoodInfoButton, renderFoodSourceNote } from '../Food/FoodSourceNote.ts';
 
 export function renderSetPortionModal(): string {
   const state = store.getState();
@@ -104,7 +104,7 @@ export function renderSetPortionModal(): string {
               <span class="text-xs text-ui-muted">${trHtml("Decimal supported")}</span>
             </div>
 
-            <div class="grid grid-cols-2 gap-3">
+            <div class="grid grid-cols-[minmax(0,1fr)_auto] gap-3">
               <!-- Quantity Input -->
               <div class="relative">
                 <input 
@@ -156,7 +156,7 @@ export function renderSetPortionModal(): string {
                           : 'bg-surface-container-lowest dark:bg-dark-surface-card text-ui-text border-outline-variant/40 hover:border-primary/50'
                       }"
                     >
-                      ${escapeHtml(foodLabel(food, opt.label))}
+                      ${escapeHtml(portionOptionLabel(food, opt))}
                     </button>
                   `).join('')}
                 </div>
@@ -174,6 +174,7 @@ export function renderSetPortionModal(): string {
               <span class="text-[11px] font-extrabold uppercase tracking-wider text-ui-muted">
                 ${trHtml("Nutrition for this portion")}
               </span>
+              ${renderFoodInfoButton(food, 'portion')}
               ${hasMicronutrients ? `
                 <button 
                   type="button" 

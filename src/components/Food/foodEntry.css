@@ -108,7 +108,23 @@
 .food-entry-dialog .ui-primary-button { font-size: 16px; }
 .food-entry-dialog .ui-dialog-header .flex:not(.flex-nowrap) { flex-wrap: wrap; }
 .food-entry-dialog button.bg-primary { background: var(--ui-action); color: var(--ui-on-action); }
+/* Where a product's data come from: a small sign with a full tap area. */
+.food-info-button { display: grid; place-items: center; flex: 0 0 auto; width: 48px; height: 48px; border-radius: 999px; color: var(--ui-muted); background: transparent; }
+.food-info-button .material-symbols-outlined { font-size: 20px; }
+.food-info-button:focus-visible { outline: 3px solid var(--ui-focus); outline-offset: -4px; }
+.food-info-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.food-info-heading > .food-info-button { margin: -14px -8px -14px 0; }
+.food-card-with-info { position: relative; }
+.food-card-with-info > .food-info-button { position: absolute; top: 0; right: 0; }
+/* Keeps the calories clear of the sign above them. */
+.food-card-with-info > button:first-child { min-height: 112px; }
+.food-card-with-info > button:first-child > :last-child { padding-top: 24px; }
+.food-info-body { display: flex; flex-direction: column; gap: 12px; padding: 16px 20px 24px; }
+.food-info-body ul { display: flex; flex-direction: column; gap: 4px; }
+.food-info-body a { overflow-wrap: anywhere; }
+.meal-detail-thumbnail { flex: 0 0 48px; width: 48px; height: 48px; }
 @media (hover: hover) {
+  .food-info-button:hover { color: var(--ui-primary); background: var(--ui-panel); }
   .diary-day:hover { background: var(--ui-panel-high); }
   .diary-delete:not(:disabled):hover { color: var(--ui-error); background: var(--ui-error-soft); }
 }

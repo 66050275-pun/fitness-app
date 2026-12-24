@@ -263,9 +263,10 @@ export async function collectUnused(referenced: Iterable<string>, { minAgeMs = 0
       .filter(({ id, key: [createdAt] }) => !keep.has(id) && Math.abs(now - createdAt) >= minAgeMs).map(({ id }) => id));
   });
 }
-export async function expireFullPhotos(days: number, now = Date.now()): Promise<number> {
+/** Those in `keep` never get too old. */
+export async function expireFullPhotos(days: number, now = Date.now(), keep: readonly string[] = []): Promise<number> {
   return inTurn(async () => removeFullPhotos((await indexKeys('full'))
-    .filter(({ key: [, createdAt] }) => createdAt + days * DAY_MS <= now).map(({ id }) => id), days));
+    .filter(({ id, key: [, createdAt] }) => createdAt + days * DAY_MS <= now && !keep.includes(id)).map(({ id }) => id), days));
 }
 export async function deleteFullPhotos(): Promise<number> {
   return inTurn(async () => removeFullPhotos((await indexKeys('full')).map(({ id }) => id)));

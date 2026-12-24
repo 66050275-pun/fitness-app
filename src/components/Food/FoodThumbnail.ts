@@ -1,11 +1,20 @@
+import { cachedThumbUrl } from '../../services/mealPhotoStore.ts';
 import { getFoodArtwork } from '../../data/foodArtwork.ts';
 import type { FoodDefinition } from '../../types/index.ts';
 import { exerciseImageUrl } from '../../utils/exerciseImageUrl.ts';
 import { safeOpenFoodFactsImageUrl } from '../../utils/openFoodFactsImage.ts';
 import { escapeHtml } from '../../utils/sanitize.ts';
 
+/** The stored thumbnail over `fallback`, which shows again if the photo is missing or cannot be decoded. */
+export function renderPhotoImage(photoId: string, fallback: string): string {
+  const src = cachedThumbUrl(photoId);
+  return `<span class="food-thumbnail-fallback material-symbols-outlined" aria-hidden="true">${escapeHtml(fallback)}</span>
+    <img class="meal-photo-thumb" data-meal-photo-thumb="${escapeHtml(photoId)}" alt="" loading="lazy" decoding="async"${src ? ` src="${escapeHtml(src)}"` : ' hidden'} onerror="this.hidden=true">`;
+}
+
 /** The adjacent food name provides the accessible label; thumbnails are decorative. */
 export function renderFoodThumbnail(food?: FoodDefinition, allowOnlineImage = false): string {
+  if (food?.photoId) return `<span class="food-thumbnail" aria-hidden="true">${renderPhotoImage(food.photoId, food.icon || 'nutrition')}</span>`;
   const local = food && (food.source === 'built_in' || food.source === 'demo') ? getFoodArtwork(food.id) : undefined;
   const remote = allowOnlineImage && food?.source === 'database' && food.dataProvenance?.provider === 'open_food_facts'
     ? safeOpenFoodFactsImageUrl(food.previewImageUrl, food.barcode ?? '') : undefined;

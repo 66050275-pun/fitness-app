@@ -38,7 +38,8 @@ COLLECTION = "off_products_v1"
 def product(code=CODE, **changes) -> dict:
     fields = {"code": code, "product_name": "มาม่า", "product_name_en": "Mama", "brands": "Mama", "countries_tags": ["en:thailand"],
               "nutriments": {"energy-kcal_100g": 473, "sodium_100g": 2.5}, "image_front_small_url": IMAGE,
-              "last_modified_t": 1700000000, **changes}
+              "last_modified_t": 1700000000,
+              "quantity": "55 g", "product_quantity": 55, "product_quantity_unit": "g", **changes}
     return {name: value for name, value in fields.items() if value is not None}
 
 
@@ -220,8 +221,8 @@ def test_a_product_is_saved_with_where_it_came_from(library, web, firestore):
     fetched = document.pop("fetchedAt")
     assert before <= fetched <= datetime.now(timezone.utc) and document.pop("lastSeenAt") == fetched
     assert document == {
-        "schemaVersion": 1, "barcode": CODE, "name": "Mama", "names": {"default": "มาม่า", "th": None, "en": "Mama"},
-        "brand": "Mama", "nutritionBasis": {"amount": 100, "unit": "g"},
+        "schemaVersion": 2, "barcode": CODE, "name": "Mama", "names": {"default": "มาม่า", "th": None, "en": "Mama"},
+        "brand": "Mama", "nutritionBasis": {"amount": 100, "unit": "g"}, "packageSize": 55, "servingSize": None,
         "nutrition": {"calories": 473, "protein": None, "carbs": None, "fat": None, "fiber": None, "sugar": None, "sodium": 2500},
         "imageUrl": IMAGE, "source": "open_food_facts", "licence": "ODbL-1.0", "imageLicence": "CC-BY-SA-3.0",
         "productUrl": f"https://world.openfoodfacts.org/product/{CODE}", "offLastModified": 1700000000, "seenCount": 1,
@@ -234,7 +235,7 @@ def test_the_request_is_the_one_open_food_facts_asks_for(library, web):
     assert [str(request.url) for request in web.requests] == [
         f"https://world.openfoodfacts.org/api/v2/product/{code}.json?fields=code,product_name,product_name_th,product_name_en,brands,"
         "nutriments,nutrition_data_per,product_quantity_unit,serving_quantity_unit,countries_tags,image_front_small_url,"
-        "image_small_url,last_modified_t" for code in (CODE, OTHER)]
+        "image_small_url,last_modified_t,quantity,product_quantity,serving_size,serving_quantity" for code in (CODE, OTHER)]
     # The first answer set a cookie.
     assert all(request.headers["user-agent"] == AGENT and "cookie" not in request.headers for request in web.requests)
 

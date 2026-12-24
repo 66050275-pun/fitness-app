@@ -1,5 +1,6 @@
 import { formatDisplayNumber } from '../../utils/safeNumbers.ts';
 import { tr, trHtml, translatedLabel } from '../../i18n/index.ts';
+import { portionOptionName } from '../../i18n/foodLabels.ts';
 /**
  * Custom Food Creator & Editor 4-Step Wizard Modal
  * 
@@ -997,7 +998,8 @@ function renderStep4(
   _errors: Record<string, string>,
   isEditing: boolean
 ): string {
-  const defaultEquivUnit = draft.basisType === 'per_100ml' ? 'ml' : 'g';
+  const portionOptions = store.usableDraftPortions();
+  const defaultEquivUnit = tr(draft.basisType === 'per_serving' ? 'serving' : draft.basisType === 'per_100ml' ? 'ml' : 'g');
 
   const basisSummary = draft.basisType === 'per_100g' 
     ? tr("Per 100 g")
@@ -1032,14 +1034,14 @@ function renderStep4(
 
       <!-- Current mappings list -->
       <div id="cf-portions-list" class="flex flex-col gap-2">
-        ${draft.portionOptions.length === 0 ? `
+        ${portionOptions.length === 0 ? `
           <div class="p-3 rounded-xl bg-surface-container-lowest dark:bg-dark-surface-card border border-dashed border-outline-variant/30 text-center text-ui-muted text-[11px]">
             ${trHtml("No custom portion mappings added yet.")}
           </div>
-        ` : draft.portionOptions.map((opt, idx) => `
+        ` : portionOptions.map((opt, idx) => `
           <div class="p-2.5 rounded-xl bg-surface-container-lowest dark:bg-dark-surface-card border border-outline-variant/30 flex items-center justify-between text-xs">
             <div>
-              <span class="font-bold text-on-surface dark:text-white">${escapeHtml(opt.label)}</span>
+              <span class="font-bold text-on-surface dark:text-white">${escapeHtml(portionOptionName(opt))}</span>
               <span class="text-xs text-ui-muted block">
                 ${opt.quantity} ${trHtml(opt.unit)} = ${opt.equivalentBaseAmount} ${trHtml(opt.equivalentBaseUnit)}
               </span>
@@ -1100,7 +1102,7 @@ function renderStep4(
               step="any"
               inputmode="decimal"
               id="cf-new-portion-equiv" data-dialog-draft
-              placeholder="= (${defaultEquivUnit})"
+              placeholder="= (${escapeHtml(defaultEquivUnit)})"
               class="w-full px-2 py-1.5 rounded-lg bg-surface-container-low dark:bg-dark-surface-card-high border border-outline-variant/40 text-xs font-semibold text-on-surface dark:text-white"
             />
           </div>
@@ -1203,13 +1205,13 @@ function renderStep4(
           return '';
         })()}
 
-        ${draft.portionOptions.length > 0 ? `
+        ${portionOptions.length > 0 ? `
           <div class="pt-1">
-            <span class="text-xs text-ui-muted block">${trHtml("Custom Portions (")}${draft.portionOptions.length})</span>
+            <span class="text-xs text-ui-muted block">${trHtml("Custom Portions (")}${portionOptions.length})</span>
             <div class="flex flex-wrap gap-1 mt-1">
-              ${draft.portionOptions.map(p => `
+              ${portionOptions.map(p => `
                 <span class="px-2 py-0.5 rounded-md bg-surface-container-low dark:bg-dark-surface-card-high text-[11px] font-semibold text-on-surface-variant">
-                  ${escapeHtml(p.label)} (${p.equivalentBaseAmount}${p.equivalentBaseUnit})
+                  ${escapeHtml(portionOptionName(p))}${p.unit === p.equivalentBaseUnit ? '' : ` (${p.equivalentBaseAmount} ${trHtml(p.equivalentBaseUnit)})`}
                 </span>
               `).join('')}
             </div>

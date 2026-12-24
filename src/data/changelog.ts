@@ -25,7 +25,10 @@ export const CHANGELOG: readonly ChangelogEntry[] = [
     title: 'Thai packaged products',
     highlights: [
       'Thai packaged products from Open Food Facts are now built in and updated daily, with clear credit to Open Food Facts',
-      'See where product data comes from and under which licences, in Profile',
+      'Packaged products are logged as one piece, with 100 g still one tap away',
+      'A product you log keeps its picture in your diary',
+      'Fixed: one egg from the food list was counted as 50 servings',
+      'See where product data comes from and under which licences: tap the i on a product, or look in Profile',
     ]
   },
   {

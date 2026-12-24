@@ -1,4 +1,5 @@
 import { offProductIds } from '../utils/offProductIds.ts';
+import { safeOpenFoodFactsImageUrl } from '../utils/openFoodFactsImage.ts';
 import { sanitizeDismissedCheckIns, sanitizeMealCheckIns } from './mealCheckInStorage.ts';
 import { isMealPhotoId } from '../utils/mealPhotoId.ts';
 import { sanitizeDayContextMap } from './dayContext.ts';
@@ -249,6 +250,8 @@ export function sanitizeCustomFood(raw: any): FoodDefinition | null {
     const calorieSource: CalorieValueSource = validSources.includes(rawCalorieSource) ? rawCalorieSource : 'manual';
 
     const nonNegativeOrNull = (value: unknown): number | null => typeof value === 'number' && isFinite(value) && value >= 0 ? value : null;
+    // A product's picture that had not arrived yet.
+    const pictureToLoad = isMealPhotoId(raw.photoId) ? undefined : safeOpenFoodFactsImageUrl(raw.previewImageUrl, String(raw.id).replace(/^off_/, ''));
     return {
       id: String(raw.id),
       name: String(raw.name),
@@ -287,6 +290,8 @@ export function sanitizeCustomFood(raw: any): FoodDefinition | null {
         : [],
       densityGramsPerMl: typeof raw.densityGramsPerMl === 'number' && raw.densityGramsPerMl > 0 ? raw.densityGramsPerMl : null,
       icon: raw.icon ? String(raw.icon) : 'restaurant',
+      photoId: isMealPhotoId(raw.photoId) ? raw.photoId : undefined,
+      ...(pictureToLoad ? { previewImageUrl: pictureToLoad } : {}),
       createdAt: raw.createdAt ? String(raw.createdAt) : new Date().toISOString(),
       updatedAt: raw.updatedAt ? String(raw.updatedAt) : new Date().toISOString()
     };

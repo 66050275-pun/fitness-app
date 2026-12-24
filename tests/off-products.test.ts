@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { foodFromProduct } from '../src/services/thaiFoodService.ts';
+import { foodFromProduct, productSizes } from '../src/services/thaiFoodService.ts';
 
 interface Fixture { name: string; product: unknown; expected: Record<string, unknown> | null }
 const fixtures = JSON.parse(readFileSync(new URL('./fixtures/off-products.json', import.meta.url), 'utf8')) as Fixture[];
@@ -13,6 +13,7 @@ function parsed(product: unknown) {
   const { calories, protein, carbs, fat, fiber, sugar, sodium } = food.nutrition;
   return {
     barcode: food.barcode, name: food.name, brand: food.brand ?? null, unit: food.nutritionBasis?.unit,
+    ...productSizes(product as Record<string, unknown>, food.nutritionBasis.unit as 'g' | 'ml'),
     nutrition: { calories, protein, carbs, fat, fiber, sugar, sodium }, imageUrl: food.previewImageUrl ?? null
   };
 }

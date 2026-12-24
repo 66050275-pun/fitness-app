@@ -281,3 +281,173 @@ test('rows, details, forms and settings show photos, with names escaped', async 
   assert.match(renderDataPrivacyScreen(), /id="backup-full-photos" type="checkbox"/);
   assert.match(renderProfileScreen(), /Contains data from <a href="https:\/\/world\.openfoodfacts\.org"[^>]*>Open Food Facts<\/a>, available under the <a href="https:\/\/opendatacommons\.org\/licenses\/odbl\/1-0\/"/);
 });
+
+// ------------------------------------------------- the picture of a packaged product
+
+const PRODUCT = { id: 'off_8850123456789', name: 'Mama', barcode: '8850123456789', category: 'Packaged Foods', source: 'database', icon: 'nutrition',
+  dataProvenance: { provider: 'open_food_facts', url: 'https://world.openfoodfacts.org/product/8850123456789' }, nutritionBasis: { amount: 100, unit: 'g' },
+  nutrition: { calories: 450, protein: 9, carbs: 60, fat: 20 }, createdAt: '2026-12-25T00:00:00.000Z', updatedAt: '2026-12-25T00:00:00.000Z',
+  portionOptions: [{ id: 'piece', label: '1 piece (55 g)', unit: 'piece', dimension: 'count', quantity: 1, equivalentBaseAmount: 55, equivalentBaseUnit: 'g' }],
+  previewImageUrl: 'https://images.openfoodfacts.org/images/products/885/012/345/6789/front_th.12.200.jpg' } as FoodDefinition;
+const loaded: string[] = [];
+const web = (answer: () => Promise<ReturnType<typeof picture>> = async () => picture('product')) => {
+  loaded.length = 0;
+  Object.assign(app.store, { loadPicture: (address: string, barcode: string) => { loaded.push(`${barcode} ${address}`); return answer(); } });
+};
+const logProduct = (food = app.store.getFoodDefinitionById(PRODUCT.id) ?? PRODUCT) => { app.store.openSetPortion(food); return app.store.addSelectedFoodToDiary()!; };
+const savedFood = () => app.store.getState().customFoods.find(food => food.id === PRODUCT.id)!;
+
+test('a logged product brings its picture along, and it is loaded only once', async () => {
+  web();
+  const first = logProduct();
+  // Until the picture is stored nothing points to it, so nothing shows a gap. Its address is kept for another try.
+  assert.deepEqual([first.photoId, savedFood().photoId, savedFood().previewImageUrl], [undefined, undefined, PRODUCT.previewImageUrl]);
+  await settle();
+  assert.ok(first.photoId && savedFood().photoId === first.photoId && await stored(first.photoId));
+  assert.deepEqual(loaded, [`${PRODUCT.barcode} ${PRODUCT.previewImageUrl}`]);
+  assert.equal(savedFood().previewImageUrl, undefined);
+  const second = logProduct();
+  assert.equal(second.photoId, first.photoId); assert.equal(loaded.length, 1);
+  const { renderMealThumbnail } = await import('../src/components/Food/MealPhoto.ts');
+  const { renderFoodThumbnail } = await import('../src/components/Food/FoodThumbnail.ts');
+  for (const html of [renderMealThumbnail(first, 'Mama', 'x'), renderFoodThumbnail(savedFood())]) assert.ok(html.includes(`data-meal-photo-thumb="${first.photoId}"`));
+  // It stays as long as a meal or My Foods has it.
+  app.store.deleteMeal(first.id); app.store.deleteMeal(second.id); await settle();
+  assert.equal(await stored(first.photoId), true);
+  app.store.deleteCustomFood(PRODUCT.id); await settle();
+  assert.equal(await stored(first.photoId), false);
+});
+
+test('a product picture that does not load leaves nothing behind and is tried again', async () => {
+  web(async () => { throw new Error('offline'); });
+  const meal = logProduct(); await settle();
+  assert.deepEqual([meals()[0]!.photoId, savedFood().photoId], [undefined, undefined]);
+  web();
+  // From Recent, with no search on the screen.
+  const next = logProduct(savedFood()); await settle();
+  assert.equal(await stored(next.photoId), true);
+  // The meal from before has none of its own, so it gets this one.
+  assert.equal(app.store.getState().meals.find(item => item.id === meal.id)!.photoId, next.photoId);
+});
+
+/** What closing the app and opening it again does. */
+async function reopen(): Promise<void> {
+  await vault.flushPrivateStorage();
+  const data = vault.privateStorage.getItem(APP_DATA)!;
+  app.disposeStore(); vault.privateStorage.setItem(APP_DATA, data); app.initializeStore();
+}
+
+test('a picture that had not arrived when the app was closed is loaded at the next start', async () => {
+  let arrive = (_: ReturnType<typeof picture>) => {};
+  web(() => new Promise(resolve => { arrive = resolve; }));
+  logProduct(); await settle();
+  await reopen();
+  arrive(picture('too late')); await settle();
+  assert.deepEqual([meals()[0]!.photoId, savedFood().photoId, (await photos.mealPhotoIds()).length], [undefined, undefined, 0]);
+  web(); app.store.startPhotoMaintenance(); await settle();
+  assert.equal(loaded.length, 1);
+  assert.ok(await stored(meals()[0]!.photoId) && savedFood().photoId === meals()[0]!.photoId);
+  await reopen(); web(); app.store.startPhotoMaintenance(); await settle();
+  assert.deepEqual([loaded, await stored(savedFood().photoId)], [[], true]);
+});
+
+test('two quick meals of a product load its picture once, and share it', async () => {
+  web();
+  const [first, second] = [logProduct(), logProduct()]; await settle();
+  assert.ok(first.photoId && first.photoId === second.photoId); assert.equal(loaded.length, 1);
+});
+
+test('deleting photos or the diary takes product pictures too, also one on its way, and the next log loads again', async () => {
+  for (const erase of [() => app.store.deleteAllPhotos(), () => app.store.deleteSelectedLocalData('meals')]) {
+    web(); logProduct(PRODUCT); await settle();
+    assert.ok(await stored(savedFood().photoId));
+    await erase(); await settle();
+    assert.deepEqual([savedFood().photoId, (await photos.mealPhotoIds()).length], [undefined, 0]);
+    // Not of its own accord: the user has just deleted it.
+    app.store.startPhotoMaintenance(); await settle(); assert.equal(loaded.length, 1);
+    let arrive = (_: ReturnType<typeof picture>) => {};
+    web(() => new Promise(resolve => { arrive = resolve; }));
+    logProduct(PRODUCT); await settle(); await erase(); arrive(picture('late')); await settle();
+    assert.deepEqual([savedFood().photoId, (await photos.mealPhotoIds()).length], [undefined, 0]);
+    web(); const meal = logProduct(PRODUCT); await settle();
+    assert.ok(await stored(meal.photoId) && loaded.length === 1);
+    app.store.deleteCustomFood(PRODUCT.id);
+  }
+});
+
+test('a product saved without the address of its picture asks for it by barcode', async () => {
+  web();
+  const asked: string[] = [];
+  Object.assign(app.store, { findPictureAddress: async (id: string) => { asked.push(id); return PRODUCT.previewImageUrl; } });
+  const { previewImageUrl: _, ...old } = PRODUCT;
+  app.store.getState().customFoods.push(structuredClone(old));
+  const meal = logProduct(); await settle();
+  assert.ok(await stored(meal.photoId)); assert.deepEqual(asked, [PRODUCT.id]);
+  // One that has no picture at Open Food Facts is not asked for.
+  app.store.deleteCustomFood(PRODUCT.id); app.store.getState().externalFoodResults = [old];
+  logProduct(old); await settle(); assert.equal(asked.length, 1);
+  app.store.getState().externalFoodResults = [];
+  // The user's own food with a barcode is none of these.
+  app.store.getState().customFoods.push({ ...structuredClone(old), id: 'custom-food-1', source: 'custom', dataProvenance: undefined });
+  const own = logProduct(app.store.getFoodDefinitionById('custom-food-1')!); await settle();
+  assert.equal(own.photoId, undefined); assert.equal(asked.length, 1);
+});
+
+test('a product picture does not get old, a photo of a meal does', async () => {
+  web(); logProduct(); await settle();
+  const later = Date.now() + 100 * 86_400_000;
+  await photos.storeMealPhoto(ID, picture());
+  await photos.expireFullPhotos(60, later, [savedFood().photoId!]);
+  assert.deepEqual([(await photos.getPhotoInfo(savedFood().photoId!))?.full, (await photos.getPhotoInfo(ID))?.full], [true, false]);
+});
+
+test('a food card works without its picture, a photo button does not', async t => {
+  const { hydrateMealPhotos } = await import('../src/ui/mealPhotoHydration.ts');
+  const image = (button: object, isPhotoButton: boolean) => ({ dataset: { mealPhotoThumb: ID } as Record<string, string>, isConnected: true, hidden: false,
+    getAttribute: () => null, closest: (selector: string) => selector.includes('.meal-photo-button') && !isPhotoButton ? null : button });
+  const [card, photo] = [{ disabled: false }, { disabled: false }];
+  const images = [image(card, false), image(photo, true)];
+  const before = globalThis.document;
+  Object.assign(globalThis, { document: { querySelectorAll: (selector: string) => selector.startsWith('img') ? images : [], querySelector: () => null } });
+  t.after(() => { globalThis.document = before; });
+  hydrateMealPhotos(); await settle();
+  assert.deepEqual([card.disabled, photo.disabled, images[0]!.hidden], [false, true, true]);
+});
+
+test('the photo a user takes wins over the product picture', async () => {
+  web();
+  app.store.openSetPortion(PRODUCT);
+  const own = await pick('portion', 'own');
+  const meal = app.store.addSelectedFoodToDiary()!; await settle();
+  assert.equal(meal.photoId, own); assert.ok(savedFood().photoId && savedFood().photoId !== own);
+  assert.ok(await stored(own) && await stored(savedFood().photoId));
+  // A removed photo stays removed, also when the product is logged again.
+  app.store.removeMealPhoto(meal.id);
+  const again = logProduct();
+  assert.equal(again.photoId, savedFood().photoId);
+  assert.equal(app.store.getState().meals.find(item => item.id === meal.id)!.photoId, undefined);
+});
+
+test('the picture survives saving, loading and an edit, and goes with a share of the product', async () => {
+  web();
+  const meal = logProduct(); await settle();
+  const { photoId } = meal;
+  assert.equal(storage.sanitizeCustomFood(structuredClone(savedFood()))!.photoId, photoId);
+  assert.equal(storage.sanitizeCustomFood({ ...savedFood(), photoId: '../x' })!.photoId, undefined);
+  for (const [address, kept] of [[PRODUCT.previewImageUrl, PRODUCT.previewImageUrl], ['https://evil.example/x.jpg', undefined], [PRODUCT.previewImageUrl!.replace('6789/', '6780/'), undefined]])
+    assert.equal(storage.sanitizeCustomFood({ ...savedFood(), photoId: undefined, previewImageUrl: address })!.previewImageUrl, kept);
+  app.store.startSharedTable('dinner'); app.store.openSharedDishSheet(); app.store.openSetPortion(savedFood());
+  app.store.addSelectedFoodToSharedTable();
+  assert.equal(app.store.logSharedTable(), 1);
+  assert.equal(meals()[0]!.photoId, photoId);
+  app.store.openCreateCustomFoodModal(PRODUCT.id);
+  app.store.updateCustomFoodDraft({ name: 'My noodles' });
+  assert.equal(app.store.saveCustomFoodDraft().success, true);
+  assert.deepEqual([savedFood().name, savedFood().photoId], ['My noodles', photoId]);
+});
+
+test('only a real product picture is loaded', async () => {
+  const { loadProductPhoto } = await import('../src/services/productPhoto.ts');
+  for (const address of ['https://evil.example/x.jpg', PRODUCT.previewImageUrl!.replace('6789/', '6780/'), 'javascript:1', ''])
+    await assert.rejects(loadProductPhoto(address, PRODUCT.barcode!), /Not a product picture/);
+});

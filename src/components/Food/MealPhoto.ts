@@ -4,17 +4,10 @@ import type { PhotoSlot } from '../../services/mealPhotoDrafts.ts';
 import { store } from '../../store/appState.ts';
 import { escapeHtml, htmlJsArg } from '../../utils/sanitize.ts';
 import type { MealItem } from '../../types/index.ts';
-import { renderFoodThumbnail } from './FoodThumbnail.ts';
+import { renderFoodThumbnail, renderPhotoImage } from './FoodThumbnail.ts';
 
 const icon = (name: string) => `<span class="material-symbols-outlined" aria-hidden="true">${name}</span>`;
 const ACCEPT = 'image/jpeg,image/png,image/webp';
-
-/** The stored thumbnail over `fallback`, which shows again if the photo is missing or cannot be decoded. */
-export function renderPhotoImage(photoId: string, fallback: string): string {
-  const src = cachedThumbUrl(photoId);
-  return `<span class="food-thumbnail-fallback material-symbols-outlined" aria-hidden="true">${escapeHtml(fallback)}</span>
-    <img class="meal-photo-thumb" data-meal-photo-thumb="${escapeHtml(photoId)}" alt="" loading="lazy" decoding="async"${src ? ` src="${escapeHtml(src)}"` : ' hidden'} onerror="this.hidden=true">`;
-}
 
 /** A thumbnail that opens the full photo. `prefix` keeps the id unique, so focus can come back to it. */
 export function renderPhotoButton(photoId: string, name: string, fallback: string, prefix: string, className = 'food-thumbnail'): string {
@@ -22,11 +15,11 @@ export function renderPhotoButton(photoId: string, name: string, fallback: strin
     aria-label="${trHtml('View photo of {0}', name)}">${renderPhotoImage(photoId, fallback)}</button>`;
 }
 
-/** A diary row's picture: its own photo, else the food's artwork, else its icon. Product photos load only in the online search. */
+/** A diary row's picture: its own photo, else the food's artwork, else its icon. A product's picture is the meal's own photo. */
 export function renderMealThumbnail(meal: MealItem, name: string, prefix: string): string {
   if (meal.photoId) return renderPhotoButton(meal.photoId, name, meal.icon, prefix);
   const food = meal.foodId ? store.getFoodDefinitionById(meal.foodId) : undefined;
-  return food ? renderFoodThumbnail(food)
+  return food ? renderFoodThumbnail({ ...food, photoId: undefined })
     : `<span class="food-thumbnail" aria-hidden="true"><span class="food-thumbnail-fallback material-symbols-outlined">${escapeHtml(meal.icon || 'restaurant')}</span></span>`;
 }
 

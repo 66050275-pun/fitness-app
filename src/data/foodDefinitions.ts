@@ -191,10 +191,10 @@ export const BUILT_IN_FOOD_DEFINITIONS: FoodDefinition[] = [
       sodium: 71
     },
     portionOptions: [
-      { id: 'egg-1pc', label: '1 egg (approx 50g)', unit: 'piece', dimension: 'count', quantity: 1, equivalentBaseAmount: 50, equivalentBaseUnit: 'g' },
-      { id: 'egg-2pc', label: '2 eggs (approx 100g)', unit: 'piece', dimension: 'count', quantity: 2, equivalentBaseAmount: 100, equivalentBaseUnit: 'g' },
-      { id: 'egg-3pc', label: '3 eggs (approx 150g)', unit: 'piece', dimension: 'count', quantity: 3, equivalentBaseAmount: 150, equivalentBaseUnit: 'g' },
-      { id: 'egg-serving', label: '1 serving (50g)', unit: 'serving', dimension: 'serving', quantity: 1, equivalentBaseAmount: 50, equivalentBaseUnit: 'g' }
+      { id: 'egg-1pc', label: '1 egg (approx 50g)', unit: 'piece', dimension: 'count', quantity: 1, equivalentBaseAmount: 1, equivalentBaseUnit: 'serving' },
+      { id: 'egg-2pc', label: '2 eggs (approx 100g)', unit: 'piece', dimension: 'count', quantity: 2, equivalentBaseAmount: 2, equivalentBaseUnit: 'serving' },
+      { id: 'egg-3pc', label: '3 eggs (approx 150g)', unit: 'piece', dimension: 'count', quantity: 3, equivalentBaseAmount: 3, equivalentBaseUnit: 'serving' },
+      { id: 'egg-serving', label: '1 serving (50g)', unit: 'serving', dimension: 'serving', quantity: 1, equivalentBaseAmount: 1, equivalentBaseUnit: 'serving' }
     ],
     icon: 'egg_alt',
     createdAt: '2026-01-01T00:00:00.000Z',

@@ -1,5 +1,5 @@
 import { translatedLabel, tr } from './index.ts';
-import type { FoodDefinition, MealItem, LoggedFoodPortion } from '../types/index.ts';
+import type { FoodDefinition, FoodPortionOption, MealItem, LoggedFoodPortion } from '../types/index.ts';
 function appFoodText(text: string): string {
   const translated = translatedLabel(text);
   if (translated !== text) return translated;
@@ -10,8 +10,11 @@ function appFoodText(text: string): string {
 export function mealDescription(meal: MealItem): string {
   if (!meal.category) return tr(meal.mealType);
   if (meal.hiddenFatEstimate && meal.category === 'Cooking fat estimate') return tr(meal.category);
-  return meal.foodSource === 'built_in' || meal.foodSource === 'demo'
-    ? meal.category.split(' • ').map(appFoodText).join(' • ') : meal.category;
+  if (meal.foodSource === 'built_in' || meal.foodSource === 'demo') return meal.category.split(' • ').map(appFoodText).join(' • ');
+  // "Brand • 1 piece (55 g)": the amount was written by the app, the brand was not.
+  const amount = meal.portion?.servingDescription;
+  return amount && meal.portion.foodId === meal.foodId && meal.category.endsWith(amount)
+    ? `${meal.category.slice(0, -amount.length)}${portionLabel(meal.portion)}` : meal.category;
 }
 export function foodLabel(food: Pick<FoodDefinition, 'source'>, text: string): string {
   return food.source === 'built_in' || food.source === 'demo' ? appFoodText(text) : text;
@@ -26,5 +29,19 @@ export function portionLabel(portion: LoggedFoodPortion, appOwned = false): stri
   if (appOwned) return appFoodText(text);
   const quantity = Math.round(portion.quantity * 100) / 100;
   const prefix = `${quantity} ${portion.unit}`;
-  return text.startsWith(prefix) ? `${quantity} ${tr(portion.unit)}${text.slice(prefix.length)}` : text;
+  return text.startsWith(prefix) ? `${quantity} ${tr(portion.unit)}${translateSize(text.slice(prefix.length))}` : text;
+}
+/** " (55 g)" after a piece or a serving. */
+const translateSize = (text: string): string => text.replace(/^ \(([\d.]+) (g|ml)\)$/, (_, amount: string, unit: string) => ` (${amount} ${tr(unit)})`);
+
+/** The label of a quick portion. Those of Open Food Facts products are written by the app: "1 piece (55 g)", "100 g". */
+export function portionOptionLabel(food: Pick<FoodDefinition, 'source' | 'dataProvenance'>, option: FoodPortionOption): string {
+  if (food.dataProvenance?.provider !== 'open_food_facts') return foodLabel(food, option.label);
+  const prefix = `${option.quantity} ${option.unit}`;
+  return option.label.startsWith(prefix) ? `${option.quantity} ${tr(option.unit)}${translateSize(option.label.slice(prefix.length))}` : option.label;
+}
+
+/** A quick portion without its size, for places that write the size next to it: "1 piece". A text of the user stays as it is. */
+export function portionOptionName({ label, quantity, unit }: FoodPortionOption): string {
+  return label.startsWith(`${quantity} ${unit}`) ? `${quantity} ${tr(unit)}` : label;
 }

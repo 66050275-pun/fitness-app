@@ -1,4 +1,5 @@
-import { renderMealSourceNote } from '../Food/FoodSourceNote.ts';
+import { renderMealInfoButton } from '../Food/FoodSourceNote.ts';
+import { renderPhotoImage } from '../Food/FoodThumbnail.ts';
 import { renderCheckInChoices } from '../Food/MealCheckInControls.ts';
 import { renderMealPhotoSection } from '../Food/MealPhoto.ts';
 import { isDetailedMode } from '../../utils/displayMode.ts';
@@ -143,9 +144,10 @@ export function renderMealDetailModal(): string {
         <!-- Header -->
         <div class="ui-dialog-header">
             <div class="flex flex-nowrap items-center gap-3">
+              ${meal.photoId ? `<span class="food-thumbnail meal-detail-thumbnail" aria-hidden="true">${renderPhotoImage(meal.photoId, meal.icon || 'restaurant')}</span>` : `
               <div class="w-11 h-11 rounded-2xl bg-primary/10 text-primary dark:text-primary-container flex items-center justify-center shrink-0">
                 <span class="material-symbols-outlined text-[24px]">${escapeHtml(meal.icon || 'restaurant')}</span>
-              </div>
+              </div>`}
               <div class="min-w-0">
                 <div class="flex items-center gap-2">
                   <h2 id="meal-modal-title">
@@ -177,9 +179,9 @@ export function renderMealDetailModal(): string {
 
           <!-- Energy & Core Macros -->
           <section class="flex flex-col gap-2">
-            <span class="text-[11px] font-bold uppercase tracking-wider text-ui-muted">
+            <div class="food-info-heading"><span class="text-[11px] font-bold uppercase tracking-wider text-ui-muted">
               ${trHtml("Macronutrient Breakdown")}
-            </span>
+            </span>${renderMealInfoButton(meal)}</div>
             <div class="ui-stat-grid grid grid-cols-4 gap-2">
               <div class="p-2.5 rounded-xl bg-surface-container-lowest dark:bg-dark-surface-card border border-outline-variant/30 text-center">
                 <span class="text-[11px] font-bold text-ui-muted block uppercase">${trHtml("Energy")}</span>
@@ -198,7 +200,6 @@ export function renderMealDetailModal(): string {
                 <span class="ui-number font-heading font-extrabold text-sm text-on-surface dark:text-white mt-0.5 block">${formatDisplayNumber(getMealNutrientForDisplay(meal, 'fat'))} ${trHtml("g")}</span>
               </div>
             </div>
-            ${renderMealSourceNote(meal)}
           </section>
 
           ${meal.foodSource === 'demo' ? '' : `

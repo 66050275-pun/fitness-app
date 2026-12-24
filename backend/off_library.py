@@ -26,12 +26,13 @@ import httpx
 
 from .off_library_settings import OffLibrarySettings
 
-SCHEMA_VERSION = 1
+# 2 added packageSize and servingSize.
+SCHEMA_VERSION = 2
 ORIGIN = "https://world.openfoodfacts.org"
 PRODUCT_API = f"{ORIGIN}/api/v2/product/"
 PRODUCT_FIELDS = ("code,product_name,product_name_th,product_name_en,brands,nutriments,nutrition_data_per,"
                   "product_quantity_unit,serving_quantity_unit,countries_tags,image_front_small_url,image_small_url,"
-                  "last_modified_t")
+                  "last_modified_t,quantity,product_quantity,serving_size,serving_quantity")
 IMAGE_HOSTS = ("images.openfoodfacts.org", "static.openfoodfacts.org")
 MAX_BARCODES = 15
 # GTIN formats only, as in the app.
@@ -133,6 +134,53 @@ def _basis_unit(product: dict) -> str:
     return "ml" if _plain_text(product.get("serving_quantity_unit")).lower() in ("ml", "l") else "g"
 
 
+WRITTEN_UNITS = {"g": ("g", 1), "gram": ("g", 1), "grams": ("g", 1), "กรัม": ("g", 1), "kg": ("g", 1000), "กก": ("g", 1000),
+                 "ml": ("ml", 1), "มล": ("ml", 1), "l": ("ml", 1000), "ลิตร": ("ml", 1000)}
+WRITTEN = f"({'|'.join(sorted(WRITTEN_UNITS, key=len, reverse=True))})(?![a-zก-๙])"
+AMOUNT = r"([0-9]+(?:[.,][0-9]+)?)"
+# "4 x 90 g" and "90 g x 4": what somebody opens is one of them.
+MULTIPACK = (re.compile(rf"(?:^|[^0-9.,])[0-9]+ ?[x×*] ?{AMOUNT} ?{WRITTEN}"), re.compile(rf"{AMOUNT} ?{WRITTEN} ?[x×*] ?[0-9]"))
+# "1 bottle (350 ml)" is the whole package and "0.5 bag (30 g)" half of it. A cup is a measure, so it is not one of these.
+PACKAGE_SERVING = re.compile(r"(?:^|[ ,(])([0-9]+(?:\.[0-9]+)?)(?:/([0-9]+))? ?(?:bottle|can|bag|box|pack|package|packet|carton|container|sachet|"
+                             r"pouch|tray|bowl|piece|bar|bun|roll|ขวด|กระป๋อง|ถุง|กล่อง|ซอง|ห่อ|ถ้วย|แพ็ค|แพ็ก|ชิ้น)(?![a-z])")
+WRITTEN_SIZE = re.compile(rf"{AMOUNT} ?{WRITTEN}")
+
+
+def _size(value: Any) -> float | None:
+    # Records with one gram or less mostly mean something else: "1,000 ml" is read as 1 ml.
+    amount = _nutrient(value, 100_000)
+    return amount if amount is not None and amount > 1 else None
+
+
+def _size_unit(declared: Any, amount: float | None, text: str) -> str:
+    """The unit of a stored amount. Some records have none and only say "25 g" in words."""
+    unit = _plain_text(declared).lower()
+    if unit or amount is None:
+        return unit
+    sizes = ((float(written.replace(",", ".")), *WRITTEN_UNITS[name]) for written, name in WRITTEN_SIZE.findall(text))
+    return next((base for number, base, factor in sizes if number * factor == amount), "")
+
+
+def _sizes(product: dict, unit: str) -> dict:
+    """One serving, and what one package holds, in the unit of the nutrition. None when unknown or measured in the other unit."""
+    text, serving_text = (_plain_text(product.get(field)).lower() for field in ("quantity", "serving_size"))
+    serving, amount = _size(product.get("serving_quantity")), _size(product.get("product_quantity"))
+    if _size_unit(product.get("serving_quantity_unit"), serving, serving_text) != unit:
+        serving = None
+    measured = _size_unit(product.get("product_quantity_unit"), amount, text)
+    if multipack := MULTIPACK[0].search(text) or MULTIPACK[1].search(text):
+        measured, factor = WRITTEN_UNITS[multipack[2]]
+        amount = float(multipack[1].replace(",", ".")) * factor or None
+    if amount is not None:
+        # 245 ml on the package and a serving of 245 g: whoever entered it meant the same can.
+        package = amount if measured == unit or amount == serving else None
+    else:
+        written = PACKAGE_SERVING.search(serving_text)
+        share = float(written[1]) / (int(written[2] or 1) or math.inf) if written else 0
+        package = None if not serving or not 0.05 <= share <= 1 else serving if share == 1 else _js_round(serving / share)
+    return {"packageSize": package, "servingSize": serving}
+
+
 def _digits(value: str) -> str:
     return value.replace("/", "").lstrip("0") or "0"
 
@@ -175,10 +223,10 @@ def parse_product(product: Any) -> dict | None:
     name = next(filter(None, (_plain_text(product.get(f"product_name{suffix}")) for suffix in ("_en", "", "_th"))), None)
     if not BARCODE.fullmatch(barcode) or not isinstance(countries, list) or "en:thailand" not in countries or not name:
         return None
-    nutriments = product.get("nutriments")
+    nutriments, unit = product.get("nutriments"), _basis_unit(product)
     return {
         "barcode": barcode, "name": name, "brand": _plain_text(product.get("brands"), 160) or None,
-        "unit": _basis_unit(product), "nutrition": _nutrition(nutriments if isinstance(nutriments, dict) else {}),
+        "unit": unit, **_sizes(product, unit), "nutrition": _nutrition(nutriments if isinstance(nutriments, dict) else {}),
         "imageUrl": (_safe_image_url(product.get("image_front_small_url"), barcode)
                      or _safe_image_url(product.get("image_small_url"), barcode)),
     }
@@ -217,6 +265,7 @@ def build_document(barcode: str, product: Any, now: datetime) -> dict | None:
                   (("default", "product_name"), ("th", "product_name_th"), ("en", "product_name_en"))},
         **({"brand": brand} if brand else {}), **({"imageUrl": parsed["imageUrl"]} if parsed["imageUrl"] else {}),
         "nutritionBasis": {"amount": 100, "unit": parsed["unit"]}, "nutrition": parsed["nutrition"],
+        "packageSize": parsed["packageSize"], "servingSize": parsed["servingSize"],
         "source": "open_food_facts", "licence": "ODbL-1.0", "imageLicence": "CC-BY-SA-3.0",
         "productUrl": f"{ORIGIN}/product/{barcode}",
         "offLastModified": modified if type(modified) is int and 0 < modified < 2**40 else None,

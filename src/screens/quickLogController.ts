@@ -123,7 +123,7 @@ export function submitQuickLog(): void {
       const result = store.createCustomFood({ name, category: 'Custom Food',
         nutritionBasis: { amount: baseAmount, unit: baseUnit, servingDescription }, nutrition,
         portionOptions: [{ id: crypto.randomUUID(), label: servingDescription, unit, dimension, quantity,
-          equivalentBaseAmount: baseAmount, equivalentBaseUnit: baseUnit === 'ml' ? 'ml' : 'g' }],
+          equivalentBaseAmount: baseAmount, equivalentBaseUnit: baseUnit }],
       }, { openPortion: false });
       if (!result.success || !result.food) {
         showErrors([{ id: 'ql-food-name', message: result.error ?? tr('Food name is required.') }], true); return;

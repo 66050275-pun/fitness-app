@@ -24,10 +24,11 @@ from .off_library import BARCODE, BLANK, ORIGIN, _digits, _safe_image_url, open_
 from .off_library_settings import INDEX_COLLECTION, OffLibrarySettings
 
 META = "meta"
-INDEX_SCHEMA = 1
+# 2 added packageSize and servingSize.
+INDEX_SCHEMA = 2
 # One product is one list in this order. A name that only repeats `name` is null.
 COLUMNS = ("barcode", "name", "nameTh", "nameEn", "brand", "unit", "kcal", "protein", "carbs", "fat", "fiber", "sugar",
-           "sodium", "imagePath")
+           "sodium", "imagePath", "packageSize", "servingSize")
 NUTRIENTS = ("calories", "protein", "carbs", "fat", "fiber", "sugar", "sodium")
 IMAGE_ORIGIN = "https://images.openfoodfacts.org"
 # A Firestore document holds at most 1 MiB.
@@ -62,7 +63,8 @@ def index_row(document: dict) -> list | None:
     thai, english = names.get("th") or names.get("default"), names.get("en")
     return [document["barcode"], name, None if thai == name else thai, None if english == name else english,
             document.get("brand"), document["nutritionBasis"]["unit"], *(_short(nutrition.get(key)) for key in NUTRIENTS),
-            (document.get("imageUrl") or "").removeprefix(IMAGE_ORIGIN) or None]
+            (document.get("imageUrl") or "").removeprefix(IMAGE_ORIGIN) or None,
+            _short(document.get("packageSize")), _short(document.get("servingSize"))]
 
 
 def pack(rows: Iterable[list]) -> tuple[str, list[str]]:
@@ -124,7 +126,8 @@ def _is_row(row: Any) -> bool:
 
 
 def _food(row: list, retrieved_at: str) -> dict:
-    """The product as the FoodDefinition that foodFromProduct in src/services/thaiFoodService.ts makes."""
+    """The product in the form of the app's FoodDefinition. foodFromCopy in src/services/thaiFoodService.ts checks it and adds the
+    portions, by the same rule as for a product that comes straight from Open Food Facts."""
     barcode, name, thai, english, brand, unit = row[:6]
     aliases = [alias for alias in (thai, english) if alias]
     path = row[13]
@@ -138,9 +141,7 @@ def _food(row: list, retrieved_at: str) -> dict:
                            "retrievedAt": retrieved_at},
         "nutritionBasis": {"amount": 100, "unit": unit},
         "nutrition": {**dict(zip(NUTRIENTS, row[6:13])), "calorieSource": "database"},
-        "portionOptions": [{"id": f"100{unit}", "label": f"100 {unit}", "unit": unit,
-                            "dimension": "volume" if unit == "ml" else "mass", "quantity": 100, "equivalentBaseAmount": 100,
-                            "equivalentBaseUnit": unit}],
+        "packageSize": row[14], "servingSize": row[15],
         "icon": "water_drop" if unit == "ml" else "nutrition", "createdAt": retrieved_at, "updatedAt": retrieved_at,
     }
 

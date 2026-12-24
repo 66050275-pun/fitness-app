@@ -1,20 +1,8 @@
-import { getLocale, trHtml } from '../../i18n/index.ts';
+import { getLocale, tr, trHtml } from '../../i18n/index.ts';
 import { isOffLibraryOn, offCopyDate, offDataContact } from '../../services/streamlitFoodAnalysis.ts';
-import type { FoodDefinition, MealItem } from '../../types/index.ts';
+import type { FoodDefinition, FoodInfo, MealItem } from '../../types/index.ts';
 import { offProductIds } from '../../utils/offProductIds.ts';
-import { escapeHtml } from '../../utils/sanitize.ts';
-
-function safeProductUrl(value?: string): string | undefined {
-  if (!value) return undefined;
-  try {
-    const url = new URL(value);
-    const hosts = ['world.openfoodfacts.org', 'th.openfoodfacts.org', 'en.openfoodfacts.org', 'openfoodfacts.org'];
-    if (url.protocol !== 'https:' || url.username || url.password || !hosts.includes(url.hostname) || !url.pathname.startsWith('/product/')) return undefined;
-    return url.href;
-  } catch {
-    return undefined;
-  }
-}
+import { escapeHtml, htmlJsArg } from '../../utils/sanitize.ts';
 
 const LINK = 'class="text-primary dark:text-primary-container underline underline-offset-2" target="_blank" rel="noopener noreferrer"';
 
@@ -52,45 +40,61 @@ export function renderDataSources(): string {
   </section>`;
 }
 
-/** Where the nutrition of a logged meal comes from, when that is Open Food Facts. Only the meal itself is asked: the food in
- * My Foods may have been changed or deleted since. */
-export function renderMealSourceNote(meal: MealItem): string {
-  const ids = offProductIds([meal.foodId]) ?? offProductIds(meal.offProductIds ?? []);
-  if (!ids) return '';
-  const url = ids.length === 1 ? `https://world.openfoodfacts.org/product/${ids[0]!.slice('off_'.length)}` : 'https://world.openfoodfacts.org';
-  return `<p id="meal-off-source" class="text-xs leading-relaxed text-ui-muted">
-    <a href="${url}" ${LINK}>${trHtml('Nutrition from Open Food Facts')}</a> · <a href="https://opendatacommons.org/licenses/odbl/1-0/" ${LINK}>ODbL</a>${
-  meal.foodSource === 'custom' ? `<br>${trHtml('Edited locally from Open Food Facts.')}` : ''}
-  </p>`;
+/** The one line that stays in sight under a list of products: the licences ask for a credit that nobody has to look for. */
+export function renderOffShortCredit(): string {
+  return `${trHtml('Data and photos')}: <a href="https://world.openfoodfacts.org" ${LINK}>Open Food Facts</a> · <a href="https://opendatacommons.org/licenses/odbl/1-0/" ${LINK}>ODbL</a> · <a href="https://creativecommons.org/licenses/by-sa/3.0/" ${LINK}>CC BY-SA</a>`;
 }
 
-/** Keep recipe estimates distinct from nutrition sourced from a product database. */
-export function renderFoodSourceNote(food: FoodDefinition, compact = false): string {
-  const provenance = food.dataProvenance;
-  if (!provenance) return '';
+const infoButton = (id: string, action: string, name: string) => `<button type="button" id="${escapeHtml(id)}" class="food-info-button" onclick="${action}"
+  aria-label="${trHtml('Source of {0}', name)}" aria-haspopup="dialog"><span class="material-symbols-outlined" aria-hidden="true">info</span></button>`;
 
-  if (provenance.provider === 'user_estimate') {
-    return `
-      <div class="min-w-0 text-xs leading-relaxed text-ui-muted">
-        <span class="font-semibold">${trHtml('Estimated recipe nutrition')}</span>
-        ${compact ? '' : `<p class="mt-0.5">${trHtml('Actual nutrition varies with the recipe and portion.')}</p>`}
+/** Opens where a product's data and picture come from. Nothing for a food that is not from Open Food Facts. */
+export function renderFoodInfoButton(food: FoodDefinition | undefined, place: string): string {
+  return food?.dataProvenance?.provider === 'open_food_facts'
+    ? infoButton(`food-info-${place}-${food.id}`, `window.openFoodInfo(${htmlJsArg(food.id)})`, food.name) : '';
+}
+
+/** The same for a logged meal. Only the meal itself is asked: the food in My Foods may have been changed or deleted since. */
+export function renderMealInfoButton(meal: MealItem): string {
+  return mealProductIds(meal) ? infoButton('meal-off-source', `window.openMealInfo(${htmlJsArg(meal.id)})`, meal.name) : '';
+}
+
+export const renderListInfoButton = (): string => infoButton('food-info-list', "window.openFoodInfo('')", tr('Packaged products in Thailand'));
+
+export function mealProductIds(meal: MealItem): string[] | undefined {
+  return offProductIds([meal.foodId]) ?? offProductIds(meal.offProductIds ?? []);
+}
+
+export function renderFoodInfoDialog(info: FoodInfo | null): string {
+  if (!info) return '';
+  const { name, productIds, isEdited } = info;
+  const product = (id: string) => `<li><a href="https://world.openfoodfacts.org/product/${escapeHtml(id.slice('off_'.length))}" ${LINK}>${
+    productIds.length > 1 ? escapeHtml(id.slice('off_'.length)) : trHtml('See this product at Open Food Facts')}</a></li>`;
+  return `<div id="food-info-backdrop" class="ui-dialog-layer bg-black/60 backdrop-blur-xs" data-dialog-close="window.closeFoodInfo()" onclick="if(event.target === this) window.closeFoodInfo()" role="dialog" aria-modal="true" aria-labelledby="food-info-title">
+    <div class="ui-dialog-panel food-entry-dialog bg-surface-container-lowest dark:bg-dark-surface-card shadow-modal">
+      <div class="ui-dialog-header">
+        <h2 id="food-info-title">${name ? escapeHtml(name) : trHtml('Packaged products in Thailand')}</h2>
+        <button type="button" id="food-info-close" class="ui-icon-button" onclick="window.closeFoodInfo()" aria-label="${trHtml('Close')}"><span class="material-symbols-outlined" aria-hidden="true">close</span></button>
       </div>
-    `;
-  }
+      <div class="ui-dialog-body food-info-body text-sm leading-relaxed text-ui-muted">
+        <p>${trHtml('People add these products to Open Food Facts themselves. Check the values on the label.')}</p>
+        ${isEdited ? `<p class="font-semibold">${trHtml('Edited locally from Open Food Facts.')}</p>` : ''}
+        ${productIds.length ? `<ul>${productIds.map(product).join('')}</ul>` : ''}
+        <p>${renderOffAttribution()}</p>
+        <p>${renderOffPhotoCredit()}</p>
+        ${productIds.length ? '' : `<p>${trHtml('Your search text goes to the NutriAI server, which does not save it. Product photos load from Open Food Facts, which can see the displayed products and your network address.')}</p>`}
+      </div>
+    </div>
+  </div>`;
+}
 
-  if (provenance.provider !== 'open_food_facts') return '';
-  const productUrl = safeProductUrl(provenance.url);
+/** A note on recipe estimates. Products of Open Food Facts have their info button instead. */
+export function renderFoodSourceNote(food: FoodDefinition, compact = false): string {
+  if (food.dataProvenance?.provider !== 'user_estimate') return '';
   return `
     <div class="min-w-0 text-xs leading-relaxed text-ui-muted">
-      <div class="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
-        ${productUrl
-          ? `<a href="${escapeHtml(productUrl)}" target="_blank" rel="noopener noreferrer" class="font-semibold text-primary dark:text-primary-container underline underline-offset-2">Open Food Facts</a>`
-          : '<span class="font-semibold">Open Food Facts</span>'}
-        <span aria-hidden="true">·</span>
-        <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener noreferrer" class="text-primary dark:text-primary-container underline underline-offset-2">ODbL</a>
-      </div>
-      ${provenance.modifiedLocally ? `<p class="mt-0.5 font-semibold">${trHtml('Edited locally from Open Food Facts.')}</p>` : ''}
-      ${compact ? '' : `<p class="mt-0.5">${trHtml('Community-provided nutrition; check the product label.')}</p>`}
+      <span class="font-semibold">${trHtml('Estimated recipe nutrition')}</span>
+      ${compact ? '' : `<p class="mt-0.5">${trHtml('Actual nutrition varies with the recipe and portion.')}</p>`}
     </div>
   `;
 }

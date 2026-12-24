@@ -2,117 +2,117 @@
   {
     "name": "valid per 100 g",
     "product": {"code": "8850123456789", "product_name": "มาม่า รสต้มยำกุ้ง", "countries_tags": ["en:thailand"], "product_name_en": "Mama Tom Yum Shrimp", "product_name_th": "มาม่า รสต้มยำกุ้ง", "brands": "Mama", "nutrition_data_per": "100g", "product_quantity_unit": "g", "nutriments": {"energy-kcal_100g": 473, "energy-kj_100g": 1979, "energy_100g": 1979, "proteins_100g": 9.1, "carbohydrates_100g": 61.8, "fat_100g": 21.8, "fiber_100g": 3.6, "sugars_100g": 5.5, "sodium_100g": 2.545}, "image_front_small_url": "https://images.openfoodfacts.org/images/products/885/012/345/6789/front_th.12.200.jpg", "image_small_url": "https://images.openfoodfacts.org/images/products/885/012/345/6789/front_th.12.200.jpg", "last_modified_t": 1700000000},
-    "expected": {"barcode": "8850123456789", "name": "Mama Tom Yum Shrimp", "brand": "Mama", "unit": "g", "nutrition": {"calories": 473, "protein": 9.1, "carbs": 61.8, "fat": 21.8, "fiber": 3.6, "sugar": 5.5, "sodium": 2545}, "imageUrl": "https://images.openfoodfacts.org/images/products/885/012/345/6789/front_th.12.200.jpg"}
+    "expected": {"barcode": "8850123456789", "name": "Mama Tom Yum Shrimp", "brand": "Mama", "unit": "g", "packageSize": null, "servingSize": null, "nutrition": {"calories": 473, "protein": 9.1, "carbs": 61.8, "fat": 21.8, "fiber": 3.6, "sugar": 5.5, "sodium": 2545}, "imageUrl": "https://images.openfoodfacts.org/images/products/885/012/345/6789/front_th.12.200.jpg"}
   },
   {
     "name": "valid per 100 ml",
     "product": {"code": "8850123456789", "product_name": "Green tea", "countries_tags": ["en:thailand"], "nutrition_data_per": "100ml", "nutriments": {"energy-kcal_100g": 0, "sugars_100g": 0, "sodium_100g": 0.01}},
-    "expected": {"barcode": "8850123456789", "name": "Green tea", "brand": null, "unit": "ml", "nutrition": {"calories": 0, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": 0, "sodium": 10}, "imageUrl": null}
+    "expected": {"barcode": "8850123456789", "name": "Green tea", "brand": null, "unit": "ml", "packageSize": null, "servingSize": null, "nutrition": {"calories": 0, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": 0, "sodium": 10}, "imageUrl": null}
   },
   {
     "name": "the recorded basis wins over the package unit, blanks and case do not matter",
     "product": {"code": "8850123456789", "product_name": "Snack", "countries_tags": ["en:thailand"], "nutrition_data_per": " 100\u00a0ML ", "product_quantity_unit": "kg"},
-    "expected": {"barcode": "8850123456789", "name": "Snack", "brand": null, "unit": "ml", "nutrition": {"calories": null, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": null}
+    "expected": {"barcode": "8850123456789", "name": "Snack", "brand": null, "unit": "ml", "packageSize": null, "servingSize": null, "nutrition": {"calories": null, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": null}
   },
   {
     "name": "package unit in litres",
     "product": {"code": "8850123456789", "product_name": "Snack", "countries_tags": ["en:thailand"], "nutrition_data_per": "serving", "product_quantity_unit": "L", "serving_quantity_unit": "g"},
-    "expected": {"barcode": "8850123456789", "name": "Snack", "brand": null, "unit": "ml", "nutrition": {"calories": null, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": null}
+    "expected": {"barcode": "8850123456789", "name": "Snack", "brand": null, "unit": "ml", "packageSize": null, "servingSize": null, "nutrition": {"calories": null, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": null}
   },
   {
     "name": "package unit in kilograms wins over the serving unit",
     "product": {"code": "8850123456789", "product_name": "Snack", "countries_tags": ["en:thailand"], "product_quantity_unit": "KG", "serving_quantity_unit": "ml"},
-    "expected": {"barcode": "8850123456789", "name": "Snack", "brand": null, "unit": "g", "nutrition": {"calories": null, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": null}
+    "expected": {"barcode": "8850123456789", "name": "Snack", "brand": null, "unit": "g", "packageSize": null, "servingSize": null, "nutrition": {"calories": null, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": null}
   },
   {
     "name": "only the serving unit is known",
     "product": {"code": "8850123456789", "product_name": "Snack", "countries_tags": ["en:thailand"], "product_quantity_unit": "oz", "serving_quantity_unit": " ml "},
-    "expected": {"barcode": "8850123456789", "name": "Snack", "brand": null, "unit": "ml", "nutrition": {"calories": null, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": null}
+    "expected": {"barcode": "8850123456789", "name": "Snack", "brand": null, "unit": "ml", "packageSize": null, "servingSize": null, "nutrition": {"calories": null, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": null}
   },
   {
     "name": "kJ only, rounded half up to one decimal",
     "product": {"code": "8850123456789", "product_name": "Snack", "countries_tags": ["en:thailand"], "nutriments": {"energy-kj_100g": 1000}},
-    "expected": {"barcode": "8850123456789", "name": "Snack", "brand": null, "unit": "g", "nutrition": {"calories": 239, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": null}
+    "expected": {"barcode": "8850123456789", "name": "Snack", "brand": null, "unit": "g", "packageSize": null, "servingSize": null, "nutrition": {"calories": 239, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": null}
   },
   {
     "name": "kJ that lands exactly between two decimals goes up",
     "product": {"code": "8850123456789", "product_name": "Snack", "countries_tags": ["en:thailand"], "nutriments": {"energy_100g": 1.046}},
-    "expected": {"barcode": "8850123456789", "name": "Snack", "brand": null, "unit": "g", "nutrition": {"calories": 0.3, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": null}
+    "expected": {"barcode": "8850123456789", "name": "Snack", "brand": null, "unit": "g", "packageSize": null, "servingSize": null, "nutrition": {"calories": 0.3, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": null}
   },
   {
     "name": "energy_100g is kJ and only used last",
     "product": {"code": "8850123456789", "product_name": "Snack", "countries_tags": ["en:thailand"], "nutriments": {"energy-kcal_100g": "", "energy-kj_100g": null, "energy_100g": "2092"}},
-    "expected": {"barcode": "8850123456789", "name": "Snack", "brand": null, "unit": "g", "nutrition": {"calories": 500, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": null}
+    "expected": {"barcode": "8850123456789", "name": "Snack", "brand": null, "unit": "g", "packageSize": null, "servingSize": null, "nutrition": {"calories": 500, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": null}
   },
   {
     "name": "the largest kJ value",
     "product": {"code": "8850123456789", "product_name": "Snack", "countries_tags": ["en:thailand"], "nutriments": {"energy-kcal_100g": 1001, "energy-kj_100g": 4184}},
-    "expected": {"barcode": "8850123456789", "name": "Snack", "brand": null, "unit": "g", "nutrition": {"calories": 1000, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": null}
+    "expected": {"barcode": "8850123456789", "name": "Snack", "brand": null, "unit": "g", "packageSize": null, "servingSize": null, "nutrition": {"calories": 1000, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": null}
   },
   {
     "name": "sodium rounds to two decimals of a milligram",
     "product": {"code": "8850123456789", "product_name": "Snack", "countries_tags": ["en:thailand"], "nutriments": {"sodium_100g": 0.0123456}},
-    "expected": {"barcode": "8850123456789", "name": "Snack", "brand": null, "unit": "g", "nutrition": {"calories": null, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": 12.35}, "imageUrl": null}
+    "expected": {"barcode": "8850123456789", "name": "Snack", "brand": null, "unit": "g", "packageSize": null, "servingSize": null, "nutrition": {"calories": null, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": 12.35}, "imageUrl": null}
   },
   {
     "name": "sodium exactly between two values goes up",
     "product": {"code": "8850123456789", "product_name": "Snack", "countries_tags": ["en:thailand"], "nutriments": {"sodium_100g": 6.25e-06}},
-    "expected": {"barcode": "8850123456789", "name": "Snack", "brand": null, "unit": "g", "nutrition": {"calories": null, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": 0.01}, "imageUrl": null}
+    "expected": {"barcode": "8850123456789", "name": "Snack", "brand": null, "unit": "g", "packageSize": null, "servingSize": null, "nutrition": {"calories": null, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": 0.01}, "imageUrl": null}
   },
   {
     "name": "salt is not sodium, and an unknown value is not 0",
     "product": {"code": "8850123456789", "product_name": "Snack", "countries_tags": ["en:thailand"], "nutriments": {"salt_100g": 1.5, "energy_unit": "kJ"}},
-    "expected": {"barcode": "8850123456789", "name": "Snack", "brand": null, "unit": "g", "nutrition": {"calories": null, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": null}
+    "expected": {"barcode": "8850123456789", "name": "Snack", "brand": null, "unit": "g", "packageSize": null, "servingSize": null, "nutrition": {"calories": null, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": null}
   },
   {
     "name": "out of range values are unknown",
     "product": {"code": "8850123456789", "product_name": "Snack", "countries_tags": ["en:thailand"], "nutriments": {"energy-kcal_100g": 1000.1, "energy-kj_100g": 4184.5, "energy_100g": -1, "proteins_100g": 100.01, "carbohydrates_100g": -0.1, "fat_100g": 100, "sodium_100g": 101}},
-    "expected": {"barcode": "8850123456789", "name": "Snack", "brand": null, "unit": "g", "nutrition": {"calories": null, "protein": null, "carbs": null, "fat": 100, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": null}
+    "expected": {"barcode": "8850123456789", "name": "Snack", "brand": null, "unit": "g", "packageSize": null, "servingSize": null, "nutrition": {"calories": null, "protein": null, "carbs": null, "fat": 100, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": null}
   },
   {
     "name": "a number too large for a double is unknown",
     "product": {"code": "8850123456789", "product_name": "Snack", "countries_tags": ["en:thailand"], "nutriments": {"proteins_100g": 1e400, "fat_100g": "1e400", "fiber_100g": "Infinity"}},
-    "expected": {"barcode": "8850123456789", "name": "Snack", "brand": null, "unit": "g", "nutrition": {"calories": null, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": null}
+    "expected": {"barcode": "8850123456789", "name": "Snack", "brand": null, "unit": "g", "packageSize": null, "servingSize": null, "nutrition": {"calories": null, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": null}
   },
   {
     "name": "numeric strings",
     "product": {"code": "8850123456789", "product_name": "Snack", "countries_tags": ["en:thailand"], "nutriments": {"energy-kcal_100g": " 120.5\n", "proteins_100g": "1e1", "carbohydrates_100g": ".5", "fat_100g": "5.", "fiber_100g": "+3", "sugars_100g": "0x10", "sodium_100g": "0b1"}},
-    "expected": {"barcode": "8850123456789", "name": "Snack", "brand": null, "unit": "g", "nutrition": {"calories": 120.5, "protein": 10, "carbs": 0.5, "fat": 5, "fiber": 3, "sugar": 16, "sodium": 1000}, "imageUrl": null}
+    "expected": {"barcode": "8850123456789", "name": "Snack", "brand": null, "unit": "g", "packageSize": null, "servingSize": null, "nutrition": {"calories": 120.5, "protein": 10, "carbs": 0.5, "fat": 5, "fiber": 3, "sugar": 16, "sodium": 1000}, "imageUrl": null}
   },
   {
     "name": "strings that only look like numbers",
     "product": {"code": "8850123456789", "product_name": "Snack", "countries_tags": ["en:thailand"], "nutriments": {"energy-kcal_100g": "1_000", "proteins_100g": "nan", "carbohydrates_100g": "1,5", "fat_100g": "๑๒", "fiber_100g": "12 g", "sugars_100g": "-0x1", "sodium_100g": "0x"}},
-    "expected": {"barcode": "8850123456789", "name": "Snack", "brand": null, "unit": "g", "nutrition": {"calories": null, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": null}
+    "expected": {"barcode": "8850123456789", "name": "Snack", "brand": null, "unit": "g", "packageSize": null, "servingSize": null, "nutrition": {"calories": null, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": null}
   },
   {
     "name": "blank strings are unknown, not 0",
     "product": {"code": "8850123456789", "product_name": "Snack", "countries_tags": ["en:thailand"], "nutriments": {"energy-kcal_100g": "", "proteins_100g": "   ", "carbohydrates_100g": "\ufeff\u00a0", "fat_100g": "\n", "fiber_100g": "\u2003"}},
-    "expected": {"barcode": "8850123456789", "name": "Snack", "brand": null, "unit": "g", "nutrition": {"calories": null, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": null}
+    "expected": {"barcode": "8850123456789", "name": "Snack", "brand": null, "unit": "g", "packageSize": null, "servingSize": null, "nutrition": {"calories": null, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": null}
   },
   {
     "name": "a character that JavaScript does not trim",
     "product": {"code": "8850123456789", "product_name": "Snack", "countries_tags": ["en:thailand"], "nutriments": {"proteins_100g": "\u00855", "fat_100g": "\ufeff5\u3000"}},
-    "expected": {"barcode": "8850123456789", "name": "Snack", "brand": null, "unit": "g", "nutrition": {"calories": null, "protein": null, "carbs": null, "fat": 5, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": null}
+    "expected": {"barcode": "8850123456789", "name": "Snack", "brand": null, "unit": "g", "packageSize": null, "servingSize": null, "nutrition": {"calories": null, "protein": null, "carbs": null, "fat": 5, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": null}
   },
   {
     "name": "booleans, lists and objects are not numbers",
     "product": {"code": "8850123456789", "product_name": "Snack", "countries_tags": ["en:thailand"], "nutriments": {"energy-kcal_100g": true, "proteins_100g": false, "carbohydrates_100g": [5], "fat_100g": {"value": 5}}},
-    "expected": {"barcode": "8850123456789", "name": "Snack", "brand": null, "unit": "g", "nutrition": {"calories": null, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": null}
+    "expected": {"barcode": "8850123456789", "name": "Snack", "brand": null, "unit": "g", "packageSize": null, "servingSize": null, "nutrition": {"calories": null, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": null}
   },
   {
     "name": "nutriments that are no object",
     "product": {"code": "8850123456789", "product_name": "Snack", "countries_tags": ["en:thailand"], "nutriments": [{"proteins_100g": 5}]},
-    "expected": {"barcode": "8850123456789", "name": "Snack", "brand": null, "unit": "g", "nutrition": {"calories": null, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": null}
+    "expected": {"barcode": "8850123456789", "name": "Snack", "brand": null, "unit": "g", "packageSize": null, "servingSize": null, "nutrition": {"calories": null, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": null}
   },
   {
     "name": "name falls back to the general one",
     "product": {"code": "8850123456789", "product_name": "Rice cracker", "countries_tags": ["en:thailand"], "product_name_en": "  ", "product_name_th": "ข้าวเกรียบ"},
-    "expected": {"barcode": "8850123456789", "name": "Rice cracker", "brand": null, "unit": "g", "nutrition": {"calories": null, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": null}
+    "expected": {"barcode": "8850123456789", "name": "Rice cracker", "brand": null, "unit": "g", "packageSize": null, "servingSize": null, "nutrition": {"calories": null, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": null}
   },
   {
     "name": "name falls back to the Thai one",
     "product": {"code": "8850123456789", "product_name": null, "countries_tags": ["en:thailand"], "product_name_en": "", "product_name_th": " ข้าวเกรียบ "},
-    "expected": {"barcode": "8850123456789", "name": "ข้าวเกรียบ", "brand": null, "unit": "g", "nutrition": {"calories": null, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": null}
+    "expected": {"barcode": "8850123456789", "name": "ข้าวเกรียบ", "brand": null, "unit": "g", "packageSize": null, "servingSize": null, "nutrition": {"calories": null, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": null}
   },
   {
     "name": "no name at all",
@@ -152,12 +152,12 @@
   {
     "name": "a barcode of 8 digits",
     "product": {"code": "88501234", "product_name": "Snack", "countries_tags": ["en:thailand"]},
-    "expected": {"barcode": "88501234", "name": "Snack", "brand": null, "unit": "g", "nutrition": {"calories": null, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": null}
+    "expected": {"barcode": "88501234", "name": "Snack", "brand": null, "unit": "g", "packageSize": null, "servingSize": null, "nutrition": {"calories": null, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": null}
   },
   {
     "name": "a barcode of 14 digits with blanks around it",
     "product": {"code": " 08850123456789\n", "product_name": "Snack", "countries_tags": ["en:thailand"], "image_small_url": "https://images.openfoodfacts.org/images/products/885/012/345/6789/front_th.12.200.jpg"},
-    "expected": {"barcode": "08850123456789", "name": "Snack", "brand": null, "unit": "g", "nutrition": {"calories": null, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": "https://images.openfoodfacts.org/images/products/885/012/345/6789/front_th.12.200.jpg"}
+    "expected": {"barcode": "08850123456789", "name": "Snack", "brand": null, "unit": "g", "packageSize": null, "servingSize": null, "nutrition": {"calories": null, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": "https://images.openfoodfacts.org/images/products/885/012/345/6789/front_th.12.200.jpg"}
   },
   {
     "name": "a barcode that is a number",
@@ -177,142 +177,142 @@
   {
     "name": "control characters become blanks",
     "product": {"code": "8850123456789", "product_name": "\u0007Rice\ncracker\u007f", "countries_tags": ["en:thailand"], "brands": "\u0000A\tB\u001f"},
-    "expected": {"barcode": "8850123456789", "name": "Rice cracker", "brand": "A B", "unit": "g", "nutrition": {"calories": null, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": null}
+    "expected": {"barcode": "8850123456789", "name": "Rice cracker", "brand": "A B", "unit": "g", "packageSize": null, "servingSize": null, "nutrition": {"calories": null, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": null}
   },
   {
     "name": "trimmed blanks are the ones JavaScript trims",
     "product": {"code": "8850123456789", "product_name": "\ufeff\u00a0Rice\u3000", "countries_tags": ["en:thailand"], "brands": "\u0085Brand"},
-    "expected": {"barcode": "8850123456789", "name": "Rice", "brand": "\u0085Brand", "unit": "g", "nutrition": {"calories": null, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": null}
+    "expected": {"barcode": "8850123456789", "name": "Rice", "brand": "\u0085Brand", "unit": "g", "packageSize": null, "servingSize": null, "nutrition": {"calories": null, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": null}
   },
   {
     "name": "a long Thai name is cut at 200 and a brand at 160",
     "product": {"code": "8850123456789", "product_name": "ข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าว", "countries_tags": ["en:thailand"], "brands": "กกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกก"},
-    "expected": {"barcode": "8850123456789", "name": "ข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าว", "brand": "กกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกก", "unit": "g", "nutrition": {"calories": null, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": null}
+    "expected": {"barcode": "8850123456789", "name": "ข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าวข้าว", "brand": "กกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกก", "unit": "g", "packageSize": null, "servingSize": null, "nutrition": {"calories": null, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": null}
   },
   {
     "name": "an emoji counts as two and can be cut in half",
     "product": {"code": "8850123456789", "product_name": "กกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกก🥗ข", "countries_tags": ["en:thailand"], "brands": "🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗"},
-    "expected": {"barcode": "8850123456789", "name": "กกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกก\ud83e", "brand": "🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗", "unit": "g", "nutrition": {"calories": null, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": null}
+    "expected": {"barcode": "8850123456789", "name": "กกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกก\ud83e", "brand": "🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗🥗", "unit": "g", "packageSize": null, "servingSize": null, "nutrition": {"calories": null, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": null}
   },
   {
     "name": "the first image is not usable, the second is",
     "product": {"code": "8850123456789", "product_name": "Snack", "countries_tags": ["en:thailand"], "image_front_small_url": "https://example.com/images/products/885/012/345/6789/front_th.12.200.jpg", "image_small_url": "https://static.openfoodfacts.org/images/products/885/012/345/6789/front_th.12.200.jpg"},
-    "expected": {"barcode": "8850123456789", "name": "Snack", "brand": null, "unit": "g", "nutrition": {"calories": null, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": "https://static.openfoodfacts.org/images/products/885/012/345/6789/front_th.12.200.jpg"}
+    "expected": {"barcode": "8850123456789", "name": "Snack", "brand": null, "unit": "g", "packageSize": null, "servingSize": null, "nutrition": {"calories": null, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": "https://static.openfoodfacts.org/images/products/885/012/345/6789/front_th.12.200.jpg"}
   },
   {
     "name": "image: plain http",
     "product": {"code": "8850123456789", "product_name": "Snack", "countries_tags": ["en:thailand"], "image_front_small_url": "http://images.openfoodfacts.org/images/products/885/012/345/6789/front_th.12.200.jpg"},
-    "expected": {"barcode": "8850123456789", "name": "Snack", "brand": null, "unit": "g", "nutrition": {"calories": null, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": null}
+    "expected": {"barcode": "8850123456789", "name": "Snack", "brand": null, "unit": "g", "packageSize": null, "servingSize": null, "nutrition": {"calories": null, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": null}
   },
   {
     "name": "image: another host",
     "product": {"code": "8850123456789", "product_name": "Snack", "countries_tags": ["en:thailand"], "image_front_small_url": "https://images.openfoodfacts.org.example.com/images/products/885/012/345/6789/front_th.12.200.jpg"},
-    "expected": {"barcode": "8850123456789", "name": "Snack", "brand": null, "unit": "g", "nutrition": {"calories": null, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": null}
+    "expected": {"barcode": "8850123456789", "name": "Snack", "brand": null, "unit": "g", "packageSize": null, "servingSize": null, "nutrition": {"calories": null, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": null}
   },
   {
     "name": "image: a host with a dot at the end",
     "product": {"code": "8850123456789", "product_name": "Snack", "countries_tags": ["en:thailand"], "image_front_small_url": "https://images.openfoodfacts.org./images/products/885/012/345/6789/front_th.12.200.jpg"},
-    "expected": {"barcode": "8850123456789", "name": "Snack", "brand": null, "unit": "g", "nutrition": {"calories": null, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": null}
+    "expected": {"barcode": "8850123456789", "name": "Snack", "brand": null, "unit": "g", "packageSize": null, "servingSize": null, "nutrition": {"calories": null, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": null}
   },
   {
     "name": "image: a query",
     "product": {"code": "8850123456789", "product_name": "Snack", "countries_tags": ["en:thailand"], "image_front_small_url": "https://images.openfoodfacts.org/images/products/885/012/345/6789/front_th.12.200.jpg?size=big"},
-    "expected": {"barcode": "8850123456789", "name": "Snack", "brand": null, "unit": "g", "nutrition": {"calories": null, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": null}
+    "expected": {"barcode": "8850123456789", "name": "Snack", "brand": null, "unit": "g", "packageSize": null, "servingSize": null, "nutrition": {"calories": null, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": null}
   },
   {
     "name": "image: a hash",
     "product": {"code": "8850123456789", "product_name": "Snack", "countries_tags": ["en:thailand"], "image_front_small_url": "https://images.openfoodfacts.org/images/products/885/012/345/6789/front_th.12.200.jpg#top"},
-    "expected": {"barcode": "8850123456789", "name": "Snack", "brand": null, "unit": "g", "nutrition": {"calories": null, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": null}
+    "expected": {"barcode": "8850123456789", "name": "Snack", "brand": null, "unit": "g", "packageSize": null, "servingSize": null, "nutrition": {"calories": null, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": null}
   },
   {
     "name": "image: a port",
     "product": {"code": "8850123456789", "product_name": "Snack", "countries_tags": ["en:thailand"], "image_front_small_url": "https://images.openfoodfacts.org:8443/images/products/885/012/345/6789/front_th.12.200.jpg"},
-    "expected": {"barcode": "8850123456789", "name": "Snack", "brand": null, "unit": "g", "nutrition": {"calories": null, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": null}
+    "expected": {"barcode": "8850123456789", "name": "Snack", "brand": null, "unit": "g", "packageSize": null, "servingSize": null, "nutrition": {"calories": null, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": null}
   },
   {
     "name": "image: credentials",
     "product": {"code": "8850123456789", "product_name": "Snack", "countries_tags": ["en:thailand"], "image_front_small_url": "https://user:pass@images.openfoodfacts.org/images/products/885/012/345/6789/front_th.12.200.jpg"},
-    "expected": {"barcode": "8850123456789", "name": "Snack", "brand": null, "unit": "g", "nutrition": {"calories": null, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": null}
+    "expected": {"barcode": "8850123456789", "name": "Snack", "brand": null, "unit": "g", "packageSize": null, "servingSize": null, "nutrition": {"calories": null, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": null}
   },
   {
     "name": "image: a user name alone",
     "product": {"code": "8850123456789", "product_name": "Snack", "countries_tags": ["en:thailand"], "image_front_small_url": "https://images.openfoodfacts.org@images.openfoodfacts.org/images/products/885/012/345/6789/front_th.12.200.jpg"},
-    "expected": {"barcode": "8850123456789", "name": "Snack", "brand": null, "unit": "g", "nutrition": {"calories": null, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": null}
+    "expected": {"barcode": "8850123456789", "name": "Snack", "brand": null, "unit": "g", "packageSize": null, "servingSize": null, "nutrition": {"calories": null, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": null}
   },
   {
     "name": "image: the default port, capitals, and an empty query",
     "product": {"code": "8850123456789", "product_name": "Snack", "countries_tags": ["en:thailand"], "image_front_small_url": "HTTPS://IMAGES.openfoodfacts.org:443/images/products/885/012/345/6789/front_th.12.200.jpg?"},
-    "expected": {"barcode": "8850123456789", "name": "Snack", "brand": null, "unit": "g", "nutrition": {"calories": null, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": "https://images.openfoodfacts.org/images/products/885/012/345/6789/front_th.12.200.jpg?"}
+    "expected": {"barcode": "8850123456789", "name": "Snack", "brand": null, "unit": "g", "packageSize": null, "servingSize": null, "nutrition": {"calories": null, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": "https://images.openfoodfacts.org/images/products/885/012/345/6789/front_th.12.200.jpg?"}
   },
   {
     "name": "image: blanks around it and a line break inside",
     "product": {"code": "8850123456789", "product_name": "Snack", "countries_tags": ["en:thailand"], "image_front_small_url": " https://images.openfoodfacts.org/images/\nproducts/885/012/345/6789/front_th.12.200.jpg\t"},
-    "expected": {"barcode": "8850123456789", "name": "Snack", "brand": null, "unit": "g", "nutrition": {"calories": null, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": "https://images.openfoodfacts.org/images/products/885/012/345/6789/front_th.12.200.jpg"}
+    "expected": {"barcode": "8850123456789", "name": "Snack", "brand": null, "unit": "g", "packageSize": null, "servingSize": null, "nutrition": {"calories": null, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": "https://images.openfoodfacts.org/images/products/885/012/345/6789/front_th.12.200.jpg"}
   },
   {
     "name": "image: backslashes",
     "product": {"code": "8850123456789", "product_name": "Snack", "countries_tags": ["en:thailand"], "image_front_small_url": "https:\\\\images.openfoodfacts.org\\images\\products\\885\\012\\345\\6789\\front_th.12.200.jpg"},
-    "expected": {"barcode": "8850123456789", "name": "Snack", "brand": null, "unit": "g", "nutrition": {"calories": null, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": "https://images.openfoodfacts.org/images/products/885/012/345/6789/front_th.12.200.jpg"}
+    "expected": {"barcode": "8850123456789", "name": "Snack", "brand": null, "unit": "g", "packageSize": null, "servingSize": null, "nutrition": {"calories": null, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": "https://images.openfoodfacts.org/images/products/885/012/345/6789/front_th.12.200.jpg"}
   },
   {
     "name": "image: a path that climbs out",
     "product": {"code": "8850123456789", "product_name": "Snack", "countries_tags": ["en:thailand"], "image_front_small_url": "https://images.openfoodfacts.org/images/products/../secret/885/012/345/6789/front_th.12.200.jpg"},
-    "expected": {"barcode": "8850123456789", "name": "Snack", "brand": null, "unit": "g", "nutrition": {"calories": null, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": null}
+    "expected": {"barcode": "8850123456789", "name": "Snack", "brand": null, "unit": "g", "packageSize": null, "servingSize": null, "nutrition": {"calories": null, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": null}
   },
   {
     "name": "image: a path that climbs back in",
     "product": {"code": "8850123456789", "product_name": "Snack", "countries_tags": ["en:thailand"], "image_front_small_url": "https://images.openfoodfacts.org/other/%2e%2E/images/./products/885/012/345/6789/front_th.12.200.jpg"},
-    "expected": {"barcode": "8850123456789", "name": "Snack", "brand": null, "unit": "g", "nutrition": {"calories": null, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": "https://images.openfoodfacts.org/images/products/885/012/345/6789/front_th.12.200.jpg"}
+    "expected": {"barcode": "8850123456789", "name": "Snack", "brand": null, "unit": "g", "packageSize": null, "servingSize": null, "nutrition": {"calories": null, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": "https://images.openfoodfacts.org/images/products/885/012/345/6789/front_th.12.200.jpg"}
   },
   {
     "name": "image: the full-size picture",
     "product": {"code": "8850123456789", "product_name": "Snack", "countries_tags": ["en:thailand"], "image_front_small_url": "https://images.openfoodfacts.org/images/products/885/012/345/6789/front_th.12.full.jpg"},
-    "expected": {"barcode": "8850123456789", "name": "Snack", "brand": null, "unit": "g", "nutrition": {"calories": null, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": null}
+    "expected": {"barcode": "8850123456789", "name": "Snack", "brand": null, "unit": "g", "packageSize": null, "servingSize": null, "nutrition": {"calories": null, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": null}
   },
   {
     "name": "image: an ingredients picture",
     "product": {"code": "8850123456789", "product_name": "Snack", "countries_tags": ["en:thailand"], "image_front_small_url": "https://images.openfoodfacts.org/images/products/885/012/345/6789/ingredients_th.12.200.jpg"},
-    "expected": {"barcode": "8850123456789", "name": "Snack", "brand": null, "unit": "g", "nutrition": {"calories": null, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": null}
+    "expected": {"barcode": "8850123456789", "name": "Snack", "brand": null, "unit": "g", "packageSize": null, "servingSize": null, "nutrition": {"calories": null, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": null}
   },
   {
     "name": "image: not a picture",
     "product": {"code": "8850123456789", "product_name": "Snack", "countries_tags": ["en:thailand"], "image_front_small_url": "https://images.openfoodfacts.org/images/products/885/012/345/6789/front_th.12.200.svg"},
-    "expected": {"barcode": "8850123456789", "name": "Snack", "brand": null, "unit": "g", "nutrition": {"calories": null, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": null}
+    "expected": {"barcode": "8850123456789", "name": "Snack", "brand": null, "unit": "g", "packageSize": null, "servingSize": null, "nutrition": {"calories": null, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": null}
   },
   {
     "name": "image: a picture by number, with capitals",
     "product": {"code": "8850123456789", "product_name": "Snack", "countries_tags": ["en:thailand"], "image_front_small_url": "https://images.openfoodfacts.org/images/products/885/012/345/6789/3.400.JPG"},
-    "expected": {"barcode": "8850123456789", "name": "Snack", "brand": null, "unit": "g", "nutrition": {"calories": null, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": "https://images.openfoodfacts.org/images/products/885/012/345/6789/3.400.JPG"}
+    "expected": {"barcode": "8850123456789", "name": "Snack", "brand": null, "unit": "g", "packageSize": null, "servingSize": null, "nutrition": {"calories": null, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": "https://images.openfoodfacts.org/images/products/885/012/345/6789/3.400.JPG"}
   },
   {
     "name": "image: another product",
     "product": {"code": "8850123456789", "product_name": "Snack", "countries_tags": ["en:thailand"], "image_front_small_url": "https://images.openfoodfacts.org/images/products/885/012/345/6780/front_th.12.200.jpg"},
-    "expected": {"barcode": "8850123456789", "name": "Snack", "brand": null, "unit": "g", "nutrition": {"calories": null, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": null}
+    "expected": {"barcode": "8850123456789", "name": "Snack", "brand": null, "unit": "g", "packageSize": null, "servingSize": null, "nutrition": {"calories": null, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": null}
   },
   {
     "name": "image: the barcode without folders and with a zero in front",
     "product": {"code": "8850123456789", "product_name": "Snack", "countries_tags": ["en:thailand"], "image_front_small_url": "https://images.openfoodfacts.org/images/products/08850123456789/front_th.12.200.jpg"},
-    "expected": {"barcode": "8850123456789", "name": "Snack", "brand": null, "unit": "g", "nutrition": {"calories": null, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": "https://images.openfoodfacts.org/images/products/08850123456789/front_th.12.200.jpg"}
+    "expected": {"barcode": "8850123456789", "name": "Snack", "brand": null, "unit": "g", "packageSize": null, "servingSize": null, "nutrition": {"calories": null, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": "https://images.openfoodfacts.org/images/products/08850123456789/front_th.12.200.jpg"}
   },
   {
     "name": "image: an encoded letter in the path",
     "product": {"code": "8850123456789", "product_name": "Snack", "countries_tags": ["en:thailand"], "image_front_small_url": "https://images.openfoodfacts.org/images/products/885/012/345/6789/%66ront_th.12.200.jpg"},
-    "expected": {"barcode": "8850123456789", "name": "Snack", "brand": null, "unit": "g", "nutrition": {"calories": null, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": null}
+    "expected": {"barcode": "8850123456789", "name": "Snack", "brand": null, "unit": "g", "packageSize": null, "servingSize": null, "nutrition": {"calories": null, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": null}
   },
   {
     "name": "image: longer than 500 characters",
     "product": {"code": "8850123456789", "product_name": "Snack", "countries_tags": ["en:thailand"], "image_front_small_url": "https://images.openfoodfacts.org/images/products/885/012/345/6789/front_th.12.200.jpg                                                                                                                                                                                                                                                                                                                                                                                                                                "},
-    "expected": {"barcode": "8850123456789", "name": "Snack", "brand": null, "unit": "g", "nutrition": {"calories": null, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": null}
+    "expected": {"barcode": "8850123456789", "name": "Snack", "brand": null, "unit": "g", "packageSize": null, "servingSize": null, "nutrition": {"calories": null, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": null}
   },
   {
     "name": "image: not text",
     "product": {"code": "8850123456789", "product_name": "Snack", "countries_tags": ["en:thailand"], "image_front_small_url": ["https://images.openfoodfacts.org/images/products/885/012/345/6789/front_th.12.200.jpg"]},
-    "expected": {"barcode": "8850123456789", "name": "Snack", "brand": null, "unit": "g", "nutrition": {"calories": null, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": null}
+    "expected": {"barcode": "8850123456789", "name": "Snack", "brand": null, "unit": "g", "packageSize": null, "servingSize": null, "nutrition": {"calories": null, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": null}
   },
   {
     "name": "image: no address",
     "product": {"code": "8850123456789", "product_name": "Snack", "countries_tags": ["en:thailand"], "image_front_small_url": "images/products"},
-    "expected": {"barcode": "8850123456789", "name": "Snack", "brand": null, "unit": "g", "nutrition": {"calories": null, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": null}
+    "expected": {"barcode": "8850123456789", "name": "Snack", "brand": null, "unit": "g", "packageSize": null, "servingSize": null, "nutrition": {"calories": null, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": null}
   },
   {
     "name": "not an object",
@@ -323,5 +323,135 @@
     "name": "null",
     "product": null,
     "expected": null
+  },
+  {
+    "name": "package and serving",
+    "product": {"code": "8850123456789", "product_name": "Snack", "countries_tags": ["en:thailand"], "nutrition_data_per": "100g", "nutriments": {"energy-kcal_100g": 100}, "quantity": "55 g", "product_quantity": 55, "serving_quantity": "27.5", "serving_quantity_unit": "g", "serving_size": "27.5 g", "product_quantity_unit": "g"},
+    "expected": {"barcode": "8850123456789", "name": "Snack", "brand": null, "unit": "g", "packageSize": 55, "servingSize": 27.5, "nutrition": {"calories": 100, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": null}
+  },
+  {
+    "name": "a package written as text",
+    "product": {"code": "8850123456789", "product_name": "Snack", "countries_tags": ["en:thailand"], "nutrition_data_per": "100ml", "nutriments": {"energy-kcal_100g": 100}, "quantity": "400 ml", "product_quantity": "400", "product_quantity_unit": "ml"},
+    "expected": {"barcode": "8850123456789", "name": "Snack", "brand": null, "unit": "ml", "packageSize": 400, "servingSize": null, "nutrition": {"calories": 100, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": null}
+  },
+  {
+    "name": "a multipack is one of its pieces",
+    "product": {"code": "8850123456789", "product_name": "Snack", "countries_tags": ["en:thailand"], "nutrition_data_per": "100g", "nutriments": {"energy-kcal_100g": 100}, "quantity": "4 x 90 g", "product_quantity": 360, "product_quantity_unit": "g"},
+    "expected": {"barcode": "8850123456789", "name": "Snack", "brand": null, "unit": "g", "packageSize": 90, "servingSize": null, "nutrition": {"calories": 100, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": null}
+  },
+  {
+    "name": "a multipack the other way round, with a comma",
+    "product": {"code": "8850123456789", "product_name": "Snack", "countries_tags": ["en:thailand"], "nutrition_data_per": "100g", "nutriments": {"energy-kcal_100g": 100}, "quantity": "12,5 Grams * 8", "product_quantity": 100, "product_quantity_unit": "g"},
+    "expected": {"barcode": "8850123456789", "name": "Snack", "brand": null, "unit": "g", "packageSize": 12.5, "servingSize": null, "nutrition": {"calories": 100, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": null}
+  },
+  {
+    "name": "a multipack in Thai",
+    "product": {"code": "8850123456789", "product_name": "Snack", "countries_tags": ["en:thailand"], "nutrition_data_per": "100ml", "nutriments": {"energy-kcal_100g": 100}, "quantity": "4 × 180 มล.", "product_quantity": 720, "product_quantity_unit": "ml"},
+    "expected": {"barcode": "8850123456789", "name": "Snack", "brand": null, "unit": "ml", "packageSize": 180, "servingSize": null, "nutrition": {"calories": 100, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": null}
+  },
+  {
+    "name": "a multipack in litres",
+    "product": {"code": "8850123456789", "product_name": "Snack", "countries_tags": ["en:thailand"], "nutrition_data_per": "100ml", "nutriments": {"energy-kcal_100g": 100}, "quantity": "6x1.5L", "product_quantity": 9000, "product_quantity_unit": "ml"},
+    "expected": {"barcode": "8850123456789", "name": "Snack", "brand": null, "unit": "ml", "packageSize": 1500, "servingSize": null, "nutrition": {"calories": 100, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": null}
+  },
+  {
+    "name": "a multipack in brackets",
+    "product": {"code": "8850123456789", "product_name": "Snack", "countries_tags": ["en:thailand"], "nutrition_data_per": "100g", "nutriments": {"energy-kcal_100g": 100}, "quantity": "63.3 g (3 x 21.1g)", "product_quantity": 63.3, "product_quantity_unit": "g"},
+    "expected": {"barcode": "8850123456789", "name": "Snack", "brand": null, "unit": "g", "packageSize": 21.1, "servingSize": null, "nutrition": {"calories": 100, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": null}
+  },
+  {
+    "name": "sachets in a box are not a multipack",
+    "product": {"code": "8850123456789", "product_name": "Snack", "countries_tags": ["en:thailand"], "nutrition_data_per": "100g", "nutriments": {"energy-kcal_100g": 100}, "quantity": "200 g, 10 sachets", "product_quantity": 200, "serving_quantity": 20, "serving_quantity_unit": "g", "serving_size": "20 g, 1 sachet", "product_quantity_unit": "g"},
+    "expected": {"barcode": "8850123456789", "name": "Snack", "brand": null, "unit": "g", "packageSize": 200, "servingSize": 20, "nutrition": {"calories": 100, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": null}
+  },
+  {
+    "name": "millilitres on a package measured by weight",
+    "product": {"code": "8850123456789", "product_name": "Snack", "countries_tags": ["en:thailand"], "nutrition_data_per": "100g", "nutriments": {"energy-kcal_100g": 100}, "quantity": "500ml", "product_quantity": 500, "product_quantity_unit": "ml", "serving_quantity": 90, "serving_quantity_unit": "g", "serving_size": "0.5 cup (90 g)"},
+    "expected": {"barcode": "8850123456789", "name": "Snack", "brand": null, "unit": "g", "packageSize": null, "servingSize": 90, "nutrition": {"calories": 100, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": null}
+  },
+  {
+    "name": "the same number in both units is the same can",
+    "product": {"code": "8850123456789", "product_name": "Snack", "countries_tags": ["en:thailand"], "nutrition_data_per": "100g", "nutriments": {"energy-kcal_100g": 100}, "quantity": "245 ml", "product_quantity": 245, "product_quantity_unit": "ml", "serving_quantity": 245, "serving_quantity_unit": "g", "serving_size": "245 g"},
+    "expected": {"barcode": "8850123456789", "name": "Snack", "brand": null, "unit": "g", "packageSize": 245, "servingSize": 245, "nutrition": {"calories": 100, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": null}
+  },
+  {
+    "name": "a serving in the other unit is not used",
+    "product": {"code": "8850123456789", "product_name": "Snack", "countries_tags": ["en:thailand"], "nutrition_data_per": "100ml", "nutriments": {"energy-kcal_100g": 100}, "quantity": "250 ml", "product_quantity": 250, "product_quantity_unit": "ml", "serving_quantity": 30, "serving_quantity_unit": "g"},
+    "expected": {"barcode": "8850123456789", "name": "Snack", "brand": null, "unit": "ml", "packageSize": 250, "servingSize": null, "nutrition": {"calories": 100, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": null}
+  },
+  {
+    "name": "no package, but the serving is a whole bottle",
+    "product": {"code": "8850123456789", "product_name": "Snack", "countries_tags": ["en:thailand"], "nutrition_data_per": "100ml", "nutriments": {"energy-kcal_100g": 100}, "serving_quantity": 350, "serving_quantity_unit": "ml", "serving_size": "1 bottle (350 ml)"},
+    "expected": {"barcode": "8850123456789", "name": "Snack", "brand": null, "unit": "ml", "packageSize": 350, "servingSize": 350, "nutrition": {"calories": 100, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": null}
+  },
+  {
+    "name": "no package, but the serving is a whole Thai sachet",
+    "product": {"code": "8850123456789", "product_name": "Snack", "countries_tags": ["en:thailand"], "nutrition_data_per": "100g", "nutriments": {"energy-kcal_100g": 100}, "serving_quantity": 30, "serving_quantity_unit": "g", "serving_size": "30 กรัม (1 ซอง)"},
+    "expected": {"barcode": "8850123456789", "name": "Snack", "brand": null, "unit": "g", "packageSize": 30, "servingSize": 30, "nutrition": {"calories": 100, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": null}
+  },
+  {
+    "name": "half a bottle tells the whole one",
+    "product": {"code": "8850123456789", "product_name": "Snack", "countries_tags": ["en:thailand"], "nutrition_data_per": "100ml", "nutriments": {"energy-kcal_100g": 100}, "serving_quantity": 190, "serving_quantity_unit": "ml", "serving_size": "1/2 bottle (190 ml)"},
+    "expected": {"barcode": "8850123456789", "name": "Snack", "brand": null, "unit": "ml", "packageSize": 380, "servingSize": 190, "nutrition": {"calories": 100, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": null}
+  },
+  {
+    "name": "a cup is a measure and not a package",
+    "product": {"code": "8850123456789", "product_name": "Snack", "countries_tags": ["en:thailand"], "nutrition_data_per": "100ml", "nutriments": {"energy-kcal_100g": 100}, "serving_quantity": 240, "serving_quantity_unit": "ml", "serving_size": "1 cup (240 ml)"},
+    "expected": {"barcode": "8850123456789", "name": "Snack", "brand": null, "unit": "ml", "packageSize": null, "servingSize": 240, "nutrition": {"calories": 100, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": null}
+  },
+  {
+    "name": "sizes that are none",
+    "product": {"code": "8850123456789", "product_name": "Snack", "countries_tags": ["en:thailand"], "nutrition_data_per": "100g", "nutriments": {"energy-kcal_100g": 100}, "quantity": "0 x 0 g", "product_quantity": 0, "product_quantity_unit": "g", "serving_quantity": -5, "serving_quantity_unit": "g", "serving_size": 12},
+    "expected": {"barcode": "8850123456789", "name": "Snack", "brand": null, "unit": "g", "packageSize": null, "servingSize": null, "nutrition": {"calories": 100, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": null}
+  },
+  {
+    "name": "an impossible size",
+    "product": {"code": "8850123456789", "product_name": "Snack", "countries_tags": ["en:thailand"], "nutrition_data_per": "100g", "nutriments": {"energy-kcal_100g": 100}, "quantity": "many", "product_quantity": 1000000000.0, "product_quantity_unit": "g", "serving_quantity": true, "serving_quantity_unit": "g"},
+    "expected": {"barcode": "8850123456789", "name": "Snack", "brand": null, "unit": "g", "packageSize": null, "servingSize": null, "nutrition": {"calories": 100, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": null}
+  },
+  {
+    "name": "a third of a pack, written as a decimal",
+    "product": {"code": "8850123456789", "product_name": "Snack", "countries_tags": ["en:thailand"], "nutrition_data_per": "100g", "nutriments": {"energy-kcal_100g": 100}, "serving_quantity": "30", "serving_quantity_unit": "g", "serving_size": "0.333 pack (30 g)"},
+    "expected": {"barcode": "8850123456789", "name": "Snack", "brand": null, "unit": "g", "packageSize": 90, "servingSize": 30, "nutrition": {"calories": 100, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": null}
+  },
+  {
+    "name": "one bar, written with a decimal",
+    "product": {"code": "8850123456789", "product_name": "Snack", "countries_tags": ["en:thailand"], "nutrition_data_per": "100g", "nutriments": {"energy-kcal_100g": 100}, "serving_quantity": 68.3, "serving_quantity_unit": "g", "serving_size": "1.0 piece (68.3 g)"},
+    "expected": {"barcode": "8850123456789", "name": "Snack", "brand": null, "unit": "g", "packageSize": 68.3, "servingSize": 68.3, "nutrition": {"calories": 100, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": null}
+  },
+  {
+    "name": "several pieces are not a package",
+    "product": {"code": "8850123456789", "product_name": "Snack", "countries_tags": ["en:thailand"], "nutrition_data_per": "100g", "nutriments": {"energy-kcal_100g": 100}, "serving_quantity": 20, "serving_quantity_unit": "g", "serving_size": "7 pieces (20 g)"},
+    "expected": {"barcode": "8850123456789", "name": "Snack", "brand": null, "unit": "g", "packageSize": null, "servingSize": 20, "nutrition": {"calories": 100, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": null}
+  },
+  {
+    "name": "a share that is none",
+    "product": {"code": "8850123456789", "product_name": "Snack", "countries_tags": ["en:thailand"], "nutrition_data_per": "100g", "nutriments": {"energy-kcal_100g": 100}, "serving_quantity": 20, "serving_quantity_unit": "g", "serving_size": "1/0 bag (20 g)"},
+    "expected": {"barcode": "8850123456789", "name": "Snack", "brand": null, "unit": "g", "packageSize": null, "servingSize": 20, "nutrition": {"calories": 100, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": null}
+  },
+  {
+    "name": "sizes without a unit that say it in words",
+    "product": {"code": "8850123456789", "product_name": "Snack", "countries_tags": ["en:thailand"], "nutrition_data_per": "100g", "nutriments": {"energy-kcal_100g": 100}, "quantity": "25 g", "product_quantity": 25, "serving_size": "1 pack (12.5 g)", "serving_quantity": "12.5"},
+    "expected": {"barcode": "8850123456789", "name": "Snack", "brand": null, "unit": "g", "packageSize": 25, "servingSize": 12.5, "nutrition": {"calories": 100, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": null}
+  },
+  {
+    "name": "a litre in words, for an amount without a unit",
+    "product": {"code": "8850123456789", "product_name": "Snack", "countries_tags": ["en:thailand"], "nutrition_data_per": "100ml", "nutriments": {"energy-kcal_100g": 100}, "quantity": "1,5 L", "product_quantity": "1500", "serving_size": "250 มล.", "serving_quantity": 250},
+    "expected": {"barcode": "8850123456789", "name": "Snack", "brand": null, "unit": "ml", "packageSize": 1500, "servingSize": 250, "nutrition": {"calories": 100, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": null}
+  },
+  {
+    "name": "words that do not fit the amount without a unit",
+    "product": {"code": "8850123456789", "product_name": "Snack", "countries_tags": ["en:thailand"], "nutrition_data_per": "100g", "nutriments": {"energy-kcal_100g": 100}, "quantity": "25 g", "product_quantity": 250, "serving_size": "about 30", "serving_quantity": 30},
+    "expected": {"barcode": "8850123456789", "name": "Snack", "brand": null, "unit": "g", "packageSize": null, "servingSize": null, "nutrition": {"calories": 100, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": null}
+  },
+  {
+    "name": "one gram is not a size",
+    "product": {"code": "8850123456789", "product_name": "Snack", "countries_tags": ["en:thailand"], "nutrition_data_per": "100g", "nutriments": {"energy-kcal_100g": 100}, "quantity": "60 g", "product_quantity": 60, "product_quantity_unit": "g", "serving_size": "1.0g", "serving_quantity": 1, "serving_quantity_unit": "g"},
+    "expected": {"barcode": "8850123456789", "name": "Snack", "brand": null, "unit": "g", "packageSize": 60, "servingSize": null, "nutrition": {"calories": 100, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": null}
+  },
+  {
+    "name": "words in the other unit",
+    "product": {"code": "8850123456789", "product_name": "Snack", "countries_tags": ["en:thailand"], "nutrition_data_per": "100g", "nutriments": {"energy-kcal_100g": 100}, "quantity": "300 ml", "product_quantity": 300, "serving_size": "300 ml", "serving_quantity": 300},
+    "expected": {"barcode": "8850123456789", "name": "Snack", "brand": null, "unit": "g", "packageSize": null, "servingSize": null, "nutrition": {"calories": 100, "protein": null, "carbs": null, "fat": null, "fiber": null, "sugar": null, "sodium": null}, "imageUrl": null}
   }
 ]

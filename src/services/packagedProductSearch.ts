@@ -36,6 +36,13 @@ export class PackagedProductSearch {
 
   find(id: string): FoodDefinition | undefined { return this.found.find(food => food.id === id); }
 
+  /** The address of a product's picture, for one that was logged without it. Stays out of the way of a search. */
+  async lookUpPicture(id: string): Promise<string | undefined> {
+    if (this.status === 'loading' || performance.now() - this.lastSent < SPACING_MS) return undefined;
+    this.lastSent = performance.now();
+    return readFoods(await searchOffCopy(id.slice('off_'.length)))?.find(food => food.id === id)?.previewImageUrl;
+  }
+
   /** Safe to call with the same text again, and after the server's copy came or went. */
   update(text: string): void {
     const query = text.trim();

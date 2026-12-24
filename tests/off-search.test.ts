@@ -12,7 +12,7 @@ const ANSWER = read('off-search-answer.json') as { builtAt: string; fixtures: st
 const fixtures = read('off-products.json') as { name: string; product: unknown }[];
 const PRODUCT = ANSWER.products[0]!;
 /** Three products, as the server answers a search. */
-const FOUND = { kind: 'off_products', builtAt: ANSWER.builtAt, products: [PRODUCT, { ...PRODUCT, barcode: '8850123456796', name: 'Mama Pork', searchAliases: ['มาม่า หมูสับ'] },
+const FOUND = { kind: 'off_products', builtAt: ANSWER.builtAt, products: [{ ...PRODUCT, packageSize: 55 }, { ...PRODUCT, packageSize: 55, barcode: '8850123456796', name: 'Mama Pork', searchAliases: ['มาม่า หมูสับ'] },
   { ...PRODUCT, barcode: '88501234', name: 'Mama Sauce', searchAliases: undefined }] };
 
 // ------------------------------------------------- a page around the app, with a bridge that a test answers
@@ -74,12 +74,11 @@ test('a product from our copy is the same as from Open Food Facts itself', () =>
     // The index rounds to two places.
     const nutrition = Object.fromEntries(Object.entries(original.nutrition).map(([key, value]) => [key, typeof value === 'number' ? Math.round(value * 100) / 100 : value]));
     assert.deepEqual(foodFromCopy(raw), { ...original, nutrition }, name);
-    // The server sends this very shape, so nothing gets lost on the way in.
-    assert.deepEqual(foodFromCopy(raw), raw, name);
   });
 });
 
 test('only known fields in range are taken from an answer', () => {
+  assert.equal(PRODUCT.portionOptions, undefined, 'the rule for portions is only in the app');
   assert.equal(foodFromCopy({ ...PRODUCT, id: 'evil', extra: 1 })!.id, `off_${PRODUCT.barcode}`);
   for (const broken of [null, 'x', [], {}, { ...PRODUCT, barcode: '../x' }, { ...PRODUCT, name: ' ' }, { ...PRODUCT, nutritionBasis: { unit: 'kg' } },
     { ...PRODUCT, nutrition: null }, { ...PRODUCT, dataProvenance: { retrievedAt: 'yesterday' } }]) assert.equal(foodFromCopy(broken), null, JSON.stringify(broken));
@@ -88,6 +87,30 @@ test('only known fields in range are taken from an answer', () => {
   assert.equal(food.previewImageUrl, undefined);
   assert.deepEqual([food.nutrition.calories, food.nutrition.protein, food.nutrition.fat, food.nutrition.carbs], [null, null, 3, null]);
   assert.equal(food.dataProvenance!.url, `https://world.openfoodfacts.org/product/${PRODUCT.barcode}`);
+});
+
+// ------------------------------------------------- one piece
+
+const portions = (changes: object, nutrition: object = { calories: 450, sodium: 1500 }) =>
+  foodFromCopy({ ...PRODUCT, nutrition, packageSize: null, servingSize: null, ...changes })!.portionOptions.map(option => option.label);
+
+test('what is eaten in one go is one piece, and 100 g stays', () => {
+  assert.deepEqual(portions({ packageSize: 55 }), ['1 piece (55 g)', '100 g']);
+  assert.deepEqual(portions({ packageSize: 60, servingSize: 30 }), ['1 piece (60 g)', '1 serving (30 g)', '100 g']);
+  assert.deepEqual(portions({ packageSize: 325, nutritionBasis: { unit: 'ml' } }, { calories: 42 }), ['1 piece (325 ml)', '100 ml']);
+  assert.deepEqual(portions({ packageSize: 55, servingSize: 55 }), ['1 piece (55 g)', '100 g']);
+  // Its size alone, its calories, its salt or its many servings say that it is not: water, oil, fish sauce, a jar of coffee.
+  assert.deepEqual(portions({ packageSize: 1500, servingSize: 200 }, { calories: 0 }), ['1 serving (200 g)', '1 piece (1500 g)', '100 g']);
+  assert.deepEqual(portions({ packageSize: 250, servingSize: 15 }, { calories: 867 }), ['1 serving (15 g)', '1 piece (250 g)', '100 g']);
+  assert.deepEqual(portions({ packageSize: 200 }, { calories: 35, sodium: 8000 }), ['100 g', '1 piece (200 g)']);
+  assert.deepEqual(portions({ packageSize: 100, servingSize: 2 }, { calories: 350, sodium: 10 }), ['1 serving (2 g)', '1 piece (100 g)', '100 g']);
+  assert.deepEqual(portions({ servingSize: 30 }), ['1 serving (30 g)', '100 g']);
+  // A serving that does not fit in its package: small packs of a bigger one, or a wrong entry.
+  assert.deepEqual(portions({ packageSize: 17, servingSize: 34 }), ['1 serving (34 g)', '1 piece (17 g)', '100 g']);
+  assert.deepEqual(portions({ packageSize: 180, servingSize: 200 }, { calories: 60 }), ['1 piece (180 g)', '1 serving (200 g)', '100 g']);
+  assert.deepEqual(portions({}), ['100 g']);
+  assert.deepEqual(portions({ packageSize: 623.6895, servingSize: 0.04 }, { calories: 1 }), ['1 piece (623.7 g)', '100 g']);
+  for (const packageSize of [0, -5, 'x', {}, 1e9]) assert.deepEqual(portions({ packageSize }), ['100 g'], JSON.stringify(packageSize));
 });
 
 // ------------------------------------------------- settings from the server
@@ -195,6 +218,8 @@ test('locking the app forgets the search', async t => {
 const app = await import('../src/store/appState.ts');
 const { renderFoodSearchScreen, updateFoodSearchContent } = await import('../src/screens/FoodSearchScreen.ts');
 const { renderMealDetailModal } = await import('../src/components/Modals/MealDetailModal.ts');
+const { renderFoodInfoDialog } = await import('../src/components/Food/FoodSourceNote.ts');
+const { mealDescription } = await import('../src/i18n/foodLabels.ts');
 const { renderProfileScreen } = await import('../src/screens/ProfileScreen.ts') as { renderProfileScreen(): string };
 
 const ODBL = 'https://opendatacommons.org/licenses/odbl/1-0/';
@@ -209,19 +234,109 @@ async function typed(t: test.TestContext, text: string, result: object | string 
   if (searches().length) { answer(result); await settle(); }
 }
 
-test('the list stands between the local foods and the online search, with both credits', async t => {
+test('the list stands between the local foods and the online search, with one line of credit', async t => {
   await typed(t, 'mama');
   const html = renderFoodSearchScreen();
-  const places = ['id="food-search-content-area"', TITLE, 'Mama Tom Yum Shrimp', 'Contains data from', PHOTO_CREDIT, 'does not save it', 'id="online-food-search-area"', 'id="food-online-submit"'].map((text, index, all) =>
-    html.indexOf(text, index > 1 && index < 6 ? html.indexOf(all[1]!) : 0));
+  const places = ['id="food-search-content-area"', TITLE, 'id="food-info-list"', 'Mama Tom Yum Shrimp', 'id="packaged-food-credit"', 'id="online-food-search-area"', 'id="food-online-submit"'].map(text => html.indexOf(text));
   assert.deepEqual(places, [...places].sort((a, b) => a - b)); assert.ok(places.every(place => place > 0), places.join());
-  for (const part of [html.slice(html.indexOf('Contains data from'), html.indexOf('id="online-food-search-area"')), html.slice(html.indexOf('id="online-food-search-area"'))])
-    for (const text of ['Contains data from', 'https://world.openfoodfacts.org"', ODBL, 'Product photos: Open Food Facts contributors', PHOTO_CREDIT]) assert.ok(part.includes(text), text);
+  // The licences ask for a credit in sight, so one short line stays. The rest is behind the signs.
+  const credit = html.slice(html.indexOf('id="packaged-food-credit"'), html.indexOf('</p>', html.indexOf('id="packaged-food-credit"')));
+  for (const text of ['Data and photos', 'https://world.openfoodfacts.org"', ODBL, PHOTO_CREDIT]) assert.ok(credit.includes(text), text);
+  const list = html.slice(html.indexOf('id="packaged-food-list"'), html.indexOf('id="packaged-food-credit"'));
+  assert.ok(!list.includes(ODBL) && !html.slice(0, html.indexOf('id="online-food-search-area"')).includes('does not save it'));
+  assert.equal(list.split('class="food-info-button"').length - 1, FOUND.products.length, 'one sign on every card');
+  const online = html.slice(html.indexOf('id="online-food-search-area"'));
+  for (const text of ['Contains data from', ODBL, 'Product photos: Open Food Facts contributors', PHOTO_CREDIT]) assert.ok(online.includes(text), text);
   // What was true before our server searched as well is not claimed any more.
   assert.ok(!html.includes('Your search text is not sent there.'));
   assert.ok(html.includes('มาม่า รสต้มยำกุ้ง'), 'both names');
-  assert.match(html, /aria-label="Configure portion for Mama Pork, มาม่า หมูสับ, Mama, 473 kcal"/);
+  assert.match(html, /aria-label="Configure portion for Mama Pork, มาม่า หมูสับ, Mama, 260 kcal"/);
   assert.ok(html.includes('https://images.openfoodfacts.org/images/products/885/012/345/6789/front_th.12.200.jpg'));
+});
+
+test('a sign opens where a product comes from, or the list as a whole', async t => {
+  await typed(t, 'mama');
+  const dialog = () => renderFoodInfoDialog(app.store.getState().foodInfo);
+  assert.equal(dialog(), '');
+  app.store.openFoodInfo(`off_${PRODUCT.barcode}`);
+  for (const text of ['Mama Tom Yum Shrimp', `https://world.openfoodfacts.org/product/${PRODUCT.barcode}"`, 'Contains data from', ODBL, 'Product photos: Open Food Facts contributors', PHOTO_CREDIT, 'Check the values on the label'])
+    assert.ok(dialog().includes(text), text);
+  assert.ok(!dialog().includes('Edited locally'));
+  app.store.openFoodInfo('');
+  assert.ok(dialog().includes(TITLE) && dialog().includes('does not save it') && dialog().includes('can see the displayed products') && !dialog().includes('/product/'));
+  app.store.closeFoodInfo(); assert.equal(dialog(), '');
+  // Leaving the screen closes it, and other foods have no sign.
+  app.store.openFoodInfo(''); app.store.setScreen('profile'); assert.equal(dialog(), '');
+  app.store.setScreen('foodSearch'); app.store.setFoodSearchQuery('ข้าว');
+  assert.ok(!renderFoodSearchScreen().slice(0, renderFoodSearchScreen().indexOf('id="packaged-food-area"')).includes('class="food-info-button"'));
+});
+
+test('cards and the diary count in pieces, in both languages', async t => {
+  await typed(t, 'mama');
+  t.after(() => setLanguage('en'));
+  assert.match(renderFoodSearchScreen(), /1 piece \(55 g\)[\s\S]*?260\s+kcal/);
+  setLanguage('th'); assert.match(renderFoodSearchScreen(), /1 ชิ้น \(55 กรัม\)/); setLanguage('en');
+  const food = app.store.getFoodDefinitionById(`off_${PRODUCT.barcode}`)!;
+  app.store.openSetPortion(food);
+  assert.deepEqual([app.store.getState().activePortionQuantity, app.store.getState().activePortionUnit], [1, 'piece']);
+  app.store.setPortionQuantity(2);
+  const meal = app.store.addSelectedFoodToDiary()!;
+  assert.deepEqual([meal.calories, meal.portion.baseAmount, meal.portion.servingDescription], [520.3, 110, '2 piece (110 g)']);
+  assert.equal(mealDescription(meal), 'Mama • 2 piece (110 g)');
+  setLanguage('th'); assert.equal(mealDescription(meal), 'Mama • 2 ชิ้น (110 กรัม)');
+});
+
+test('a product saved without its package size gets it from the next search, unless the user edited it', async t => {
+  await typed(t, 'xx', { kind: 'off_products', products: [] });
+  const old = (id: string, source: string) => ({ ...foodFromCopy({ ...PRODUCT, packageSize: null })!, id, source }) as FoodDefinition;
+  const [first, second] = FOUND.products.map(food => `off_${food.barcode}`);
+  app.store.getState().customFoods.push(old(first!, 'database'), old(second!, 'custom'));
+  app.store.setFoodSearchQuery('mama'); t.mock.timers.tick(5000); await settle(); answer(FOUND); await settle();
+  assert.deepEqual(app.store.getState().customFoods.map(food => food.portionOptions[0]!.id), ['piece', '100g']);
+});
+
+test('a product that could only be logged as 100 g opens as one piece now, but a chosen amount stays', async t => {
+  await typed(t, 'xx', { kind: 'off_products', products: [] });
+  const ids = FOUND.products.slice(0, 2).map(food => `off_${food.barcode}`);
+  for (const [index, quantity] of [100, 55].entries()) {
+    const food = { ...foodFromCopy({ ...FOUND.products[index]!, packageSize: null, servingSize: null })!, id: ids[index]! };
+    app.store.openSetPortion(food, { quantity, unit: 'g' }); app.store.addSelectedFoodToDiary();
+  }
+  app.store.setScreen('foodSearch'); app.store.setFoodSearchQuery('mama'); t.mock.timers.tick(5000); await settle(); answer(FOUND); await settle();
+  const opened = ids.map(id => { app.store.openSetPortion(app.store.getFoodDefinitionById(id)!); const { activePortionQuantity, activePortionUnit } = app.store.getState(); return `${activePortionQuantity} ${activePortionUnit}`; });
+  assert.deepEqual(opened, ['1 piece', '55 g']);
+  assert.equal(app.store.getState().recentFoods.find(entry => entry.foodId === ids[0])!.lastPortion.servingDescription, '1 piece (55 g)');
+});
+
+test('the address of one picture is looked up by barcode, and never in the way of a search', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+  let clock = 1e6; t.mock.method(performance, 'now', () => clock);
+  const search = new PackagedProductSearch(() => {});
+  const id = `off_${PRODUCT.barcode}`;
+  const found = search.lookUpPicture(id);
+  assert.deepEqual(searches().at(-1)!.payload, { query: PRODUCT.barcode });
+  // A second one right away is not sent: the server takes one a second.
+  assert.equal(await search.lookUpPicture(id), undefined); assert.equal(searches().length, 1);
+  answer({ ...FOUND, products: [{ ...PRODUCT, barcode: '8850000000000' }, PRODUCT] });
+  assert.equal(await found, foodFromCopy(PRODUCT)!.previewImageUrl);
+  assert.ok(await found); assert.deepEqual(search.foods, []);
+  clock += 5000; search.update('mama');
+  assert.equal(await search.lookUpPicture(id), undefined); assert.equal(searches().length, 1);
+  search.reset(); clock += 5000; announce({ enabled: true });
+  assert.equal(await search.lookUpPicture(id), undefined); assert.equal(searches().length, 1);
+});
+
+test('My Foods keeps the sign of a product without quick portions, and a product in two lists has two', async t => {
+  await typed(t, 'mama');
+  const product = foodFromCopy(PRODUCT)!;
+  app.store.getState().externalFoodResults = [product];
+  Object.assign(app.store.getState(), { externalFoodSearchState: 'loaded', externalFoodSearchQuery: 'mama' });
+  const ids = [...renderFoodSearchScreen().matchAll(/ id="([^"]+)"/g)].map(match => match[1]);
+  assert.equal(new Set(ids).size, ids.length); assert.ok(ids.includes(`food-info-online-${product.id}`) && ids.includes(`food-info-packaged-${product.id}`));
+  app.store.getState().customFoods.push({ ...product, source: 'custom', portionOptions: [], dataProvenance: { ...product.dataProvenance!, modifiedLocally: true } });
+  app.store.setFoodSearchQuery(''); app.store.setFoodSearchTab('myFoods');
+  const html = renderFoodSearchScreen();
+  assert.ok(html.includes(`id="food-info-mine-${product.id}"`)); assert.ok(!html.includes('Portions:'));
 });
 
 test('without a copy the screen is the one of v1.10.0', async t => {
@@ -267,20 +382,23 @@ test('a product is logged like any other, and the meal says where its nutrition 
   const meal = app.store.addSelectedFoodToDiary()!;
   assert.deepEqual([meal.foodId, meal.foodSource], [id, 'database']);
   // The product is kept for next time, so leaving the search does not lose it.
-  assert.equal(app.store.getFoodDefinitionById(id)?.previewImageUrl, undefined);
+  assert.equal(app.store.getState().customFoods[0]?.id, id);
   app.store.openMealDetail(meal.id);
   const html = renderMealDetailModal();
-  assert.match(html, new RegExp(`<a href="https://world\\.openfoodfacts\\.org/product/${PRODUCT.barcode}"[^>]*>Nutrition from Open Food Facts</a>`));
-  assert.ok(html.slice(html.indexOf('meal-off-source')).includes(ODBL));
+  assert.ok(html.includes('id="meal-off-source"') && !html.includes(ODBL));
+  const source = () => { app.store.openMealInfo(meal.id); return renderFoodInfoDialog(app.store.getState().foodInfo); };
+  const before = source();
+  assert.ok(before.includes(`https://world.openfoodfacts.org/product/${PRODUCT.barcode}"`) && before.includes(ODBL) && !before.includes('Edited locally'));
   // The meal alone decides: what happened to the food in My Foods since does not matter.
   const saved = app.store.getState().customFoods[0]!;
   Object.assign(saved, { source: 'custom', dataProvenance: { ...saved.dataProvenance!, modifiedLocally: true } });
-  assert.equal(renderMealDetailModal(), html);
+  assert.equal(source(), before);
   app.store.getState().customFoods.length = 0;
-  assert.equal(renderMealDetailModal(), html);
+  assert.equal(source(), before);
   // A meal of the edited food has the user's own numbers, and says so.
   meal.foodSource = 'custom';
-  assert.match(renderMealDetailModal(), /Nutrition from Open Food Facts[\s\S]*Edited locally from Open Food Facts\./);
+  assert.match(source(), /Edited locally from Open Food Facts\./);
+  app.store.closeFoodInfo();
   // Searching again shows it once: in the local list, where it is now.
   app.store.getState().customFoods.push(food);
   app.store.setScreen('foodSearch'); app.store.setFoodSearchQuery('mama tom yum shrimp');
@@ -302,14 +420,17 @@ test('another meal has no such line', async t => {
 test('a shared dish and a meal prep box keep the credit of the products in them', async t => {
   await typed(t, 'mama');
   const { migrateLegacyMealItem } = await import('../src/services/storagePersistence.ts');
-  const detail = (id: string) => { app.store.openMealDetail(id); return renderMealDetailModal(); };
+  const detail = (id: string) => {
+    app.store.openMealDetail(id); assert.ok(renderMealDetailModal().includes('id="meal-off-source"'));
+    app.store.openMealInfo(id); return renderFoodInfoDialog(app.store.getState().foodInfo);
+  };
   const [first, second] = FOUND.products.map(food => `off_${food.barcode}`);
   const base = { foodId: undefined, foodName: 'Soup', name: 'Soup', time: '12:00', date: app.store.getState().selectedDate, mealType: 'lunch', calories: 1, protein: 1, carbs: 1, fat: 1, category: '' };
   const meals = [{ ...base, id: 'share', foodSource: 'shared_table', offProductIds: [first] }, { ...base, id: 'box', foodSource: 'meal_prep', offProductIds: [first, second, first, 'thai_1'] }];
   // As after saving and loading.
   app.store.getState().meals.unshift(...meals.map(meal => migrateLegacyMealItem(structuredClone(meal))!));
-  assert.match(detail('share'), new RegExp(`href="https://world\\.openfoodfacts\\.org/product/${PRODUCT.barcode}"[^>]*>Nutrition from`));
-  assert.match(detail('box'), /href="https:\/\/world\.openfoodfacts\.org"[^>]*>Nutrition from/);
+  assert.ok(detail('share').includes(`/product/${PRODUCT.barcode}"`));
+  for (const food of FOUND.products.slice(0, 2)) assert.ok(detail('box').includes(`/product/${food.barcode}"`));
   assert.deepEqual(app.store.getState().meals[1]!.offProductIds, [first, second]);
 });
 

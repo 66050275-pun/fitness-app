@@ -5,7 +5,8 @@ import { getPhotoInfo, getPhotoUrl, getThumbUrl, usage } from '../services/mealP
 async function fillThumb(image: HTMLImageElement): Promise<void> {
   const url = await getThumbUrl(image.dataset.mealPhotoThumb!).catch(() => null);
   if (!image.isConnected) return;
-  const button = image.closest('button');
+  // Only the button that opens the photo. A food card is a button too, and works without its picture.
+  const button = image.closest<HTMLButtonElement>('.meal-photo-button');
   if (button) button.disabled = !url;
   if (url && image.getAttribute('src') !== url) image.src = url;
   image.hidden = !url;

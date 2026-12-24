@@ -66,11 +66,21 @@ After that it runs by itself. GitHub turns scheduled workflows off after 60 days
 
 This fits the free quota of 50,000 reads and 20,000 writes a day. If the food library uses much of it on the day of the first run, the run stops with an error. The next one, that night or by hand, writes only what is missing.
 
+## One piece, one serving or 100 g
+
+People eat most packaged food from a shop in one go. So a product is shown and logged as **1 piece** when its package has at most 650 g or ml, 700 kcal and 3,000 mg of sodium, and at most 5 servings. Oil, sugar and big bags are over the calories, fish sauce and seasoning over the sodium, and a jar of coffee over the servings. Those start with 1 serving, or with 100 g or ml when no serving is known. The other amounts stay one tap away in the portion sheet.
+
+The rule is `offPortions` in `src/services/thaiFoodService.ts`. Of the 8,669 Thai products with calories on 24 December 2026, 4,899 became one piece, 3,470 one serving and 300 stayed at 100 g. 182 of those have no size that can be used: none at all, only one in the other unit, or one gram. When the serving is more than one and a half times the package, one of the two is wrong, and the serving comes first.
+
+## Product pictures
+
+When a product is logged, the phone loads its picture once from Open Food Facts (400 px, about 40 KB) and keeps it in the encrypted meal photos on that phone. It then shows in the diary, on Home, in the meal's details, in Recent and in My Foods, also without a connection. If it does not arrive, the app tries again at the next start and the next time the product is logged. For a product that was logged without its picture before, the app asks our server's copy for the address, by barcode. Our server never loads, stores or passes on a picture.
+
 ## The search index
 
 Reading 10,000 documents for a search would be slow and expensive. So the import packs the products into a few documents in `off_search_index_v1`:
 
-- `part-000-<version>`, `part-001-<version>` and so on, each under 900 KB. The field `rows` is a JSON list. One product is one list: `[barcode, name, nameTh, nameEn, brand, unit, kcal, protein, carbs, fat, fiber, sugar, sodium, imagePath]`. A name that only repeats `name` is `null`.
+- `part-000-<version>`, `part-001-<version>` and so on, each under 900 KB. The field `rows` is a JSON list. One product is one list: `[barcode, name, nameTh, nameEn, brand, unit, kcal, protein, carbs, fat, fiber, sugar, sodium, imagePath, packageSize, servingSize]`. A name that only repeats `name` is `null`.
 - `meta` with `version`, `builtAt`, `rows`, `parts`, `licence`, `source` and `attribution`.
 
 New parts are written first, then `meta`, and then the old parts are deleted. The version is in the names, so a reader never sees half an index. It comes from the content, so an index without changes is not written again.
@@ -100,6 +110,7 @@ One document per product. Its ID is the barcode.
 | `barcode`, `name`, `brand` | `brand` is missing when unknown |
 | `names` | `default`, `th` and `en`, each may be `null` |
 | `nutritionBasis` | `amount` 100 and `unit` `g` or `ml` |
+| `packageSize`, `servingSize` | What one package and one serving hold, in the unit of `nutritionBasis`, or `null`. For "4 x 90 g" it is 90. |
 | `nutrition` | `calories` (kcal), `protein`, `carbs`, `fat`, `fiber`, `sugar` (g) and `sodium` (mg) per 100 g or ml. Unknown is `null`, never 0. |
 | `imageUrl` | Address of the picture at Open Food Facts, or missing |
 | `source`, `licence`, `imageLicence` | `open_food_facts`, `ODbL-1.0`, `CC-BY-SA-3.0` |
@@ -107,9 +118,9 @@ One document per product. Its ID is the barcode.
 | `fetchedAt`, `lastSeenAt`, `seenCount` | Our own dates (UTC) and how often a search found it. The last two are missing until a search did. |
 | `removedFromOff` | `true` when Open Food Facts no longer has the product. The rest of the document stays. Missing otherwise. |
 | `importedAt`, `importSource` | When the import last wrote it, and from which file: `full …` or `delta …`. Missing when only a search did. |
-| `schemaVersion` | 1 |
+| `schemaVersion` | 2. When this number goes up, the next nightly run reads the full export and writes every product again. |
 
-Only products with a name and the tag `en:thailand` are saved. Nothing about the person, the session or the search text is stored or logged. Pictures are never downloaded, copied or re-hosted.
+Only products with a name and the tag `en:thailand` are saved. Nothing about the person, the session or the search text is stored or logged. The server never downloads, copies or re-hosts a picture.
 
 ## Why it is a separate collection
 
@@ -128,7 +139,12 @@ This is our reading of the licence, not legal advice.
 
 > Contains data from Open Food Facts, available under the Open Database License (ODbL)
 
-It stands under "Packaged products in Thailand" and in the online search box, both with the credit for the pictures, and in Profile under **Data sources** with all three licences and the date of our copy. Every product card and the details of a meal logged from such a product link to the product's page.
+So that it does not fill the screen, it has two levels:
+
+- **In sight:** one short line under "Packaged products in Thailand": "Data and photos: Open Food Facts · ODbL · CC BY-SA", each a link. The online search box has the full sentences. Do not remove this line. OFF asks for a clear credit on search screens, and a credit that has to be looked for is not one.
+- **Behind the i:** every product card, the portion sheet, a shared dish and the details of a logged meal have a small **i**. It opens the full sentences, the credit for the picture, and a link to the product's page.
+
+Profile has all three licences and the date of our copy under **Data sources**.
 
 **Offer the data.** Who uses a database made from ODbL data in public must offer that database under the ODbL as well. We give it **to people who ask**:
 

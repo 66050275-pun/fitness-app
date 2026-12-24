@@ -37,6 +37,7 @@ import { store, initializeStore, disposeStore } from './store/appState';
 import { ActiveScreen, DashboardWidgetId, FitnessObjective, MealType, RecommendationFocus, TrainingPlaceKind } from './types/index.ts';
 import type { EnergyLevel, FullnessLevel } from './types/index.ts';
 import { bindMealPhotos } from './screens/mealPhotoController.ts';
+import { foodFromMeal } from './utils/foodFromMeal.ts';
 import { hydrateMealPhotos } from './ui/mealPhotoHydration.ts';
 import { renderMealPhotoViewer } from './components/Food/MealPhoto.ts';
 import { renderBottomNav } from './components/Navigation/BottomNav';
@@ -98,6 +99,7 @@ import { renderDataPrivacyScreen } from './screens/profile/DataPrivacyScreen';
 import { renderProfileConfirmationModal } from './components/Modals/ProfileConfirmationModal';
 import { renderWeightEntryModal } from './components/Modals/WeightEntryModal';
 import { renderInsightsScreen } from './screens/InsightsScreen';
+import { renderFoodInfoDialog } from './components/Food/FoodSourceNote.ts';
 import { renderFoodSearchScreen, updateFoodSearchContent } from './screens/FoodSearchScreen';
 import { renderQuickLogScreen } from './screens/QuickLogScreen';
 import { submitQuickLog, bindQuickLogFeedback, refreshQuickLogFeedback } from './screens/quickLogController.ts';
@@ -283,6 +285,9 @@ declare global {
     setFoodSearchTab: (tab: 'recent' | 'myFoods' | 'allFoods') => void;
     handleFoodSearchInput: (query: string) => void;
     searchThaiFoodOnline: () => void;
+    openFoodInfo: (foodId: string) => void;
+    openMealInfo: (mealId: string) => void;
+    closeFoodInfo: () => void;
     removeRecentFood: (foodId: string) => void;
     clearRecentFoods: () => void;
     addAgainMeal: (mealId: string) => void;
@@ -1028,6 +1033,9 @@ window.handleFoodSearchInput = (query: string) => {
   store.setFoodSearchQuery(query);
   updateFoodSearchContent();
 };
+window.openFoodInfo = foodId => store.openFoodInfo(foodId);
+window.openMealInfo = mealId => store.openMealInfo(mealId);
+window.closeFoodInfo = () => store.closeFoodInfo();
 window.searchThaiFoodOnline = () => { void store.searchThaiFoodOnline(); };
 
 // ==========================================
@@ -1100,42 +1108,8 @@ window.addAgainMeal = (mealId: string) => {
   const meal = store.getState().meals.find(m => m.id === mealId);
   if (!meal) return;
 
-  let food: FoodDefinition | undefined = meal.foodId ? store.getFoodDefinitionById(meal.foodId) : undefined;
-  if (!food) {
-    food = {
-      id: meal.foodId || `legacy-${meal.id}`,
-      name: meal.name,
-      category: meal.category,
-      source: (meal.foodSource === 'quick_log' || meal.foodSource === 'ai_estimate' || meal.foodSource === 'meal_prep' || meal.foodSource === 'shared_table' ? 'custom' : meal.foodSource) || 'custom',
-      nutritionBasis: {
-        amount: meal.portion?.quantity || 1,
-        unit: (meal.portion?.unit === 'g' || meal.portion?.unit === 'ml' ? meal.portion.unit : 'serving') as 'g' | 'ml' | 'serving',
-        servingDescription: meal.portion?.servingDescription || tr("1 serving")
-      },
-      nutrition: {
-        ...meal.nutritionSnapshot,
-        micronutrients: meal.nutritionSnapshot.micronutrients ?? meal.micronutrients
-      },
-      portionOptions: [
-        {
-          id: `opt-${meal.id}`,
-          label: meal.portion?.servingDescription || tr("1 serving"),
-          unit: meal.portion?.unit || 'serving',
-          dimension: 'serving',
-          quantity: meal.portion?.quantity || 1,
-          equivalentBaseAmount: meal.portion?.quantity || 1,
-          equivalentBaseUnit: 'g'
-        }
-      ],
-      createdAt: meal.loggedAt || new Date().toISOString(),
-      updatedAt: new Date().toISOString()
-    };
-  }
-
   // Opens portion modal with latest portion prefilled, but date set to today/context and time to now
-  if (food) {
-    store.openSetPortion(food, meal.portion, meal.mealType);
-  }
+  store.openSetPortion((meal.foodId && store.getFoodDefinitionById(meal.foodId)) || foodFromMeal(meal), meal.portion, meal.mealType);
 };
 
 // ==========================================
@@ -1220,8 +1194,8 @@ window.addCustomFoodDraftPortion = () => {
   }
 
   const draft = store.getState().customFoodDraft;
-  const baseUnit = draft.basisType === 'per_100ml' ? 'ml' : 'g';
-  const label = `1 ${unit} (${equiv}${baseUnit})`;
+  const baseUnit = draft.basisType === 'per_serving' ? 'serving' : draft.basisType === 'per_100ml' ? 'ml' : 'g';
+  const label = `${qty} ${unit} (${equiv} ${baseUnit})`;
 
   store.addDraftPortionOption({
     id: `opt-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -2278,6 +2252,7 @@ function renderApp() {
     ${renderRestTimerDialog()}
     ${renderDeleteWorkoutModal()}
     ${renderMealPhotoViewer()}
+    ${renderFoodInfoDialog(state.foodInfo)}
     ${renderProfileConfirmationModal()}
     ${renderSharedTableToast()}
   `);

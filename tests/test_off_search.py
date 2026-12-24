@@ -26,7 +26,7 @@ BUILT_TEXT = "2026-12-24T20:31:05.000Z"
 
 
 def row(barcode: int, name: str, thai=None, english=None, brand=None, unit="g", kcal=100, image=None) -> list:
-    return [str(8850000000000 + barcode), name, thai, english, brand, unit, kcal, 1, 2, 3, None, 4, 500.5, image]
+    return [str(8850000000000 + barcode), name, thai, english, brand, unit, kcal, 1, 2, 3, None, 4, 500.5, image, 55, None]
 
 
 SHELF = [
@@ -132,8 +132,8 @@ def test_the_answer_is_the_one_the_app_was_tested_with():
 
 def test_only_products_that_can_be_logged_are_in_the_index():
     document = {"barcode": "8850000000001", "name": "A", "names": {"default": "ก", "th": None, "en": "A"}, "nutritionBasis": {"unit": "g"},
-                "nutrition": {"calories": 0.0, "protein": 3.14159, "carbs": None}, "imageUrl": "https://images.openfoodfacts.org/images/x.jpg"}
-    assert index_row(document) == ["8850000000001", "A", "ก", None, None, "g", 0, 3.14, None, None, None, None, None, "/images/x.jpg"]
+                "nutrition": {"calories": 0.0, "protein": 3.14159, "carbs": None}, "imageUrl": "https://images.openfoodfacts.org/images/x.jpg", "packageSize": 21.123, "servingSize": None}
+    assert index_row(document) == ["8850000000001", "A", "ก", None, None, "g", 0, 3.14, None, None, None, None, None, "/images/x.jpg", 21.12, None]
     assert index_row({**document, "removedFromOff": True}) is None
     assert index_row({**document, "nutrition": {"calories": None}}) is None and index_row({**document, "nutrition": None}) is None
 
@@ -150,7 +150,7 @@ class Store:
     def publish(self, rows, built=BUILT):
         version, texts = pack(rows)
         self.documents = {name: {"version": version, "rows": text} for name, text in zip(part_ids(version, len(texts)), texts)}
-        self.current = {"schemaVersion": 1, "version": version, "builtAt": built, "rows": len(rows), "parts": len(texts)}
+        self.current = {"schemaVersion": 2, "version": version, "builtAt": built, "rows": len(rows), "parts": len(texts)}
 
     def meta(self):
         self.reads.append("meta")
@@ -204,7 +204,7 @@ def test_the_index_is_read_once_and_checked_every_six_hours(clock, monkeypatch):
 
 
 def test_without_an_index_there_is_nothing_to_search(clock):
-    for meta in (None, {"schemaVersion": 2, "rows": 5}, {"schemaVersion": 1, "rows": 0}):
+    for meta in (None, {"schemaVersion": 1, "rows": 5}, {"schemaVersion": 2, "rows": 0}):
         store = Store()
         store.current = meta
         search = OffSearch(store)

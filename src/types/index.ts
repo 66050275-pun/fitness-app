@@ -88,7 +88,7 @@ export interface FoodPortionOption {
   dimension: MeasurementDimension;
   quantity: number;
   equivalentBaseAmount: number;
-  equivalentBaseUnit: 'g' | 'ml';
+  equivalentBaseUnit: 'g' | 'ml' | 'serving';
 }
 
 export type CalorieValueSource =
@@ -138,11 +138,22 @@ export interface FoodDefinition {
     modifiedLocally?: boolean;
   };
   searchAliases?: string[];
-  /** Public product thumbnail, used only for the current online search. */
+  /** Public address of the product's picture: for the search results on the screen, and in a saved food until `photoId` is there. */
   previewImageUrl?: string;
+  /** The product's picture in the encrypted photo store, saved when it was first logged. */
+  photoId?: string;
 
   createdAt: string;
   updatedAt: string;
+}
+
+/** What the info dialog of a product, a meal or a list of products tells. */
+export interface FoodInfo {
+  /** Null for the list as a whole. */
+  name: string | null;
+  productIds: string[];
+  /** The user has changed the values. */
+  isEdited: boolean;
 }
 
 export interface LoggedFoodPortion {
@@ -766,6 +777,8 @@ export interface AppState {
   mealCheckIns: Record<string, MealCheckIn>;
   dismissedCheckInMealIds: string[];
   mealPhotoViewer: { photoId: string; name: string } | null;
+  /** The open info dialog. */
+  foodInfo: FoodInfo | null;
   /** The photo being changed in meal details. Not saved. */
   mealPhotoEdit: { mealId: string; busy: boolean; error: string | null } | null;
   /** The Home check-in row being answered. Not saved. */

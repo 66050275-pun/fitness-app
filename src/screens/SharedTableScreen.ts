@@ -1,4 +1,4 @@
-import { renderFoodSourceNote } from '../components/Food/FoodSourceNote.ts';
+import { renderFoodInfoButton } from '../components/Food/FoodSourceNote.ts';
 import { tr, trHtml } from '../i18n/index.ts';
 import { store } from '../store/appState.ts';
 import { renderFoodEntryHeader } from '../components/Food/FoodEntryHeader.ts';
@@ -50,7 +50,7 @@ function dishCard(dish: SharedDish, people: number): string {
     <div class="shared-dish-heading">
       ${dish.photoId ? renderPhotoButton(dish.photoId, dish.name, food?.icon || 'nutrition', `shared-photo-${dish.id}`) : renderFoodThumbnail(food)}
       <div class="shared-dish-title"><h3>${escapeHtml(dish.name)}</h3><p class="nutrition-help">${escapeHtml(meta)}</p></div>
-      <div class="shared-dish-actions">
+      <div class="shared-dish-actions">${renderFoodInfoButton(food, `shared-${dish.id}`)}
         <button type="button" id="shared-edit-${id}" class="ui-icon-button" onclick="window.openSharedDishSheet(${htmlJsArg(dish.id)})" aria-label="${trHtml('Edit {0}', dish.name)}"><span class="material-symbols-outlined" aria-hidden="true">edit</span></button>
         <button type="button" id="shared-remove-${id}" class="ui-icon-button" onclick="window.removeSharedDish(${htmlJsArg(dish.id)})" aria-label="${trHtml('Remove {0}', dish.name)}"><span class="material-symbols-outlined" aria-hidden="true">delete_outline</span></button>
       </div>
@@ -61,7 +61,6 @@ function dishCard(dish: SharedDish, people: number): string {
         oninput="window.previewSharedPercent(${htmlJsArg(dish.id)}, this.value)" onchange="window.setSharedPercent(${htmlJsArg(dish.id)}, this.value)">
       <output id="shared-readout-${id}" class="ui-number">${dish.choice.value}%</output></div>` : ''}
     <p id="shared-share-${id}" class="shared-share ui-number">${escapeHtml(shareLineText(dish, people))}</p>
-    ${food?.dataProvenance?.provider === 'open_food_facts' ? renderFoodSourceNote(food, true) : ''}
   </li>`;
 }
 

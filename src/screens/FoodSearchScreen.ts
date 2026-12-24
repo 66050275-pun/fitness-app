@@ -1,14 +1,15 @@
 import { formatDisplayNumber } from '../utils/safeNumbers.ts';
-import { foodLabel, portionLabel } from '../i18n/foodLabels.ts';
+import { foodLabel, portionLabel, portionOptionLabel } from '../i18n/foodLabels.ts';
+import { hydrateMealPhotos } from '../ui/mealPhotoHydration.ts';
 import { tr, trHtml, getLocale } from '../i18n/index.ts';
 import { store } from '../store/appState';
-import type { FoodDefinition, RecentFoodEntry } from '../types/index.ts';
+import type { FoodDefinition, NutritionValues, RecentFoodEntry } from '../types/index.ts';
 import { htmlJsArg, escapeHtml } from '../utils/sanitize';
-import { renderFoodSourceNote, renderOffAttribution, renderOffPhotoCredit } from '../components/Food/FoodSourceNote.ts';
+import { renderFoodInfoButton, renderFoodSourceNote, renderListInfoButton, renderOffAttribution, renderOffPhotoCredit, renderOffShortCredit } from '../components/Food/FoodSourceNote.ts';
 import { isOffLibraryOn, offCopyDate } from '../services/streamlitFoodAnalysis.ts';
 import { renderFoodThumbnail } from '../components/Food/FoodThumbnail.ts';
 import { renderFoodEntryHeader } from '../components/Food/FoodEntryHeader.ts';
-import { calculatePortionMultiplier } from '../utils/portionCalculations.ts';
+import { calculatePortionMultiplier, scaleNutritionForPortion } from '../utils/portionCalculations.ts';
 
 function lastPortionCalories(food: FoodDefinition | undefined, entry: RecentFoodEntry): number | null {
   if (!food || food.nutrition.calories === null || !Number.isFinite(food.nutrition.calories)) return null;
@@ -16,6 +17,17 @@ function lastPortionCalories(food: FoodDefinition | undefined, entry: RecentFood
   if (multiplier === null) return null;
   const calories = food.nutrition.calories * multiplier;
   return Number.isFinite(calories) && calories >= 0 ? calories : null;
+}
+
+/** What a card shows: a packaged product as it is eaten, one piece or one serving. Any other food by its basis, such as 100 g. */
+function shownPortion(food: FoodDefinition): { amount: string; nutrition: NutritionValues } {
+  const first = food.dataProvenance?.provider === 'open_food_facts' ? food.portionOptions[0] : undefined;
+  const multiplier = first ? calculatePortionMultiplier(first.quantity, first.unit, food) : null;
+  if (first && multiplier !== null && first.unit !== food.nutritionBasis.unit)
+    return { amount: portionOptionLabel(food, first), nutrition: scaleNutritionForPortion(food.nutrition, multiplier) };
+  return { nutrition: food.nutrition, amount: food.nutritionBasis.servingDescription
+    ? foodLabel(food, food.nutritionBasis.servingDescription)
+    : foodLabel(food, tr('per {0} {1}', formatDisplayNumber(food.nutritionBasis.amount), tr(food.nutritionBasis.unit))) };
 }
 
 function formatRelativeTime(isoString: string): string {
@@ -167,16 +179,12 @@ function renderPackagedProducts(): string {
   const foods = packagedFoods(query);
   return `
     <section class="flex flex-col gap-2.5" aria-labelledby="packaged-food-title">
-      <h2 id="packaged-food-title" class="text-[11px] font-extrabold uppercase tracking-wider text-ui-muted">${
-        foods.length ? trHtml('Packaged products in Thailand ({0})', foods.length) : trHtml('Packaged products in Thailand')}</h2>
+      <div class="food-info-heading"><h2 id="packaged-food-title" class="text-[11px] font-extrabold uppercase tracking-wider text-ui-muted">${
+        foods.length ? trHtml('Packaged products in Thailand ({0})', foods.length) : trHtml('Packaged products in Thailand')}</h2>${renderListInfoButton()}</div>
       ${foods.length ? `<div id="packaged-food-list" class="flex flex-col gap-2">${foods.map(food => renderFoodDefinitionCard(food, true, true)).join('')}</div>`
         : `<p id="packaged-food-none" class="nutrition-help">${trHtml(status === 'loading' ? 'Searching packaged products…'
           : store.packagedProducts.foods.length ? 'The matching products are in the list above.' : 'No packaged products found. You can search online below.')}</p>`}
-      <div class="flex flex-col gap-1 text-xs leading-relaxed text-ui-muted">
-        <p>${renderOffAttribution()}</p>
-        <p>${renderOffPhotoCredit()}</p>
-        <p>${trHtml('Your search text goes to the NutriAI server, which does not save it. Product photos load from Open Food Facts, which can see the displayed products and your network address.')}</p>
-      </div>
+      <p id="packaged-food-credit" class="text-xs leading-relaxed text-ui-muted">${renderOffShortCredit()}</p>
     </section>
   `;
 }
@@ -234,6 +242,7 @@ export function updateFoodSearchContent(): void {
       target?.focus({ preventScroll: true });
     }
   }
+  hydrateMealPhotos();
 }
 
 function renderOnlineFoodSearch(): string {
@@ -355,6 +364,7 @@ function renderRecentFoodsTab(
                       <span class="px-1.5 py-0.2 rounded-md bg-primary/10 text-primary dark:text-primary-container text-[11px] font-extrabold">
                         ${entry.useCount}${trHtml("x logged")}
                       </span>
+                      ${renderFoodInfoButton(food, 'frequent')}
                     </div>
                     <h4 class="font-heading font-bold text-xs text-on-surface dark:text-white mt-1.5 truncate">
                       ${escapeHtml(foodLabel(food, food.name))}
@@ -421,7 +431,7 @@ function renderRecentFoodCard(entry: RecentFoodEntry): string {
       </span></span>
     </button>
     <div class="nutrition-section-heading"><button type="button" class="nutrition-secondary-button ui-secondary-button" onclick="window.openSetPortion(${htmlJsArg(entry.foodId)})">${trHtml('Add Again')}</button>
-      <button type="button" class="ui-icon-button" onclick="window.removeRecentFood(${htmlJsArg(entry.foodId)})" aria-label="${trHtml('Remove from recents')}"><span class="material-symbols-outlined" aria-hidden="true">close</span></button></div>
+      ${renderFoodInfoButton(food, 'recent')}<button type="button" class="ui-icon-button" onclick="window.removeRecentFood(${htmlJsArg(entry.foodId)})" aria-label="${trHtml('Remove from recents')}"><span class="material-symbols-outlined" aria-hidden="true">close</span></button></div>
     ${food ? renderFoodSourceNote(food, true) : ''}
   </div>`;
 }
@@ -482,14 +492,13 @@ function renderMyFoodsTab(customFoods: FoodDefinition[]): string {
 
 function renderCustomFoodCard(food: FoodDefinition): string {
   const isImported = food.dataProvenance?.provider === 'open_food_facts' && food.source !== 'custom';
-  const basis = food.nutritionBasis.servingDescription 
-    ? food.nutritionBasis.servingDescription 
-    : tr("per {0} {1}", formatDisplayNumber(food.nutritionBasis.amount), tr(food.nutritionBasis.unit));
+  const info = renderFoodInfoButton(food, 'mine');
+  const { amount: basis, nutrition } = shownPortion(food);
 
-  const cal = formatDisplayNumber(food.nutrition.calories, 0);
-  const pro = food.nutrition.protein !== null && food.nutrition.protein !== undefined ? `${formatDisplayNumber(food.nutrition.protein)} ${trHtml("g")}` : '—';
-  const carb = food.nutrition.carbs !== null && food.nutrition.carbs !== undefined ? `${formatDisplayNumber(food.nutrition.carbs)} ${trHtml("g")}` : '—';
-  const fat = food.nutrition.fat !== null && food.nutrition.fat !== undefined ? `${formatDisplayNumber(food.nutrition.fat)} ${trHtml("g")}` : '—';
+  const cal = formatDisplayNumber(nutrition.calories, 0);
+  const pro = nutrition.protein !== null && nutrition.protein !== undefined ? `${formatDisplayNumber(nutrition.protein)} ${trHtml("g")}` : '—';
+  const carb = nutrition.carbs !== null && nutrition.carbs !== undefined ? `${formatDisplayNumber(nutrition.carbs)} ${trHtml("g")}` : '—';
+  const fat = nutrition.fat !== null && nutrition.fat !== undefined ? `${formatDisplayNumber(nutrition.fat)} ${trHtml("g")}` : '—';
 
   return `
     <div class="food-entry-card p-4 rounded-2xl bg-surface-container-lowest dark:bg-dark-surface-card border border-outline-variant/30 shadow-xs flex flex-col gap-2.5 hover:border-primary/40 transition-all">
@@ -499,9 +508,9 @@ function renderCustomFoodCard(food: FoodDefinition): string {
           ${renderFoodThumbnail(food)}
           <div class="min-w-0">
           <div class="flex items-center gap-1.5">
-            <span class="px-2 py-0.2 rounded-md bg-tertiary/10 text-tertiary dark:text-tertiary-fixed text-[11px] font-extrabold uppercase tracking-wider">
-              ${isImported ? 'Open Food Facts' : trHtml("Custom")}
-            </span>
+            ${isImported ? '' : `<span class="px-2 py-0.2 rounded-md bg-tertiary/10 text-tertiary dark:text-tertiary-fixed text-[11px] font-extrabold uppercase tracking-wider">
+              ${trHtml("Custom")}
+            </span>`}
             ${food.brand ? `
               <span class="text-xs text-ui-muted truncate">
                 ${escapeHtml(foodLabel(food, food.brand))}
@@ -514,7 +523,7 @@ function renderCustomFoodCard(food: FoodDefinition): string {
           </h4>
 
           <p class="text-xs text-ui-muted mt-0.5">
-            ${trHtml("Basis:")} <span class="font-medium text-ui-text">${escapeHtml(basis)}</span>
+            <span class="font-medium text-ui-text">${escapeHtml(basis)}</span>
             ${food.barcode ? tr("&bull; Barcode: {0}", escapeHtml(food.barcode)) : ''}
           </p>
           </div>
@@ -564,14 +573,14 @@ function renderCustomFoodCard(food: FoodDefinition): string {
       ${renderFoodSourceNote(food, true)}
 
       <!-- Portion Options Chips (if any) -->
-      ${food.portionOptions.length > 0 ? `
+      ${food.portionOptions.length > 0 || info ? `
         <div class="flex flex-wrap gap-1 items-center">
-          <span class="text-[11px] font-bold uppercase text-on-surface-variant mr-1">${trHtml("Portions:")}</span>
+          ${food.portionOptions.length > 0 ? `<span class="text-[11px] font-bold uppercase text-on-surface-variant mr-1">${trHtml("Portions:")}</span>` : ''}
           ${food.portionOptions.map(opt => `
             <span class="px-2 py-0.5 rounded-md bg-surface-container-lowest dark:bg-dark-surface-card border border-outline-variant/30 text-[11px] font-medium text-ui-text">
-              ${escapeHtml(foodLabel(food, opt.label))}
+              ${escapeHtml(portionOptionLabel(food, opt))}
             </span>
-          `).join('')}
+          `).join('')}${info}
         </div>
       ` : ''}
 
@@ -630,20 +639,21 @@ function renderAllFoodsTab(searchQuery = ''): string {
 export function renderFoodDefinitionCard(food: FoodDefinition, allowOnlineImage = false, withOtherName = false): string {
   const isCustom = food.source === 'custom';
   const sourceNote = renderFoodSourceNote(food, true);
-  const basisText = food.nutritionBasis.servingDescription 
-    ? food.nutritionBasis.servingDescription 
-    : tr("per {0} {1}", formatDisplayNumber(food.nutritionBasis.amount), tr(food.nutritionBasis.unit));
+  // A product can be in two lists at once, and focus has to come back to the right one.
+  const place = withOtherName ? 'packaged' : allowOnlineImage ? 'online' : 'local';
+  const info = renderFoodInfoButton(food, place);
+  const { amount: basisText, nutrition } = shownPortion(food);
 
-  const cal = formatDisplayNumber(food.nutrition.calories, 0);
-  const pro = food.nutrition.protein !== null && food.nutrition.protein !== undefined ? tr("{0}g P", formatDisplayNumber(food.nutrition.protein)) : '';
-  const carb = food.nutrition.carbs !== null && food.nutrition.carbs !== undefined ? tr("{0}g C", formatDisplayNumber(food.nutrition.carbs)) : '';
-  const fat = food.nutrition.fat !== null && food.nutrition.fat !== undefined ? tr("{0}g F", formatDisplayNumber(food.nutrition.fat)) : '';
+  const cal = formatDisplayNumber(nutrition.calories, 0);
+  const pro = nutrition.protein !== null && nutrition.protein !== undefined ? tr("{0}g P", formatDisplayNumber(nutrition.protein)) : '';
+  const carb = nutrition.carbs !== null && nutrition.carbs !== undefined ? tr("{0}g C", formatDisplayNumber(nutrition.carbs)) : '';
+  const fat = nutrition.fat !== null && nutrition.fat !== undefined ? tr("{0}g F", formatDisplayNumber(nutrition.fat)) : '';
   const macrosSummary = [pro, carb, fat].filter(Boolean).join(' • ');
 
   return `
-    <div class="food-entry-card w-full min-w-0 bg-surface-container-lowest dark:bg-dark-surface-card rounded-2xl border border-outline-variant/30 shadow-xs hover:border-primary/50 transition-colors overflow-hidden">
+    <div class="food-entry-card ${info ? 'food-card-with-info ' : ''}w-full min-w-0 bg-surface-container-lowest dark:bg-dark-surface-card rounded-2xl border border-outline-variant/30 shadow-xs hover:border-primary/50 transition-colors overflow-hidden">
     <button 
-      type="button" 
+      type="button" id="food-card-${place}-${escapeHtml(food.id)}"
       onclick="window.openSetPortion(${htmlJsArg(food.id)})"
       aria-label="${trHtml("Configure portion for")} ${escapeHtml([foodLabel(food, food.name), ...(withOtherName ? [food.searchAliases?.[0], food.brand, `${cal} ${tr('kcal')}`] : [])].filter(Boolean).join(', '))}"
       class="w-full text-left p-3.5 ${sourceNote ? 'pb-2' : ''} active:scale-[0.99] transition-all flex items-center justify-between gap-2 group cursor-pointer focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary min-h-[64px]"
@@ -665,7 +675,7 @@ export function renderFoodDefinitionCard(food: FoodDefinition, allowOnlineImage 
           ${withOtherName && food.searchAliases?.[0] ? `<p class="text-xs text-ui-text mt-0.5 break-words">${escapeHtml(food.searchAliases[0])}</p>` : ''}
           ${food.brand ? `<p class="text-xs text-ui-muted mt-0.5 break-words">${escapeHtml(foodLabel(food, food.brand))}</p>` : ''}
           <p class="text-xs text-ui-muted mt-0.5 break-words">
-            ${escapeHtml(foodLabel(food, basisText))} ${macrosSummary ? `• ${escapeHtml(macrosSummary)}` : ''}
+            ${escapeHtml(basisText)} ${macrosSummary ? `• ${escapeHtml(macrosSummary)}` : ''}
           </p>
         </div>
       </div>
@@ -681,7 +691,7 @@ export function renderFoodDefinitionCard(food: FoodDefinition, allowOnlineImage 
         </div>
       </div>
     </button>
-    ${sourceNote ? `<div class="px-3.5 pb-3.5">${sourceNote}</div>` : ''}
+    ${sourceNote ? `<div class="px-3.5 pb-3.5">${sourceNote}</div>` : ''}${info}
     </div>
   `;
 }

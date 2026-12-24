@@ -60,7 +60,7 @@ EXPORT_SECONDS = 12 * 3600
 OLD_EXPORT_DAYS = 3
 # What the run needs to know of a saved product. How often and when users found it is left where it is.
 SAVED_FIELDS = ("schemaVersion", "barcode", "name", "names", "brand", "imageUrl", "nutritionBasis", "nutrition", "offLastModified",
-                "fetchedAt", "removedFromOff")
+                "packageSize", "servingSize", "fetchedAt", "removedFromOff")
 
 
 class Stop(Exception):
@@ -393,10 +393,12 @@ def run(mode: str, client: Any, web: httpx.Client, settings: OffLibrarySettings,
     state = position.get(timeout=FIRESTORE_SECONDS).to_dict() or {}
     names = read_delta_names(web, limits)
     last, settled = state.get("lastDeltaFile"), state.get("settledUntil") or 0
-    if last not in names:
+    # Documents of an older form are all written again, from the full export. The daily files after it have to be read again too.
+    if last not in names or state.get("schemaVersion") != SCHEMA_VERSION:
         last = None
     if mode == "delta" and last is None:
-        print("The last synced file is not among the daily files any more, or there was no run yet. Running full instead.")
+        print("The last synced file is not among the daily files any more, the documents have a new form, or there was no run yet. "
+              "Running full instead.")
         mode = "full"
 
     # The products are loaded after the files were read, so that a search which saves one meanwhile is not undone.
@@ -435,7 +437,7 @@ def run(mode: str, client: Any, web: httpx.Client, settings: OffLibrarySettings,
         raise Stop("there is no product to search")
     print("Search index: {} products in {} parts".format(*write_index(client, rows, now)))
     # Last, so a run that broke off is done again. Doing it twice changes nothing.
-    position.set({"lastDeltaFile": last, "settledUntil": settled, "lastMode": mode, "finishedAt": datetime.now(timezone.utc)},
+    position.set({"schemaVersion": SCHEMA_VERSION, "lastDeltaFile": last, "settledUntil": settled, "lastMode": mode, "finishedAt": datetime.now(timezone.utc)},
                  timeout=FIRESTORE_SECONDS)
     return counts
 
