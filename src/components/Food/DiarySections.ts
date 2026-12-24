@@ -3,8 +3,10 @@ import { mealLabel, mealDescription, portionLabel } from '../../i18n/foodLabels.
 import { escapeHtml, htmlJsArg } from '../../utils/sanitize.ts';
 import { formatDisplayNumber } from '../../utils/safeNumbers.ts';
 import { getMealMicronutrientsForDisplay, getMealNutrientForDisplay } from '../../utils/mealNutritionDisplay.ts';
-import { getWeekDates, parseLocalDateKey } from '../../utils/dateUtils.ts';
+import { getTodayKey, getWeekDates, getYesterdayKey, parseLocalDateKey } from '../../utils/dateUtils.ts';
 import { aggregateDailyMicronutrients } from '../../utils/nutrientCalculations.ts';
+import { ENERGY_LABELS, FULLNESS_LABELS } from '../../utils/mealCheckIn.ts';
+import { store } from '../../store/appState.ts';
 import { renderCalorieProgressRing } from '../Nutrition/CalorieProgressRing.ts';
 import type { MealItem } from '../../types/index.ts';
 
@@ -58,18 +60,32 @@ export function renderDiaryMeals(meals: MealItem[], date: string): string {
   </section>`;
 }
 
+/** The saved answers as a chip inside the meal button, or a way to check in on a recent meal. */
+function checkInParts(meal: MealItem, name: string): { chip: string; action: string } {
+  const checkIn = store.getState().mealCheckIns[meal.id];
+  if (checkIn) {
+    const text = [checkIn.fullness && tr(FULLNESS_LABELS[checkIn.fullness]), checkIn.energy && tr(ENERGY_LABELS[checkIn.energy])].filter(Boolean).join(' · ');
+    return { chip: `<span class="diary-checkin-chip">${escapeHtml(text)}</span>`, action: '' };
+  }
+  if (meal.foodSource === 'demo' || (meal.date !== getTodayKey() && meal.date !== getYesterdayKey())) return { chip: '', action: '' };
+  return { chip: '', action: `<button id="diary-checkin-${escapeHtml(meal.id)}" type="button" class="ui-text-button" onclick="window.openMealDetail(${htmlJsArg(meal.id)})" aria-label="${trHtml('Check in on {0}', name)}"><span class="material-symbols-outlined" aria-hidden="true">mood</span>${trHtml('Check in')}</button>` };
+}
+
 function renderDiaryMeal(meal: MealItem): string {
   const name = mealLabel(meal, meal.name);
+  const checkIn = checkInParts(meal, name);
   const profile = getMealMicronutrientsForDisplay(meal);
   const hasMicro = profile && [...profile.vitamins, ...profile.minerals, ...(profile.otherNutrients ?? [])].some(row => row.amount !== null && Number.isFinite(row.amount));
   return `<li class="nutrition-card diary-meal-card"><div class="diary-meal-heading">
     <button id="diary-meal-${escapeHtml(meal.id)}" type="button" class="diary-open-meal" onclick="window.openMealDetail(${htmlJsArg(meal.id)})" aria-label="${trHtml('View meal {0}', name)}">
       <span class="diary-meal-name">${meal.mealPrepRef ? '<span class="material-symbols-outlined diary-meal-prep-icon" aria-hidden="true">kitchen</span>' : meal.foodSource === 'shared_table' ? '<span class="material-symbols-outlined diary-meal-prep-icon" aria-hidden="true">groups</span>' : ''}${escapeHtml(name)}</span><span class="nutrition-help">${escapeHtml(mealDescription(meal))} · ${escapeHtml(meal.time)}</span>
       <strong class="diary-meal-calories ui-number">${formatDisplayNumber(getMealNutrientForDisplay(meal, 'calories'), 0)} <span>${trHtml('kcal')}</span></strong>
+      ${checkIn.chip}
     </button>
     <button type="button" class="ui-icon-button diary-delete" onclick="window.deleteMeal(${htmlJsArg(meal.id)});document.getElementById('diary-meals-title')?.focus({preventScroll:true})" aria-label="${trHtml('Delete {0}', name)}"><span class="material-symbols-outlined" aria-hidden="true">delete_outline</span></button>
     </div>
     ${meal.portion?.servingDescription ? `<p class="nutrition-help">${escapeHtml(portionLabel(meal.portion, meal.foodSource === 'built_in' || meal.foodSource === 'demo'))}</p>` : ''}
+    ${checkIn.action}
     <dl class="diary-meal-macros">${(['protein', 'carbs', 'fat'] as const).map(key => `<div><dt>${trHtml(key === 'protein' ? 'Protein' : key === 'carbs' ? 'Carbs' : 'Fat')}</dt><dd class="ui-number">${formatDisplayNumber(getMealNutrientForDisplay(meal, key))} ${trHtml('g')}</dd></div>`).join('')}</dl>
     <div class="nutrition-section-heading"><div class="diary-meal-badges">${hasMicro ? `<span class="nutrition-badge">${trHtml('Micros')}</span>` : ''}${meal.foodSource === 'ai_estimate' || meal.scanAnalysis?.source === 'ai_estimate' ? `<span class="nutrition-badge">${trHtml('AI ESTIMATE')}</span>` : meal.foodSource === 'demo' ? `<span class="nutrition-badge">${trHtml('DEMO')}</span>` : ''}</div>
       <button type="button" class="nutrition-secondary-button ui-secondary-button" onclick="window.addAgainMeal(${htmlJsArg(meal.id)})" aria-label="${trHtml('Add {0} again', name)}"><span class="material-symbols-outlined" aria-hidden="true">replay</span>${trHtml('Add Again')}</button>

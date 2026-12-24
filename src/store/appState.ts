@@ -4,6 +4,8 @@ import { boxNutrition, nextOpenBox, validateShares } from '../utils/mealPrep.ts'
 import { myShare, shareFraction, shareLabel, shortShare, validateDraft } from '../utils/sharedTable.ts';
 import { MAX_SHARED_DISHES, cleanSharedDish, clampPeople, sanitizeSharedTableDraft } from '../services/sharedTableDraft.ts';
 import type { SharedDish, SharedDishSheet, SharedTableDraft } from '../types/index.ts';
+import { MAX_DISMISSED_CHECK_INS, sanitizeDismissedCheckIns, sanitizeMealCheckIns } from '../services/mealCheckInStorage.ts';
+import { pendingCheckIn } from '../utils/mealCheckIn.ts';
 import { mergeWidgetOrder, sanitizeDayContextMap, withDayContext } from '../services/dayContext.ts';
 import { sanitizeWeeklyFocusMap, withWeeklyFocus } from '../services/weeklyFocus.ts';
 import { MAX_TRAINING_PLACES, activeTrainingPlace, sanitizeActiveTrainingPlaceId, sanitizeTrainingPlaces } from '../services/trainingPlaces.ts';
@@ -66,6 +68,7 @@ import type {
 import type { DashboardWidgetId, DayContextId, WeeklyFocusId } from '../types/index.ts';
 import type { EquipmentId, RecommendationFocus, TrainingPlace, TrainingPlaceKind } from '../types/index.ts';
 import type { MealPrepBatch, MealPrepDraft } from '../types/index.ts';
+import type { EnergyLevel, FullnessLevel } from '../types/index.ts';
 import { expandWeeklyTemplateToMonth, expandWeeklyTemplateToWeek, resetFitnessPlannerState } from '../utils/fitnessPlannerCalculations.ts';
 import { FOOD_CATEGORIES } from '../data/foodCategories';
 import { 
@@ -487,6 +490,7 @@ class Store {
   }>();
 
   dispose() {
+    if (this.checkInTimer !== null) clearTimeout(this.checkInTimer);
     this.disposed = true;
     this.externalFoodSearchController?.abort();
     this.externalFoodSearchController = null;
@@ -550,6 +554,9 @@ class Store {
       sharedTableDraft: sanitizeSharedTableDraft(persisted.sharedTableDraft),
       sharedDishSheet: null,
       sharedTableToast: null,
+      mealCheckIns: sanitizeMealCheckIns(persisted.mealCheckIns),
+      dismissedCheckInMealIds: sanitizeDismissedCheckIns(persisted.dismissedCheckInMealIds),
+      homeCheckIn: null,
       trainingPlaceEditorOpen: false,
       editingTrainingPlaceId: null,
       recommendationFocus: 'full_body',
@@ -1345,6 +1352,7 @@ class Store {
       this.state.mealPrepBatches = [];
       this.state.sharedTableDraft = null;
       this.state.sharedDishSheet = null;
+      this.clearAllCheckIns();
     } else if (target === 'workouts') {
       this.state.workoutHistory = [];
     } else if (target === 'weights') {
@@ -1358,6 +1366,7 @@ class Store {
       this.state.sharedTableDraft = null;
       this.state.sharedDishSheet = null;
       this.state.sharedTableToast = null;
+      this.clearAllCheckIns();
       this.state.waterByDate = {};
       this.state.burnedByDate = {};
       this.state.dayContextByDate = {};
@@ -1590,7 +1599,9 @@ class Store {
       trainingPlaces: this.state.trainingPlaces,
       activeTrainingPlaceId: this.state.activeTrainingPlaceId,
       mealPrepBatches: this.state.mealPrepBatches,
-      sharedTableDraft: this.state.sharedTableDraft
+      sharedTableDraft: this.state.sharedTableDraft,
+      mealCheckIns: this.state.mealCheckIns,
+      dismissedCheckInMealIds: this.state.dismissedCheckInMealIds
     });
   }
 
@@ -1666,8 +1677,70 @@ class Store {
     this.state.mealPrepBatches = this.state.mealPrepBatches.map(batch => batch.loggedMealIds.includes(id)
       ? { ...batch, loggedMealIds: batch.loggedMealIds.map(mealId => mealId === id ? null : mealId), updatedAt: new Date().toISOString() }
       : batch);
+    const { [id]: _removed, ...checkIns } = this.state.mealCheckIns;
+    this.state.mealCheckIns = checkIns;
+    this.state.dismissedCheckInMealIds = this.state.dismissedCheckInMealIds.filter(mealId => mealId !== id);
+    if (this.state.homeCheckIn?.mealId === id) this.closeHomeCheckIn();
     this.persistState();
     this.notify();
+  }
+
+  // Meal check-ins (N04). They never change meals, goals, water or burned calories.
+  private checkInTimer: ReturnType<typeof setTimeout> | null = null;
+
+  private closeHomeCheckIn() {
+    if (this.checkInTimer !== null) clearTimeout(this.checkInTimer);
+    this.checkInTimer = null;
+    this.state.homeCheckIn = null;
+  }
+
+  private clearAllCheckIns() {
+    this.closeHomeCheckIn();
+    this.state.mealCheckIns = {};
+    this.state.dismissedCheckInMealIds = [];
+  }
+
+  /** Merges, so one question can be answered now and the other later. */
+  public saveMealCheckIn(mealId: string, answers: { fullness?: FullnessLevel; energy?: EnergyLevel }, fromHome = false): boolean {
+    const meal = this.state.meals.find(item => item.id === mealId);
+    if (!meal) return false;
+    const previous = this.state.mealCheckIns[mealId];
+    const next = sanitizeMealCheckIns({ ...this.state.mealCheckIns, [mealId]: {
+      mealId, date: meal.date, checkedAt: new Date().toISOString(),
+      fullness: answers.fullness ?? previous?.fullness ?? null,
+      energy: answers.energy ?? previous?.energy ?? null,
+    } });
+    const saved = next[mealId];
+    if (!saved) return false;
+    this.state.mealCheckIns = next;
+    if (fromHome) {
+      this.closeHomeCheckIn();
+      const done = saved.fullness !== null && saved.energy !== null;
+      this.state.homeCheckIn = { mealId, done };
+      if (done) this.checkInTimer = setTimeout(() => { this.closeHomeCheckIn(); this.notify(); }, 2000);
+    }
+    this.persistState();
+    this.notify();
+    return true;
+  }
+
+  public clearMealCheckIn(mealId: string) {
+    const { [mealId]: _removed, ...checkIns } = this.state.mealCheckIns;
+    this.state.mealCheckIns = checkIns;
+    if (this.state.homeCheckIn?.mealId === mealId) this.closeHomeCheckIn();
+    this.persistState();
+    this.notify();
+  }
+
+  public dismissCheckIn(mealId: string) {
+    this.state.dismissedCheckInMealIds = [...this.state.dismissedCheckInMealIds.filter(id => id !== mealId), mealId].slice(-MAX_DISMISSED_CHECK_INS);
+    if (this.state.homeCheckIn?.mealId === mealId) this.closeHomeCheckIn();
+    this.persistState();
+    this.notify();
+  }
+
+  public getPendingCheckIn(now = new Date()): MealItem | null {
+    return pendingCheckIn(this.state.meals, this.state.mealCheckIns, this.state.dismissedCheckInMealIds, now);
   }
 
   public setScannedFood(food: ScannedFood | null, notify = true) {

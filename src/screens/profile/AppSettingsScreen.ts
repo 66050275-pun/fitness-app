@@ -32,6 +32,7 @@ export function renderAppSettingsScreen(): string {
     hapticFeedback: true,
     onDeviceFoodRecognition: true,
     detailedMode: false,
+    mealCheckInPrompts: true,
     marketingConsent: false
   };
 
@@ -73,6 +74,19 @@ export function renderAppSettingsScreen(): string {
               onclick="window.toggleDetailedMode()" class="settings-switch"
             >
               <span class="settings-switch-track ${prefs.detailedMode ? 'is-on' : ''}" aria-hidden="true"><span class="settings-switch-knob"></span></span>
+            </button>
+          </div>
+          <div class="settings-row flex items-center justify-between py-1 border-t border-outline-variant/20 pt-2.5">
+            <div class="flex-1">
+              <span class="text-xs font-semibold text-ui-text block">${trHtml("Meal check-in reminders")}</span>
+              <span id="settings-checkin-help" class="text-xs text-ui-muted block">${trHtml("A short question on Home a while after you eat. You can still check in from the Diary.")}</span>
+            </div>
+            <button
+              type="button"
+              id="settings-meal-checkin" role="switch" aria-checked="${prefs.mealCheckInPrompts}" aria-label="${trHtml("Meal check-in reminders")}" aria-describedby="settings-checkin-help"
+              onclick="window.toggleMealCheckInPrompts()" class="settings-switch"
+            >
+              <span class="settings-switch-track ${prefs.mealCheckInPrompts ? 'is-on' : ''}" aria-hidden="true"><span class="settings-switch-knob"></span></span>
             </button>
           </div>
         </div>

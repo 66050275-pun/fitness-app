@@ -34,6 +34,7 @@ import './components/Coach/coach.css';
 import './ui/liquidGlass.css';
 import { store, initializeStore, disposeStore } from './store/appState';
 import { ActiveScreen, DashboardWidgetId, FitnessObjective, MealType, RecommendationFocus, TrainingPlaceKind } from './types/index.ts';
+import type { EnergyLevel, FullnessLevel } from './types/index.ts';
 import { renderBottomNav } from './components/Navigation/BottomNav';
 import { renderDashboardWidgetDrawer } from './components/Modals/DashboardWidgetDrawer';
 import { renderWeeklyProgramEditorModal } from './components/Fitness/WeeklyProgramEditorModal';
@@ -365,6 +366,10 @@ declare global {
     toggleAppHapticFeedback: () => void;
     toggleOnDeviceFoodRecognition: () => void;
     toggleDetailedMode: () => void;
+    toggleMealCheckInPrompts: () => void;
+    saveMealCheckIn: (mealId: string, field: 'fullness' | 'energy', value: number, fromHome: boolean) => void;
+    clearMealCheckIn: (mealId: string) => void;
+    dismissMealCheckIn: (mealId: string) => void;
     confirmResetPreferences: () => void;
 
     // Feedback
@@ -1769,6 +1774,15 @@ window.toggleOnDeviceFoodRecognition = () => {
 };
 
 window.toggleDetailedMode = toggleDetailedMode;
+
+window.toggleMealCheckInPrompts = () => {
+  store.updateUserPreferences({ mealCheckInPrompts: !store.getState().userPreferences.mealCheckInPrompts });
+};
+window.saveMealCheckIn = (mealId: string, field: 'fullness' | 'energy', value: number, fromHome: boolean) => {
+  store.saveMealCheckIn(mealId, field === 'fullness' ? { fullness: value as FullnessLevel } : { energy: value as EnergyLevel }, fromHome);
+};
+window.clearMealCheckIn = (mealId: string) => { store.clearMealCheckIn(mealId); };
+window.dismissMealCheckIn = (mealId: string) => { store.dismissCheckIn(mealId); };
 
 window.confirmResetPreferences = () => {
   store.openProfileConfirmModal({

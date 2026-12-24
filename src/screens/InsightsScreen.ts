@@ -23,6 +23,9 @@ import { generatePhasicInsightMessages } from '../utils/phasicInsightCalculation
 import { getTodayKey, parseLocalDateKey } from '../utils/dateUtils.ts';
 import type { NutritionGoals } from '../types/index.ts';
 import { getMealNutrientForDisplay } from '../utils/mealNutritionDisplay.ts';
+import { checkInInsights } from '../utils/mealCheckIn.ts';
+import { renderMealFeelings } from '../components/Insights/MealFeelings.ts';
+import { isDetailedMode } from '../utils/displayMode.ts';
 import { buildWeeklyStory } from '../utils/weeklyStory.ts';
 import { renderWeeklyStory } from '../components/Insights/WeeklyStory.ts';
 import { getWeekStartKey } from '../utils/dateUtils.ts';
@@ -130,6 +133,8 @@ export function renderInsightsScreen(): string {
         </div>
 
         ${renderWeeklyStory(weeklyStory, weekStartKey, store.getWeeklyFocus(weekStartKey))}
+
+        ${renderMealFeelings(checkInInsights(state.meals, state.mealCheckIns, curDateKeys), state.meals, state.mealCheckIns, isDetailedMode())}
 
         <!-- A. WEEKLY OVERVIEW METRICS GRID -->
         <section class="flex flex-col gap-2">

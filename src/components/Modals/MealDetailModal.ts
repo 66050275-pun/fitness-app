@@ -1,3 +1,4 @@
+import { renderCheckInChoices } from '../Food/MealCheckInControls.ts';
 import { isDetailedMode } from '../../utils/displayMode.ts';
 import { renderAnalysisDetails } from '../FoodScan/AnalysisDetails.ts';
 import { formatDisplayNumber } from '../../utils/safeNumbers.ts';
@@ -194,6 +195,13 @@ export function renderMealDetailModal(): string {
               </div>
             </div>
           </section>
+
+          ${meal.foodSource === 'demo' ? '' : `
+          <section class="flex flex-col gap-2" aria-labelledby="meal-checkin-title">
+            <h3 id="meal-checkin-title" class="ui-section-title">${trHtml('How you felt')}</h3>
+            ${renderCheckInChoices('detail', meal.id, store.getState().mealCheckIns[meal.id])}
+            ${store.getState().mealCheckIns[meal.id] ? `<button id="detail-checkin-clear" type="button" class="ui-text-button self-start" onclick="window.clearMealCheckIn(${htmlJsArg(meal.id)})">${trHtml('Clear check-in')}</button>` : ''}
+          </section>`}
 
           ${detailed ? savedAnalysis : ''}
 

@@ -186,6 +186,20 @@ export interface PersistedAppData {
   activeTrainingPlaceId?: string | null;
   mealPrepBatches?: MealPrepBatch[];
   sharedTableDraft?: SharedTableDraft | null;
+  /** Keyed by meal id. */
+  mealCheckIns?: Record<string, MealCheckIn>;
+  dismissedCheckInMealIds?: string[];
+}
+
+export type FullnessLevel = 1 | 2 | 3 | 4 | 5; // 1 still hungry, 2 a bit hungry, 3 just right, 4 very full, 5 too full
+export type EnergyLevel = 1 | 2 | 3;           // 1 sleepy/low, 2 normal, 3 energetic
+
+export interface MealCheckIn {
+  mealId: string;
+  date: string; // the meal's YYYY-MM-DD
+  fullness: FullnessLevel | null;
+  energy: EnergyLevel | null;
+  checkedAt: string; // ISO
 }
 
 export type ShareChoice =
@@ -740,6 +754,10 @@ export interface AppState {
   mealPrepDraft: MealPrepDraft | null;
   mealPrepLogTarget: { batchId: string; boxIndex: number; mealType: MealType } | null;
   sharedTableDraft: SharedTableDraft | null;
+  mealCheckIns: Record<string, MealCheckIn>;
+  dismissedCheckInMealIds: string[];
+  /** The Home check-in row being answered. Not saved. */
+  homeCheckIn: { mealId: string; done: boolean } | null;
   sharedDishSheet: SharedDishSheet | null;
   sharedTableToast: { count: number; mealType: MealType; date: string } | null;
   trainingPlaceEditorOpen: boolean;
@@ -985,6 +1003,8 @@ export interface UserPreferences {
   onDeviceFoodRecognition: boolean;
   /** Side photos and every analysis detail. Off keeps the scan screens to what most people need. */
   detailedMode: boolean;
+  /** A short question on Home a while after a meal. */
+  mealCheckInPrompts: boolean;
   marketingConsent: boolean;
   marketingConsentUpdatedAt?: string | null;
 }

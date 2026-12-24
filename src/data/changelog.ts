@@ -19,6 +19,16 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    version: '1.9.0',
+    date: '2026-12-24',
+    build: 190,
+    title: 'Meal check-in',
+    highlights: [
+      'Check in after a meal: how full you feel and your energy, in two taps',
+      'See your own meal patterns in Insights after a week of check-ins',
+    ]
+  },
+  {
     version: '1.8.0',
     date: '2026-12-23',
     build: 180,

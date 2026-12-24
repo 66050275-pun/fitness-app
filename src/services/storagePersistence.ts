@@ -1,3 +1,4 @@
+import { sanitizeDismissedCheckIns, sanitizeMealCheckIns } from './mealCheckInStorage.ts';
 import { sanitizeDayContextMap } from './dayContext.ts';
 import { sanitizeWeeklyFocusMap } from './weeklyFocus.ts';
 import { sanitizeActiveTrainingPlaceId, sanitizeTrainingPlaces } from './trainingPlaces.ts';
@@ -405,6 +406,7 @@ export function sanitizeUserPreferences(raw: any): UserPreferences {
     hapticFeedback: true,
     onDeviceFoodRecognition: true,
     detailedMode: false,
+    mealCheckInPrompts: true,
     marketingConsent: false,
     marketingConsentUpdatedAt: null
   };
@@ -424,6 +426,7 @@ export function sanitizeUserPreferences(raw: any): UserPreferences {
     onDeviceFoodRecognition: typeof raw.onDeviceFoodRecognition === 'boolean' ? raw.onDeviceFoodRecognition : true,
     // Preferences saved before this setting belong to someone who knows the detailed screens. A new user starts simple.
     detailedMode: typeof raw.detailedMode === 'boolean' ? raw.detailedMode : true,
+    mealCheckInPrompts: typeof raw.mealCheckInPrompts === 'boolean' ? raw.mealCheckInPrompts : true,
     marketingConsent: typeof raw.marketingConsent === 'boolean' ? raw.marketingConsent : false,
     marketingConsentUpdatedAt: typeof raw.marketingConsentUpdatedAt === 'string' ? raw.marketingConsentUpdatedAt : null
   };
@@ -760,7 +763,9 @@ export function loadPersistedAppData(_initialDefaultMeals: MealItem[] = []): Per
           trainingPlaces,
           activeTrainingPlaceId: sanitizeActiveTrainingPlaceId(parsed.activeTrainingPlaceId, trainingPlaces),
           mealPrepBatches: sanitizeMealPrepBatches(parsed.mealPrepBatches),
-          sharedTableDraft: sanitizeSharedTableDraft(parsed.sharedTableDraft)
+          sharedTableDraft: sanitizeSharedTableDraft(parsed.sharedTableDraft),
+          mealCheckIns: sanitizeMealCheckIns(parsed.mealCheckIns),
+          dismissedCheckInMealIds: sanitizeDismissedCheckIns(parsed.dismissedCheckInMealIds)
         };
       }
     }
@@ -867,6 +872,8 @@ export function deleteNutriAILocalData(target: 'meals' | 'workouts' | 'weights' 
       parsed.recentFoods = [];
       parsed.mealPrepBatches = [];
       parsed.sharedTableDraft = null;
+      parsed.mealCheckIns = {};
+      parsed.dismissedCheckInMealIds = [];
       privateStorage.setItem(APP_STORAGE_KEY, JSON.stringify(parsed));
       privateStorage.removeItem(LEGACY_MEALS_KEY);
       privateStorage.removeItem('nutriai_recent_food_searches');
