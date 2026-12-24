@@ -9,6 +9,8 @@ import { MealPhotoDrafts, photoErrorText, type PhotoSlot } from '../services/mea
 import type { PreparedMealPhoto } from '../services/mealPhotoImage.ts';
 import { collectUnused, deleteAllMealPhotos, deleteFullPhotos, expireFullPhotos, PHOTO_STORAGE_FAILED, savePhoto, storeMealPhoto } from '../services/mealPhotoStore.ts';
 import { rememberOffProducts } from '../services/streamlitFoodAnalysis.ts';
+import { PackagedProductSearch } from '../services/packagedProductSearch.ts';
+import { offProductIds } from '../utils/offProductIds.ts';
 import { pendingCheckIn } from '../utils/mealCheckIn.ts';
 import { mergeWidgetOrder, sanitizeDayContextMap, withDayContext } from '../services/dayContext.ts';
 import { sanitizeWeeklyFocusMap, withWeeklyFocus } from '../services/weeklyFocus.ts';
@@ -487,6 +489,8 @@ class Store {
   private sharedTableLogging = false;
   private externalFoodSearchController: AbortController | null = null;
   private foodSearchListeners = new Set<() => void>();
+  /** Results from our server's copy of Open Food Facts, for the food search screen only. */
+  public readonly packagedProducts = new PackagedProductSearch(() => this.foodSearchListeners.forEach(listener => listener()));
   private automaticSetAdjustments = new Map<string, {
     nextSetIndex: number;
     previous: Pick<ExerciseSet, 'weightKg' | 'targetReps' | 'actualReps' | 'isUserEdited'>;
@@ -499,6 +503,7 @@ class Store {
     clearInterval(this.photoTimer); this.photoDrafts.clear();
     this.externalFoodSearchController?.abort();
     this.externalFoodSearchController = null;
+    this.packagedProducts.reset();
     this.listeners.clear(); this.foodSearchListeners.clear(); this.workoutTimerListeners.clear();
     this.stopWorkoutTimers(); this.setProfileImageUrl(null); this.state = null!;
   }
@@ -702,7 +707,8 @@ class Store {
   }
 
   public setScreen(screen: ActiveScreen) {
-    if (screen !== 'foodSearch') this.resetExternalFoodSearch();
+    if (screen === 'foodSearch') this.packagedProducts.update(this.state.foodSearchQuery);
+    else { this.resetExternalFoodSearch(); this.packagedProducts.reset(); }
     this.state.currentScreen = screen;
     this.state.quickAddOpen = false;
     this.state.quickAddView = 'primary';
@@ -2434,6 +2440,7 @@ class Store {
     if (this.state.meals.length === mealCount) return false;
     const meal = this.state.meals[0]!;
     meal.mealPrepRef = { batchId, boxIndex };
+    meal.offProductIds = offProductIds(batch.ingredients.map(item => item.foodId));
     this.saveMealPrepBatches(this.state.mealPrepBatches.map(item => item.id === batchId
       ? { ...item, loggedMealIds: item.loggedMealIds.map((mealId, i) => i === boxIndex ? meal.id : mealId), updatedAt: new Date().toISOString() }
       : item));
@@ -2627,6 +2634,7 @@ class Store {
         });
         if (this.state.meals.length === before) continue;
         this.state.meals[0]!.sharedTableRef = { tableId: table.id, fraction, ...(dish.amountLabel ? { amountLabel: dish.amountLabel } : {}) };
+        this.state.meals[0]!.offProductIds = offProductIds([dish.foodId]);
         logged++;
       }
       this.persistState();
@@ -3665,7 +3673,7 @@ class Store {
   public getFoodDefinitionById(id: string): FoodDefinition | undefined {
     const custom = this.state.customFoods.find(f => f.id === id);
     if (custom) return custom;
-    return findBuiltInFood(id) || this.state.externalFoodResults.find(food => food.id === id);
+    return findBuiltInFood(id) || this.state.externalFoodResults.find(food => food.id === id) || this.packagedProducts.find(id);
   }
 
   private resetExternalFoodSearch() {
@@ -3680,6 +3688,16 @@ class Store {
     const next = query.slice(0, 120);
     if (next.trim() !== this.state.foodSearchQuery.trim()) this.resetExternalFoodSearch();
     this.state.foodSearchQuery = next;
+    if (this.state.currentScreen === 'foodSearch') this.packagedProducts.update(next);
+  }
+
+  /** The server's copy of Open Food Facts came, went or was renewed. */
+  public refreshOffCopy(): void {
+    if (this.disposed) return;
+    if (this.state.currentScreen === 'foodSearch') {
+      this.packagedProducts.update(this.state.foodSearchQuery);
+      this.foodSearchListeners.forEach(listener => listener());
+    } else if (this.state.currentScreen === 'profile') this.notify();
   }
 
   public async searchThaiFoodOnline(): Promise<void> {
@@ -4501,7 +4519,7 @@ class Store {
     // as the diary so recents still work after reloading or locking the app.
     if (food.source === 'database' && !this.state.customFoods.some(item => item.id === food.id)) {
       const savedFood = structuredClone(food);
-      // Provider images are used only for the current explicit online search.
+      // Provider images are used only for the search results on the screen.
       delete savedFood.previewImageUrl;
       this.state.customFoods.unshift(savedFood);
     }

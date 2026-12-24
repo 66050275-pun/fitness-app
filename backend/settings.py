@@ -50,6 +50,10 @@ class AnalysisSettings:
 
     # Set only while products found on Open Food Facts are saved to their own library.
     off_library: bool = False
+    # When the copy of Open Food Facts that can be searched here was made. None: there is none to search.
+    off_copy_date: str | None = None
+    # The owner's public address for people who ask for that data.
+    off_data_contact: str | None = None
 
     def public_config(self) -> dict:
         public = {"ready": self.error is None, "provider": "Maxplus", "model": self.model if self.error is None else None,
@@ -62,7 +66,8 @@ class AnalysisSettings:
         public["version"] = hashlib.sha256(json.dumps(public, ensure_ascii=False, sort_keys=True).encode()).hexdigest()[:24]
         # Added after the version: photo consent is bound to that, and this library never sees a photo.
         if self.off_library:
-            public["offLibrary"] = {"enabled": True}
+            public["offLibrary"] = {"enabled": True, **({"copyDate": self.off_copy_date} if self.off_copy_date else {}),
+                                    **({"dataContact": self.off_data_contact} if self.off_data_contact else {})}
         return public
 
 
@@ -87,9 +92,12 @@ def with_food_library(settings: AnalysisSettings, embedding_model: str) -> Analy
     return replace(settings, food_library_model=embedding_model, **notices)
 
 
-def with_off_library(settings: AnalysisSettings) -> AnalysisSettings:
+def with_off_library(settings: AnalysisSettings, copy_date: str | None = None, data_contact: str = "") -> AnalysisSettings:
     """The same settings with the Open Food Facts library announced. It needs no AI, so it works without a Maxplus key."""
-    return replace(settings, off_library=True)
+    # A misplaced secret must not become a public address.
+    if any(secret and secret in data_contact for secret in (settings.api_key, settings.access_code)):
+        data_contact = ""
+    return replace(settings, off_library=True, off_copy_date=copy_date, off_data_contact=data_contact or None)
 
 
 def read_value(secrets: Mapping[str, Any] | None, name: str, default: str = "") -> str:

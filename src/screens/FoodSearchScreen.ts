@@ -4,8 +4,8 @@ import { tr, trHtml, getLocale } from '../i18n/index.ts';
 import { store } from '../store/appState';
 import type { FoodDefinition, RecentFoodEntry } from '../types/index.ts';
 import { htmlJsArg, escapeHtml } from '../utils/sanitize';
-import { renderFoodSourceNote, renderOffAttribution } from '../components/Food/FoodSourceNote.ts';
-import { isOffLibraryOn } from '../services/streamlitFoodAnalysis.ts';
+import { renderFoodSourceNote, renderOffAttribution, renderOffPhotoCredit } from '../components/Food/FoodSourceNote.ts';
+import { isOffLibraryOn, offCopyDate } from '../services/streamlitFoodAnalysis.ts';
 import { renderFoodThumbnail } from '../components/Food/FoodThumbnail.ts';
 import { renderFoodEntryHeader } from '../components/Food/FoodEntryHeader.ts';
 import { calculatePortionMultiplier } from '../utils/portionCalculations.ts';
@@ -124,18 +124,70 @@ export function renderFoodSearchScreen(): string {
           </button>
         </div>
 
-        <div id="online-food-search-area">${renderOnlineFoodSearch()}</div>
+        ${isCopyShown() ? '' : `<div id="online-food-search-area">${renderOnlineFoodSearch()}</div>`}
 
         <!-- Dynamic Results / Tab Content Container -->
         <span id="food-search-announcement" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></span>
         <div id="food-search-content-area" class="flex flex-col gap-4">
           ${query.trim() ? renderAllFoodsTab(query) : renderTabContent(activeTab, recentFoods, frequentlyUsed, customFoods)}
         </div>
+        ${renderPackagedArea()}
+        ${isCopyShown() ? `<div id="online-food-search-area">${renderOnlineFoodSearch()}</div>` : ''}
 
       </main>
 
     </div>
   `;
+}
+
+/** Our own copy of Open Food Facts can be searched. Without it this screen is the one it always was. */
+const isCopyShown = (): boolean => store.packagedProducts.status !== 'off';
+
+/** Products of our copy, without those the local list above shows already. One that the user logged before is in My Foods,
+ * maybe with another name and other values. A tap opens that one, so that one is shown. */
+function packagedFoods(query: string): FoodDefinition[] {
+  const foods = store.packagedProducts.foods;
+  if (!foods.length) return foods;
+  const listed = new Set(store.searchFoods(query, undefined, 'allFoods').map(food => food.id));
+  return foods.filter(food => !listed.has(food.id)).map(food => {
+    const saved = store.getCustomFoods().find(item => item.id === food.id);
+    return saved ? { ...saved, previewImageUrl: food.previewImageUrl } : food;
+  });
+}
+
+function renderPackagedArea(): string {
+  const content = renderPackagedProducts();
+  return `<div id="packaged-food-area" ${content ? '' : 'hidden'}>${content}</div>`;
+}
+
+function renderPackagedProducts(): string {
+  const query = (store.getState().foodSearchQuery || '').trim();
+  const { status } = store.packagedProducts;
+  if (query.length < 2 || (status !== 'loading' && status !== 'loaded')) return '';
+  const foods = packagedFoods(query);
+  return `
+    <section class="flex flex-col gap-2.5" aria-labelledby="packaged-food-title">
+      <h2 id="packaged-food-title" class="text-[11px] font-extrabold uppercase tracking-wider text-ui-muted">${
+        foods.length ? trHtml('Packaged products in Thailand ({0})', foods.length) : trHtml('Packaged products in Thailand')}</h2>
+      ${foods.length ? `<div id="packaged-food-list" class="flex flex-col gap-2">${foods.map(food => renderFoodDefinitionCard(food, true, true)).join('')}</div>`
+        : `<p id="packaged-food-none" class="nutrition-help">${trHtml(status === 'loading' ? 'Searching packaged products…'
+          : store.packagedProducts.foods.length ? 'The matching products are in the list above.' : 'No packaged products found. You can search online below.')}</p>`}
+      <div class="flex flex-col gap-1 text-xs leading-relaxed text-ui-muted">
+        <p>${renderOffAttribution()}</p>
+        <p>${renderOffPhotoCredit()}</p>
+        <p>${trHtml('Your search text goes to the NutriAI server, which does not save it. Product photos load from Open Food Facts, which can see the displayed products and your network address.')}</p>
+      </div>
+    </section>
+  `;
+}
+
+const shown = new WeakMap<Element, string>();
+
+/** Leaves an area alone when nothing changed in it: a focused or pressed card stays, and pictures do not load again. */
+function show(area: Element, content: string): void {
+  if (shown.get(area) === content) return;
+  shown.set(area, content);
+  area.innerHTML = content;
 }
 
 /** Update results without replacing the focused search input or the mobile keyboard. */
@@ -149,13 +201,26 @@ export function updateFoodSearchContent(): void {
     document.getElementById(`food-search-tab-${tab}`)?.setAttribute('aria-pressed', String(!query.trim() && state.foodSearchTab === tab));
   }
   if (contentArea) {
-    contentArea.innerHTML = query.trim()
+    show(contentArea, query.trim()
       ? renderAllFoodsTab(query)
-      : renderTabContent(state.foodSearchTab || 'recent', store.getRecentFoods(), store.getFrequentlyUsedFoods(), store.getCustomFoods());
-    const announcement = document.getElementById('food-search-announcement');
-    if (announcement) announcement.textContent = query.trim()
-      ? document.getElementById('all-foods-counter')?.textContent?.trim() || '' : '';
+      : renderTabContent(state.foodSearchTab || 'recent', store.getRecentFoods(), store.getFrequentlyUsedFoods(), store.getCustomFoods()));
   }
+  const packagedArea = document.getElementById('packaged-food-area');
+  if (packagedArea) {
+    const content = renderPackagedProducts();
+    show(packagedArea, content);
+    packagedArea.hidden = !content;
+    // The online search stands below our own products, and at the top when there are none to search. Never moved while in use.
+    if (onlineArea && !onlineArea.querySelector('details')?.open && !onlineArea.contains(document.activeElement)) {
+      if (isCopyShown() && packagedArea.nextElementSibling !== onlineArea) packagedArea.after(onlineArea);
+      else if (!isCopyShown() && packagedArea.nextElementSibling === onlineArea) document.getElementById('food-search-announcement')?.before(onlineArea);
+    }
+  }
+  const announcement = document.getElementById('food-search-announcement');
+  if (announcement) announcement.textContent = !query.trim() ? ''
+    : [document.getElementById('all-foods-counter'), store.packagedProducts.status === 'loaded'
+      ? document.getElementById('packaged-food-none') ?? document.getElementById('packaged-food-title') : null]
+      .flatMap(element => element?.textContent?.trim() || []).join('. ');
   if (onlineArea) {
     const open = onlineArea.querySelector('details')?.open;
     const focusedId = onlineArea.contains(document.activeElement) ? (document.activeElement as HTMLElement).id : '';
@@ -189,7 +254,8 @@ function renderOnlineFoodSearch(): string {
         <p class="mt-1 text-xs leading-relaxed text-ui-muted">${trHtml('Thai dishes are available offline. Search packaged products sold in Thailand online.')}</p>
       </div>
       <p class="text-xs leading-relaxed text-ui-muted">${trHtml('Your search text is sent to Open Food Facts.')}</p>
-      ${isOffLibraryOn() ? `<p class="text-xs leading-relaxed text-ui-muted">${trHtml('Barcodes of the products found go to the NutriAI server, which saves those products in its product library. Your search text is not sent there.')}</p>` : ''}
+      ${isOffLibraryOn() ? `<p class="text-xs leading-relaxed text-ui-muted">${trHtml(offCopyDate() ? 'Barcodes of the products found go to the NutriAI server, which saves those products in its product library.'
+        : 'Barcodes of the products found go to the NutriAI server, which saves those products in its product library. Your search text is not sent there.')}</p>` : ''}
       <p class="text-xs leading-relaxed text-ui-muted">${trHtml('Product photos load from Open Food Facts; its image server can see the displayed products and your network address.')}</p>
       <button id="food-online-submit" type="button" onclick="window.searchThaiFoodOnline()" ${disabled ? 'disabled' : ''}
         class="w-full py-2.5 px-3 rounded-xl bg-primary text-white text-xs font-bold flex items-center justify-center gap-2 transition-all enabled:active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed">
@@ -212,7 +278,7 @@ function renderOnlineFoodSearch(): string {
         ${renderOffAttribution()}
       </p>
       <p class="text-xs leading-relaxed text-ui-muted">
-        ${trHtml('Product photos: Open Food Facts contributors')} · <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener noreferrer" class="text-primary dark:text-primary-container underline underline-offset-2">CC BY-SA 3.0</a>
+        ${renderOffPhotoCredit()}
       </p>
     </section>
     </details>
@@ -539,7 +605,8 @@ function renderAllFoodsTab(searchQuery = ''): string {
       </div>
 
       <div id="all-foods-list-container" class="flex flex-col gap-2">
-        ${allFoods.length > 0 ? allFoods.map(food => renderFoodDefinitionCard(food)).join('') : `
+        ${allFoods.length > 0 ? allFoods.map(food => renderFoodDefinitionCard(food)).join('')
+        : searchQuery.trim() && (store.packagedProducts.status === 'loading' || packagedFoods(searchQuery).length) ? `<p class="nutrition-help">${trHtml('No local foods found')}</p>` : `
           <div class="nutrition-card nutrition-empty">
             <span class="material-symbols-outlined" aria-hidden="true">search_off</span>
             <h3>${trHtml('No local foods found')}</h3>
@@ -559,7 +626,8 @@ function renderAllFoodsTab(searchQuery = ''): string {
   `;
 }
 
-export function renderFoodDefinitionCard(food: FoodDefinition, allowOnlineImage = false): string {
+/** Many products share a plain English name and differ in the Thai one only, so a list of products can show both. */
+export function renderFoodDefinitionCard(food: FoodDefinition, allowOnlineImage = false, withOtherName = false): string {
   const isCustom = food.source === 'custom';
   const sourceNote = renderFoodSourceNote(food, true);
   const basisText = food.nutritionBasis.servingDescription 
@@ -577,7 +645,7 @@ export function renderFoodDefinitionCard(food: FoodDefinition, allowOnlineImage 
     <button 
       type="button" 
       onclick="window.openSetPortion(${htmlJsArg(food.id)})"
-      aria-label="${trHtml("Configure portion for")} ${escapeHtml(foodLabel(food, food.name))}"
+      aria-label="${trHtml("Configure portion for")} ${escapeHtml([foodLabel(food, food.name), ...(withOtherName ? [food.searchAliases?.[0], food.brand, `${cal} ${tr('kcal')}`] : [])].filter(Boolean).join(', '))}"
       class="w-full text-left p-3.5 ${sourceNote ? 'pb-2' : ''} active:scale-[0.99] transition-all flex items-center justify-between gap-2 group cursor-pointer focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary min-h-[64px]"
     >
       <div class="flex flex-1 items-center gap-3 min-w-0">
@@ -594,6 +662,7 @@ export function renderFoodDefinitionCard(food: FoodDefinition, allowOnlineImage 
             ` : ''}
           </div>
 
+          ${withOtherName && food.searchAliases?.[0] ? `<p class="text-xs text-ui-text mt-0.5 break-words">${escapeHtml(food.searchAliases[0])}</p>` : ''}
           ${food.brand ? `<p class="text-xs text-ui-muted mt-0.5 break-words">${escapeHtml(foodLabel(food, food.brand))}</p>` : ''}
           <p class="text-xs text-ui-muted mt-0.5 break-words">
             ${escapeHtml(foodLabel(food, basisText))} ${macrosSummary ? `• ${escapeHtml(macrosSummary)}` : ''}

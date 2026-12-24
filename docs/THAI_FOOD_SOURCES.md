@@ -56,9 +56,10 @@ has a 12-second timeout, and supports caller cancellation. HTTP, network, and
 malformed-response errors are propagated so the UI can distinguish a failed
 search from no matches. Query data and results remain in memory until a food
 is selected; saving uses the existing encrypted vault. When the server's optional
-product library is on, the barcodes of the results (never the search text) are also
-sent to the NutriAI server, which fetches and saves those products itself, see
-[OPEN_FOOD_FACTS.md](OPEN_FOOD_FACTS.md).
+product library is on, the barcodes of the results are also sent to the NutriAI
+server, which fetches and saves those products itself. Once that server has its own
+copy of the Thai products, it also answers while the user types, and the search text
+goes there too. See [OPEN_FOOD_FACTS.md](OPEN_FOOD_FACTS.md).
 
 Imported records include a stable barcode ID, the product page URL,
 `dataProvenance.provider: open_food_facts`, an ISO retrieval time, and

@@ -13,6 +13,7 @@ android/local.properties
 *.jks
 
 # Python preview and test artifacts
+.venv/
 __pycache__/
 *.pyc
 .streamlit/secrets.toml
@@ -21,3 +22,9 @@ __pycache__/
 !.env.example
 test-results/
 playwright-report/
+
+# Product data for people who ask for a copy (scripts/off_export.py). Never in this public repository.
+off-thailand*
+# Keys of the service account. Google names them <project>-<12 characters>.json.
+*service-account*.json
+*-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f].json

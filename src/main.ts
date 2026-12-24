@@ -1018,6 +1018,10 @@ window.saveFoodSearchLog = () => {
 window.setFoodSearchTab = (tab: 'recent' | 'myFoods' | 'allFoods') => {
   store.setFoodSearchQuery('');
   store.setFoodSearchTab(tab);
+  // The screen is not drawn again when this is the tab it was drawn with, and the text typed since stays in the field.
+  const input = document.getElementById('food-search-input') as HTMLInputElement | null;
+  if (input) input.value = '';
+  updateFoodSearchContent();
 };
 
 window.handleFoodSearchInput = (query: string) => {
@@ -2300,6 +2304,9 @@ const foodEmbedder = createBrowserFoodEmbedder();
 registerFoodEmbedder(foodEmbedder);
 document.addEventListener('nutriai:food-backend-change', () => {
   if (isVaultUnlocked() && store) store.updateFoodScan({ consent: false, error: null });
+});
+document.addEventListener('nutriai:off-library-change', () => {
+  if (isVaultUnlocked() && store) store.refreshOffCopy();
 });
 
 // Initialize health/profile state only after the local vault is unlocked.

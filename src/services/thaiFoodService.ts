@@ -64,27 +64,21 @@ function productBasisUnit(product: JsonObject): 'g' | 'ml' {
   return servingUnit === 'ml' || servingUnit === 'l' ? 'ml' : 'g';
 }
 
-/** backend/off_library.py has the same parser. tests/fixtures/off-products.json holds both to the same results. */
-export function foodFromProduct(raw: unknown, retrievedAt: string): FoodDefinition | null {
-  const product = asObject(raw);
-  if (!product) return null;
-  const barcode = plainText(product.code);
-  // GTIN formats only: never create random IDs for unidentified records.
-  if (!/^(?:\d{8}|\d{12,14})$/.test(barcode)) return null;
-  if (!Array.isArray(product.countries_tags) || !product.countries_tags.includes('en:thailand')) return null;
-  const name = plainText(product.product_name_en)
-    || plainText(product.product_name)
-    || plainText(product.product_name_th);
-  if (!name) return null;
-  const searchAliases = [...new Set([
-    plainText(product.product_name),
-    plainText(product.product_name_th),
-    plainText(product.product_name_en)
-  ].filter(alias => alias && alias !== name))];
-  const unit = productBasisUnit(product);
-  const brand = plainText(product.brands, 160);
-  const previewImageUrl = safeOpenFoodFactsImageUrl(product.image_front_small_url, barcode)
-    ?? safeOpenFoodFactsImageUrl(product.image_small_url, barcode);
+interface OffProduct {
+  barcode: string;
+  name: string;
+  aliases: string[];
+  brand: string;
+  unit: 'g' | 'ml';
+  nutrition: NutritionValues;
+  previewImageUrl?: string;
+}
+
+// GTIN formats only: never create random IDs for unidentified records.
+const isBarcode = (value: string): boolean => /^(?:\d{8}|\d{12,14})$/.test(value);
+
+function offFood({ barcode, name, aliases, brand, unit, nutrition, previewImageUrl }: OffProduct, retrievedAt: string): FoodDefinition {
+  const searchAliases = [...new Set(aliases.filter(alias => alias && alias !== name))];
   return {
     id: `off_${barcode}`,
     name,
@@ -102,7 +96,7 @@ export function foodFromProduct(raw: unknown, retrievedAt: string): FoodDefiniti
       retrievedAt
     },
     nutritionBasis: { amount: 100, unit },
-    nutrition: nutritionFromProduct(asObject(product.nutriments) ?? {}),
+    nutrition,
     portionOptions: [{
       id: `100${unit}`,
       label: `100 ${unit}`,
@@ -116,6 +110,51 @@ export function foodFromProduct(raw: unknown, retrievedAt: string): FoodDefiniti
     createdAt: retrievedAt,
     updatedAt: retrievedAt
   };
+}
+
+/** backend/off_library.py has the same parser. tests/fixtures/off-products.json holds both to the same results. */
+export function foodFromProduct(raw: unknown, retrievedAt: string): FoodDefinition | null {
+  const product = asObject(raw);
+  if (!product) return null;
+  const barcode = plainText(product.code);
+  if (!isBarcode(barcode)) return null;
+  if (!Array.isArray(product.countries_tags) || !product.countries_tags.includes('en:thailand')) return null;
+  const name = plainText(product.product_name_en)
+    || plainText(product.product_name)
+    || plainText(product.product_name_th);
+  if (!name) return null;
+  return offFood({
+    barcode, name,
+    aliases: [plainText(product.product_name), plainText(product.product_name_th), plainText(product.product_name_en)],
+    brand: plainText(product.brands, 160),
+    unit: productBasisUnit(product),
+    nutrition: nutritionFromProduct(asObject(product.nutriments) ?? {}),
+    previewImageUrl: safeOpenFoodFactsImageUrl(product.image_front_small_url, barcode)
+      ?? safeOpenFoodFactsImageUrl(product.image_small_url, barcode)
+  }, retrievedAt);
+}
+
+/** A product from our server's copy (backend/off_search.py). It has this shape already, but only known fields in range are taken. */
+export function foodFromCopy(raw: unknown): FoodDefinition | null {
+  const product = asObject(raw);
+  const barcode = plainText(product?.barcode);
+  const name = plainText(product?.name);
+  const unit = asObject(product?.nutritionBasis)?.unit;
+  const values = asObject(product?.nutrition);
+  const retrievedAt = asObject(product?.dataProvenance)?.retrievedAt;
+  if (!product || !values || !isBarcode(barcode) || !name || (unit !== 'g' && unit !== 'ml')
+    || typeof retrievedAt !== 'string' || Number.isNaN(Date.parse(retrievedAt))) return null;
+  return offFood({
+    barcode, name, unit,
+    aliases: Array.isArray(product.searchAliases) ? product.searchAliases.slice(0, 3).map(alias => plainText(alias)) : [],
+    brand: plainText(product.brand, 160),
+    nutrition: {
+      calories: nutrient(values.calories, 1_000), protein: nutrient(values.protein, 100), carbs: nutrient(values.carbs, 100),
+      fat: nutrient(values.fat, 100), fiber: nutrient(values.fiber, 100), sugar: nutrient(values.sugar, 100),
+      sodium: nutrient(values.sodium, 100_000), calorieSource: 'database'
+    },
+    previewImageUrl: safeOpenFoodFactsImageUrl(product.previewImageUrl, barcode)
+  }, new Date(retrievedAt).toISOString());
 }
 
 /**

@@ -1,3 +1,4 @@
+import { renderMealSourceNote } from '../Food/FoodSourceNote.ts';
 import { renderCheckInChoices } from '../Food/MealCheckInControls.ts';
 import { renderMealPhotoSection } from '../Food/MealPhoto.ts';
 import { isDetailedMode } from '../../utils/displayMode.ts';
@@ -197,6 +198,7 @@ export function renderMealDetailModal(): string {
                 <span class="ui-number font-heading font-extrabold text-sm text-on-surface dark:text-white mt-0.5 block">${formatDisplayNumber(getMealNutrientForDisplay(meal, 'fat'))} ${trHtml("g")}</span>
               </div>
             </div>
+            ${renderMealSourceNote(meal)}
           </section>
 
           ${meal.foodSource === 'demo' ? '' : `

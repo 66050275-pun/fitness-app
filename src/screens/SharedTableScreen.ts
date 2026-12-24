@@ -1,3 +1,4 @@
+import { renderFoodSourceNote } from '../components/Food/FoodSourceNote.ts';
 import { tr, trHtml } from '../i18n/index.ts';
 import { store } from '../store/appState.ts';
 import { renderFoodEntryHeader } from '../components/Food/FoodEntryHeader.ts';
@@ -60,6 +61,7 @@ function dishCard(dish: SharedDish, people: number): string {
         oninput="window.previewSharedPercent(${htmlJsArg(dish.id)}, this.value)" onchange="window.setSharedPercent(${htmlJsArg(dish.id)}, this.value)">
       <output id="shared-readout-${id}" class="ui-number">${dish.choice.value}%</output></div>` : ''}
     <p id="shared-share-${id}" class="shared-share ui-number">${escapeHtml(shareLineText(dish, people))}</p>
+    ${food?.dataProvenance?.provider === 'open_food_facts' ? renderFoodSourceNote(food, true) : ''}
   </li>`;
 }
 

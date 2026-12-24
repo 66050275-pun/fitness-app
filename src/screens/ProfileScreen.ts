@@ -17,7 +17,7 @@ import { renderProfileMenuRow } from '../components/Profile/ProfileMenuRow';
 import { APP_METADATA } from '../data/appConfig';
 import { formatWeight } from '../utils/unitConversions';
 import { escapeHtml } from '../utils/sanitize';
-import { renderOffAttribution } from '../components/Food/FoodSourceNote.ts';
+import { renderDataSources } from '../components/Food/FoodSourceNote.ts';
 
 export function renderProfileScreen(): string {
   const state = store.getState();
@@ -340,6 +340,10 @@ export function renderProfileScreen(): string {
           </button>
         </div>
 
+        <div class="bg-surface-container-lowest dark:bg-dark-surface-card rounded-2xl p-4 border border-outline-variant/30 shadow-ambient">
+          ${renderDataSources()}
+        </div>
+
         <!-- App Metadata Footer -->
         <footer class="text-center py-4 flex flex-col gap-0.5 select-none">
           <p class="text-xs font-semibold text-ui-muted">
@@ -348,7 +352,6 @@ export function renderProfileScreen(): string {
           <p class="text-xs text-ui-muted">
             ${trHtml("Vital Intelligence • On-Device Engine")}
           </p>
-          <p id="profile-off-attribution" class="text-xs text-ui-muted">${renderOffAttribution()}</p>
         </footer>
 
       </main>

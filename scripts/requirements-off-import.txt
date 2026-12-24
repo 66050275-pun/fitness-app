@@ -1,0 +1,5 @@
+# For scripts/off_import.py and scripts/off_export.py only. The app itself uses requirements.txt.
+google-cloud-firestore==2.34.3
+httpx==0.29.0
+# backend/maxplus.py, which the shared settings code imports, needs it.
+Pillow==12.3.0

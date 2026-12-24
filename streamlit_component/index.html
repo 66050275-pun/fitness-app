@@ -16,6 +16,7 @@
   const outgoing = new Map();
   const cancelled = new Set();
   const pending = new Set();
+  let search = null;
   let appWindow = null, appOrigin = null, parentOrigin = null, config = null, ack = 0;
 
   function send(type) {
@@ -43,7 +44,9 @@
       for (const result of args.events || []) {
         if (!Number.isSafeInteger(result.seq) || result.seq <= ack) continue;
         ack = result.seq; changed = true;
-        if (result.kind === 'progress') {
+        if (result.id === search) {
+          search = null; tellApp({type:'response',...result});
+        } else if (result.kind === 'progress') {
           if (pending.has(result.id)) tellApp({type:'response',...result});
         } else if (pending.delete(result.id)) tellApp({type:'response',...result});
       }
@@ -71,6 +74,16 @@
         || !barcodes.every(code => typeof code === 'string' && /^(?:\d{8}|\d{12,14})$/.test(code))) return;
       outgoing.set(data.id,{id:data.id,action:data.action,payload:{barcodes}}); send('requests'); return;
     }
+    if (data.type === 'request' && data.action === 'search_products') {
+      // Works next to a scan, so it never takes the pending slot. Only the newest search counts: an older one is forgotten.
+      const query = data.payload?.query;
+      if (typeof query !== 'string' || Object.keys(data.payload).length !== 1 || query.trim().length < 2 || query.length > 120) {
+        tellApp({type:'response',id:data.id,kind:'error',code:'request_invalid'}); return;
+      }
+      if (search) outgoing.delete(search);
+      search = data.id;
+      outgoing.set(data.id,{id:data.id,action:data.action,payload:{query}}); send('requests'); return;
+    }
     if (data.type !== 'request' || !['analyze','confirm_food','lookup_food','reject_cache_match'].includes(data.action) || pending.has(data.id)) return;
     if (pending.size >= 1) { tellApp({type:'response',id:data.id,kind:'error',code:'service_busy'}); return; }
     const payload = data.payload;
@@ -89,7 +102,7 @@
   });
   window.addEventListener('pagehide', () => {
     for (const id of pending) cancelled.add(id);
-    outgoing.clear(); pending.clear(); send('control');
+    outgoing.clear(); pending.clear(); search = null; send('control');
   });
   window.parent.postMessage({isStreamlitMessage:true,type:'streamlit:setFrameHeight',height:0}, '*');
   window.parent.postMessage({isStreamlitMessage:true,type:'streamlit:componentReady',apiVersion:1}, '*');

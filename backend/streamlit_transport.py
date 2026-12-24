@@ -27,6 +27,7 @@ from .food_embedding import EMBEDDING_MODEL_ID, centre_is_most_of, clean_vector
 from .maxplus import MAX_IMAGE_BYTES, AnalysisError, prepare_server_photo
 from .food_scan_pipeline import TOTAL_BATCHES, analyze_food_in_batches, complete_food_in_batches
 from .off_library import OffLibrary, read_barcodes
+from .off_search import OffSearch, read_query
 from .settings import AnalysisSettings
 
 ID = re.compile(r"[a-zA-Z0-9-]{1,80}")
@@ -34,6 +35,9 @@ SESSION_ITEM_SECONDS = 1200
 MAX_COUNTED_DISHES = 512
 PHOTO_SLOT_SECONDS = 1
 OFF_PRODUCTS_SPACING_SECONDS = 5
+OFF_SEARCH_SPACING_SECONDS = 1
+# The page waits for the confirmation of its latest requests only.
+CONFIRMED_REQUESTS = 64
 SIDE_MISMATCH_WARNING = {
     "en": "The side photo seems to show a different dish, so the portion was judged from the first photo only.",
     "th": "รูปด้านข้างดูเหมือนเป็นคนละจาน จึงกะปริมาณจากรูปแรกอย่างเดียว",
@@ -152,6 +156,7 @@ class BrowserSession:
         self.hits_counted: set[str] = set()
         self.rejects_counted: set[str] = set()
         self.last_off_products = -math.inf
+        self.last_off_search = -math.inf
 
     def _prune_expired(self):
         now = time.monotonic()
@@ -212,6 +217,8 @@ class BrowserSession:
         return {**_public_choices(request_id, "", candidates), "source": "library"}, None
 
     def _remember(self, request_id: str):
+        if request_id in self.seen:
+            self.seen_order.remove(request_id)
         self.seen.add(request_id)
         self.seen_order.append(request_id)
         while len(self.seen_order) > 512:
@@ -244,8 +251,28 @@ class BrowserSession:
             # The host has no thread to spare. The next search sends them again.
             pass
 
+    def _search_products(self, request_id: str, frame: str, payload: Any, off_search: OffSearch) -> None:
+        """Answered right here, from memory. The text is neither kept nor logged, so it needs no consent or access code."""
+        query = read_query(payload)
+        if query is None:
+            self._emit(request_id, frame, kind="error", code="request_invalid")
+            return
+        now = time.monotonic()
+        if now - self.last_off_search < OFF_SEARCH_SPACING_SECONDS:
+            self._emit(request_id, frame, kind="error", code="session_rate_limit")
+            return
+        self.last_off_search = now
+        try:
+            found = off_search.search(query)
+        except Exception:
+            found = None
+        if found is None:
+            self._emit(request_id, frame, kind="error", code="service_error")
+        else:
+            self._emit(request_id, frame, kind="result", result=found)
+
     def _submit(self, message: dict, settings: AnalysisSettings, budget: ScanBudget, library: FoodLibrary | None,
-                off_library: OffLibrary | None):
+                off_library: OffLibrary | None, off_search: OffSearch | None):
         request_id = message.get("id")
         if not isinstance(request_id, str) or not ID.fullmatch(request_id):
             return
@@ -256,9 +283,13 @@ class BrowserSession:
             frame = self.frame
             if not frame:
                 return
-            # Uses no AI, so it stays clear of the scan's job slot, limits and budget. With the library off it is unknown input.
+            # These two use no AI, so they stay clear of the scan's job slot, limits and budget. With the library off, or
+            # without an index to search, they are unknown input.
             if off_library is not None and message.get("action") == "remember_off_products":
                 self._remember_off_products(request_id, frame, message.get("payload"), off_library)
+                return
+            if off_search is not None and message.get("action") == "search_products":
+                self._search_products(request_id, frame, message.get("payload"), off_search)
                 return
             if len(self.jobs) >= 1:
                 self._emit(request_id, frame, kind="error", code="service_busy")
@@ -499,7 +530,7 @@ class BrowserSession:
         threading.Thread(target=run, name="nutriai-food-analysis", daemon=True).start()
 
     def accept(self, message: Any, settings: AnalysisSettings, budget: ScanBudget, library: FoodLibrary | None = None,
-               off_library: OffLibrary | None = None):
+               off_library: OffLibrary | None = None, off_search: OffSearch | None = None):
         if not isinstance(message, dict) or message.get("nonce") == self.last_nonce:
             return
         # The settings carry the library's notice. Without it on screen the library stays unused.
@@ -507,12 +538,21 @@ class BrowserSession:
             library = None
         if not settings.off_library:
             off_library = None
+        if not settings.off_library or not settings.off_copy_date:
+            off_search = None
         nonce, frame = message.get("nonce"), message.get("frame")
         if not isinstance(nonce, str) or not ID.fullmatch(nonce) or not isinstance(frame, str) or not ID.fullmatch(frame):
             return
         self.last_nonce = nonce
+        acknowledged = message.get("ack", 0)
+        if not isinstance(acknowledged, int) or isinstance(acknowledged, bool) or not 0 <= acknowledged < 2**52:
+            acknowledged = 0
         if frame != self.frame and (message.get("type") == "boot" or self.frame is None):
             with self.lock:
+                if self.frame is None:
+                    # A page that is older than this session, after a lost connection or a restart. It skips every event up to
+                    # the last one it has seen, so counting goes on from there.
+                    self.sequence = max(self.sequence, acknowledged)
                 for job in self.jobs.values():
                     job.cancel()
                 self.jobs.clear()
@@ -526,9 +566,8 @@ class BrowserSession:
                 return
         if frame != self.frame:
             return
-        acknowledged = message.get("ack", 0)
         with self.lock:
-            if isinstance(acknowledged, int) and not isinstance(acknowledged, bool) and 0 <= acknowledged <= self.sequence:
+            if acknowledged <= self.sequence:
                 while self.events and self.events[0]["seq"] <= acknowledged:
                     self.events.popleft()
             cancels = message.get("cancel", [])
@@ -538,16 +577,16 @@ class BrowserSession:
                         self.choices.pop(request_id, None)
                         if request_id in self.jobs:
                             self.jobs[request_id].cancel()
-                        if request_id not in self.seen:
-                            self._remember(request_id)
+                        # Again when it is known already, so that the page gets it confirmed.
+                        self._remember(request_id)
         requests = message.get("requests", [])
         if isinstance(requests, list):
             for request in requests[:4]:
                 if isinstance(request, dict):
                     # Own a copy: clearing a job cannot mutate Streamlit's widget state or another request.
-                    self._submit({**request, "payload": dict(request["payload"]) if isinstance(request.get("payload"), dict) else None}, settings, budget, library, off_library)
+                    self._submit({**request, "payload": dict(request["payload"]) if isinstance(request.get("payload"), dict) else None}, settings, budget, library, off_library, off_search)
 
     def snapshot(self):
         with self.lock:
             self._prune_expired()
-            return {"frame": self.frame, "events": list(self.events), "accepted": list(self.seen)}
+            return {"frame": self.frame, "events": list(self.events), "accepted": list(self.seen_order)[-CONFIRMED_REQUESTS:]}

@@ -19,6 +19,16 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    version: '1.11.0',
+    date: '2026-12-25',
+    build: 210,
+    title: 'Thai packaged products',
+    highlights: [
+      'Thai packaged products from Open Food Facts are now built in and updated daily, with clear credit to Open Food Facts',
+      'See where product data comes from and under which licences, in Profile',
+    ]
+  },
+  {
     version: '1.10.0',
     date: '2026-12-24',
     build: 200,

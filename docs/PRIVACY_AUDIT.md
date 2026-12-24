@@ -304,6 +304,17 @@ An optional library of the products that online searches find, in the owner's Go
 - **No new CSP source and no change to the photo notice or to photo consent.** Product pictures are not copied: only their address at Open Food Facts is stored.
 - **Evidence:** Python and TypeScript tests, a local Firestore emulator, and one product read from the live API. Nothing was checked on real Google Cloud or on Streamlit Community Cloud.
 
+## Search in our copy of Open Food Facts — 2026-12-25
+
+With the product library on and its import done, the food search screen also searches the NutriAI server's own copy of the Thai products. Details: [OPEN_FOOD_FACTS.md](OPEN_FOOD_FACTS.md). This entry updates two statements above: the search text now does reach the NutriAI server, and an online search is no longer the only thing that loads product pictures.
+
+- **What leaves the phone:** while someone types in the food search, after a pause and from 2 characters on, the search text goes to the NutriAI server. Nothing else goes with it, and the server refuses a request with any other field. The server answers from memory and neither stores nor logs the text. It needs no consent to photo processing and no access code.
+- **What Open Food Facts sees:** not the text. The pictures of the products in the list load from its image server, without cookies or referrer, as they scroll into view. It can see which products are shown and the network address. The app says both next to the list. Before, pictures loaded only after "Search online".
+- **Without the import:** the screen, and what it sends, is as before. **When the server does not answer:** the list is left out, but the search text was sent to it, and the text of later searches is sent again.
+- **Public settings:** the date of the copy, and the address from `OFF_DATA_CONTACT`, which the owner sets to be shown to everybody. It must be one email address or one `https://` address. The contact in `OFF_USER_AGENT` is never sent to the browser.
+- **The import** runs on GitHub Actions and handles public product data. It does not read how often or when searches found a product. Its log holds counts. The repository is public, so no data file is ever put into a release, artifact, cache or commit. The export for people who ask leaves out how often and when our users found a product, and every date that could tell.
+- **No new CSP source and no change to the photo notice or to photo consent.**
+
 ## Meal photos — 2026-12-24
 
 Meals, shared dishes and meal prep batches can have a photo. It is taken in the app, chosen from the gallery, or kept from a scan when that meal is logged. This entry updates the earlier statements that food photos are never saved or backed up.

@@ -260,6 +260,14 @@ def fetch_product(barcode: str, user_agent: str) -> Any:
     return answer["product"]
 
 
+def open_client(settings: OffLibrarySettings, credentials: Any = None) -> Any:
+    from google.cloud import firestore
+    from google.oauth2.service_account import Credentials
+
+    return firestore.Client(project=settings.service_account["project_id"], database=settings.database,
+                            credentials=credentials or Credentials.from_service_account_info(settings.service_account))
+
+
 class ProductStore:
     """The only code here that talks to Firestore: synchronous calls, each with a real deadline and no retry."""
 
@@ -275,10 +283,7 @@ class ProductStore:
     def _collection(self) -> Any:
         with self._lock:
             if self._client is None:
-                from google.cloud import firestore
-
-                self._client = firestore.Client(project=self._settings.service_account["project_id"],
-                                                credentials=self._credentials, database=self._settings.database)
+                self._client = open_client(self._settings, self._credentials)
             return self._client.collection(self._settings.collection)
 
     def fetched_at(self, barcodes: list[str], timeout: float) -> dict[str, Any]:

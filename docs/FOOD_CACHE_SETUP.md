@@ -78,8 +78,10 @@ FOOD_CACHE_CHOICE_DISTANCE = 0.18
 FOOD_CACHE_DEDUPE_DISTANCE = 0.05
 FOOD_CACHE_DAILY_LOOKUP_LIMIT = 2000
 FOOD_CACHE_EXTRA_VIEWS = 5
-# Optional: also save the products that online searches find.
-OFF_USER_AGENT = "NutriAI/1.10 (replace-with-your-contact-email)"
+# Optional: our own copy of the Thai products of Open Food Facts, see docs/OPEN_FOOD_FACTS.md.
+OFF_USER_AGENT = "NutriAI/1.11 (replace-with-your-contact-email)"
+# Shown to everybody in Profile. Set it before you offer the app to the public.
+# OFF_DATA_CONTACT = "replace-with-your-public-email"
 
 [gcp_service_account]
 type = "service_account"
@@ -122,7 +124,7 @@ What the settings mean:
 | `FOOD_CACHE_DAILY_LOOKUP_LIMIT` | `2000` | Library searches per Bangkok day in one server process. After that, scans use the AI. A restart resets the count. |
 | `FOOD_CACHE_EXTRA_VIEWS` | `5` | How many turned, mirrored and closer views are saved with a new dish, 0 to 5. See [Write-back](FOOD_SCAN_BACKEND.md#write-back). |
 
-`OFF_USER_AGENT` belongs to a second, separate library: products that online searches find on Open Food Facts are saved in `off_products_v1`. Open Food Facts asks for a contact address in this form and sees it. Leave the line out if you do not want that library. Everything about it, with its other two settings, is in [OPEN_FOOD_FACTS.md](OPEN_FOOD_FACTS.md).
+`OFF_USER_AGENT` belongs to a second, separate library: packaged products from Open Food Facts are kept in `off_products_v1` and can be searched in the app. Open Food Facts asks for a contact address in this form and sees it. Leave the line out if you do not want that library. Everything about it, with its other settings and the nightly import, is in [OPEN_FOOD_FACTS.md](OPEN_FOOD_FACTS.md).
 
 The default distances are strict. [Tune the distances](#tune-the-distances) has two values to try once the library works. The distances must be from 0 to 1, and `CHOICE` must be the largest. Any invalid value turns the library off. Scans then work as they do without it.
 
@@ -165,10 +167,10 @@ The error types in this table are what Google's library is expected to report. T
 
 ## Turn it off
 
-Set `FOOD_CACHE_ENABLED = false` and save. Scans go back to the AI flow, the old notice returns, and everyone is asked to agree again. This also turns off the Open Food Facts library, unless you set `OFF_LIBRARY_ENABLED = true`. The app does not touch Firestore while both are off.
+Set `FOOD_CACHE_ENABLED = false` and save. Scans go back to the AI flow, the old notice returns, and everyone is asked to agree again. This also turns off the Open Food Facts library in the app, unless you set `OFF_LIBRARY_ENABLED = true`. Its nightly import runs on GitHub and has [its own switch](OPEN_FOOD_FACTS.md#turn-it-off). The app does not touch Firestore while both are off.
 
 - Saved dishes stay in Firestore. To remove them, delete the collection or the database in the console.
-- If you will not use the library again, also delete the service account key and remove the `[gcp_service_account]` block.
+- If you will not use the library again, stop that import first, then also delete the service account key and remove the `[gcp_service_account]` block.
 - Phones that downloaded the recogniser keep about 39 MB until the browser's data for this site is cleared. Do not ask people to clear it just for this: that also deletes their encrypted diary unless they have a backup.
 
 ## Costs

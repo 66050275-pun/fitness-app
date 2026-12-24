@@ -299,6 +299,8 @@ export interface MealItem {
   mealPrepRef?: { batchId: string; boxIndex: number };
   /** Set when the meal is the user's share of a dish on a shared table. */
   sharedTableRef?: { tableId: string; fraction: number; amountLabel?: string };
+  /** The Open Food Facts products in a shared dish or a meal prep box, for the credit. A meal of one product has it in foodId. */
+  offProductIds?: string[];
   /** Points into the encrypted photo store on this device. Meals from one batch or dish share a photo. */
   photoId?: string;
   loggedAt: string;

@@ -1,0 +1,50 @@
+# Copies the Thai products of Open Food Facts into Firestore. See docs/OPEN_FOOD_FACTS.md.
+# This repository is public. The data must stay out of it, so this workflow has no step that publishes or stores a file, and
+# the script prints counts only. tests/test_off_import.py checks that it stays so.
+name: Open Food Facts sync
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "full: all products. delta: what changed since the last run."
+        type: choice
+        options: [delta, full]
+        default: delta
+  schedule:
+    # 03:30 in Bangkok: what changed on Monday to Saturday, everything on Sunday. GitHub counts in UTC, a day behind at that hour.
+    - cron: "30 20 * * 0-5"
+    - cron: "30 20 * * 6"
+
+permissions:
+  contents: read
+
+# Two runs at once would write the index over each other.
+concurrency:
+  group: off-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-24.04
+    # The script stops itself after 50 minutes.
+    timeout-minutes: 60
+    steps:
+      # v5.0.0
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
+        with:
+          persist-credentials: false
+      - name: Install the script's packages
+        run: |
+          python3 -m venv "$RUNNER_TEMP/python"
+          "$RUNNER_TEMP/python/bin/pip" install --quiet --disable-pip-version-check -r scripts/requirements-off-import.txt
+      - name: Sync
+        env:
+          GCP_SERVICE_ACCOUNT_JSON: ${{ secrets.GCP_SERVICE_ACCOUNT_JSON }}
+          OFF_USER_AGENT: ${{ secrets.OFF_USER_AGENT }}
+          FOOD_CACHE_DATABASE: ${{ vars.FOOD_CACHE_DATABASE || '(default)' }}
+          OFF_LIBRARY_COLLECTION: ${{ vars.OFF_LIBRARY_COLLECTION || 'off_products_v1' }}
+          OFF_MAX_DOWNLOAD_GB: ${{ vars.OFF_MAX_DOWNLOAD_GB || '15' }}
+          MODE: ${{ inputs.mode || (github.event.schedule == '30 20 * * 6' && 'full' || 'delta') }}
+        run: |
+          "$RUNNER_TEMP/python/bin/python" scripts/off_import.py "$MODE"

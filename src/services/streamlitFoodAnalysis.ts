@@ -10,6 +10,8 @@ import { FOOD_LIBRARY_TOKEN, normalizeFoodAnalysisResult, normalizeFoodRecogniti
 const CHANNEL = 'nutriai-food-analysis-v1';
 /** The server takes one lookup per second. */
 const LOOKUP_SPACING_MS = 1200;
+/** The server answers a product search from memory. Past this the bridge itself is stuck. */
+const SEARCH_TIMEOUT_MS = 8000;
 /** The server gives up on its store after 4 s. Past this the bridge itself is stuck, so use the photo path. */
 const LOOKUP_TIMEOUT_MS = 8000;
 interface PublicConfig {
@@ -22,7 +24,14 @@ interface PublicConfig {
   /** Absent unless the server has the shared food library switched on. */
   foodLibrary?: { enabled: true; embeddingModel: string };
   /** Absent unless the server keeps the products an Open Food Facts search finds. */
-  offLibrary?: { enabled: true };
+  offLibrary?: OffLibraryConfig;
+}
+interface OffLibraryConfig {
+  enabled: true;
+  /** When the copy that can be searched on the server was made. Absent while there is none. */
+  copyDate?: string;
+  /** Where people can ask for that data: one email address or one https address. */
+  dataContact?: string;
 }
 type BridgeAction = 'analyze' | 'confirm_food' | 'lookup_food' | 'reject_cache_match';
 type RequestOptions = Pick<FoodAnalysisRequest, 'language' | 'signal' | 'onProgress'>;
@@ -75,6 +84,7 @@ let bridgeWindow: Window | null = null;
 let bridgeOrigin = '';
 let lastLookup = -Infinity;
 const pending = new Map<string, PendingRequest>();
+let search: { id: string; end: (answer: unknown) => void } | null = null;
 
 export function isFoodAnalysisAccessCodeRequired(): boolean { return config?.ready === true && config.accessCodeRequired; }
 export function setFoodAnalysisAccessCode(value: string): void { accessCode = value.slice(0, 256); }
@@ -105,6 +115,15 @@ function normalizeFoodLibrary(value: unknown): PublicConfig['foodLibrary'] {
   return raw.enabled === true && typeof raw.embeddingModel === 'string' && /^[A-Za-z0-9@._:/-]{1,160}$/.test(raw.embeddingModel)
     ? { enabled: true, embeddingModel: raw.embeddingModel } : undefined;
 }
+function normalizeOffLibrary(value: unknown): OffLibraryConfig | undefined {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined;
+  const { enabled, copyDate, dataContact } = value as Record<string, unknown>;
+  if (enabled !== true) return undefined;
+  return { enabled,
+    ...(typeof copyDate === 'string' && /^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/.test(copyDate) && !Number.isNaN(Date.parse(copyDate)) ? { copyDate } : {}),
+    ...(typeof dataContact === 'string' && dataContact.length <= 254 && /^(?:[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+|https:\/\/[^\s"'<>\\]+)$/.test(dataContact)
+      ? { dataContact } : {}) };
+}
 function normalizeConfig(value: unknown): PublicConfig | null {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
   const raw = value as Record<string, unknown>;
@@ -115,10 +134,10 @@ function normalizeConfig(value: unknown): PublicConfig | null {
     || notice.en.length > 5000 || notice.th.length > 5000
     || (raw.ready && (typeof raw.model !== 'string' || !/^[A-Za-z0-9._:/-]{1,100}$/.test(raw.model)))) return null;
   const foodLibrary = normalizeFoodLibrary(raw.foodLibrary);
-  const offLibrary = (raw.offLibrary as { enabled?: unknown } | null | undefined)?.enabled === true;
+  const offLibrary = normalizeOffLibrary(raw.offLibrary);
   return { ready: raw.ready, provider: 'Maxplus', model: typeof raw.model === 'string' ? raw.model : null,
     accessCodeRequired: raw.accessCodeRequired, notice: { en: notice.en, th: notice.th }, version: raw.version,
-    ...(foodLibrary ? { foodLibrary } : {}), ...(offLibrary ? { offLibrary: { enabled: true as const } } : {}) };
+    ...(foodLibrary ? { foodLibrary } : {}), ...(offLibrary ? { offLibrary } : {}) };
 }
 
 function requestAnalysis(action: BridgeAction, payload: Record<string, unknown>,
@@ -234,6 +253,26 @@ async function rejectMatch(token: string, options: RequestOptions): Promise<void
 }
 
 export function isOffLibraryOn(): boolean { return !!config?.offLibrary; }
+/** When our copy of Open Food Facts was made, or null while the server has none to search. */
+export function offCopyDate(): string | null { return config?.offLibrary?.copyDate ?? null; }
+export function offDataContact(): string | null { return config?.offLibrary?.dataContact ?? null; }
+
+function endSearch(answer: unknown): void {
+  const ended = search; search = null; ended?.end(answer);
+}
+
+/** Searches our own copy of Open Food Facts. Runs next to a scan, and a new search ends the one before it.
+ * Gives the server's answer, 'busy' when it wants a moment first, or null when there is none. */
+export function searchOffCopy(query: string): Promise<unknown> {
+  endSearch(null);
+  if (!offCopyDate() || !frame || query.length < 2) return Promise.resolve(null);
+  const id = crypto.randomUUID();
+  return new Promise(resolve => {
+    const timer = window.setTimeout(() => { if (search?.id === id) endSearch(null); }, SEARCH_TIMEOUT_MS);
+    search = { id, end: answer => { window.clearTimeout(timer); resolve(answer); } };
+    post({ type: 'request', id, action: 'search_products', payload: { query: query.slice(0, 120) } });
+  });
+}
 
 /** Tells the server which products a search found, by barcode only. No answer is awaited; if a scan is using the
  * bridge this is dropped, and the next search sends again. */
@@ -260,16 +299,27 @@ export function initializeStreamlitFoodAnalysis(): void {
       if (!next) return;
       // The Open Food Facts library has nothing to do with scans: a change of it must not end one, or its consent.
       const signature = `${message.frame}:${JSON.stringify({ ...next, offLibrary: undefined })}`;
-      if (signature === configurationSignature) { config = next; return; }
+      const offLibraryChanged = JSON.stringify(next.offLibrary) !== JSON.stringify(config?.offLibrary);
+      if (signature === configurationSignature) {
+        config = next;
+        if (offLibraryChanged) document.dispatchEvent(new Event('nutriai:off-library-change'));
+        return;
+      }
       for (const item of pending.values()) item.abort();
+      endSearch(null);
       config = next; frame = message.frame; configurationSignature = signature; accessCode = '';
       registerFoodAnalysisBackend(next.ready ? { label: next.model ? `Maxplus · ${next.model}` : 'Maxplus',
         photoProcessingNotice: next.notice, analyze, confirmSelection, discardSelection,
         ...(next.foodLibrary ? { library: { rejectMatch } } : {}) } : null);
       document.dispatchEvent(new Event('nutriai:food-backend-change'));
+      if (offLibraryChanged) document.dispatchEvent(new Event('nutriai:off-library-change'));
       return;
     }
     if (message.frame !== frame || message.type !== 'response' || typeof message.id !== 'string') return;
+    if (message.id === search?.id) {
+      endSearch(message.kind === 'result' ? message.result : message.code === 'session_rate_limit' ? 'busy' : null);
+      return;
+    }
     const item = pending.get(message.id); if (!item) return;
     if (message.kind === 'progress') {
       const progress = normalizeFoodScanProgress(message.progress);
@@ -284,10 +334,10 @@ export function initializeStreamlitFoodAnalysis(): void {
     else item.reject(new FoodAnalysisServiceError(typeof message.code === 'string' ? message.code : 'service_error'));
   });
   document.addEventListener('nutriai:lock-start', () => {
-    accessCode = ''; for (const item of pending.values()) item.abort();
+    accessCode = ''; endSearch(null); for (const item of pending.values()) item.abort();
   });
   window.addEventListener('pagehide', () => {
-    accessCode = ''; for (const item of pending.values()) item.abort();
+    accessCode = ''; endSearch(null); for (const item of pending.values()) item.abort();
   });
   // The backend sidecar is mounted alongside the original st.iframe. Only its public handshake is retried.
   // The app itself never moves to a component asset origin, so existing encrypted IndexedDB stays accessible.

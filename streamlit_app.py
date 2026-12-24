@@ -18,6 +18,7 @@ from backend.food_cache_settings import FoodCacheSettings, load_food_cache_setti
 from backend.food_embedding import EMBEDDING_MODEL_ID
 from backend.off_library import OffLibrary, open_off_library
 from backend.off_library_settings import OffLibrarySettings, load_off_library_settings
+from backend.off_search import OffSearch, open_off_search
 from backend.settings import load_settings, with_food_library, with_off_library
 from backend.streamlit_transport import BrowserSession, ScanBudget
 
@@ -177,6 +178,12 @@ def off_product_library(off_settings: OffLibrarySettings) -> OffLibrary | None:
     return open_off_library(off_settings)
 
 
+@st.cache_resource(show_spinner=False, max_entries=1)
+def off_product_search(off_settings: OffLibrarySettings) -> OffSearch:
+    # One copy of the products in memory for the whole process. It holds no user data.
+    return open_off_search(off_settings)
+
+
 if "nutriai_food_transport" not in st.session_state:
     st.session_state.nutriai_food_transport = BrowserSession()
 
@@ -191,15 +198,17 @@ def render_workspace() -> None:
         settings = with_food_library(settings, EMBEDDING_MODEL_ID)
     off_settings = load_off_library_settings(st.secrets)
     off_library = off_product_library(off_settings) if off_settings.enabled else None
+    off_search = None
     if off_library is not None:
-        settings = with_off_library(settings)
+        off_search = off_product_search(off_settings)
+        settings = with_off_library(settings, off_search.built_at, off_settings.data_contact)
     value = workspace(
         config=settings.public_config(),
         **session.snapshot(),
         key="nutriai-workspace",
         default=None,
     )
-    session.accept(value, settings, scan_budget(), library, off_library)
+    session.accept(value, settings, scan_budget(), library, off_library, off_search)
 
 
 render_workspace()

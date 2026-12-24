@@ -1,3 +1,4 @@
+import { offProductIds } from '../utils/offProductIds.ts';
 import { sanitizeDismissedCheckIns, sanitizeMealCheckIns } from './mealCheckInStorage.ts';
 import { isMealPhotoId } from '../utils/mealPhotoId.ts';
 import { sanitizeDayContextMap } from './dayContext.ts';
@@ -228,6 +229,7 @@ export function migrateLegacyMealItem(raw: any): MealItem | null {
       scanAnalysis: sanitizeScanMealAnalysis(raw.scanAnalysis, nutritionSnapshot.fat),
       mealPrepRef: sanitizeMealPrepRef(raw.mealPrepRef),
       sharedTableRef: sanitizeSharedTableRef(raw.sharedTableRef),
+      offProductIds: Array.isArray(raw.offProductIds) ? offProductIds(raw.offProductIds) : undefined,
       photoId: isMealPhotoId(raw.photoId) ? raw.photoId : undefined
     };
   } catch {

@@ -1,0 +1,314 @@
+{
+ "fixtures": [
+  "valid per 100 g",
+  "valid per 100 ml",
+  "kJ only, rounded half up to one decimal",
+  "kJ that lands exactly between two decimals goes up",
+  "energy_100g is kJ and only used last",
+  "the largest kJ value",
+  "numeric strings"
+ ],
+ "kind": "off_products",
+ "builtAt": "2026-12-24T20:31:05.000Z",
+ "products": [
+  {
+   "id": "off_8850123456789",
+   "name": "Mama Tom Yum Shrimp",
+   "searchAliases": [
+    "มาม่า รสต้มยำกุ้ง"
+   ],
+   "brand": "Mama",
+   "previewImageUrl": "https://images.openfoodfacts.org/images/products/885/012/345/6789/front_th.12.200.jpg",
+   "barcode": "8850123456789",
+   "category": "Packaged Foods",
+   "source": "database",
+   "calorieSource": "database",
+   "dataProvenance": {
+    "provider": "open_food_facts",
+    "url": "https://world.openfoodfacts.org/product/8850123456789",
+    "license": "ODbL-1.0",
+    "retrievedAt": "2026-12-24T20:31:05.000Z"
+   },
+   "nutritionBasis": {
+    "amount": 100,
+    "unit": "g"
+   },
+   "nutrition": {
+    "calories": 473,
+    "protein": 9.1,
+    "carbs": 61.8,
+    "fat": 21.8,
+    "fiber": 3.6,
+    "sugar": 5.5,
+    "sodium": 2545,
+    "calorieSource": "database"
+   },
+   "portionOptions": [
+    {
+     "id": "100g",
+     "label": "100 g",
+     "unit": "g",
+     "dimension": "mass",
+     "quantity": 100,
+     "equivalentBaseAmount": 100,
+     "equivalentBaseUnit": "g"
+    }
+   ],
+   "icon": "nutrition",
+   "createdAt": "2026-12-24T20:31:05.000Z",
+   "updatedAt": "2026-12-24T20:31:05.000Z"
+  },
+  {
+   "id": "off_8850123456789",
+   "name": "Green tea",
+   "barcode": "8850123456789",
+   "category": "Packaged Foods",
+   "source": "database",
+   "calorieSource": "database",
+   "dataProvenance": {
+    "provider": "open_food_facts",
+    "url": "https://world.openfoodfacts.org/product/8850123456789",
+    "license": "ODbL-1.0",
+    "retrievedAt": "2026-12-24T20:31:05.000Z"
+   },
+   "nutritionBasis": {
+    "amount": 100,
+    "unit": "ml"
+   },
+   "nutrition": {
+    "calories": 0,
+    "protein": null,
+    "carbs": null,
+    "fat": null,
+    "fiber": null,
+    "sugar": 0,
+    "sodium": 10,
+    "calorieSource": "database"
+   },
+   "portionOptions": [
+    {
+     "id": "100ml",
+     "label": "100 ml",
+     "unit": "ml",
+     "dimension": "volume",
+     "quantity": 100,
+     "equivalentBaseAmount": 100,
+     "equivalentBaseUnit": "ml"
+    }
+   ],
+   "icon": "water_drop",
+   "createdAt": "2026-12-24T20:31:05.000Z",
+   "updatedAt": "2026-12-24T20:31:05.000Z"
+  },
+  {
+   "id": "off_8850123456789",
+   "name": "Snack",
+   "barcode": "8850123456789",
+   "category": "Packaged Foods",
+   "source": "database",
+   "calorieSource": "database",
+   "dataProvenance": {
+    "provider": "open_food_facts",
+    "url": "https://world.openfoodfacts.org/product/8850123456789",
+    "license": "ODbL-1.0",
+    "retrievedAt": "2026-12-24T20:31:05.000Z"
+   },
+   "nutritionBasis": {
+    "amount": 100,
+    "unit": "g"
+   },
+   "nutrition": {
+    "calories": 239,
+    "protein": null,
+    "carbs": null,
+    "fat": null,
+    "fiber": null,
+    "sugar": null,
+    "sodium": null,
+    "calorieSource": "database"
+   },
+   "portionOptions": [
+    {
+     "id": "100g",
+     "label": "100 g",
+     "unit": "g",
+     "dimension": "mass",
+     "quantity": 100,
+     "equivalentBaseAmount": 100,
+     "equivalentBaseUnit": "g"
+    }
+   ],
+   "icon": "nutrition",
+   "createdAt": "2026-12-24T20:31:05.000Z",
+   "updatedAt": "2026-12-24T20:31:05.000Z"
+  },
+  {
+   "id": "off_8850123456789",
+   "name": "Snack",
+   "barcode": "8850123456789",
+   "category": "Packaged Foods",
+   "source": "database",
+   "calorieSource": "database",
+   "dataProvenance": {
+    "provider": "open_food_facts",
+    "url": "https://world.openfoodfacts.org/product/8850123456789",
+    "license": "ODbL-1.0",
+    "retrievedAt": "2026-12-24T20:31:05.000Z"
+   },
+   "nutritionBasis": {
+    "amount": 100,
+    "unit": "g"
+   },
+   "nutrition": {
+    "calories": 0.3,
+    "protein": null,
+    "carbs": null,
+    "fat": null,
+    "fiber": null,
+    "sugar": null,
+    "sodium": null,
+    "calorieSource": "database"
+   },
+   "portionOptions": [
+    {
+     "id": "100g",
+     "label": "100 g",
+     "unit": "g",
+     "dimension": "mass",
+     "quantity": 100,
+     "equivalentBaseAmount": 100,
+     "equivalentBaseUnit": "g"
+    }
+   ],
+   "icon": "nutrition",
+   "createdAt": "2026-12-24T20:31:05.000Z",
+   "updatedAt": "2026-12-24T20:31:05.000Z"
+  },
+  {
+   "id": "off_8850123456789",
+   "name": "Snack",
+   "barcode": "8850123456789",
+   "category": "Packaged Foods",
+   "source": "database",
+   "calorieSource": "database",
+   "dataProvenance": {
+    "provider": "open_food_facts",
+    "url": "https://world.openfoodfacts.org/product/8850123456789",
+    "license": "ODbL-1.0",
+    "retrievedAt": "2026-12-24T20:31:05.000Z"
+   },
+   "nutritionBasis": {
+    "amount": 100,
+    "unit": "g"
+   },
+   "nutrition": {
+    "calories": 500,
+    "protein": null,
+    "carbs": null,
+    "fat": null,
+    "fiber": null,
+    "sugar": null,
+    "sodium": null,
+    "calorieSource": "database"
+   },
+   "portionOptions": [
+    {
+     "id": "100g",
+     "label": "100 g",
+     "unit": "g",
+     "dimension": "mass",
+     "quantity": 100,
+     "equivalentBaseAmount": 100,
+     "equivalentBaseUnit": "g"
+    }
+   ],
+   "icon": "nutrition",
+   "createdAt": "2026-12-24T20:31:05.000Z",
+   "updatedAt": "2026-12-24T20:31:05.000Z"
+  },
+  {
+   "id": "off_8850123456789",
+   "name": "Snack",
+   "barcode": "8850123456789",
+   "category": "Packaged Foods",
+   "source": "database",
+   "calorieSource": "database",
+   "dataProvenance": {
+    "provider": "open_food_facts",
+    "url": "https://world.openfoodfacts.org/product/8850123456789",
+    "license": "ODbL-1.0",
+    "retrievedAt": "2026-12-24T20:31:05.000Z"
+   },
+   "nutritionBasis": {
+    "amount": 100,
+    "unit": "g"
+   },
+   "nutrition": {
+    "calories": 1000,
+    "protein": null,
+    "carbs": null,
+    "fat": null,
+    "fiber": null,
+    "sugar": null,
+    "sodium": null,
+    "calorieSource": "database"
+   },
+   "portionOptions": [
+    {
+     "id": "100g",
+     "label": "100 g",
+     "unit": "g",
+     "dimension": "mass",
+     "quantity": 100,
+     "equivalentBaseAmount": 100,
+     "equivalentBaseUnit": "g"
+    }
+   ],
+   "icon": "nutrition",
+   "createdAt": "2026-12-24T20:31:05.000Z",
+   "updatedAt": "2026-12-24T20:31:05.000Z"
+  },
+  {
+   "id": "off_8850123456789",
+   "name": "Snack",
+   "barcode": "8850123456789",
+   "category": "Packaged Foods",
+   "source": "database",
+   "calorieSource": "database",
+   "dataProvenance": {
+    "provider": "open_food_facts",
+    "url": "https://world.openfoodfacts.org/product/8850123456789",
+    "license": "ODbL-1.0",
+    "retrievedAt": "2026-12-24T20:31:05.000Z"
+   },
+   "nutritionBasis": {
+    "amount": 100,
+    "unit": "g"
+   },
+   "nutrition": {
+    "calories": 120.5,
+    "protein": 10,
+    "carbs": 0.5,
+    "fat": 5,
+    "fiber": 3,
+    "sugar": 16,
+    "sodium": 1000,
+    "calorieSource": "database"
+   },
+   "portionOptions": [
+    {
+     "id": "100g",
+     "label": "100 g",
+     "unit": "g",
+     "dimension": "mass",
+     "quantity": 100,
+     "equivalentBaseAmount": 100,
+     "equivalentBaseUnit": "g"
+    }
+   ],
+   "icon": "nutrition",
+   "createdAt": "2026-12-24T20:31:05.000Z",
+   "updatedAt": "2026-12-24T20:31:05.000Z"
+  }
+ ]
+}
