@@ -166,6 +166,7 @@ cd ~/fitness-app
 | ขั้น "ตรวจว่าใครก็เปิดบริการได้" ไม่สำเร็จและมี `403` | บัญชี Google ของบริษัทหรือโรงเรียนอาจห้ามเปิดบริการให้คนทั่วไป (Domain restricted sharing) ใช้บัญชี Google ส่วนตัวเริ่มข้อ 1 ใหม่ |
 | `อ่านการตั้งค่า … ไม่ได้` หรือ `ตรวจกุญแจ … ไม่ได้` | Google ไม่ตอบ สคริปต์หยุดก่อนเพื่อไม่ให้ทับค่าเดิม รอหนึ่งนาทีแล้วรันคำสั่งเดิม |
 | Google ขึ้น `access_denied` | อีเมลนั้นยังไม่อยู่ใน **Audience → Test users** ดูข้อ 3 ขั้นที่ 13 |
+| หน้าเว็บขึ้นว่า Google "ยังตั้งค่าไม่ถูกต้อง" หรือบันทึกมี `Google refuses our sign-in: invalid_client` | Client secret ไม่ใช่ของ Client ID นั้น รัน `setup.sh google` แล้ววางทั้งสองค่าใหม่ สคริปต์จะถาม Google ให้ก่อนบันทึก |
 | Google ขึ้น `redirect_uri_mismatch` | ที่อยู่ในข้อ 3 ขั้นที่ 9 ไม่ตรง รัน `setup.sh google` ดูที่อยู่ที่ถูกอีกครั้ง |
 | ไม่ได้รับอีเมลรหัส | ดูโฟลเดอร์สแปม แล้วดูบันทึก `A mail with a code could not be sent: SMTPAuthenticationError` แปลว่ารหัส 16 ตัวผิด รัน `setup.sh mail` ใหม่ |
 | `… is missing or invalid` ในบันทึก | การตั้งค่าชื่อนั้นผิด ถ้าเป็น `TRIAL_CREDITS`, `PRICE_FOOD_SCAN` หรือ `APP_ORIGINS` ให้รัน `setup.sh settings` ถ้าเป็น `PUBLIC_URL` หรือชื่อที่ขึ้นต้นด้วย `BILLING_` ให้รัน `setup.sh all` ถ้าเป็นชื่ออื่น คือค่าที่ใส่เองใน console ให้ลบออก |

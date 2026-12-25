@@ -14,7 +14,9 @@ MARKER = f"https://firestore.googleapis.com/v1/projects/{PROJECT}/databases/(def
 EMPTY = {"calls": [], "created": [], "apis": [], "databases": [], "marker": False, "accounts": [], "bindings": [], "secrets": {}, "service": None,
          "jobs": {}, "policies": None, "firestore_status": None, "project": PROJECT, "fail": None, "deploys": 0,
          # What does not work yet, and how many more times: {"part of a command": 2}
-         "slow": {}, "closed": False, "prompts_off": True}
+         "slow": {}, "closed": False, "prompts_off": True,
+         # The one pair of client ID and secret that Google knows, or None: then it knows all of them. And another answer of Google.
+         "pair": None, "google_says": None}
 
 
 def load() -> dict:
@@ -169,6 +171,13 @@ def curl(cloud: dict, words: list[str]) -> None:
     sent = " ".join(Path(header[1:]).read_text() if header.startswith("@") else header for header in headers)
     assert "access-token-of-the-owner" not in " ".join(words), "everybody on the computer can read a command line"
     status, body, extra = 404, "", ""
+    if address == "https://oauth2.googleapis.com/token":
+        form = dict(word.split("=", 1) for word in words if "=" in word)
+        assert (form["grant_type"], form["redirect_uri"]) == ("authorization_code", f"{URL}/signin/google/callback") and "client_secret@-" in words
+        pair = [form["client_id"], sys.stdin.read()]
+        # Somebody has to prove first that they are the client. Only then does Google look at the code.
+        print(cloud["google_says"] or json.dumps({"error": "invalid_grant" if cloud["pair"] in (None, pair) else "invalid_client"}))
+        return
     if address.startswith("https://firestore.googleapis.com/"):
         assert address == MARKER and "Bearer access-token-of-the-owner" in sent
         if "PATCH" not in words and "--data" in words:  # So does the real one.

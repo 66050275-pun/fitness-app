@@ -313,23 +313,46 @@ all() {
   say "ต่อไป: bash billing_api/setup.sh google"
 }
 
+# Asks Google whether a client ID and the secret from the input belong together, and prints its word for it. The code is made
+# up, so nobody signs in: "invalid_grant" means that only the code was wrong, "invalid_client" that the pair is.
+google_says() {
+  curl -s -m 20 https://oauth2.googleapis.com/token -d grant_type=authorization_code -d code=made-up --data-urlencode client_secret@- \
+    --data-urlencode "client_id=$1" --data-urlencode "redirect_uri=$URL/signin/google/callback" |
+    python3 -c 'import json, sys; print(json.load(sys.stdin)["error"])' 2>/dev/null || echo "ไม่มีคำตอบที่อ่านได้"
+}
+
 google() {
-  local client_id
+  local client_id answer
   service_is_needed
   say ""
   say "ที่อยู่สำหรับช่อง Authorized redirect URIs ที่ Google:"
   say "$URL/signin/google/callback"
   say ""
+  client_id=$(setting GOOGLE_CLIENT_ID)
   while :; do
-    ask "Client ID" "$(setting GOOGLE_CLIENT_ID)"
-    client_id=$ANSWER
-    [[ $client_id =~ ^[A-Za-z0-9._-]+\.apps\.googleusercontent\.com$ ]] && break
-    say "  Client ID ต้องลงท้ายด้วย .apps.googleusercontent.com"
-  done
-  while :; do
-    ask_hidden "Client secret"
-    [ -z "$ANSWER" ] || break
-    say "  ยังไม่ได้วาง Client secret"
+    while :; do
+      ask "Client ID" "$client_id"
+      client_id=$ANSWER
+      [[ $client_id =~ ^[A-Za-z0-9._-]+\.apps\.googleusercontent\.com$ ]] && break
+      say "  Client ID ต้องลงท้ายด้วย .apps.googleusercontent.com"
+      client_id=""
+    done
+    while :; do
+      ask_hidden "Client secret"
+      [ -z "$ANSWER" ] || break
+      say "  ยังไม่ได้วาง Client secret"
+    done
+    answer=$(printf '%s' "$ANSWER" | google_says "$client_id")
+    case $answer in
+      invalid_client)
+        say "  Google บอกว่าสองค่านี้ไม่ใช่คู่กัน ลอกทั้ง Client ID และ Client secret จาก client เดียวกันอีกครั้ง"
+        say "  ถ้าปิดหน้าต่างนั้นไปแล้ว: Google Auth Platform > Clients > เลือก client > Add secret"
+        continue ;;
+      invalid_grant) say "- Google ยืนยันว่าสองค่านี้ใช้ได้" ;;
+      redirect_uri_mismatch) say "- สองค่านี้ใช้ได้ แต่ที่อยู่ด้านบนยังไม่อยู่ใน Authorized redirect URIs ของ client นี้ อย่าลืมเพิ่ม" ;;
+      *) say "- ตรวจกับ Google ไม่ได้ ($answer) บันทึกค่าไว้ก่อน" ;;
+    esac
+    break
   done
   store_secret billing-google-secret < <(printf '%s' "$ANSWER")
   may_read_secret billing-google-secret
@@ -405,6 +428,10 @@ check() {
   lets_in() { curl -s -m 20 -D - -o /dev/null -H "Origin: $1" "$URL/v1/public" | tr -d '\r' | grep -qi "^access-control-allow-origin: $1$"; }
   our_database() { api_is_on firestore.googleapis.com && [ "$(databases)" = "(default)" ] && marker_is_there; }
   has_keys() { [ -n "$(newest_version billing-service-key)" ] && [ -n "$(newest_version billing-token-key)" ]; }
+  # Only a clear no counts: the button is there also when Google cannot be asked right now.
+  google_works() {
+    offers google && [ "$(gcloud secrets versions access latest --secret=billing-google-secret | google_says "$(setting GOOGLE_CLIENT_ID)")" != invalid_client ]
+  }
   offers() { printf '%s' "$public" | grep -q "\"$1\""; }
 
   local again="bash billing_api/setup.sh all"
@@ -420,7 +447,7 @@ check() {
   else
     report 1 "ที่อยู่แอป" "$again"
   fi
-  report "$(has offers google)" "เข้าสู่ระบบด้วย Google" "bash billing_api/setup.sh google"
+  report "$(has google_works)" "เข้าสู่ระบบด้วย Google" "bash billing_api/setup.sh google"
   report "$(has offers email)" "เข้าสู่ระบบด้วยอีเมล (ข้ามได้)" "bash billing_api/setup.sh mail"
   if [ -n "$public" ]; then
     say "เครดิตทดลอง: $(setting TRIAL_CREDITS 0) ต่อบัญชี, ราคาสแกน: $(setting PRICE_FOOD_SCAN 3) เครดิต"

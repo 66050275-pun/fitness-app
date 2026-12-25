@@ -265,6 +265,27 @@ def test_google(ready):
     assert environment(ready.state)["GOOGLE_CLIENT_ID"] == CLIENT_ID
 
 
+def test_a_secret_of_another_client(ready):
+    """Google knows whether the two belong together, so it is asked before anything is stored."""
+    ready.set(pair=[CLIENT_ID, "google-secret-1"])
+    printed = ready.run("google", CLIENT_ID, "google-secret-0", "", "google-secret-1")
+    assert "ไม่ใช่คู่กัน" in printed and "google-secret-" not in printed
+    assert ready.state["secrets"]["billing-google-secret"] == ["google-secret-1"] and environment(ready.state)["GOOGLE_CLIENT_SECRET"] == "google-secret-1"
+
+
+@pytest.mark.parametrize("says", ["", "<html>", '{"error": "invalid_request"}', "[]"])
+def test_when_google_does_not_say_whether_the_pair_is_right(ready, says):
+    ready.set(google_says=says or " ")
+    printed = ready.run("google", CLIENT_ID, "google-secret-1")
+    assert "ตรวจกับ Google ไม่ได้" in printed and environment(ready.state)["GOOGLE_CLIENT_SECRET"] == "google-secret-1"
+
+
+def test_an_address_that_is_not_in_the_list(ready):
+    ready.set(google_says='{"error": "redirect_uri_mismatch"}')
+    printed = ready.run("google", CLIENT_ID, "google-secret-1")
+    assert "Authorized redirect URIs" in printed.split("Client secret")[-1] and environment(ready.state)["GOOGLE_CLIENT_ID"] == CLIENT_ID
+
+
 def test_a_secret_with_what_copying_adds(ready):
     """Google shows the password for apps with spaces that are none, and some pages add characters that nobody sees."""
     ready.run("google", CLIENT_ID, "", "  ", "\u200bGOCSPX-a_b-1\u00a0\r")
@@ -340,6 +361,7 @@ def test_streamlit_prints_the_block_and_nothing_else_prints_a_secret(ready):
     lines = [line for line in printed.splitlines() if " = " in line]
     assert lines == ['BILLING_MODE = "off"', f'BILLING_API_URL = "{URL}"', f'BILLING_SERVICE_KEY = "{key}"']
     assert ready.state["secrets"]["billing-token-key"][0] not in printed
+    assert any("oauth2.googleapis.com" in " ".join(call) for call in ready.state["calls"])
     # No secret was ever on a command line, where other programs can read it.
     assert not any(secret in " ".join(call) for call in ready.state["calls"] for secret in secrets)
 
@@ -356,7 +378,7 @@ PARTS = {"database": "ฐานข้อมูล", "key": "กุญแจ", "s
 @pytest.mark.parametrize("change, missing", [
     ({}, []), ({"marker": False}, ["database"]), ({"databases": ["(default)", "food"]}, ["database"]), ({"jobs": {}}, ["job"]),
     ({"secrets": "billing-service-key"}, ["key"]), ({"secrets": "billing-token-key"}, ["key"]), ({"env": "APP_ORIGINS"}, ["address"]),
-    ({"env": "GOOGLE_CLIENT_ID"}, ["google"]), ({"env": "MAIL_USER"}, ["email"]), ({"closed": True}, ["service", "app", "google", "email"]),
+    ({"env": "GOOGLE_CLIENT_ID"}, ["google"]), ({"pair": [CLIENT_ID, "another-secret"]}, ["google"]), ({"google_says": "<html>"}, []), ({"env": "MAIL_USER"}, ["email"]), ({"closed": True}, ["service", "app", "google", "email"]),
     ({"service": None}, ["service", "address", "google", "email"]), ({"fail": "run services describe"}, ["address"])])
 def test_check_names_what_is_missing(ready, change, missing):
     ready.run("google", CLIENT_ID, "google-secret-1")
