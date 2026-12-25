@@ -11,12 +11,15 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from datetime import datetime, timedelta
+import re
 from typing import Any
 
 Wallet = dict[str, Any]
 Lot = dict[str, Any]
 Part = dict[str, Any]
 
+# Accounts, jobs, lots and ledger entries. All of them become names of documents.
+ID = re.compile(r"[a-zA-Z0-9-]{1,80}")
 LOT_KINDS = ("trial", "topup", "adjustment", "ad_reward")
 # Credits that come back to a lot at its end stay usable for this long.
 RETURN_GRACE = timedelta(hours=24)
