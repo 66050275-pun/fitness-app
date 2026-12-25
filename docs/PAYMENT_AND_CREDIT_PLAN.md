@@ -325,8 +325,8 @@ flowchart TD
 
 - **When a pick-1-of-3 scan is charged (Decided D4)**: when the candidates are sent, because the photo call has already been made. A result with three candidates is a valid answer, so it is charged even if the user picks none.
 - **`confirm_food` is not free for us**: it runs `complete_food_in_batches`, six text-only AI requests. In total a scan with a choice makes the same calls as a clear one (1 photo call + 6 batches), so one price fits both. Free retries come on top, so measure how often they happen in Phase 1.
-- **Free retry needs a code change**: today the server removes the stored choice before `confirm_food` calls the AI (`self.choices.pop` in `backend/streamlit_transport.py`), so a failure sends the user back to a new, paid scan. The choice must stay until its result is delivered.
-- **Partly successful results (Decided D6)**: `complete_food_in_batches` returns the meal even when some nutrient batches fail, with a warning and unknown values. Calories and macros are there, so the scan costs the full price, and the user gets **one free run for the missing batches** while the result is still on the review screen. This run needs new code. If the main meal itself fails, everything is refunded.
+- **Free retry (built in v1.12.0)**: the server keeps the choice until its result is delivered, so a pick that failed or was stopped can be repeated for 20 minutes without a new photo. Two tries are at least 5 seconds apart. See [FOOD_SCAN_BACKEND.md](FOOD_SCAN_BACKEND.md#picking-again-and-the-run-for-missing-nutrients).
+- **Partly successful results (Decided D6)**: `complete_food_in_batches` returns the meal even when some nutrient batches fail, with a warning and unknown values. Calories and macros are there, so the scan costs the full price, and the user gets **one free run for the missing batches** while the result is still on the review screen. This run is built (v1.12.0, action `complete_nutrients`). If the main meal itself fails, everything is refunded.
 - **Existing owner limits stay**: `MAXPLUS_DAILY_SCAN_LIMIT` (20 scans a day by default, for all users together) and the limit of 4 requests at a time are checked **before** the hold. Raise the daily limit before selling credits, or paying users are turned away.
 - **A queue of up to 5 photos** makes one hold per photo when its turn comes, not one hold for all five.
 - **Library results** cost 0 credits: a match, or picking 1 of 3 library dishes. They never reach this diagram.
@@ -593,7 +593,7 @@ The prices are examples, not proposals. **(Proposed P9)**: Top-up packs **under 
 
 ## 6. Recommended 4-Phase Rollout Sequence
 
-Phase 1 progress: prompt 1 built, not deployed.
+Phase 1 progress: prompt 1 built, not deployed. Prompt 2 built (v1.12.0), works for everybody without credits.
 
 1. **Phase 1 — Billing API, Wallet & Trial Credits (No Payments Yet)**
    - Build the **Billing API** as its own service first (Section 1.1): sign-in, wallet transactions, `Reserve (Hold) → Settle / Auto-Refund`, the cleanup job for old holds and server-side rate configuration. Nothing else in this plan can start without it.

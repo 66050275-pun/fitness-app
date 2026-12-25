@@ -387,6 +387,7 @@ flowchart TD
   vis_step1 -.-> vis_conf{"Confidence >= 0.65?"}
   vis_conf -.->|"Low / multiple dishes"| vis_choice["Return 1-3 choices for user selection (no re-upload)"]
   vis_choice -.-> vis_step2
+  vis_step2 -.->|"The pick failed or was stopped: pick again within 20 minutes"| vis_choice
   vis_conf -.->|"Clear"| vis_step2["2. Six text-only batches for 40 nutrients (backend/food_scan_pipeline.py)"]
   vis_step2 -.-> vis_adapt["Validate schema & bounds (src/services/aiFoodAnalysisAdapter.ts)"]
   vis_step2 -.-> trusted{"Trusted result? (no hint, complete, confident or user picked)"}
@@ -396,6 +397,8 @@ flowchart TD
   lib_res --> s1_review
   vis_adapt --> s1_review
   s1_manual --> s1_review["Core Review: edit name, portion, nutrition & meal (src/services/foodScanService.ts)"]
+  s1_review -.->|"Some nutrients missing: one free run for those, text only"| vis_missing["complete_nutrients: adds nutrients and nothing else"]
+  vis_missing -.-> s1_review
   s1_review -->|"Special Program only"| s1_fat["Adjust cooking fat: fat and calories change by the difference"]
   s1_fat --> s1_review
   s1_review --> s1_done["Confirm & save to today's Diary, even when opened from a past day (gap G2)"]
@@ -439,7 +442,7 @@ flowchart TD
   kind -.->|"search_products"| s_search["Answer from the index in memory (backend/off_search.py)"]
   kind -.->|"remember_off_products"| s_remember["Fetch the products by barcode in the background (backend/off_library.py)"]
   kind -.->|"lookup_food / reject_cache_match"| s_lookup["Look up a fingerprint, or count Not this dish (backend/food_cache.py)"]
-  kind -.->|"analyze / confirm_food"| s_scan["Food scan: library first (backend/food_cache.py), then AI (backend/food_scan_pipeline.py)"]
+  kind -.->|"analyze / confirm_food / complete_nutrients"| s_scan["Food scan: library first (backend/food_cache.py), then AI (backend/food_scan_pipeline.py)"]
 
   s_search -.-> db_index[("Firestore: off_search_index_v1")]
   s_remember -.-> off_api["Open Food Facts API (12 fetches a minute)"]
@@ -457,6 +460,7 @@ flowchart TD
 | `reject_cache_match` | Which library dish was wrong | Yes | No |
 | `analyze` | Resized photo, optional side photo and dish hint, language | Yes | Yes, unless the library answers |
 | `confirm_food` | Which of 1-3 candidates or library dishes was picked | Yes | Only for an AI candidate |
+| `complete_nutrients` | Which result came with nutrients missing | Yes | Yes, text only |
 
 Any message can also carry a list of job IDs to cancel. The server then stops them.
 
@@ -584,7 +588,7 @@ flowchart TD
 | 13 | **Special Program Custom Tool Hooks** | D (Extension) | `registerSpecialProgramToolCallbacks` (`src/services/specialProgramToolCallbacks.ts`) | Callbacks take zero personal-data arguments and clear synchronously on vault lock | Hook ready + 6 built-in tools |
 | 14 | **Zero-Knowledge Encrypted Cloud Sync** | D (Extension) | `src/services/privateStorage.ts` (backup envelope) | Uploads `AES-256-GCM` ciphertext encrypted on-device; server cannot decrypt | Manual encrypted `.json` export/restore only (includes meal photo thumbnails, full photos on request) |
 | 15 | **Thai Product Copy (Open Food Facts)** | C (Data) | `src/services/packagedProductSearch.ts` + `backend/off_search.py`, `backend/off_library.py`, `scripts/off_import.py` | While typing, only the search text goes to the NutriAI server, which does not store or log it. After an online search only the found barcodes go (max 15). Pictures load from Open Food Facts. Firestore holds public product data, never who searched | Implemented: saving found products since v1.10.0, search while typing since v1.11.0. Both are off until Streamlit has the service account and `OFF_USER_AGENT`, and either the food library (row 7) is on or `OFF_LIBRARY_ENABLED = true`. The search also needs the two GitHub secrets and a first import |
-| 16 | **Billing API: Pro Subscription & Credit Wallet** | D (Extension) | Own service on Google Cloud Run; see [PAYMENT_AND_CREDIT_PLAN.md](PAYMENT_AND_CREDIT_PLAN.md) | Plan: optional account for billing only; the billing server never receives the PIN, vault key, meal photos or health records | Planned (main decisions made, no code) |
+| 16 | **Billing API: Pro Subscription & Credit Wallet** | D (Extension) | Own service on Google Cloud Run; see [PAYMENT_AND_CREDIT_PLAN.md](PAYMENT_AND_CREDIT_PLAN.md) | Plan: optional account for billing only; the billing server never receives the PIN, vault key, meal photos or health records | Planned (main decisions made; the wallet service is built in `billing_api/`, not deployed and not connected) |
 
 ---
 

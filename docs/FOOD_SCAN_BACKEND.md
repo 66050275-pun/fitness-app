@@ -23,7 +23,7 @@ Optional protections and notices:
 
 - `MAXPLUS_ACCESS_CODE`: a separate service code of 16–256 characters. If set, callers enter it in the scan screen before analysis. It is not the vault PIN, is not written to local storage and clears on vault lock/page close. The server checks it with a constant-time comparison.
 - `MAXPLUS_DAILY_SCAN_LIMIT`: 1–1,000 scan attempts per **Asia/Bangkok** calendar day, default 20, shared by this server process. It includes rejected photos after admission (with the food library on, a photo that fails validation before the library search is not counted), can reset on a process restart, and is not a provider billing guarantee. Configure spending limits in Maxplus too.
-- Each browser session permits one in-flight request, at least five seconds between image attempts, and at most ten image attempts/hour. Candidate confirmation continues an already-admitted image attempt and does not count as another scan. Food library searches have their own limits and never use the owner budget; see [Limits](#limits). The owner budget also bounds four active requests across sessions, including confirmations.
+- Each browser session permits one in-flight request, at least five seconds between image attempts, and at most ten image attempts/hour. Candidate confirmation and the [run for missing nutrients](#picking-again-and-the-run-for-missing-nutrients) continue an already-admitted image attempt and do not count as another scan. Food library searches have their own limits and never use the owner budget; see [Limits](#limits). The owner budget also bounds four active requests across sessions, including confirmations.
 - `MAXPLUS_PHOTO_NOTICE_EN` and `MAXPLUS_PHOTO_NOTICE_TH`: optional accurate processing/retention notices; supply both together. Default copy explains NutriAI → Maxplus → model-service processing without promising a provider retention policy.
 
 ## Maxplus API method taken from Subject AI
@@ -39,7 +39,7 @@ Optional protections and notices:
 
 `streamlit_component/index.html` is a small, invisible handshaking component based on Subject AI's session bridge pattern. It runs alongside the existing `st.iframe`, forwarding only the typed food-analysis RPC. The application stays in its original srcdoc iframe and original storage origin, with its existing scrolling/viewport behavior; catalog fetches keep their existing CSP destination.
 
-The Python `BrowserSession` is held in `st.session_state`, with request-ID deduplication, frame binding, acknowledgement, per-session events and cancellation. No separate Uvicorn port, public proxy endpoint, global photo cache or frontend provider key is introduced. Results are shared between sessions only through the optional food library, which stores dish text, nutrition and photo fingerprints in Firestore, never photos or who scanned them. The RPC fragment reruns/polls independently of the app iframe and discards acknowledged upload payloads in the bridge. Jobs release owned photo payloads after completion. For ambiguous recognition, this session temporarily holds at most five sets of validated candidate nutrition (no photos; with the library on, also the photo's fingerprints), expiring after 20 minutes, cleared on cancellation/frame replacement and consumed once on confirmation. Acknowledged response events are removed; remaining session/widget memory is subject to Streamlit's session lifetime.
+The Python `BrowserSession` is held in `st.session_state`, with request-ID deduplication, frame binding, acknowledgement, per-session events and cancellation. No separate Uvicorn port, public proxy endpoint, global photo cache or frontend provider key is introduced. Results are shared between sessions only through the optional food library, which stores dish text, nutrition and photo fingerprints in Firestore, never photos or who scanned them. The RPC fragment reruns/polls independently of the app iframe and discards acknowledged upload payloads in the bridge. Jobs release owned photo payloads after completion. For ambiguous recognition, this session temporarily holds at most five sets of validated candidate nutrition (no photos; with the library on, also the photo's fingerprints), expiring after 20 minutes, cleared on cancellation/frame replacement and removed once the result of a pick is out. It also holds at most five meals that were sent with nutrients missing, for the run that can fill them in, under the same 20-minute and frame rules. Acknowledged response events are removed; remaining session/widget memory is subject to Streamlit's session lifetime.
 
 The backend is registered in the client only when the public configuration is ready. Public config includes provider/model, processing notice and service-code requirement, plus `foodLibrary` while the library is on; never the API key, service code or service-account key. Changing its version resets client consent. Plain `npm run dev` has no Streamlit parent and retains manual entry; use `python -m streamlit run streamlit_app.py` for the connected server flow.
 
@@ -49,7 +49,7 @@ The backend is registered in the client only when the public configuration is re
 2. Locally decode, resize to at most 1,600px per side and re-encode as JPEG. Reject input files over 12 MiB, unreasonable decoded dimensions and prepared payloads over 4 MiB. Re-encoding removes original EXIF metadata and the original filename; visible content in the photo remains visible.
 3. Show the configured backend label and EN/TH processing notice. Require explicit consent for the selected queue. Adding photos or changing backend registration resets consent. An optional dish hint (160 characters) is treated as untrusted data, not instructions.
 4. Analyze starts a sequential queue and returns to Home. A floating activity pill displays completed milestones and opens the queue. Navigation inside the unlocked app preserves work; Cancel, Clear, page close and vault lock stop work and ignore late responses. Each image/confirmation RPC has a 240-second client deadline. No OS background worker or cross-device job exists; ordinary privacy/idle locking remains active.
-5. With the food library on, search it first ([flow](#flow)). Otherwise, or when nothing matches, analyze with AI and validate the JSON. A clear high-confidence single dish proceeds to detailed nutrients. An uncertain/low-or-unknown-confidence dish or multiple identities pauses that photo with 1–3 choices, while other photos continue. Selecting ONE candidate resumes its detailed nutrients via a text-only confirmation RPC without another photo upload. Selecting a library dish returns its stored meal with no AI call. None fitting allows a user-initiated hint/retry or manual entry. Genuine non-food/unrecognizable images remain errors, not forced invented choices.
+5. With the food library on, search it first ([flow](#flow)). Otherwise, or when nothing matches, analyze with AI and validate the JSON. A clear high-confidence single dish proceeds to detailed nutrients. An uncertain/low-or-unknown-confidence dish or multiple identities pauses that photo with 1–3 choices, while other photos continue. Selecting ONE candidate resumes its detailed nutrients via a text-only confirmation RPC without another photo upload. If that fails or is stopped, the choices come back and can be picked again. Selecting a library dish returns its stored meal with no AI call. None fitting allows a user-initiated hint/retry or manual entry. Genuine non-food/unrecognizable images remain errors, not forced invented choices.
 6. Review and confirm each portion separately in the actual local day's diary. Alternatives and unfinished results never add calories. Scan IDs prevent duplicate confirmation of that draft; different photos of the same dish need the explicit Skip action. Saving one leaves the other results available; a rejected persistence queue restores the draft. Missing nutrition/confidence stays `null`; accepted writes use existing vault status/retry controls.
 
 Manual nutrition entry is available before backend setup and after analysis errors. It uses the same review/accounting flow and is labeled manual. Blank macro values remain unknown; calories, a name and a portion description are required to save.
@@ -103,6 +103,7 @@ interface FoodAnalysisBackend {
     selectionToken: string; candidateId: string;
   }): Promise<unknown>;
   discardSelection?(selectionToken: string): void;
+  completeNutrients?(token: string, options: Pick<FoodAnalysisRequest, 'language' | 'signal' | 'onProgress'>): Promise<unknown>;
   // Present only while the server offers the food library:
   library?: { rejectMatch(token: string, options: { language: 'en' | 'th'; signal: AbortSignal }): Promise<void> };
 }
@@ -118,7 +119,7 @@ The built-in registration is now `initializeStreamlitFoodAnalysis` in `src/servi
 
 Final nutrition uses `FoodAnalysisResult` in `src/types/index.ts`. Numbers are finite/non-negative; unknowns are `null`. Bounds are 20,000 kcal, 2,000g per macro and 10,000g serving weight. Confidence is 0–1. The provider prompt includes a JSON shape with `requiresConfirmation`, `question` and 1–3 `candidates`, each with its own whole-portion primary nutrition. Server validation also accepts older flat single-meal replies. A known confidence below 0.65 or missing confidence requires user confirmation; the number is only an AI estimate, not a calibrated accuracy guarantee.
 
-Before detailed nutrients, an ambiguous result uses the public `FoodRecognitionChoices` envelope: `kind: "food_choices"`, opaque `selectionToken`, `question` and 1–3 `{id, name, description, confidence, reason}` items. Macros for all alternatives remain server-side and are not logged. `confirm_food` sends only the token and an `option-1`/`option-2`/`option-3` ID with the same consent/config/access checks. Server-held candidates cannot be replaced by client-supplied nutrition. Expired/used tokens require explicit photo retry. Library choices use the same envelope with `source: "library"`, an empty `question` and `reason`, and `confidence: null`. Names/notes are requested in the selected language and escaped when rendered.
+Before detailed nutrients, an ambiguous result uses the public `FoodRecognitionChoices` envelope: `kind: "food_choices"`, opaque `selectionToken`, `question` and 1–3 `{id, name, description, confidence, reason}` items. Macros for all alternatives remain server-side and are not logged. `confirm_food` sends only the token and an `option-1`/`option-2`/`option-3` ID with the same consent/config/access checks. Server-held candidates cannot be replaced by client-supplied nutrition. The token works until its result is out; an expired or used one gets `selection_expired` and requires an explicit photo retry. Library choices use the same envelope with `source: "library"`, an empty `question` and `reason`, and `confidence: null`. Names/notes are requested in the selected language and escaped when rendered.
 
 Example response, for explaining the contract:
 
@@ -149,6 +150,36 @@ Example response, for explaining the contract:
 
 Ask the provider to estimate likely cooking method/oil/coconut/dressing contributions, describe assumptions and uncertainty, and **include them in total fat and total energy**. A photo supplies estimates rather than a measurement of oil used; an unknown contribution must remain unknown.
 
+## Picking again and the run for missing nutrients
+
+Both work for everybody, need no new photo and do not count toward the daily scan limit. Each takes one of the four active slots while it runs, and both can fail and be repeated: the server only wants five seconds between two runs with the same token (`session_rate_limit`), and the app waits 5.5 seconds by itself.
+
+**Picking again.** The server keeps the choices of an uncertain scan until the result of a pick has been sent. If `confirm_food` fails or the user stops it, the same `selectionToken` works again, for the same or another candidate, and every try starts from an untouched copy of the candidate.
+
+- The 20 minutes count from when the choices were made. A try does not extend them.
+- A `cancel` for the `selectionToken` drops the choices. A `cancel` for the running `confirm_food` request does not.
+- In the app the item goes back to `needs_choice` with "Could not finish this dish. Pick it again: no new photo is needed." A problem with the service itself, such as a wrong access code, is named above the queue as well. After `selection_expired` the choices are dropped.
+- Library choices are unchanged: no AI, used once.
+
+**The run for missing nutrients.** When some of the six nutrient batches failed or were never tried, an AI result carries one more field. A library result never does.
+
+```json
+"missingNutrients": { "token": "5f0c…", "batches": 2 }
+```
+
+The review then shows **Some nutrients are missing** with the button **Analyze the missing part (free, once)**. It sends `complete_nutrients` with that token as `resultToken`; consent, access code and configuration are checked as for `confirm_food`. The server asks the AI for the missing batches only, with the same meal text as before, and answers:
+
+```json
+{ "kind": "nutrients_completed", "micronutrients": { "vitamins": [], "minerals": [], "otherNutrients": [] }, "missing": 0 }
+```
+
+- `micronutrients` has all 40 rows: what was known plus what this run found. `missing` is the number of batches that are still missing.
+- The answer uses up the run, also when something is still missing. An error, a cancel, or a run in which every batch failed again (`provider_error`) does not.
+- The token is random, bound to the session, frame and configuration, and valid for 20 minutes. A session keeps at most five.
+- Nothing else about the meal changes: not its name, serving, calories, macros or cooking fat, and not what the user typed. Once nothing is missing, the app also removes the server's warning that some batches could not be analyzed. The result of this run is never saved to the food library.
+- The app runs it in the scan queue, between two photos, because the bridge carries one request at a time. If the meal is saved or skipped first, the app stops the run and drops its answer.
+- An unusable `missingNutrients` field is dropped and the meal is kept.
+
 ## Accounting and persistence
 
 - Cooking fat is a subset of `fat`, not a second food log. In the example, saving unchanged logs **28 g fat once**, including the **10 g** cooking estimate.
@@ -172,7 +203,8 @@ Ask the provider to estimate likely cooking method/oil/coconut/dressing contribu
 - `streamlitFoodAnalysis.ts` / `streamlit_component/index.html`: client registration and typed session RPC.
 - `backend/settings.py`: server-only key/model/settings plus public capability metadata.
 - `backend/maxplus.py`: official-host model listing, one vision request and compact text-only nutrient requests.
-- `backend/food_scan_pipeline.py`: six sequential nutrient batches, bounded cancellation, partial-result handling and real stage progress.
+- `components/FoodScan/MissingNutrients.ts`: the button for the run for missing nutrients.
+- `backend/food_scan_pipeline.py`: six sequential nutrient batches, or only the missing ones, bounded cancellation, partial-result handling and real stage progress.
 - `backend/food_analysis.py`: strict server response schema and included-fat validation.
 - `backend/streamlit_transport.py`: session jobs, cancellation, deduplication and bounded owner request budget.
 - Food library files: see [its own code map](#library-code-map).
@@ -185,14 +217,14 @@ The current workflow:
 
 1. Send the prepared JPEG once to identify the whole portion, calories/macros and included cooking-fat estimate. Keep the output cap at 2,500 tokens. Validate these primary values separately, ignoring unrequested extra detail fields. Bare numeric strings are accepted as numbers; unit-bearing text, negative/non-finite/out-of-bound amounts and inconsistent cooking-fat totals remain invalid.
 2. Freeze the validated primary portion. Send six compact **text-only** requests, each with at most eight requested nutrient keys, canonical units and a bounded meal context. Each reply has only `key`, `amount`, `confidence`, `note`, capped at 1,400 output tokens. No profile, PIN or extra photo upload is sent.
-3. Merge each validated group into the same 40-row profile. Batch replies cannot replace the food, serving, calories or macros. If a batch is invalid/incomplete, continue with other batches; if a provider timeout/quota/auth/availability error occurs, stop further detail requests. Preserve the primary meal and successful groups, fill unavailable rows with null and show a localized warning before confirmation. There are no automatic paid retries.
+3. Merge each validated group into the same 40-row profile. Batch replies cannot replace the food, serving, calories or macros. If a batch is invalid/incomplete, continue with other batches; if a provider timeout/quota/auth/availability error occurs, stop further detail requests. Preserve the primary meal and successful groups, fill unavailable rows with null and show a localized warning before confirmation. There are no automatic paid retries; the user can ask for the missing groups [once more](#picking-again-and-the-run-for-missing-nutrients).
 4. Retain one scan ID and one final review/diary confirmation. Partial results are not logged while the workflow is running.
 
 Progress is completed-workflow progress, not elapsed time or upload-byte progress: 0% local preparation, 10% ready to send, 15% server photo accepted, 30% primary meal validated, 40–90% after handled nutrient batches, 95% combining, and 100% once the final combined result is validated. With the food library on, 10% also covers downloading the recogniser, 11% is the fingerprint on the phone, 12% the library search and 14% ready to send after a miss; a library answer then goes straight to 100% or to the choices. A partial-result fallback can advance to combination early; its batch counter remains the actual number handled. The result's warning explains unavailable groups.
 
 Both sidecar and client keep pending requests alive for progress events. Frame/request/generation binding and monotonic per-photo validation ignore stale progress. Cancel and vault lock stop later requests; an already accepted call may still be billed. Back/navigation now preserves the queue. The activity pill and per-photo meters update in place, respect Reduce Motion, and do not replace the current screen/form on every milestone. The queue percentage averages completed milestones; errors/skips count as handled, with separate ready/choice/error labels. 100% does not imply every photo produced a valid result.
 
-The daily limit counts **image scan attempts that go to the AI**, per photo. A photo answered by the food library does not count. One full portion makes at most **seven provider calls** (one image + six text), including an ambiguous image resumed after selection. Selecting a candidate does not restart recognition or consume another logical scan; an explicit retry does. Five photos may therefore make up to 35 provider calls. The default 20-scan allowance permits up to 140 calls per process/day, with four active jobs globally and one per browser session. This bounds work but is not a provider billing guarantee. No automatic paid retry is added.
+The daily limit counts **image scan attempts that go to the AI**, per photo. A photo answered by the food library does not count. One full portion makes at most **seven provider calls** (one image + six text), including an ambiguous image resumed after selection. A pick that failed and is repeated makes up to six text calls again, and the run for missing nutrients one per missing batch. Selecting a candidate does not restart recognition or consume another logical scan; an explicit retry does. Five photos may therefore make up to 35 provider calls. The default 20-scan allowance permits up to 140 calls per process/day, with four active jobs globally and one per browser session. This bounds work but is not a provider billing guarantee. No automatic paid retry is added.
 
 ## Food library
 
@@ -225,6 +257,7 @@ All actions go through the Streamlit bridge, one at a time. All of them also car
 | `lookup_food` | `vector` (384 finite numbers, length 1 ± 0.02), `embeddingModel` | A meal, library choices, or `{"kind": "food_library_miss"}` |
 | `analyze` | `photo`, `dishHint`, optionally `sidePhoto` (see [Side photo](#side-photo)), and with the library `clientVector` + `embeddingModel`, `skipCache` | As before, or a library meal, or library choices |
 | `confirm_food` | `selectionToken`, `candidateId` | As before, or the stored meal for a library choice |
+| `complete_nutrients` | `resultToken` | `{"kind": "nutrients_completed", …}` (see [above](#picking-again-and-the-run-for-missing-nutrients)). Works without the library too. |
 | `reject_cache_match` | `cacheToken` | `{"kind": "cache_match_rejected"}` |
 
 - A library meal has the normal result shape plus `cacheMatch: {"token": "…"}`, with `analysisProvider: "NutriAI food library"`, `analysisModel` set to the AI model that made the estimate, and `overallConfidence: null`.
