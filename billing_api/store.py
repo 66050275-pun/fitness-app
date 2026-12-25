@@ -11,21 +11,18 @@ know what the lot was.
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Callable, Mapping
+from collections.abc import Mapping
 from datetime import datetime, timedelta, timezone
 import logging
-import random
 import re
-import threading
-import time
 from typing import Any, NamedTuple
 
-from google.api_core.exceptions import Conflict, GoogleAPICallError, RetryError
-from google.api_core.retry import Retry
+from google.api_core.exceptions import GoogleAPICallError, RetryError
 from google.cloud import firestore
 from google.cloud.firestore_v1.base_query import FieldFilter
 
 from . import wallet as rules
+from .transactions import StoreBusy, Transactions
 from .wallet import ID, InsufficientCredits, Wallet
 
 LOG = logging.getLogger("billing_api")
@@ -39,7 +36,6 @@ RELEASE_REASONS = ("system", "not_started", "stale", "result_lost")
 RUN_KINDS = ("choice_run", "choice_retry", "free_run")
 USAGE_FIELDS = ("calls", "promptTokens", "completionTokens")
 NO_USAGE = dict.fromkeys(USAGE_FIELDS, 0)
-ATTEMPTS = 5
 
 
 class HoldClosed(Exception):
@@ -48,10 +44,6 @@ class HoldClosed(Exception):
 
 class TooManyOpen(Exception):
     pass
-
-
-class StoreBusy(Exception):
-    """Too many changes of the same wallet at once. Nothing was changed."""
 
 
 class OpenHold(NamedTuple):
@@ -70,16 +62,10 @@ class Refund(NamedTuple):
     returned: int
 
 
-class WalletStore:
+class WalletStore(Transactions):
     def __init__(self, client: firestore.Client, hold_max_seconds: int = 600, quick_seconds: float = 5):
-        self.client = client
+        super().__init__(client, quick_seconds)
         self.hold_max_seconds = hold_max_seconds
-        # The AI backend waits 8 seconds and then asks again. The library would go on for a minute, and such requests pile up.
-        self._quick_seconds = quick_seconds
-        self._quick = {"retry": Retry(initial=0.1, maximum=1, timeout=quick_seconds), "timeout": quick_seconds}
-        # Changes of one wallet wait for each other here, because Firestore gives up on some of them when many meet.
-        # This only saves retries. Several server instances do not share it; the transactions keep them right.
-        self._locks = [threading.Lock() for _ in range(64)]
 
     # ------------------------------------------------------------------ holds
 
@@ -260,30 +246,6 @@ class WalletStore:
         """Whose wallet a job changes, only to choose the lock. The owner of a hold never changes."""
         hold = self._hold(job_id).get(["accountId"], **self._quick).to_dict() or {}
         return hold.get("accountId") or job_id
-
-    def _run(self, lock_name: str, work: Callable[[firestore.Transaction], Any]) -> Any:
-        """Runs a transaction until it is through. `work` may run several times, so it changes nothing but its transaction."""
-        lock = self._locks[hash(lock_name) % len(self._locks)]
-        if not lock.acquire(timeout=self._quick_seconds):
-            raise StoreBusy
-        try:
-            for attempt in range(ATTEMPTS):
-                try:
-                    return firestore.transactional(work)(self.client.transaction())
-                except Conflict:  # Aborted while reading, or a document that somebody else created meanwhile
-                    pass
-                except ValueError as error:
-                    # The library hides what happened in a ValueError: when its own attempts are used up, and when a
-                    # transaction could not even begin.
-                    reason = error.__cause__ or error.__context__
-                    if isinstance(reason, (GoogleAPICallError, RetryError)) and not isinstance(reason, Conflict):
-                        raise reason from None
-                    if not isinstance(reason, Conflict):
-                        raise
-                time.sleep(random.uniform(0, 0.05 * 2 ** attempt))
-        finally:
-            lock.release()
-        raise StoreBusy
 
 
 class _Change:
