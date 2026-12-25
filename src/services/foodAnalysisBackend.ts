@@ -39,6 +39,8 @@ export interface FoodAnalysisRequest {
   /** Look in the food library and nowhere else. No match gives {kind: 'food_library_miss'}. A photo leaves the phone only when
    * the phone cannot make its fingerprint. */
   libraryOnly?: boolean;
+  /** The AI would cost the user credits. So a lookup without an answer is no miss: the server looks again, with the photo. */
+  costsCredits?: boolean;
 }
 
 export interface FoodSelectionRequest extends Pick<FoodAnalysisRequest, 'language' | 'signal' | 'onProgress'> {

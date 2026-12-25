@@ -1,5 +1,6 @@
 /** What scanning says about credits: the price before a press, the countdown after it, and why the AI cannot be asked. All of it is empty while scans cost nothing. */
 import { trHtml } from '../../i18n/index.ts';
+import { store } from '../../store/appState.ts';
 import { escapeHtml } from '../../utils/sanitize.ts';
 import { creditsProblem, CREDITS_PROBLEMS, paysWithCredits, scanPrice, type CreditsProblem } from '../../services/scanCredits.ts';
 import type { FoodScanItem, FoodScanState } from '../../types/index.ts';
@@ -22,15 +23,20 @@ export function renderScanPrice(photos: number): string {
 }
 /** Under the other buttons that send one photo to the AI. */
 export function renderPriceHint(): string {
+  if (store.getState().foodScan.checkingCredits) return renderCheckingCredits();
   const price = paysWithCredits() && !creditsProblem() ? scanPrice() : null;
   return price === null ? '' : `<p class="scan-help">${trHtml('Uses {0} credits.', price)}</p>`;
 }
+
+export function renderCheckingCredits(): string { return `<p class="scan-help" role="status">${trHtml('Checking your credits…')}</p>`; }
 
 /** In place of the Scan button. The number changes in the page itself; what it means is said once. */
 export function renderCountdown({ countdown }: FoodScanState): string {
   return countdown ? `<section id="scan-countdown" class="phasic-tool-note scan-countdown" aria-label="${trHtml('Countdown before the AI')}">
     <span id="scan-countdown-number" class="scan-countdown-number ui-number" aria-hidden="true">${countdown.seconds}</span>
     <p id="scan-countdown-text" role="status">${trHtml('Sending your photo to the AI in 3 seconds. Cancel now and no credits are used. After it is sent, canceling does not return them.')}</p>
+    <p class="scan-help">${countdown.items.length > 1 ? trHtml('Up to {0} credits for {1} photos. Photos found in the food library are free.', countdown.price * countdown.items.length, countdown.items.length)
+      : trHtml('Uses {0} credits.', countdown.price)}</p>
     <button type="button" id="scan-countdown-cancel" class="ui-secondary-button phasic-tool-secondary" aria-describedby="scan-countdown-text" onclick="window.scanCancelCountdown()">${trHtml('Cancel (no credits used)')}</button>
   </section>` : '';
 }

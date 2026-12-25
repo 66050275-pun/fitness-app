@@ -15,6 +15,8 @@ function pillTexts(scan: FoodScanState): { ring: string; label: string; detail: 
     if (atStake !== undefined) return { ...texts, detail: tr('Your photo is with the AI. If you cancel now, you lose {0} credits. If something goes wrong on our side, we return them automatically.', atStake) };
     return notice ? { ...texts, detail: tr(notice.text, notice.value) } : texts;
   }
+  // What a cancel has cost must not look like the end of another scan.
+  if (notice && scan.items.some(item => item.status === 'review' || item.status === 'needs_choice')) return { ...texts, detail: tr(notice.text, notice.value) };
   if (notice) return { ...texts, label: tr(notice.text, notice.value), detail: scan.items.length ? texts.detail : '' };
   if (scan.items.some(item => item.isResumed && item.paid && (item.status === 'review' || item.status === 'needs_choice'))) return { ...texts, label: tr('Your last scan is ready') };
   return texts;

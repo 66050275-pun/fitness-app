@@ -205,7 +205,7 @@ function requestAnalysis(action: BridgeAction, payload: Record<string, unknown>,
 
 /** The matching meal or choices, or null for a miss. A failed lookup is a miss: only a cancelled or refused scan throws. */
 async function findInLibrary(vector: number[], { language, signal, onProgress }: RequestOptions,
-  selectedConfig: PublicConfig, selectedFrame: string): Promise<{ found: unknown; vectorRefused?: boolean }> {
+  selectedConfig: PublicConfig, selectedFrame: string): Promise<{ found: unknown; hasFailed?: boolean; vectorRefused?: boolean }> {
   await waitUnlessAborted(LOOKUP_SPACING_MS - (performance.now() - lastLookup), signal);
   lastLookup = performance.now();
   const lookup = new AbortController();
@@ -226,7 +226,7 @@ async function findInLibrary(vector: number[], { language, signal, onProgress }:
     if (error instanceof FoodAnalysisServiceError && ['access_denied', 'consent_required'].includes(error.code)) throw error;
     // The cancelled lookup must leave the server's single job slot before the photo is sent.
     if (timedOut) await waitUnlessAborted(750, signal);
-    return { found: null, vectorRefused: error instanceof FoodAnalysisServiceError && error.code === 'request_invalid' };
+    return { found: null, hasFailed: true, vectorRefused: error instanceof FoodAnalysisServiceError && error.code === 'request_invalid' };
   } finally {
     window.clearTimeout(timer); signal.removeEventListener('abort', stop);
   }
@@ -263,10 +263,12 @@ async function analyze(request: FoodAnalysisRequest): Promise<unknown> {
   report(12, 'matching');
   // Without a fingerprint the server makes one from the photo and looks it up before any AI work.
   if (!vector) return uploadPhoto(request, {}, selectedConfig, selectedFrame, true);
-  const { found, vectorRefused } = await findInLibrary(vector, request, selectedConfig, selectedFrame);
+  const { found, hasFailed, vectorRefused } = await findInLibrary(vector, request, selectedConfig, selectedFrame);
   if (found) return found;
   report(14, 'meal');
-  return uploadPhoto(request, vectorRefused ? {} : { clientVector: vector, embeddingModel: FOOD_EMBEDDING_MODEL_ID }, selectedConfig, selectedFrame, !!vectorRefused);
+  // With a fingerprint the server does not look in the library again.
+  const serverLooks = vectorRefused || (hasFailed && request.costsCredits === true);
+  return uploadPhoto(request, serverLooks ? {} : { clientVector: vector, embeddingModel: FOOD_EMBEDDING_MODEL_ID }, selectedConfig, selectedFrame, !!serverLooks);
 }
 
 async function encodePhoto(photo: Blob, signal: AbortSignal): Promise<string> {

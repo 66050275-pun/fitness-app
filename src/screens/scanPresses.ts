@@ -28,7 +28,7 @@ export function photosOf(press: ScanPress): string[] { return [...presses].filte
 export function countingDown(): ScanPress | null { return [...presses.values()].find(press => press.gate?.state === 'running') ?? null; }
 
 function showCountdown(press: ScanPress | null): void {
-  store.updateFoodScan({ countdown: press?.gate?.state === 'running' ? { seconds: press.gate.secondsLeft, items: photosOf(press) } : null }, false);
+  store.updateFoodScan({ countdown: press?.gate?.state === 'running' ? { seconds: press.gate.secondsLeft, items: photosOf(press), price: press.price } : null }, false);
   const number = document.getElementById('scan-countdown-number');
   if (number && press?.gate) number.textContent = String(press.gate.secondsLeft);
   refreshFoodScanActivity();

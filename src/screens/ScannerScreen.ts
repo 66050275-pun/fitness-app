@@ -6,7 +6,7 @@ import { escapeHtml } from '../utils/sanitize.ts';
 import { renderFoodScanQueue } from '../components/FoodScan/FoodScanQueue.ts';
 import { renderFoodScanHeader } from '../components/FoodScan/FoodScanHeader.ts';
 import { countScanPhotos, MAX_SCAN_PHOTOS } from '../utils/foodScanQueue.ts';
-import { renderCountdown, renderScanNotice, renderScanPrice } from '../components/FoodScan/ScanCredits.ts';
+import { renderCheckingCredits, renderCountdown, renderScanNotice, renderScanPrice } from '../components/FoodScan/ScanCredits.ts';
 import { paysWithCredits } from '../services/scanCredits.ts';
 import { isDetailedMode } from '../utils/displayMode.ts';
 
@@ -70,7 +70,7 @@ export function renderScannerScreen(): string {
       ${renderScanNotice(scan)}
       ${scan.countdown ? renderCountdown(scan) : readyCount ? `<button type="button" class="ui-primary-button flex items-center justify-center gap-2" id="scan-analyze-photos" onclick="window.scanAnalyzePhoto()" aria-describedby="scan-analysis-explanation" ${busy || scan.checkingCredits || !backend || !scan.consent ? 'disabled' : ''}>
         <span class="material-symbols-outlined" aria-hidden="true">auto_awesome</span>${trHtml('Analyze {0} photo(s)', readyCount)}</button>` : ''}
-      ${scan.checkingCredits ? `<p id="scan-checking-credits" class="scan-help" role="status">${trHtml('Checking your credits…')}</p>` : ''}
+      ${scan.checkingCredits ? renderCheckingCredits() : ''}
       ${readyCount && !scan.countdown ? renderScanPrice(readyCount) : ''}
       ${(readyCount && !scan.countdown) || needsConsent ? `<p id="scan-analysis-explanation" class="scan-help">${trHtml(!backend ? 'AI analysis is awaiting backend setup.' : !scan.consent ? 'Agree to photo analysis above to enable AI scanning.' : 'Analysis opens Home; tap the activity card to return to this queue.')}</p>` : ''}
       ${scan.started ? `<button type="button" class="phasic-tool-secondary ui-secondary-button" onclick="window.navigateApp('dashboard')">${trHtml('Continue on Home')}</button>` : ''}

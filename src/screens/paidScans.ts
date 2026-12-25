@@ -66,6 +66,8 @@ export function meansFor(again: () => void): Means | null {
   void readScanCredits().then(problem => {
     if (check !== checks || !queue.isOpen()) return;
     store.updateFoodScan({ checkingCredits: false }, false);
+    // A countdown that nobody sees must not begin either.
+    if (document.hidden) { say(NOTICES.hidden); queue.redraw(); return; }
     answered = { pays: true, problem };
     try { again(); } finally { answered = null; }
     queue.redraw();
@@ -125,6 +127,8 @@ export async function passToAI(item: FoodScanItem, { signal, canBeInLibrary, tur
     givePressUp(press, problemOf(error));
   }
   if (signal.aborted) throw aborted();
+  // The permission may be older than a sign-out.
+  if (!press.problem && creditsProblem() === 'account') givePressUp(press, 'account');
   if (press.problem) return libraryOnly();
   if (price !== press.price) { priceChanged(); throw aborted(); }
 
@@ -152,6 +156,10 @@ export function endPaidScan(item: FoodScanItem): void {
   item.paid = undefined; forgetPaidScan(paid.jobId);
   if (paid.isSent) getFoodAnalysisBackend()?.paid?.received(paid.jobId);
 }
+/** The user does not want it any more. A lost one may still run, or its photo may still wait in the bridge, so it has to be stopped. */
+export function giveUpPaidScan(item: FoodScanItem): void {
+  if (item.paid?.isLost || (item.status === 'analyzing' && !item.choices)) cancelPaidScan(item); else endPaidScan(item);
+}
 /** The AI cannot be asked about this photo, and the food library has nothing. */
 export function refuse(item: FoodScanItem, problem: CreditsProblem): void {
   queue.end(item, 'error'); item.error = CREDITS_PROBLEMS[problem]; item.creditsProblem = problem;
@@ -172,6 +180,8 @@ export function settleFailure(item: FoodScanItem, isUnreadable = false): void {
 
 // ------------------------------------------------- cancel
 
+/** The cancels whose cost the server has not told yet, and what the others of the same moment have cost. */
+let open = 0, spent = 0, isUncertain = false;
 /** For a scan that has gone out, or was about to. The server says what it has cost. */
 export function cancelPaidScan(item: FoodScanItem): void {
   const { paid } = item;
@@ -180,26 +190,33 @@ export function cancelPaidScan(item: FoodScanItem): void {
   const service = getFoodAnalysisBackend()?.paid;
   if (!paid.isSent) { say(NOTICES.free); return; }
   say(NOTICES.canceling);
+  if (!open++) { spent = 0; isUncertain = false; }
   void (service ? service.cancel(paid.jobId) : Promise.resolve(null)).then(credits => {
-    if (!queue.isOpen()) return;
-    say(credits === null ? NOTICES.unknown : credits ? { text: 'Canceled. {0} credits used.', value: credits } : NOTICES.free);
+    open--; spent += credits ?? 0; isUncertain ||= credits === null;
+    if (open || !queue.isOpen()) return;
+    say(isUncertain ? NOTICES.unknown : spent ? { text: 'Canceled. {0} credits used.', value: spent } : NOTICES.free);
     queue.redraw(); void refreshCredits();
   });
 }
 
-let question: { item: FoodScanItem; modal: ProfileConfirmModalState } | null = null;
-/** While the AI works on a photo, a cancel costs its credits. So the user is asked first. In all other cases `go` runs at once. */
-export function askBeforeCancel(item: FoodScanItem | undefined, go: () => void): void {
-  const credits = item?.status === 'analyzing' ? item.paid?.atStake : undefined;
-  if (!item || credits === undefined) { go(); return; }
+/** What a cancel of this photo costs: while the AI works on it, and while nobody knows how far it is. */
+function creditsAtStake({ status, paid }: FoodScanItem): number {
+  return paid?.isLost ? paid.price : status === 'analyzing' ? paid?.atStake ?? 0 : 0;
+}
+let question: { items: FoodScanItem[]; modal: ProfileConfirmModalState } | null = null;
+/** A cancel that costs credits needs a second look, so the user is asked first. In all other cases `go` runs at once. */
+export function askBeforeCancel(all: (FoodScanItem | undefined)[], go: () => void): void {
+  const items = all.filter((item): item is FoodScanItem => !!item && creditsAtStake(item) > 0);
+  const credits = items.reduce((sum, item) => sum + creditsAtStake(item), 0);
+  if (!credits) { go(); return; }
   const modal: ProfileConfirmModalState = { title: tr('Cancel this scan?'), message: tr('The AI has already started. You will lose {0} credits and get no result.', credits),
     cancelLabel: tr('Keep scanning'), confirmLabel: tr('Cancel and lose {0} credits', credits), onConfirm: () => { closeQuestion(); go(); } };
-  question = { item, modal };
+  question = { items, modal };
   store.openProfileConfirmModal(modal);
 }
 /** With `item`: only when it is about this one, because its scan has ended. */
 export function closeQuestion(item?: FoodScanItem): void {
-  if (!question || (item && question.item !== item)) return;
+  if (!question || (item && !question.items.includes(item))) return;
   const { modal } = question;
   question = null;
   if (queue.isOpen() && store.getState().profileConfirmModal === modal) store.closeProfileConfirmModal();
@@ -222,18 +239,17 @@ export async function fetchLostScan(item: FoodScanItem, signal: AbortSignal): Pr
   queue.redraw();
   const isOver = () => signal.aborted || !queue.isOpen() || item.paid !== paid;
   const fail = (error: string, note?: string) => { endPaidScan(item); queue.end(item, 'error'); item.error = error; item.creditsNote = note; };
-  let isRunning = false;
   for (let silent = 0; !isOver(); await waitUnlessAborted(ASK_AGAIN_MS, signal)) {
     const record = findPaidScan(paid.jobId), service = getFoodAnalysisBackend()?.paid;
     const answer = !record ? { kind: 'scan_gone', creditsReturned: 0 } as const : service ? await service.resume(record.jobId, record.resumeKey) : { kind: 'unknown' } as const;
     if (isOver()) return;
-    if (answer.kind === 'scan_running') { silent = 0; isRunning = true; continue; }
+    if (answer.kind === 'scan_running') { silent = 0; continue; }
     if (answer.kind === 'unknown' && service && ++silent < SILENCE) continue;
     paid.atStake = undefined;
     if (answer.kind === 'unknown') {
-      // The record stays, and so does the way to ask again.
-      queue.end(item, 'error'); item.error = NOT_FETCHED;
-    } else if (answer.kind === 'scan_failed') fail(new FoodAnalysisServiceError(answer.code).message, record?.isCharged || isRunning ? RETURNED : UNUSED);
+      // The record stays, and so does the way to ask again. Nothing has ended yet, so no earlier answer comes back.
+      item.status = 'error'; item.error = NOT_FETCHED;
+    } else if (answer.kind === 'scan_failed') fail(new FoodAnalysisServiceError(answer.code).message, record?.isCharged ? RETURNED : UNUSED);
     else if (answer.kind === 'scan_gone') fail('The result of this scan is no longer there.', answer.creditsReturned ? RETURNED : SEE_CREDITS);
     else {
       paid.isLost = undefined;
