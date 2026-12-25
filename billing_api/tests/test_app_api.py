@@ -2,10 +2,12 @@
 from datetime import timedelta
 import json
 
+from google.api_core.exceptions import ServiceUnavailable
 import jwt
 import pytest
 
 from billing_api import __version__
+from billing_api.accounts import AccountStore, SignedOut
 from billing_api.service_auth import read_scan_token
 from billing_api.tests.conftest import APP, SERVICE_KEY, START, TOKEN_KEY
 from billing_api.tests.person import Person
@@ -59,9 +61,32 @@ def test_me(person, account_id, scan, store, clock):
     assert person.get("/v1/me").json()["wallet"] == {"monthly": 0, "other": 21, "total": 21, "held": 3,
                                                      "nextExpiry": {"credits": 5, "at": "2027-01-24T05:00:00Z"}}
     clock.pass_time(days=30)
-    # Expired credits are not shown, also before anybody has written them off.
-    assert person.get("/v1/me").json()["wallet"] == {"monthly": 0, "other": 16, "total": 16, "held": 3,
+    # Expired credits are not shown, also before anybody has written them off, and a forgotten hold holds nothing any more.
+    assert person.get("/v1/me").json()["wallet"] == {"monthly": 0, "other": 19, "total": 19, "held": 0,
                                                      "nextExpiry": {"credits": 4, "at": "2027-01-25T05:00:00Z"}}
+
+
+def test_credits_that_are_all_held_do_not_expire_next(serve, google, mailer, client, store, clock):
+    person = Person(serve(trial_credits=0), google, mailer)
+    person.sign_in()
+    account_id = next(client.collection("accounts").stream()).id
+    store.grant(account_id, "ad_reward", 3, "ad", "ad-1", clock(), START + timedelta(days=30))
+    store.open_hold(account_id, "job-1", "food_scan", 3, "run-1", clock())
+    assert person.get("/v1/me").json()["wallet"] == {"monthly": 0, "other": 0, "total": 0, "held": 3, "nextExpiry": None}
+
+
+def test_a_forgotten_hold_does_not_lock_the_last_credits(person, account_id, store, clock, client):
+    """The AI backend is gone, and nobody has closed the hold. The next one would give the credits back, but it needs a token."""
+    store.open_hold(account_id, "job-1", "food_scan", 15, "run-1", clock())
+    clock.pass_time(minutes=9)
+    assert person.post("/v1/scan-token", jobId="job-2").status_code == 402
+    clock.pass_time(minutes=2)
+    before = store.read_wallet(account_id)
+    assert person.get("/v1/me").json()["wallet"] == {"monthly": 0, "other": 15, "total": 15, "held": 0, "nextExpiry": None}
+    token = person.post("/v1/scan-token", jobId="job-2").json()["token"]
+    assert store.read_wallet(account_id) == before, "looking changes nothing"
+    held = person.http.put("/v1/holds/job-2", headers={"X-Service-Key": SERVICE_KEY}, json={"token": token, "serverRun": "run-2"})
+    assert answer(held) == (200, {"state": "open", "credits": 3, "balance": 12})
 
 
 def test_a_monthly_quota_is_shown_apart(person, account_id, client):
@@ -128,6 +153,35 @@ def test_history_in_pages(person, scan, store, account_id, clock):
     assert [line["kind"] for line in lines] == ["food_scan"] * 33 + ["grant", "trial"] and sum(line["returned"] for line in lines) == 17
 
 
+def test_a_job_with_three_entries_is_one_line(person, scan, store, account_id, clock):
+    """31 jobs that were charged and refunded. Their entries fill more than one search."""
+    clock.pass_time(seconds=1)
+    for number in range(31):
+        scan(f"job-{number:02}", "settle", "choices", wait=0)
+        store.refund_lost(f"job-{number:02}", "run-2", clock())
+    first = person.get("/v1/history").json()
+    second = person.get("/v1/history", before=first["next"]).json()
+    assert [line["kind"] for line in first["entries"]] == ["food_scan"] * 30 and {line["returned"] for line in first["entries"]} == {3}
+    assert [line["kind"] for line in second["entries"]] == ["food_scan", "trial"] and second["next"] is None
+
+
+def test_a_full_last_page_has_no_next_one(person, store, account_id, clock):
+    for number in range(29):
+        clock.pass_time(seconds=1)
+        store.grant(account_id, "topup", 1, "test", f"lot-{number:02}", clock())
+    body = person.get("/v1/history").json()
+    assert len(body["entries"]) == 30 and body["next"] is None
+
+
+def test_history_pages_with_moments_that_are_very_close(person, store, account_id, clock):
+    for number in range(35):
+        clock.pass_time(microseconds=1)
+        store.grant(account_id, "topup", number + 1, "test", f"lot-{number:02}", clock())
+    first = person.get("/v1/history").json()
+    second = person.get("/v1/history", before=first["next"]).json()
+    assert [line["credits"] for line in first["entries"] + second["entries"]] == [*range(35, 0, -1), 15]
+
+
 def test_history_pages_do_not_lose_lines_of_the_same_moment(person, store, account_id, clock):
     for number in range(35):
         store.grant(account_id, "topup", number + 1, "test", f"lot-{number:02}", clock())
@@ -136,7 +190,7 @@ def test_history_pages_do_not_lose_lines_of_the_same_moment(person, store, accou
     assert sorted(line["credits"] for line in first["entries"] + second["entries"]) == sorted([*range(1, 36), 15])
 
 
-@pytest.mark.parametrize("before", ["x", "2026-12-25", "1_", "_a", "9" * 40 + "_a", "1_../x", "1_a/b"])
+@pytest.mark.parametrize("before", ["x", "2026-12-25", "1_", "_a", "9" * 40 + "_a", "9" * 18 + "_a", "1_../x", "1_a/b"])
 def test_a_page_that_does_not_exist(person, account_id, before):
     assert answer(person.get("/v1/history", before=before)) == (400, {"code": "request_invalid"})
 
@@ -149,6 +203,18 @@ def test_a_scan_token(person, account_id, clock):
     assert read_scan_token(TOKEN_KEY, body["token"], "job-1", clock()) == (account_id, "job-1", "food_scan", 3)
     held = person.http.put("/v1/holds/job-1", headers={"X-Service-Key": SERVICE_KEY}, json={"token": body["token"], "serverRun": "run-1"})
     assert answer(held) == (200, {"state": "open", "credits": 3, "balance": 12})
+
+
+def test_the_token_has_the_owners_price(serve, google, mailer, clock):
+    person = Person(serve(price_food_scan=5), google, mailer)
+    person.sign_in()
+    body = person.post("/v1/scan-token", jobId="job-1").json()
+    assert body["price"] == read_scan_token(TOKEN_KEY, body["token"], "job-1", clock()).price == 5
+
+
+def test_the_last_credits_can_be_used(person, account_id, scan):
+    scan("job-1", "settle", "result", price=12)
+    assert person.post("/v1/scan-token", jobId="job-2").status_code == 200
 
 
 def test_not_enough_credits(person, account_id, scan):
@@ -216,6 +282,13 @@ def test_not_while_a_scan_is_running(person, account_id, scan, clock):
     assert person.get("/v1/me").json()["account"]["deleteAfter"] is None
 
 
+def test_an_account_that_goes_while_it_is_deleted(person, account_id, monkeypatch):
+    def request_deletion(*_):
+        raise SignedOut
+    monkeypatch.setattr(AccountStore, "request_deletion", request_deletion)
+    assert answer(delete(person)) == (401, {"code": "session_invalid"})
+
+
 def test_a_closing_account_gets_no_scan_token(person, account_id, client, clock):
     client.document(f"accounts/{account_id}").update({"deleteAfter": clock() + timedelta(days=7)})
     assert answer(person.post("/v1/scan-token", jobId="job-1")) == (403, {"code": "account_closing"})
@@ -248,9 +321,11 @@ def test_the_browser_asks_first(serve, path):
 
 
 def test_nobody_else_gets_a_header(person, account_id):
-    for origin in ("https://evil.example", "null", "http://localhost:8501"):
-        response = person.http.get("/v1/me", headers={"Origin": origin, "Authorization": f"Bearer {person.session}"})
-        assert cors(response) == {}
+    for origin in ("https://evil.example", "null", "http://localhost:8501", None):
+        response = person.http.get("/v1/me", headers={**({"Origin": origin} if origin else {}), "Authorization": f"Bearer {person.session}"})
+        assert cors(response) == {} and "ann@gmail.com" in response.text
+        # The address in the answer must not stay in a cache that others share.
+        assert response.headers["cache-control"] == "no-store" and "origin" in response.headers["vary"].lower()
     for method, path in (("GET", "/"), ("GET", "/privacy"), ("GET", "/health"), ("GET", "/account/delete"), ("PUT", "/v1/holds/job-1"), ("POST", "/v1/usage"),
                          ("POST", "/internal/maintenance"), ("GET", "/signin/google"), ("GET", "/nowhere")):
         assert cors(person.http.request(method, path, headers={"Origin": APP})) == {}, path
@@ -262,10 +337,6 @@ def test_localhost_while_developing(serve):
 
 
 def test_the_app_can_read_trouble_too(person, account_id, monkeypatch):
-    from google.api_core.exceptions import ServiceUnavailable
-
-    from billing_api.accounts import AccountStore
-
     def signed_in(*_):
         raise ServiceUnavailable("x")
     monkeypatch.setattr(AccountStore, "signed_in", signed_in)
@@ -274,14 +345,21 @@ def test_the_app_can_read_trouble_too(person, account_id, monkeypatch):
 
 
 @pytest.mark.parametrize("path", ["/v1/links/email", "/v1/links/complete"])
-def test_another_website_cannot_use_its_visitors_to_send_mails(serve, mailer, path):
+def test_another_website_cannot_use_its_visitors(serve, mailer, path):
     """A form of another website is sent without asking first, but never as JSON."""
     body = json.dumps({"link": "a" * 43, "email": "ann@gmail.com", "language": "en"})
-    for kind in ("text/plain", "application/x-www-form-urlencoded", None):
+    for kind in ("text/plain", "text/plain; application/json", "application/x-www-form-urlencoded", None):
         headers = {"Origin": "https://evil.example", **({"Content-Type": kind} if kind else {})}
         assert answer(serve().post(path, content=body, headers=headers)) == (400, {"code": "request_invalid"})
     assert mailer.sent == []
     assert serve().post("/v1/links/email", content=body, headers={"Content-Type": "application/json; charset=utf-8"}).status_code == 202
+
+
+def test_a_code_counts_only_as_json(person):
+    code = person.google_code()
+    body = json.dumps({"secret": person.secret, "code": code})
+    refused = person.http.post("/v1/links/complete", content=body, headers={"Content-Type": "text/plain; application/json"})
+    assert answer(refused) == (400, {"code": "request_invalid"}) and person.complete(code).status_code == 200
 
 
 def test_a_token_of_one_kind_is_not_taken_for_another(person, account_id, clock):

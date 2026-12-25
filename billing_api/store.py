@@ -228,6 +228,14 @@ class WalletStore(Transactions):
     def read_wallet(self, account_id: str) -> Wallet | None:
         return self._wallet(account_id).get().to_dict()
 
+    def wallet_now(self, account_id: str, now: datetime) -> Wallet:
+        """The wallet as the next hold will find it. That one writes off what expired and releases what nobody has closed;
+        here this happens only in memory, or somebody whose last credits are in a forgotten hold would never get that far."""
+        wallet, _ = rules.expire(self.read_wallet(account_id) or rules.empty_wallet(), now)
+        for job_id in rules.stale_jobs(wallet, now, self.hold_max_seconds):
+            wallet, _ = rules.give_back(wallet, job_id, _period_of(wallet), now)
+        return wallet
+
     def history(self, account_id: str, before: str | None = None) -> tuple[list[dict[str, Any]], str | None]:
         """The newest lines: {at, kind, credits, returned, reason}, one for each job, and where the next page starts.
 
@@ -335,12 +343,12 @@ class _Change:
         self._close(job_id, hold, "settle", "settled", 0, reason, usage)
 
     def release(self, job_id: str, hold: Mapping[str, Any], reason: str, usage: Mapping[str, int]) -> int:
-        self.wallet, returned = rules.give_back(self.wallet, job_id, self._period(), self.now)
+        self.wallet, returned = rules.give_back(self.wallet, job_id, _period_of(self.wallet), self.now)
         self._close(job_id, hold, "release", "released", returned, reason, usage)
         return returned
 
     def refund(self, job_id: str, hold: Mapping[str, Any]) -> int:
-        self.wallet, returned = rules.return_parts(self.wallet, hold["parts"], self._period(), self.now, hold["lots"])
+        self.wallet, returned = rules.return_parts(self.wallet, hold["parts"], _period_of(self.wallet), self.now, hold["lots"])
         self._close(job_id, hold, "refund", "released", returned, "result_lost", NO_USAGE)
         return returned
 
@@ -362,10 +370,6 @@ class _Change:
         if self.counts:
             counts = {type_: {reason: _increments(count) for reason, count in reasons.items()} for type_, reasons in self.counts.items()}
             self.transaction.set(self.store._stats(self.now), counts, merge=True)
-
-    def _period(self) -> str | None:
-        # The quota's own month. The reset that starts a new one comes with Pro.
-        return self.wallet["monthly"]["periodKey"] if self.wallet["monthly"] else None
 
     def _close(self, job_id: str, hold: Mapping[str, Any], type_: str, state: str, delta: int, reason: str, usage: Mapping[str, int]) -> None:
         self._add(f"{job_id}-{type_}", type_, delta, hold["credits"], hold["parts"], reason, job_id, hold["feature"])
@@ -391,6 +395,11 @@ def _read_cursor(text: str) -> tuple[datetime, str]:
     if not parts:
         raise ValueError("Not a page of the history.")
     return EPOCH + timedelta(microseconds=int(parts[1])), parts[2]
+
+
+def _period_of(wallet: Wallet) -> str | None:
+    """The quota's own month. The reset that starts a new one comes with Pro."""
+    return wallet["monthly"]["periodKey"] if wallet["monthly"] else None
 
 
 def _check(allowed: object) -> None:

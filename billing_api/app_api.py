@@ -9,7 +9,8 @@
   POST /v1/scan-token        {jobId} -> {token, price, expiresAt}. 402 insufficient_credits {balance}, 403 account_closing
   POST /v1/signout           {everywhere} -> 204
   POST /v1/account/delete    {secret, code} of a new sign-in -> {deleteAfter}. 403 other_account, 409 open_hold
-  POST /v1/account/keep      {deletionStopped}
+  POST /v1/account/keep      {deletionStopped}. Deleting ends every session, so "Keep my account" in the app has to be a new
+                             sign-in: /v1/links/complete stops the deletion and says deletionStopped: true
 
 A code can be refused with 400 code_wrong {left}, 410 link_expired, 410 too_many_tries or 409 use_first_method {provider}.
 401 session_invalid means that the app has to forget its session.
@@ -129,8 +130,9 @@ def app_routes(settings: Settings, accounts: AccountStore, providers: Providers,
     @router.get("/me")
     def me(session: Session = Depends(read_session)) -> dict[str, Any]:
         give_trial(session.account_id, session.account)
-        wallet = store.read_wallet(session.account_id) or rules.empty_wallet()
-        return {"account": account_view(session.account), "wallet": wallet_view(wallet, clock()), "price": price, "trialCredits": settings.trial_credits}
+        now = clock()
+        return {"account": account_view(session.account), "wallet": wallet_view(store.wallet_now(session.account_id, now), now), "price": price,
+                "trialCredits": settings.trial_credits}
 
     @router.get("/history")
     def history(session: Session = Depends(read_session), before: str | None = None) -> dict[str, Any]:
@@ -145,7 +147,7 @@ def app_routes(settings: Settings, accounts: AccountStore, providers: Providers,
         if session.account["deleteAfter"] is not None:
             raise ApiError(403, "account_closing")
         now = clock()
-        balance = rules.balance(store.read_wallet(session.account_id) or rules.empty_wallet(), now)
+        balance = rules.balance(store.wallet_now(session.account_id, now), now)
         if balance < settings.price_food_scan:
             raise ApiError(402, "insufficient_credits", balance=balance)
         token = issue_scan_token(settings.token_key, session.account_id, body.jobId, settings.price_food_scan, now)
@@ -174,7 +176,7 @@ def app_routes(settings: Settings, accounts: AccountStore, providers: Providers,
 
     @router.post("/account/keep")
     def keep(session: Session = Depends(read_session)) -> dict[str, Any]:
-        return {"deletionStopped": accounts.keep(session.account_id)}
+        return {"deletionStopped": session.account["deleteAfter"] is not None and accounts.keep(session.account_id)}
 
     return router
 
