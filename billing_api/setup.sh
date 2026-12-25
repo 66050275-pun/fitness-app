@@ -70,6 +70,8 @@ ask_hidden() {
   printf '\n'
   # Secrets are plain letters and signs. Copying from Google's pages adds spaces of several kinds.
   ANSWER=$(printf '%s' "$ANSWER" | LC_ALL=C tr -cd '!-~')
+  # Nothing shows while it is typed, so people paste again, and then it is there twice.
+  say "  ได้รับ ${#ANSWER} ตัวอักษร"
 }
 
 ask_number() {

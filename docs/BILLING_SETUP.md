@@ -69,6 +69,15 @@
 
 ถ้าปิดหน้าต่างไปก่อนได้ลอก Client secret ให้เปิด client นั้นใน **Clients** แล้วกด **Add secret** จะได้อันใหม่
 
+**วางไม่ติด หรือไม่แน่ใจว่าวางแล้ว:** สคริปต์บอกจำนวนตัวอักษรที่ได้รับ ถ้าไม่ตรงกับที่ลอกมา ใช้ไฟล์แทนได้ กด **Download JSON** ในหน้าต่างของ Google แล้วใน Cloud Shell กด **⋮ → Upload** เลือกไฟล์นั้น จากนั้นพิมพ์
+
+```sh
+cd ~/fitness-app
+python3 -c 'import json,sys; w=json.load(open(sys.argv[1]))["web"]; print(w["client_id"]); print(w["client_secret"])' ~/client_secret*.json | bash billing_api/setup.sh google
+```
+
+เสร็จแล้วลบไฟล์ทั้งในเครื่องและใน Cloud Shell (`rm ~/client_secret*.json`) เพราะในไฟล์มี Client secret
+
 แอปขอแค่อีเมลกับรหัสผู้ใช้จาก Google ไม่ขอชื่อและไม่ขอรูป ช่วงทดลองปล่อยสถานะเป็น **Testing** ได้ แต่คนที่ไม่อยู่ใน Test users จะเข้าไม่ได้ ก่อนเปิดกว้าง Google ต้องการหน้าแรกกับหน้าความเป็นส่วนตัว ซึ่งบริการมีให้แล้วที่ `/` และ `/privacy`
 
 ## 4. เข้าสู่ระบบด้วยอีเมล (ข้ามได้)

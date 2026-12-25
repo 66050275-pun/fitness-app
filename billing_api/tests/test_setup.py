@@ -294,6 +294,11 @@ def test_a_secret_with_what_copying_adds(ready):
     assert (env["GOOGLE_CLIENT_SECRET"], env["MAIL_PASSWORD"]) == ("GOCSPX-a_b-1", "abcdefghijklmnop")
 
 
+def test_how_much_was_pasted_is_told(ready):
+    printed = ready.run("google", CLIENT_ID, "", "google-secret-1")
+    assert re.findall(r"ได้รับ (\d+) ตัวอักษร", printed) == ["0", "15"]
+
+
 def test_a_secret_does_not_show_while_it_is_typed(ready):
     """On a real terminal, where every other answer is seen."""
     env = {**os.environ, "PATH": f"{ready.bin}:{os.environ['PATH']}", "FAKE_CLOUD": str(ready.file)}
