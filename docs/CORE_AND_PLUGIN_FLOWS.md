@@ -1,6 +1,6 @@
 # NutriAI — Core & Future Plugin Architecture Flow Diagrams
 
-Updated for **NutriAI v1.11.0** (checked against the code on 2026-12-25) • Shared architecture reference for contributors and AI coding agents. Every subsystem is separated into **Core** (offline-first local app and encrypted vault) and **Plugins** (native mobile integrations, AI/vision/NLP backends, external knowledge bases, and cloud/extension hooks).
+Updated for **NutriAI v1.11.0** (checked against the code at commit b85e4f2 on 2026-12-25) • Shared architecture reference for contributors and AI coding agents. Every subsystem is separated into **Core** (offline-first local app and encrypted vault) and **Plugins** (native mobile integrations, AI/vision/NLP backends, external knowledge bases, and cloud/extension hooks).
 
 Related documents: [USER_FLOWS.md](USER_FLOWS.md), [PRODUCT_IDEAS.md](PRODUCT_IDEAS.md), [FOOD_SCAN_BACKEND.md](FOOD_SCAN_BACKEND.md), [PRIVACY_AUDIT.md](PRIVACY_AUDIT.md), [OPEN_FOOD_FACTS.md](OPEN_FOOD_FACTS.md), [PAYMENT_AND_CREDIT_PLAN.md](PAYMENT_AND_CREDIT_PLAN.md) (planned), and [SPECIAL_PROGRAM_MENU.md](SPECIAL_PROGRAM_MENU.md).
 
@@ -54,29 +54,26 @@ flowchart TB
   end
 
   subgraph plugin_data["Group C: External Catalog Plugins"]
+    offcopy["Thai Product Search in our own copy, renewed every night (backend/off_search.py, Section 3C)"]
     off["Open Food Facts Online Name Search"]
-    offlib["Open Food Facts Product Library (Firestore off_products_v1)"]
-    offcopy["Search of our Thai product copy (backend/off_search.py)"]
-    offjob["Nightly import, GitHub Actions (scripts/off_import.py)"]
+    offlib["Product Library (backend/off_library.py, Firestore off_products_v1)"]
   end
 
   subgraph plugin_ext["Group D: Feature Extension Plugins"]
     special_hooks["Special Program Custom Tool Hooks (SpecialProgramToolCallbacks)"]
   end
 
+  special_hooks -.->|"Tool Callback Overrides"| shell
   shell -.->|"Vector / Photo RPC"| veclib
   veclib -.->|"Library Miss"| vision
   vision -.->|"Save trusted AI result"| veclib
   veclib -.->|"Match"| review
   vision -.->|"Validated Meal & 40 Nutrients"| review
-  shell -.->|"Search online button"| off
   shell -.->|"Search text while typing"| offcopy
-  offjob -.->|"Products and search index"| offlib
-  offlib -.->|"Index"| offcopy
-  offcopy -.->|"Packaged product"| review
-  off -.->|"Found barcodes only (max 15)"| offlib
+  offcopy -.->|"Not found: Search online button"| off
+  offcopy -.->|"Products found"| review
   off -.->|"Product Nutrition"| review
-  shell -.->|"Tool Callback Overrides"| special_hooks
+  off -.->|"Found barcodes only (max 15)"| offlib
 ```
 
 ### 0.2 Planned Plugins (no code yet)
@@ -106,7 +103,7 @@ flowchart LR
   end
 
   subgraph plugin_ext["Group D: Cloud & Feature Extension Plugins"]
-    billing["Billing: Pro Subscription & Credit Wallet"]
+    billing["Billing API on Cloud Run: Pro Subscription & Credit Wallet"]
     e2ee_sync["Zero-Knowledge Encrypted Cloud Backup Sync"]
   end
 
@@ -131,10 +128,23 @@ flowchart LR
   cam_bc -.->|"Lookup Barcode"| off
   off -.->|"Product Nutrition"| review
   live_coach -.->|"Reference Topic Link"| sup_kb
-  billing -.->|"Credit check before an AI call"| vision
+  billing -.->|"Hold credits before an AI call, settle after"| vision
 ```
 
-Billing is specified in [PAYMENT_AND_CREDIT_PLAN.md](PAYMENT_AND_CREDIT_PLAN.md).
+Billing is specified in [PAYMENT_AND_CREDIT_PLAN.md](PAYMENT_AND_CREDIT_PLAN.md). The owner has decided the main points: a separate Billing API on Google Cloud Run with its own Firestore database, Stripe for web payments, and a 3-second countdown with a free Cancel before a photo goes to the AI. None of it has code yet.
+
+### 0.3 Where Everything Runs
+
+"Core" and "Plugin" say what depends on what. "Frontend" and "Backend" say where the code runs. One plugin often has both: the food scan makes the fingerprint on the phone and looks it up on the server.
+
+| Place | What runs there | Code | Keeps |
+| --- | --- | --- | --- |
+| **Phone or browser** (frontend) | All of Core, and the phone side of the plugins | `src/` | Encrypted vault and meal photos (IndexedDB), dish recogniser model (Cache Storage) |
+| **Streamlit server** (backend) | Serves the app page; food scan, food library and product search | `streamlit_app.py`, `backend/`, `streamlit_component/` | Secrets in Streamlit's settings; daily limits, open jobs and the product index in memory only, so a restart clears them |
+| **Google Cloud Firestore** (database) | Nothing runs; the backend and the import read and write it | Rules and index setup in `docs/FOOD_CACHE_SETUP.md` | `food_cache_v1`, `off_products_v1`, `off_search_index_v1`, `off_sync_v1`. Never profile, diary, photos or who asked |
+| **GitHub Actions** (backend) | The nightly product import | `.github/workflows/off-sync.yml`, `scripts/off_import.py` | Two repository secrets; no data |
+| **Outside services** | Maxplus (AI), Open Food Facts (products and pictures), Hugging Face (one download of the recogniser model) | Not ours | Their own policies apply |
+| **Android app** | A Capacitor shell exists; it has no native plugins and no way to reach the backend yet | `android/`, `capacitor.config.ts` | Planned |
 
 ---
 
@@ -187,7 +197,7 @@ flowchart TD
 
   active_app --> photo_evt["Meal photo added"]
   photo_evt --> photo_db["Separate database nutriai_meal_photos: own random AES-GCM key kept in the vault"]
-  photo_db --> photo_expiry["Thumbnail stays with the meal; full photo expires after 30 / 60 / 90 days (max 300)"]
+  photo_db --> photo_expiry["Thumbnail stays with the meal; full photo expires after 30 / 60 / 90 days (max 300); pictures of saved packaged products do not expire"]
 
   active_app --> backup_choice{"Backup option"}
   backup_choice -->|"Core (manual)"| export_json["Export encrypted .json: vault + photo thumbnails, full photos if ticked"]
@@ -211,7 +221,7 @@ flowchart TD
 
 ## 2. Onboarding, Home Dashboard, Day Context & Local Smart Notifications Flow
 
-Code references: `src/screens/onboarding/OnboardingScreen.ts`, `src/services/nutritionPlanService.ts`, `src/screens/DashboardScreen.ts`, `src/components/Dashboard/MealCheckInRow.ts`, `src/services/dayContext.ts`, `src/components/BottomSheets/quickAddActions.ts`.
+Code references: `src/screens/onboarding/OnboardingScreen.ts`, `src/services/nutritionPlanService.ts`, `src/screens/DashboardScreen.ts`, `src/components/Dashboard/MealCheckInRow.ts`, `src/components/Dashboard/FillMyDayRow.ts`, `src/components/BottomSheets/FillMyDaySheet.ts`, `src/services/dayContext.ts`, `src/components/BottomSheets/quickAddActions.ts`.
 
 ```mermaid
 flowchart TD
@@ -229,6 +239,10 @@ flowchart TD
   check_ob -->|"Yes"| home["Home Dashboard (src/screens/DashboardScreen.ts)"]
 
   home --> widgets["Widgets the user can reorder or hide: Energy / Plan changed today? / Macros / Hydration / Coach / Meals"]
+  widgets --> fill_row["Macros card, today only: Fill my day row when a meal is logged & 150+ kcal are left (src/utils/fillMyDay.ts)"]
+  fill_row --> fill_sheet["2-3 ideas that fit: meal prep boxes & recent foods first, then the built-in Thai catalog"]
+  fill_sheet -->|"Log this"| fill_out(["Portion or box confirmation (Section 3A)"])
+
   widgets --> meals_card["Meals card: meal list, meal prep reminder & check-in question"]
   meals_card --> checkin["Meal check-in: how full & how energetic (src/utils/mealCheckIn.ts)"]
   checkin --> insights_out(["Patterns appear in Insights (Section 5)"])
@@ -253,7 +267,7 @@ flowchart TD
 
 ## 3A. Unified Nutrition Logging Flow into Diary
 
-Code references: `src/screens/FoodSearchScreen.ts`, `src/services/thaiFoodService.ts`, `src/screens/QuickLogScreen.ts`, `src/screens/MealPrepScreen.ts`, `src/screens/SharedTableScreen.ts`, `src/screens/ScannerScreen.ts`, `src/screens/FoodResultScreen.ts`, `src/screens/mealPhotoController.ts`, `src/services/streamlitFoodAnalysis.ts`, `backend/off_library.py`, `src/screens/DiaryScreen.ts`.
+Code references: `src/screens/FoodSearchScreen.ts`, `src/services/thaiFoodService.ts`, `src/screens/QuickLogScreen.ts`, `src/screens/MealPrepScreen.ts`, `src/screens/SharedTableScreen.ts`, `src/screens/ScannerScreen.ts`, `src/screens/FoodResultScreen.ts`, `src/screens/mealPhotoController.ts`, `src/services/packagedProductSearch.ts`, `src/services/productPhoto.ts`, `src/services/streamlitFoodAnalysis.ts`, `backend/off_search.py`, `backend/off_library.py`, `src/screens/DiaryScreen.ts`.
 
 ```mermaid
 flowchart TD
@@ -265,12 +279,13 @@ flowchart TD
     c_prep["Meal Prep: log a prepared box in 2 taps (src/screens/MealPrepScreen.ts)"]
     c_shared["Shared Dishes: log only your share (src/screens/SharedTableScreen.ts)"]
     c_fat["Special Program: Hidden Fat estimate (logs to today)"]
+    c_fill(["From Home: Fill My Day, amount filled in, logs to today (src/screens/fillMyDayController.ts)"])
   end
 
   subgraph plugin_now["Plugins: Working Today"]
+    p_copy["Packaged products in Thailand: our own copy, searched while typing (src/services/packagedProductSearch.ts)"]
     p_off["Open Food Facts online name search (Search online button)"]
     p_offlib["Product Library: server fetches & saves the found products (backend/off_library.py)"]
-    p_offcopy["Packaged products in Thailand, while typing (src/services/packagedProductSearch.ts)"]
     p_ai["AI Photo Scan Pipeline (see Section 3B)"]
   end
 
@@ -288,22 +303,24 @@ flowchart TD
   choose --> c_search
   choose --> c_quick
   choose --> c_prep
+  c_fill -->|"A food"| core_review
+  c_fill -->|"A meal prep box"| c_prep
   choose --> c_shared
   choose --> c_fat
   choose -.-> p_ai
   choose -.-> p_bc
   choose -.-> p_voice
 
-  c_search -.->|"User taps Search online"| p_off
-  c_search -.->|"Typing, when the import has run"| p_offcopy
-  p_offcopy -.->|"Product picked"| core_review
+  c_search -.->|"2+ characters, after a short pause"| p_copy
+  p_copy -.->|"Product picked"| core_review
+  p_copy -.->|"Not found: user taps Search online"| p_off
   p_off -.->|"Product found"| core_review
   p_off -.->|"Offline / not found"| c_quick
   p_off -.->|"Barcodes only (max 15), library on"| p_offlib
 
   p_bc -.->|"Decoded barcode"| bc_local
   bc_local -.->|"Yes"| core_review
-  bc_local -.->|"No"| p_off
+  bc_local -.->|"No"| p_copy
 
   p_voice -.-> mic_ok
   mic_ok -.->|"No / denied"| type_fallback
@@ -323,14 +340,18 @@ flowchart TD
   c_fat --> core_review
 
   core_review --> confirm{"User confirms save?"}
-  confirm -->|"Cancel"| back_home(["Go to Home without logging, whatever the origin (gap G5)"])
-  confirm -->|"Confirm"| save_diary["Persist snapshot to encrypted vault"]
+  confirm -->|"Yes"| save_diary["Persist snapshot to encrypted vault"]
+  confirm -->|"No"| back_home(["Go to Home without logging, whatever the origin (gap G5)"])
+  diary_done -.->|"Packaged product, first time"| prod_pic["Load its picture once from Open Food Facts & keep it encrypted (src/services/productPhoto.ts)"]
   save_diary --> after{"Logged from"}
-  after -->|"Search / Quick Log / Scan"| diary_done(["Diary displays entry & updated totals (src/screens/DiaryScreen.ts)"])
+  after -->|"Search / Quick Log / Fill My Day / Scan"| diary_done(["Diary displays entry & updated totals (src/screens/DiaryScreen.ts)"])
   after -->|"Shared Dishes"| shared_done(["Home with a View Diary message"])
   after -->|"Meal Prep / Hidden Fat"| prep_done(["Stays on the current screen"])
   diary_done -->|"Add again"| core_review
 ```
+
+- **When our copy is off, or does not answer**, the search screen works as before: offline foods first, and the Search online button.
+- **Amounts of a packaged product** start with 1 piece, 1 serving or 100 g / ml, whichever fits its package (`offPortions` in `src/services/thaiFoodService.ts`).
 
 ---
 
@@ -380,6 +401,8 @@ flowchart TD
   s1_done --> s1_photo(["Main photo kept encrypted on the device; side photo & scan buffers released"])
 ```
 
+Planned with billing: a 3-second countdown with a free Cancel before the photo goes to the AI, then a credit hold that is settled or released ([PAYMENT_AND_CREDIT_PLAN.md](PAYMENT_AND_CREDIT_PLAN.md), Section 3). Library matches stay free.
+
 ### Path 2: Restaurant Menu Scan Recommender (`F02`, planned)
 
 ```mermaid
@@ -394,6 +417,72 @@ flowchart TD
   m_limit -.-> m_edit
   m_cards -.-> m_done(["End: User picks dish to order (no invented calories, no Diary log)"])
 ```
+
+---
+
+## 3C. Backend: Requests From the App & Nightly Product Import
+
+Code references: `streamlit_app.py`, `streamlit_component/index.html`, `backend/streamlit_transport.py`, `backend/settings.py`, `backend/food_cache.py`, `backend/food_embedding.py`, `backend/food_scan_pipeline.py`, `backend/maxplus.py`, `backend/off_search.py`, `backend/off_library.py`, `scripts/off_import.py`.
+
+### 3C.1 One Bridge, Six Actions
+
+The app has one connection to the server: an invisible Streamlit component that passes messages both ways. The server opens no other address, and it never receives the PIN, the vault key or the diary.
+
+```mermaid
+flowchart TD
+  app(["App in the browser (src/services/streamlitFoodAnalysis.ts)"]) -.->|"Message"| bridge["Invisible bridge (streamlit_component/index.html)"]
+  bridge -.-> session["BrowserSession: checks ID, fields, consent, access code & limits (backend/streamlit_transport.py)"]
+  session -.->|"Cancel list in any message"| s_cancel["Stop those running jobs"]
+  session -.-> kind{"Which action?"}
+
+  kind -.->|"search_products"| s_search["Answer from the index in memory (backend/off_search.py)"]
+  kind -.->|"remember_off_products"| s_remember["Fetch the products by barcode in the background (backend/off_library.py)"]
+  kind -.->|"lookup_food / reject_cache_match"| s_lookup["Look up a fingerprint, or count Not this dish (backend/food_cache.py)"]
+  kind -.->|"analyze / confirm_food"| s_scan["Food scan: library first, then AI (backend/food_scan_pipeline.py)"]
+
+  s_search -.-> db_index[("Firestore: off_search_index_v1")]
+  s_remember -.-> off_api["Open Food Facts API (12 fetches a minute)"]
+  s_remember -.-> db_products[("Firestore: off_products_v1")]
+  s_lookup -.-> db_food[("Firestore: food_cache_v1")]
+  s_scan -.->|"Lookup & save trusted results"| db_food
+  s_scan -.->|"Daily limit & 4 at a time"| ai["Maxplus: 1 photo call + 6 text calls (backend/maxplus.py)"]
+```
+
+| Action | Sends | Needs photo consent & access code | Uses AI |
+| --- | --- | --- | --- |
+| `search_products` | Search text, 2 to 120 characters | No | No |
+| `remember_off_products` | Up to 15 barcodes | No | No |
+| `lookup_food` | 384-number fingerprint, language | Yes | No |
+| `reject_cache_match` | Which library dish was wrong | Yes | No |
+| `analyze` | Resized photo, optional side photo and dish hint, language | Yes | Yes, unless the library answers |
+| `confirm_food` | Which of 1-3 candidates or library dishes was picked | Yes | Only for an AI candidate |
+
+Any message can also carry a list of job IDs to cancel. The server then stops them.
+
+### 3C.2 Nightly Import of Thai Products
+
+```mermaid
+flowchart TD
+  cron(["GitHub Actions at 03:30 Bangkok (.github/workflows/off-sync.yml)"]) -.-> secrets{"Both repository secrets set?"}
+  secrets -.->|"No"| nothing(["Does nothing"])
+  secrets -.->|"Yes"| mode{"Which run?"}
+  mode -.->|"Monday to Saturday"| delta["delta: daily change files since the last run"]
+  mode -.->|"Sunday, or picked by hand"| full["full: the whole export, about 14 GB"]
+  delta -.->|"Last file is older than 14 days"| full
+
+  delta -.-> parse["Keep Thai products with a name; same rules as the server (backend/off_library.py)"]
+  full -.-> parse
+  parse -.-> safe{"File complete & plausible?"}
+  safe -.->|"No"| stop(["Stop before writing; the app keeps the old index"])
+  safe -.->|"Yes"| write["Write only changed products"]
+  write -.-> db_products[("Firestore: off_products_v1")]
+  write -.-> pack["Pack products with calories into a few documents; new parts first, then meta"]
+  pack -.-> db_index[("Firestore: off_search_index_v1")]
+  write -.-> state[("Firestore: off_sync_v1, the last file read")]
+  db_index -.->|"Checked every 6 hours"| server(["Streamlit server loads the new index into memory"])
+```
+
+The repository is public, so the import stores no data file there and its log has counts only.
 
 ---
 
@@ -489,12 +578,12 @@ flowchart TD
 | 8 | **Restaurant Menu OCR & Goal Recommender (`F02`)** | B (AI/Backend) | Home / AI Coach -> standalone recommendation flow | Menu image/text + one-off goal; no invented calories, no Diary write | Planned (`F02`) |
 | 9 | **Thai NLP Food Parser (`F03`)** | B (AI/Backend) | Follows STT / text input -> Core Review gate | Sends user-reviewed meal text only; never writes to Diary directly | Planned (`F03`) |
 | 10 | **Context-Aware Live AI Coach** | B (AI/Backend) | `src/screens/AICoachScreen.ts` | Sends minimal scoped summary (targets, remaining macros, day context), not full vault history | Local demo mode |
-| 11 | **Open Food Facts & Thai Branded API** | C (Data) | `src/screens/FoodSearchScreen.ts` + CSP allowlist (`vite.config.ts`) | Sends search query or barcode digits only on user action; no cookies or referrer | Partial (name search implemented; barcode camera lookup pending, see row 2) |
+| 11 | **Open Food Facts & Thai Branded API** | C (Data) | `src/screens/FoodSearchScreen.ts` + CSP allowlist (`vite.config.ts`) | Sends search query or barcode digits only on user action; no cookies or referrer | Partial: name search works, first in our own copy (row 15), then online; barcode camera pending (row 2) |
 | 12 | **Supplement & Interaction Library (`F06`)** | C (Data) | Home entry + contextual link from AI Coach | No raw health search logs in analytics; curated evidence rules only (never free-form AI safety verdicts) | Planned (`F06`) |
 | 13 | **Special Program Custom Tool Hooks** | D (Extension) | `registerSpecialProgramToolCallbacks` (`src/services/specialProgramToolCallbacks.ts`) | Callbacks take zero personal-data arguments and clear synchronously on vault lock | Hook ready + 6 built-in tools |
 | 14 | **Zero-Knowledge Encrypted Cloud Sync** | D (Extension) | `src/services/privateStorage.ts` (backup envelope) | Uploads `AES-256-GCM` ciphertext encrypted on-device; server cannot decrypt | Manual encrypted `.json` export/restore only (includes meal photo thumbnails, full photos on request) |
-| 15 | **Open Food Facts Product Library** | C (Data) | `rememberOffProducts` (`src/services/streamlitFoodAnalysis.ts`) + `backend/off_library.py` | After an online search, only the found barcodes (max 15) go to the NutriAI server, which fetches the products itself; Firestore holds public product data, never who searched | Implemented since v1.10.0 (off until `OFF_USER_AGENT` and Firestore are configured). Since v1.11.0 a nightly GitHub Actions import fills it, and the food search sends the typed text to the NutriAI server, which answers from an index of it |
-| 16 | **Billing: Pro Subscription & Credit Wallet** | D (Extension) | Not decided in code; see [PAYMENT_AND_CREDIT_PLAN.md](PAYMENT_AND_CREDIT_PLAN.md) | Plan: optional account for billing only; the billing server never receives the PIN, vault key, meal photos or health records | Planned |
+| 15 | **Thai Product Copy (Open Food Facts)** | C (Data) | `src/services/packagedProductSearch.ts` + `backend/off_search.py`, `backend/off_library.py`, `scripts/off_import.py` | While typing, only the search text goes to the NutriAI server, which does not store or log it. After an online search only the found barcodes go (max 15). Pictures load from Open Food Facts. Firestore holds public product data, never who searched | Implemented since v1.11.0 (off until `OFF_USER_AGENT` is set in Streamlit, the two GitHub secrets are set and the first import has run) |
+| 16 | **Billing API: Pro Subscription & Credit Wallet** | D (Extension) | Own service on Google Cloud Run; see [PAYMENT_AND_CREDIT_PLAN.md](PAYMENT_AND_CREDIT_PLAN.md) | Plan: optional account for billing only; the billing server never receives the PIN, vault key, meal photos or health records | Planned (main decisions made, no code) |
 
 ---
 
@@ -505,12 +594,14 @@ flowchart TD
    - Ship **Menu OCR (`F02`)** and **Voice Logging (`F03`)** reusing existing consent and Core Review gates.
    - Add **Context-Aware Live AI Coach** with minimal scoped daily context payloads.
 2. **Phase 2 — Capacitor Android Native Plugins**
-   - Replace barcode prototype with **Hardware Barcode Decoder** connected to local catalog + Open Food Facts.
+   - Replace barcode prototype with **Hardware Barcode Decoder** connected to the local catalog, the Thai product copy and Open Food Facts.
    - Implement **Google Health Connect Plugin** behind `src/screens/profile/HealthConnectionsScreen.ts`.
    - Add **Biometric Keystore Unlock** and **Local Smart Notifications / Background Rest Timer**.
 3. **Phase 3 — Curated Knowledge & Cross-Device Backup**
    - Build **Supplement & Interaction Library (`F06`)** Phase 1 (expert-reviewed articles), then Phase 2 (evidence-backed interaction checks).
    - Add **Zero-Knowledge Encrypted Cloud Sync** for seamless multi-device backup without weakening vault encryption.
+
+Billing has its own four phases in [PAYMENT_AND_CREDIT_PLAN.md](PAYMENT_AND_CREDIT_PLAN.md), Section 6.
 
 ---
 

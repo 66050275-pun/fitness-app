@@ -23,7 +23,7 @@ flowchart TD
   E --> L[Lock: cancel requests, flush, clear key, discard store and personal DOM]
 ```
 
-What leaves the device for a food scan and an online product search:
+What leaves the device for a food scan and a product search:
 
 ```mermaid
 flowchart TD
@@ -41,19 +41,19 @@ flowchart TD
   P --> Q
   Q --> R[Confirm one meal]
   R --> F[Meal in the encrypted vault]
-  R --> S[Main photo in the encrypted photo database on this device]
+  R --> S[Photo in the encrypted photo database on this device]
 
-  U[Online product search] -->|Search text from the browser| V[Open Food Facts]
-  V --> Q2[Portion review]
-  Q2 --> F
+  U[Typing in the food search] -->|Search text| W1[NutriAI server answers from memory, text not stored]
+  W1 --> Q2[Portion review]
+  U2[Search online button] -->|Search text from the browser| V[Open Food Facts]
+  V --> Q2
   V -->|Found barcodes only| W[NutriAI server fetches the products]
   W --> AA[(Product library in Firestore)]
-  T[Typing in the food search] -->|Search text, when the import has run| SV[NutriAI server]
-  AA -->|Search index| SV
-  SV --> Q2
+  Q2 --> F
+  Q2 -->|Picture loaded once from Open Food Facts| S
 ```
 
-The food library and the product library are optional and off by default. The sections dated 2026-12-23, 2026-12-24 and 2026-12-25 below describe them and the meal photos.
+The food library and the product library are optional and off by default. The sections dated 2026-12-23 to 2026-12-25 below describe them and the meal photos.
 
 There is no application user database, account login, connected health provider or remote coach. The scanner calls Maxplus through Python only when the owner's key and image-capable model are configured and the user confirms photo processing. Manual entry remains available. The coach remains a local demonstration. Clipboard copy and sharing are explicit user actions; feedback copy can include the email and description the user entered.
 
