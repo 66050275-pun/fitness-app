@@ -226,6 +226,15 @@ class WalletStore(Transactions):
     def ledger_sum(self, account_id: str) -> int:
         return sum(entry.get("delta") for entry in self._wallet(account_id).collection("ledger").select(["delta"]).stream())
 
+    # ------------------------------------------------- for changes together with an account
+
+    def change(self, transaction: firestore.Transaction, account_id: str, now: datetime) -> _Change:
+        """A wallet inside somebody else's transaction. It reads first and writes in save()."""
+        return _Change(self, transaction, account_id, now)
+
+    def document(self, account_id: str) -> firestore.DocumentReference:
+        return self._wallet(account_id)
+
     # --------------------------------------------------------------- documents
 
     def _wallet(self, account_id: str) -> firestore.DocumentReference:

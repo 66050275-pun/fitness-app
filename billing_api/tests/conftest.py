@@ -11,6 +11,7 @@ from datetime import datetime, timedelta, timezone
 import logging
 import os
 from pathlib import Path
+import re
 import shutil
 import socket
 import subprocess
@@ -19,6 +20,7 @@ import uuid
 
 import pytest
 
+from billing_api import accounts as accounts_module
 from billing_api import service_auth
 from billing_api.settings import Settings
 
@@ -110,26 +112,39 @@ def store(client):
 
 
 @pytest.fixture
+def accounts(store):
+    return accounts_module.AccountStore(store, TOKEN_KEY)
+
+
+@pytest.fixture
 def account() -> str:
     return str(uuid.uuid4())
 
 
 @pytest.fixture(autouse=True)
-def nothing_secret_is_logged(caplog, capfd, monkeypatch):
-    """After every test: no key, token or email in any log record, on stdout or on stderr."""
+def secrets_seen(caplog, capfd, monkeypatch):
+    """After every test: no key, token, session, sign-in code or email in any log record, on stdout or on stderr. A test
+    adds the addresses it uses itself to this list."""
     secrets = [SERVICE_KEY, OLD_SERVICE_KEY, TOKEN_KEY, EMAIL]
-    real = service_auth.issue_scan_token
 
-    def remember(*args, **kwargs):
-        token = real(*args, **kwargs)
-        secrets.append(token)
-        return token
+    def remember(module, name):
+        real = getattr(module, name)
 
-    monkeypatch.setattr(service_auth, "issue_scan_token", remember)
+        def wrapped(*args, **kwargs):
+            made = real(*args, **kwargs)
+            secrets.append(made)
+            return made
+
+        monkeypatch.setattr(module, name, wrapped)
+
+    remember(service_auth, "issue_scan_token")
+    remember(accounts_module, "new_code")
+    remember(accounts_module, "new_session_token")
     caplog.set_level(logging.DEBUG)
-    yield
+    yield secrets
     # Whatever a test read from capfd itself is not here any more; the tests that do so print no secrets.
     written = capfd.readouterr()
     everything = "\n".join([*(record.getMessage() + str(record.exc_text or "") for record in caplog.get_records("call")), written.out, written.err])
     for secret in secrets:
-        assert secret not in everything, "a secret was logged"
+        # Six digits can be a part of any longer number.
+        assert not re.search(rf"(?<!\w){re.escape(secret)}(?!\w)", everything), "a secret was logged"
