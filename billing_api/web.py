@@ -20,7 +20,7 @@ import jwt
 from . import pages
 from . import wallet as rules
 from .accounts import (CODE, LINK, AccountStore, HoldStillOpen, LinkExpired, SignedOut, TooManyTries, UseFirstMethod, WrongCode, link_of)
-from .google import GoogleUnavailable, SignInRefused
+from .google import GoogleRefusedUs, GoogleUnavailable, SignInRefused
 from .http_tools import ApiError, client_ip, read_bytes
 from .mail import read_address
 from .pages import card, language_of, page, text
@@ -117,8 +117,9 @@ def web_routes(settings: Settings, accounts: AccountStore, providers: Providers,
             identity = providers.google.identity(code, started["verifier"], started["nonce"])
         except SignInRefused:
             return failed(language)
-        except GoogleUnavailable:
-            return page(language, "failed_title", card(text("google_down", language)), status=503)
+        except GoogleUnavailable as error:
+            reason = "google_refused_us" if isinstance(error, GoogleRefusedUs) else "google_down"
+            return page(language, "failed_title", card(text(reason, language)), status=503)
         if started["link"] is None:
             return for_deleting(language, lambda: accounts.owner(identity))
         shown = accounts.start_link(started["link"], identity, clock())

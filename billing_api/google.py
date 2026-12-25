@@ -9,6 +9,8 @@ import base64
 from collections.abc import Callable
 from datetime import datetime, timedelta
 import hashlib
+import logging
+import re
 import threading
 from typing import Any
 from urllib.parse import urlencode
@@ -29,10 +31,16 @@ ASK_AGAIN_AFTER = timedelta(minutes=1)
 WAIT_FOR_KEYS = 2
 CLOCK_DIFFERENCE = timedelta(minutes=5)
 MAX_TOKEN = 10_000
+ERROR_WORD = re.compile(r"[a-z_]{1,40}")
+LOG = logging.getLogger("billing_api")
 
 
 class GoogleUnavailable(Exception):
     """Google did not answer as it should, or refused us. That is nothing the person can change."""
+
+
+class GoogleRefusedUs(GoogleUnavailable):
+    """The service itself is set up wrongly at Google. Trying again does not help; the owner has to look at the log."""
 
 
 class TokenRefused(Exception):
@@ -129,6 +137,12 @@ class GoogleSignIn:
             body = answer.json()
             if answer.status_code == 400 and body["error"] == "invalid_grant":  # The code is old, used or somebody else's.
                 raise SignInRefused
+            if 400 <= answer.status_code < 500 and answer.status_code != 429:
+                word = body["error"]
+                # Google's own word for it, like invalid_client. Anything longer could hold what was sent.
+                known = isinstance(word, str) and ERROR_WORD.fullmatch(word)
+                LOG.warning("Google refuses our sign-in: %s", word if known else f"HTTP {answer.status_code}")
+                raise GoogleRefusedUs
             if answer.status_code != 200 or not isinstance(body["id_token"], str):
                 raise GoogleUnavailable
             return body["id_token"]

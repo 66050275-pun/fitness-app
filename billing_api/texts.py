@@ -39,6 +39,8 @@ TEXTS: dict[str, tuple[str, str]] = {
     "failed_title": ("Signing in did not work", "เข้าสู่ระบบไม่สำเร็จ"),
     "failed": ("Nothing was saved. Go back to the app and press the button there again.", "ยังไม่มีอะไรถูกบันทึก กลับไปที่แอปแล้วกดปุ่มอีกครั้ง"),
     "google_down": ("Google does not answer right now. Try again in a few minutes.", "ตอนนี้ Google ไม่ตอบ ลองใหม่ในอีกไม่กี่นาที"),
+    "google_refused_us": ("Signing in with Google is not set up correctly yet. You did nothing wrong, and trying again does not help for now.",
+                          "การเข้าสู่ระบบด้วย Google ยังตั้งค่าไม่ถูกต้อง ไม่ใช่ความผิดของคุณ และตอนนี้ลองใหม่ก็ยังไม่ได้"),
     "off_title": ("Not available", "ยังไม่เปิดใช้"),
     "off": ("This way to sign in is not switched on.", "วิธีเข้าสู่ระบบนี้ยังไม่เปิดใช้"),
     # ------------------------------------------------------------ what is kept

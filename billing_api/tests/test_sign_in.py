@@ -145,6 +145,16 @@ def test_google_is_down(person, client):
     nothing_happened(person, client, page)
 
 
+def test_the_secret_of_the_service_is_wrong(person, client):
+    """What the owner sees after pasting the wrong secret. "Google does not answer" would send them the wrong way."""
+    start = person.http.get("/signin/google", params={"link": person.new_secret(), "lang": "en"})
+    back = person.google.agree(start.headers["location"])
+    person.google.says = httpx.Response(401, json={"error": "invalid_client"})
+    page = person.http.get("/signin/google/callback", params=back)
+    assert page.status_code == 503 and "not set up correctly" in page.text and "does not answer" not in page.text
+    nothing_happened(person, client, page)
+
+
 def test_a_name_or_a_picture_is_stored_nowhere(person, client):
     person.sign_in(name="Ann Example", picture="https://example.com/ann.jpg", given_name="Ann", family_name="Example", locale="th")
     person.google_code(name="Ann Example", picture="https://example.com/ann.jpg")

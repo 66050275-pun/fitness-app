@@ -11,7 +11,7 @@ import pytest
 
 from billing_api import google as google_module
 from billing_api.accounts import Identity
-from billing_api.google import GoogleSignIn, GoogleTokens, GoogleUnavailable, SignInRefused, TokenRefused
+from billing_api.google import GoogleRefusedUs, GoogleSignIn, GoogleTokens, GoogleUnavailable, SignInRefused, TokenRefused
 from billing_api.tests.fakes import BILLING, CLIENT_ID, CLIENT_SECRET, FakeGoogle
 
 
@@ -139,6 +139,26 @@ def test_trouble_at_google(google, sign_in, says, error):
     google.says = says
     with pytest.raises(error):
         finish(google, sign_in)
+
+
+@pytest.mark.parametrize("says, word", [
+    (httpx.Response(401, json={"error": "invalid_client", "error_description": "for ann@gmail.com"}), "invalid_client"),
+    (httpx.Response(400, json={"error": "redirect_uri_mismatch"}), "redirect_uri_mismatch"),
+    (httpx.Response(400, json={"error": "Something else, for ann@gmail.com"}), "HTTP 400"), (httpx.Response(403, json={"error": {"code": 403}}), "HTTP 403")])
+def test_when_google_refuses_the_service_itself_the_log_says_why(google, sign_in, caplog, says, word):
+    """Trying again does not help then: the owner has to change something."""
+    google.says = says
+    with pytest.raises(GoogleRefusedUs):
+        finish(google, sign_in)
+    assert f"Google refuses our sign-in: {word}" in caplog.text
+
+
+@pytest.mark.parametrize("says", [httpx.Response(503, json={"error": "backend_error"}), httpx.Response(429, json={"error": "rate_limited"}), httpx.ConnectTimeout("x")])
+def test_trouble_that_passes_is_not_a_refusal(google, sign_in, caplog, says):
+    google.says = says
+    with pytest.raises(GoogleUnavailable) as error:
+        finish(google, sign_in)
+    assert type(error.value) is GoogleUnavailable and "refuses" not in caplog.text
 
 
 def test_without_googles_keys_nobody_gets_in(clock):
