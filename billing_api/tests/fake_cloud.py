@@ -12,7 +12,9 @@ PROJECT, NUMBER = "nutriai-billing", "123456789"
 URL = f"https://nutriai-billing-{NUMBER}.us-central1.run.app"
 MARKER = f"https://firestore.googleapis.com/v1/projects/{PROJECT}/databases/(default)/documents/setup/nutriai-billing"
 EMPTY = {"calls": [], "created": [], "apis": [], "databases": [], "marker": False, "accounts": [], "bindings": [], "secrets": {}, "service": None,
-         "jobs": {}, "policies": None, "firestore_status": None, "project": PROJECT, "fail": None, "deploys": 0}
+         "jobs": {}, "policies": None, "firestore_status": None, "project": PROJECT, "fail": None, "deploys": 0,
+         # What does not work yet, and how many more times: {"part of a command": 2}
+         "slow": {}, "closed": False, "prompts_off": True}
 
 
 def load() -> dict:
@@ -45,7 +47,8 @@ def refuse(text: str) -> None:
 def gcloud(cloud: dict, words: list[str]) -> None:
     names, flags = split(words)
     command = " ".join(names)
-    if cloud["fail"] and cloud["fail"] in " ".join(words):
+    cloud["prompts_off"] &= os.environ.get("CLOUDSDK_CORE_DISABLE_PROMPTS") == "1"
+    if cloud["fail"] and cloud["fail"] in " ".join(words) or is_slow(cloud, " ".join(words)):
         refuse("something went wrong at Google")
     if command == "config get-value project":
         print(cloud["project"])
@@ -81,12 +84,14 @@ def gcloud(cloud: dict, words: list[str]) -> None:
     elif names[:2] == ["secrets", "create"]:
         if names[2] in cloud["secrets"]:
             refuse("ALREADY_EXISTS")
-        cloud["secrets"][names[2]] = [sys.stdin.read()] if "data-file" in flags else []
+        assert "data-file" not in flags
+        cloud["secrets"][names[2]] = []
         cloud["created"].append(f"secret {names[2]}")
     elif names[:3] == ["secrets", "versions", "list"]:
         versions = cloud["secrets"][names[3]]
         print(f"projects/{NUMBER}/secrets/{names[3]}/versions/{len(versions)}" if versions else "")
     elif names[:3] == ["secrets", "versions", "add"]:
+        assert flags["data-file"] == "-"
         cloud["secrets"][names[3]].append(sys.stdin.read())
         cloud["created"].append(f"version of {names[3]}")
         print(f"projects/{NUMBER}/secrets/{names[3]}/versions/{len(cloud['secrets'][names[3]])}")
@@ -133,6 +138,13 @@ def gcloud(cloud: dict, words: list[str]) -> None:
         refuse(f"unknown command: {command}")
 
 
+def is_slow(cloud: dict, call: str) -> bool:
+    part = next((part for part, times in cloud["slow"].items() if times and part in call), None)
+    if part:
+        cloud["slow"][part] -= 1
+    return part is not None
+
+
 def make(cloud: dict, kind: str, name: str) -> None:
     if name in cloud[kind]:
         refuse("ALREADY_EXISTS")
@@ -159,9 +171,16 @@ def curl(cloud: dict, words: list[str]) -> None:
     status, body, extra = 404, "", ""
     if address.startswith("https://firestore.googleapis.com/"):
         assert address == MARKER and "Bearer access-token-of-the-owner" in sent
-        if "PATCH" in words and "(default)" in cloud["databases"]:
-            cloud["marker"] = True
-        status = cloud["firestore_status"] or (200 if cloud["marker"] else 404)
+        if "PATCH" not in words and "--data" in words:  # So does the real one.
+            status = 400
+        elif is_slow(cloud, " ".join(words)):
+            status = 403
+        else:
+            if "PATCH" in words and "(default)" in cloud["databases"]:
+                cloud["marker"] = True
+            status = cloud["firestore_status"] or (200 if cloud["marker"] else 404)
+    elif address.startswith(URL) and cloud["closed"]:
+        status = 403
     elif address.startswith(URL) and cloud["service"]:
         env, path = cloud["service"]["env"], address.removeprefix(URL)
         if path == "/health":
@@ -178,6 +197,7 @@ def curl(cloud: dict, words: list[str]) -> None:
     elif status == 200:
         print(body)
     else:
+        print(f"curl: (22) The requested URL returned error: {status}", file=sys.stderr)
         sys.exit(22)
 
 

@@ -68,7 +68,8 @@ ask_hidden() {
   printf '%s (ตัวอักษรจะไม่ขึ้นบนจอ): ' "$1"
   IFS= read -rs ANSWER || stop "ไม่มีคำตอบ" "รันคำสั่งเดิมอีกครั้ง แล้ววางคำตอบ"
   printf '\n'
-  ANSWER=$(printf '%s' "$ANSWER" | tr -d '[:space:]')
+  # Secrets are plain letters and signs. Copying from Google's pages adds spaces of several kinds.
+  ANSWER=$(printf '%s' "$ANSWER" | LC_ALL=C tr -cd '!-~')
 }
 
 ask_number() {
@@ -128,10 +129,12 @@ databases() { gcloud firestore databases list --format='value(name)' | sed 's#.*
 
 # The document that says: this script made the database.   marker GET | marker PATCH   prints the HTTP status
 marker() {
-  local token
+  local token body=()
+  # Google refuses a GET that carries something.
+  [ "$1" = GET ] || body=(-H 'Content-Type: application/json' --data '{"fields":{"madeBy":{"stringValue":"billing_api/setup.sh"}}}')
   token=$(gcloud auth print-access-token) || return 1
   curl -s -g -m 30 -o /dev/null -w '%{http_code}' -X "$1" -H @<(printf 'Authorization: Bearer %s' "$token") \
-    -H "x-goog-user-project: $PROJECT" -H 'Content-Type: application/json' --data '{"fields":{"madeBy":{"stringValue":"billing_api/setup.sh"}}}' \
+    -H "x-goog-user-project: $PROJECT" "${body[@]}" \
     "https://firestore.googleapis.com/v1/projects/$PROJECT/databases/(default)/documents/setup/nutriai-billing"
 }
 
@@ -141,15 +144,16 @@ write_marker() { [ "$(marker PATCH)" = 200 ]; }
 # The food library's key can read every database of its project. The wallets must not be next to it.
 only_our_database() {
   local found status=404
-  api_is_on firestore.googleapis.com || return 0
-  found=$(databases)
+  # An API that was switched on a moment ago may still refuse. The last try shows Google's own words.
+  found=$(patiently databases 2>/dev/null) || found=$(databases) ||
+    stop "อ่านรายการฐานข้อมูลของโปรเจกต์นี้ไม่ได้" "รอหนึ่งนาทีแล้วรันอีกครั้ง"
   [ -n "$found" ] || return 0
   if [ "$found" = "(default)" ]; then status=$(marker GET || true); fi
   if [ "$status" != 200 ] && [ "$status" != 404 ]; then
     stop "ตรวจไม่ได้ว่าใครสร้างฐานข้อมูลในโปรเจกต์นี้ (Firestore ตอบ $status)" "รอหนึ่งนาทีแล้วรันอีกครั้ง"
   fi
   if [ "$status" = 404 ]; then
-    stop "โปรเจกต์ $PROJECT มีฐานข้อมูล Firestore ที่สคริปต์นี้ไม่ได้สร้าง (เช่น คลังอาหาร)" \
+    stop "โปรเจกต์ $PROJECT มีฐานข้อมูล Firestore ที่สคริปต์นี้ไม่ได้สร้าง (เช่น คลังอาหาร หรือการติดตั้งที่หยุดระหว่างสร้างฐานข้อมูล)" \
       "สร้างโปรเจกต์ใหม่ชื่อ nutriai-billing แล้วเลือกโปรเจกต์นั้นก่อนรันอีกครั้ง กระเป๋าเครดิตต้องไม่อยู่โปรเจกต์เดียวกับคลังอาหาร"
   fi
 }
@@ -175,14 +179,19 @@ allow_in_project() {
 
 # --------------------------------------------------------------------------------------- secrets
 
-secret_exists() { gcloud secrets describe "$1" >/dev/null 2>&1; }
+make_secret() {
+  gcloud secrets describe "$1" >/dev/null 2>&1 ||
+    step "สร้างที่เก็บความลับ $1" "รันอีกครั้ง" gcloud secrets create "$1" --replication-policy=automatic
+}
+
+# Prints nothing when there is no version yet, and fails when Google does not say.
 newest_version() { gcloud secrets versions list "$1" --filter='state:enabled' --limit=1 --format='value(name)' 2>/dev/null; }
 
 # store_secret NAME   reads the secret from its input, and puts the number of its version into $VERSION
 store_secret() {
   local value name
   value=$(cat)
-  secret_exists "$1" || step "สร้างที่เก็บความลับ $1" "รันอีกครั้ง" gcloud secrets create "$1" --replication-policy=automatic
+  make_secret "$1"
   say "- เก็บค่าลง $1"
   name=$(printf '%s' "$value" | gcloud secrets versions add "$1" --data-file=- --format='value(name)') ||
     stop "เก็บค่าลง $1 ไม่สำเร็จ" "รันอีกครั้ง"
@@ -191,8 +200,13 @@ store_secret() {
 }
 
 make_key() {
-  if ! secret_exists "$1" || [ -z "$(newest_version "$1")" ]; then
-    store_secret "$1" < <(openssl rand -hex 32)
+  local version key
+  make_secret "$1"
+  # Not knowing is not the same as having none: a new key would sign everybody out and lock out the AI backend.
+  version=$(newest_version "$1") || stop "ตรวจกุญแจ $1 ไม่ได้" "รอหนึ่งนาทีแล้วรันอีกครั้ง"
+  if [ -z "$version" ]; then
+    key=$(openssl rand -hex 32) || stop "สร้างกุญแจ $1 ไม่ได้" "รันอีกครั้ง"
+    store_secret "$1" < <(printf '%s' "$key")
   fi
   may_read_secret "$1"
 }
@@ -204,12 +218,23 @@ may_read_secret() {
 
 # --------------------------------------------------------------------------------------- service
 
-# Reads the settings of the running service once. Secrets are not in it, only their names.
+# Reads the settings of the running service once. Secrets are not in it, only their names. A service that does not exist has
+# no settings. Fails when Google does not say, because then the owner's settings would be replaced by our own.
 read_service() {
-  SERVICE_ENV=$(gcloud run services describe "$SERVICE" --region="$REGION" --format=json 2>/dev/null | python3 -c '
+  local found trouble
+  SERVICE_ENV=""
+  trouble=$(mktemp)
+  if found=$(gcloud run services describe "$SERVICE" --region="$REGION" --format=json 2>"$trouble"); then
+    SERVICE_ENV=$(printf '%s' "$found" | python3 -c '
 import json, sys
 for item in json.load(sys.stdin)["spec"]["template"]["spec"]["containers"][0].get("env", []):
-    if "value" in item: print(item["name"] + "=" + item["value"])' 2>/dev/null) || SERVICE_ENV=""
+    if "value" in item: print(item["name"] + "=" + item["value"])') || return 1
+  elif ! grep -q "Cannot find service" "$trouble"; then
+    tail -n 25 "$trouble" >&2
+    rm -f "$trouble"
+    return 1
+  fi
+  rm -f "$trouble"
 }
 
 # setting NAME [default]
@@ -221,7 +246,7 @@ setting() {
 
 service_is_needed() {
   find_project
-  read_service
+  read_service || stop "อ่านการตั้งค่าของบริการไม่ได้" "รอหนึ่งนาทีแล้วรันอีกครั้ง ถ้ายังไม่เคยติดตั้ง ให้รัน bash billing_api/setup.sh all ก่อน"
   [ -n "$SERVICE_ENV" ] || stop "ยังไม่มีบริการ $SERVICE ในโปรเจกต์นี้" "รัน bash billing_api/setup.sh all ก่อน"
 }
 
@@ -247,7 +272,8 @@ JSON
 all() {
   local origins trial job_command
   find_project
-  only_our_database
+  # Once before anything is changed, if the project can already answer, and once when it surely can.
+  if api_is_on firestore.googleapis.com; then only_our_database; fi
   step "เปิดบริการของ Google Cloud ที่ต้องใช้ (ราว 1 นาที)" "ตรวจว่าโปรเจกต์ผูกบัญชีชำระเงินแล้ว: เมนู Billing ใน console" \
     gcloud services enable "${APIS[@]}"
   only_our_database
@@ -259,7 +285,7 @@ all() {
   make_key billing-service-key
   make_key billing-token-key
 
-  read_service
+  read_service || stop "อ่านการตั้งค่าเดิมของบริการไม่ได้" "รอหนึ่งนาทีแล้วรันอีกครั้ง"
   say ""
   ask_origins "$(setting APP_ORIGINS)"
   origins=$ANSWER
@@ -279,6 +305,9 @@ all() {
     gcloud scheduler jobs "$job_command" http "$JOB" --location="$REGION" --schedule="*/30 * * * *" --uri="$URL/internal/maintenance" \
     --http-method=POST --oidc-service-account-email="$CRON" --oidc-token-audience="$URL"
   keep_three_images
+  step "ตรวจว่าใครก็เปิดบริการได้" \
+    "ถ้าข้อความด้านบนมี 403 นโยบายขององค์กรอาจไม่ให้เปิดกับทุกคน (Domain restricted sharing) ใช้บัญชี Google ส่วนตัวสร้างโปรเจกต์ใหม่ ถ้าเป็นข้อความอื่น รอหนึ่งนาทีแล้วรันอีกครั้ง" \
+    patiently curl -sS -f -m 20 "$URL/health"
   say ""
   say "เสร็จแล้ว บริการอยู่ที่ $URL"
   say "ต่อไป: bash billing_api/setup.sh google"
@@ -297,8 +326,11 @@ google() {
     [[ $client_id =~ ^[A-Za-z0-9._-]+\.apps\.googleusercontent\.com$ ]] && break
     say "  Client ID ต้องลงท้ายด้วย .apps.googleusercontent.com"
   done
-  ask_hidden "Client secret"
-  [ -n "$ANSWER" ] || stop "ไม่ได้ใส่ Client secret" "รันคำสั่งเดิมอีกครั้ง"
+  while :; do
+    ask_hidden "Client secret"
+    [ -z "$ANSWER" ] || break
+    say "  ยังไม่ได้วาง Client secret"
+  done
   store_secret billing-google-secret < <(printf '%s' "$ANSWER")
   may_read_secret billing-google-secret
   update_service --update-env-vars="GOOGLE_CLIENT_ID=$client_id" --update-secrets="GOOGLE_CLIENT_SECRET=billing-google-secret:$VERSION"
@@ -348,14 +380,16 @@ deploy() {
 }
 
 streamlit() {
+  local key
   service_is_needed
+  key=$(gcloud secrets versions access latest --secret=billing-service-key) || stop "อ่านกุญแจไม่ได้" "รอหนึ่งนาทีแล้วรันอีกครั้ง"
   say ""
   say "วาง 3 บรรทัดนี้ใน Streamlit: Settings > Secrets เหนือบรรทัด [gcp_service_account]"
   say "บรรทัดสุดท้ายเป็นกุญแจ อย่าส่งให้ใครและอย่าใส่ใน GitHub"
   say ""
   say 'BILLING_MODE = "off"'
   say "BILLING_API_URL = \"$URL\""
-  say "BILLING_SERVICE_KEY = \"$(gcloud secrets versions access latest --secret=billing-service-key)\""
+  say "BILLING_SERVICE_KEY = \"$key\""
   say ""
   say 'เปลี่ยน "off" เป็น "optional" เมื่อทำ prompt 6 เสร็จและพร้อมทดลอง'
 }
@@ -370,12 +404,13 @@ check() {
   answers() { curl -s -f -m 20 "$URL$1"; }
   lets_in() { curl -s -m 20 -D - -o /dev/null -H "Origin: $1" "$URL/v1/public" | tr -d '\r' | grep -qi "^access-control-allow-origin: $1$"; }
   our_database() { api_is_on firestore.googleapis.com && [ "$(databases)" = "(default)" ] && marker_is_there; }
+  has_keys() { [ -n "$(newest_version billing-service-key)" ] && [ -n "$(newest_version billing-token-key)" ]; }
   offers() { printf '%s' "$public" | grep -q "\"$1\""; }
 
   local again="bash billing_api/setup.sh all"
-  read_service
+  read_service || true
   report "$(has our_database)" "ฐานข้อมูล" "$again"
-  report "$(has newest_version billing-service-key)" "กุญแจ" "$again"
+  report "$(has has_keys)" "กุญแจ" "$again"
   report "$(has answers /health)" "บริการบน Cloud Run" "$again"
   report "$(has gcloud scheduler jobs describe "$JOB" --location="$REGION")" "งานล้างข้อมูล" "$again"
   public=$(answers /v1/public || true)
