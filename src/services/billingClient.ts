@@ -200,7 +200,9 @@ async function finishLink(purpose: LinkPurpose, code: string, send: (body: { sec
   const link = readLink();
   if (link?.purpose !== purpose) throw new BillingError('link_expired');
   try { return record(await send({ secret: link.secret, code })); }
-  catch (error) {
+  catch (problem) {
+    // The last try was wrong: what the service says to every further one is true already.
+    const error = problem instanceof BillingError && problem.code === 'code_wrong' && problem.left === 0 ? new BillingError('too_many_tries') : problem;
     if (error instanceof BillingError && !['code_wrong', 'unavailable', 'stopped'].includes(error.code)) dropLink();
     throw error;
   }

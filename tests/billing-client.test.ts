@@ -139,6 +139,8 @@ test('the right code signs in, and a wrong one says how many tries are left', as
   except('/v1/links/complete', { status: 400, body: { code: 'code_wrong', left: 4 } });
   await assert.rejects(billing.completeLink('111111'), (error: unknown) => code('code_wrong')(error) && (error as { left: number }).left === 4);
   assert.deepEqual([service.asked.at(-1)!.body, secret()], [{ secret: kept, code: '111111' }, kept], 'the same sign-in can be tried again');
+  except('/v1/links/complete', { status: 400, body: { code: 'code_wrong', left: 0 } }); const last = privateStorage.getItem(LINK)!;
+  await assert.rejects(billing.completeLink('111111'), code('too_many_tries')); assert.equal(privateStorage.getItem(LINK), null, 'no try is left'); privateStorage.setItem(LINK, last);
   service.answer = healthy; assert.deepEqual(await billing.completeLink('222222'), { deletionStopped: false });
   assert.deepEqual([JSON.parse(privateStorage.getItem(SESSION)!), privateStorage.getItem(LINK), billing.hasBillingSession()], [{ api: API, token: TOKEN }, null, true]);
   await start(); except('/v1/links/complete', { body: { ...DONE, deletionStopped: true } }); assert.deepEqual(await billing.completeLink('222222'), { deletionStopped: true });
