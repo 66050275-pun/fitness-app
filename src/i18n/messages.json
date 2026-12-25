@@ -1,4 +1,6 @@
 {
+  "Every page has a glass plate look, where each meal is a plate sized by its calories": { "en": "Every page has a glass plate look, where each meal is a plate sized by its calories", "th": "ทุกหน้ามีหน้าตาใหม่แบบจานแก้ว แต่ละมื้อเป็นจานที่ใหญ่ตามแคลอรี" },
+  "Switch back to the classic look any time in App Settings": { "en": "Switch back to the classic look any time in App Settings", "th": "สลับกลับแบบเดิมได้ทุกเมื่อในตั้งค่าแอป" },
   "Target": { "en": "Target", "th": "เป้า" },
   "plate-breakfast": { "en": "breakfast", "th": "เช้า" },
   "plate-lunch": { "en": "lunch", "th": "กลางวัน" },
