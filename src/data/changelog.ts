@@ -19,6 +19,15 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    version: '1.12.1',
+    date: '2026-12-25',
+    build: 221,
+    title: 'Clearer privacy text',
+    highlights: [
+      'Clearer privacy text about what stays on your device',
+    ]
+  },
+  {
     version: '1.12.0',
     date: '2026-12-25',
     build: 220,

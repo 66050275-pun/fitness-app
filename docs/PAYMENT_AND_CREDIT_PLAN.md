@@ -115,13 +115,9 @@ Rules for the boundary:
 
 Feature type and time show **when** an account used AI, so the privacy text must say that this is kept.
 
-The app and docs state today that there is no account or user database. Phase 1 must change that text in the same release that first links an account:
+The app and docs used to say that there is no account or user database. Since v1.12.1 they say what is true with and without an account (`src/data/appConfig.ts`, `src/security/vaultUI.ts`, `src/screens/ProfileScreen.ts`, `src/screens/profile/DataPrivacyScreen.ts`, [PRIVACY_AUDIT.md](PRIVACY_AUDIT.md#account-for-ai-credits--2026-12-25)).
 
-- `src/data/appConfig.ts` line 113 (Privacy Policy, "On-Device Data Storage")
-- `src/security/vaultUI.ts` line 172 (note under the PIN screen) and `src/screens/ProfileScreen.ts` lines 321 and 339
-- `src/i18n/messages.json`: the Thai and English of the lines above, and "Passphrase protected • No user cloud database"
-- `src/data/appConfig.ts`, "2. Zero Telemetry & Tracking": it says that the app makes no personal-data requests, which stops being true when an account is linked. It also says that there are no advertising tools. That stays true until Section 3.4 is built and must change in that same release
-- [PRIVACY_AUDIT.md](PRIVACY_AUDIT.md), the paragraph that starts "There is no application user database"
+`src/data/appConfig.ts`, "2. Zero Telemetry & Tracking", still says that there are no advertising tools. That stays true until Section 3.4 is built and must change in that same release.
 
 New wording must stay true for both groups: without a billing account nothing changes, and with one the server holds the list above and no health data.
 
@@ -596,7 +592,7 @@ The prices are examples, not proposals. **(Proposed P9)**: Top-up packs **under 
 
 ## 6. Recommended 4-Phase Rollout Sequence
 
-Phase 1 progress: prompt 1 built. Prompt 2 built (v1.12.0), works for everybody without credits. Prompt 3 built and set up on Google Cloud by the owner (2026-12-25), not connected to the app yet: sign-in, trial credits, account deletion and the setup for Google Cloud ([BILLING_SETUP.md](BILLING_SETUP.md)). Prompt 4 built: the scan server can charge a scan and keep its result ([FOOD_SCAN_BACKEND.md](FOOD_SCAN_BACKEND.md#scans-that-use-credits)), but the switch stays locked until prompt 6.
+Phase 1 progress: prompt 1 built. Prompt 2 built (v1.12.0), works for everybody without credits. Prompt 3 built and set up on Google Cloud by the owner (2026-12-25), not connected to the app yet: sign-in, trial credits, account deletion and the setup for Google Cloud ([BILLING_SETUP.md](BILLING_SETUP.md)). Prompt 4 built: the scan server can charge a scan and keep its result ([FOOD_SCAN_BACKEND.md](FOOD_SCAN_BACKEND.md#scans-that-use-credits)), but the switch stays locked until prompt 6. Prompt 5 built: the account and credits screen in the app and the privacy text (v1.12.1). The screen stays hidden while the switch is locked.
 
 1. **Phase 1 — Billing API, Wallet & Trial Credits (No Payments Yet)**
    - Build the **Billing API** as its own service first (Section 1.1): sign-in, wallet transactions, `Reserve (Hold) → Settle / Auto-Refund`, the cleanup job for old holds and server-side rate configuration. Nothing else in this plan can start without it.

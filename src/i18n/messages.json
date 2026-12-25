@@ -1840,10 +1840,6 @@
     "en": "Where is my data stored?",
     "th": "ข้อมูลของฉันเก็บไว้ที่ไหน?"
   },
-  "Your logs, profile, feedback drafts and photo are saved in a passphrase protected encrypted browser vault. They are not sent to an application user database. Hosting services still receive page requests and network metadata. Export an encrypted backup from Data & Privacy; there is no passphrase recovery or automatic device sync.": {
-    "en": "Your logs, profile, feedback drafts and photo are saved in a passcode protected encrypted browser vault. They are not sent to an application user database. Hosting services still receive page requests and network metadata. Export an encrypted backup from Data & Privacy; there is no passcode recovery or automatic device sync.",
-    "th": "บันทึก โปรไฟล์ ร่างข้อเสนอแนะ และรูปถ่ายเก็บในคลังข้อมูลเข้ารหัสของเบราว์เซอร์ที่ป้องกันด้วยรหัสปลดล็อก ไม่ส่งไปฐานข้อมูลผู้ใช้ของแอป ผู้ให้บริการโฮสต์ยังได้รับคำขอหน้าเว็บและข้อมูลเครือข่ายทั่วไป สำรองไฟล์เข้ารหัสได้จากข้อมูลและความเป็นส่วนตัว ไม่มีบริการกู้รหัสปลดล็อกหรือซิงก์ข้ามเครื่องอัตโนมัติ"
-  },
   "Scanner": {
     "en": "Scanner",
     "th": "สแกนเนอร์"
@@ -1884,9 +1880,9 @@
     "en": "3. Local Storage & Responsibility",
     "th": "3. ข้อมูลในเครื่องและความรับผิดชอบ"
   },
-  "Because your data resides solely on your physical device, you are responsible for maintaining backups using the built-in encrypted backup feature in Data & Privacy.": {
-    "en": "Because your data resides solely on your physical device, you are responsible for maintaining backups using the built-in encrypted backup feature in Data & Privacy.",
-    "th": "ข้อมูลอยู่ในอุปกรณ์ของคุณ คุณจึงควรสำรองด้วยฟังก์ชันไฟล์สำรองเข้ารหัสในข้อมูลและความเป็นส่วนตัว"
+  "Because your diary and health data are only on your device, you are responsible for maintaining backups using the built-in encrypted backup feature in Data & Privacy.": {
+    "en": "Because your diary and health data are only on your device, you are responsible for maintaining backups using the built-in encrypted backup feature in Data & Privacy.",
+    "th": "บันทึกอาหารและข้อมูลสุขภาพอยู่ในอุปกรณ์ของคุณเท่านั้น คุณจึงควรสำรองด้วยฟังก์ชันไฟล์สำรองเข้ารหัสในข้อมูลและความเป็นส่วนตัว"
   },
   "Privacy Policy": {
     "en": "Privacy Policy",
@@ -1900,25 +1896,25 @@
     "en": "1. On-Device Data Storage",
     "th": "1. การเก็บข้อมูลในอุปกรณ์"
   },
-  "NutriAI does not operate a remote user database or authentication cloud in this version. Personal fields and the profile photo are encrypted in browser IndexedDB with a passphrase that is not persisted or sent to the host. Data is decrypted in memory while the app is unlocked.": {
-    "en": "NutriAI does not operate a remote user database or authentication cloud in this version. Personal fields and the profile photo are encrypted in browser IndexedDB with a passcode that is not persisted or sent to the host. Data is decrypted in memory while the app is unlocked.",
-    "th": "รุ่นนี้ไม่มีฐานข้อมูลผู้ใช้หรือระบบยืนยันตัวตนบนคลาวด์ ข้อมูลส่วนตัวและรูปโปรไฟล์เข้ารหัสใน IndexedDB ของเบราว์เซอร์ด้วยรหัสปลดล็อกที่ไม่ถูกบันทึกหรือส่งไปผู้ให้บริการโฮสต์ ระบบถอดรหัสในหน่วยความจำขณะที่ปลดล็อก"
+  "Your diary, body data and goals stay encrypted on this device, with or without an account. The key comes from your PIN, which is never saved or sent. Data is decrypted in memory while the app is unlocked. An account is optional and only for AI credits. With one, the server holds your email, the sign-in method and its ID, your credit balance, and for each scan the time, a random job number and the credits used. That shows when you used AI, not what you ate. No photo, dish or body data is kept with it.": {
+    "en": "Your diary, body data and goals stay encrypted on this device, with or without an account. The key comes from your PIN, which is never saved or sent. Data is decrypted in memory while the app is unlocked. An account is optional and only for AI credits. With one, the server holds your email, the sign-in method and its ID, your credit balance, and for each scan the time, a random job number and the credits used. That shows when you used AI, not what you ate. No photo, dish or body data is kept with it.",
+    "th": "บันทึกอาหาร ข้อมูลร่างกาย และเป้าหมายเก็บแบบเข้ารหัสในเครื่องนี้ ไม่ว่าจะมีบัญชีหรือไม่ กุญแจสร้างจาก PIN ของคุณ ซึ่งไม่ถูกบันทึกหรือส่งไปไหน ระบบถอดรหัสในหน่วยความจำขณะที่ปลดล็อก บัญชีเป็นทางเลือก ใช้กับเครดิต AI เท่านั้น ถ้ามีบัญชี เซิร์ฟเวอร์จะเก็บอีเมล วิธีเข้าสู่ระบบและรหัสผู้ใช้ของวิธีนั้น ยอดเครดิต และสำหรับแต่ละสแกนเก็บเวลา เลขงานแบบสุ่ม และเครดิตที่ใช้ ข้อมูลนี้บอกได้ว่าคุณใช้ AI เมื่อไร แต่ไม่บอกว่าคุณกินอะไร และไม่เก็บรูป ชื่ออาหาร หรือข้อมูลร่างกายไว้ด้วย"
   },
   "2. Zero Telemetry & Tracking": {
     "en": "2. Zero Telemetry & Tracking",
     "th": "2. ไม่มีการติดตามพฤติกรรม"
   },
-  "We do not employ third-party behavioral trackers, advertising pixels, or telemetry SDKs. The app frontend makes no analytics or personal-data API requests in this build. Hosting services handle page requests and network metadata. Public source code does not publish the browser vault. This does not protect against a compromised device, malicious browser extension, or malicious future app update while unlocked.": {
-    "en": "We do not employ third-party behavioral trackers, advertising pixels, or telemetry SDKs. The app frontend makes no analytics or personal-data API requests in this build. Hosting services handle page requests and network metadata. Public source code does not publish the browser vault. This does not protect against a compromised device, malicious browser extension, or malicious future app update while unlocked.",
-    "th": "เราไม่ใช้ตัวติดตามพฤติกรรม พิกเซลโฆษณา หรือชุดเครื่องมือส่งข้อมูลการใช้งาน ในรุ่นนี้แอปไม่ส่งคำขอวิเคราะห์การใช้งานหรือข้อมูลส่วนตัว ผู้ให้บริการโฮสต์จัดการคำขอหน้าเว็บและข้อมูลเครือข่าย ซอร์สโค้ดสาธารณะไม่เผยแพร่คลังข้อมูลเบราว์เซอร์ การเข้ารหัสไม่ป้องกันอุปกรณ์ที่ถูกเจาะ ส่วนขยายเบราว์เซอร์ที่เป็นอันตราย หรือการอัปเดตแอปที่เป็นอันตรายขณะปลดล็อก"
+  "We do not employ third-party behavioral trackers, advertising pixels, or telemetry SDKs, and the app makes no analytics requests. Only if you link an account for AI credits, the app talks to our credits service about that account: signing in, your email, your balance, and a random job number for each scan. It sends no health data there. Hosting services handle page requests and network metadata. Public source code does not publish the browser vault. This does not protect against a compromised device, malicious browser extension, or malicious future app update while unlocked.": {
+    "en": "We do not employ third-party behavioral trackers, advertising pixels, or telemetry SDKs, and the app makes no analytics requests. Only if you link an account for AI credits, the app talks to our credits service about that account: signing in, your email, your balance, and a random job number for each scan. It sends no health data there. Hosting services handle page requests and network metadata. Public source code does not publish the browser vault. This does not protect against a compromised device, malicious browser extension, or malicious future app update while unlocked.",
+    "th": "เราไม่ใช้ตัวติดตามพฤติกรรม พิกเซลโฆษณา หรือชุดเครื่องมือส่งข้อมูลการใช้งาน และแอปไม่ส่งคำขอวิเคราะห์การใช้งาน เฉพาะเมื่อคุณเชื่อมบัญชีสำหรับเครดิต AI แอปจะติดต่อบริการเครดิตของเราเรื่องบัญชีนั้น ได้แก่ การเข้าสู่ระบบ อีเมล ยอดเครดิต และเลขงานแบบสุ่มของแต่ละสแกน โดยไม่ส่งข้อมูลสุขภาพไปที่นั่น ผู้ให้บริการโฮสต์จัดการคำขอหน้าเว็บและข้อมูลเครือข่าย ซอร์สโค้ดสาธารณะไม่เผยแพร่คลังข้อมูลเบราว์เซอร์ การเข้ารหัสไม่ป้องกันอุปกรณ์ที่ถูกเจาะ ส่วนขยายเบราว์เซอร์ที่เป็นอันตราย หรือการอัปเดตแอปที่เป็นอันตรายขณะปลดล็อก"
   },
   "3. User Rights & Data Deletion": {
     "en": "3. User Rights & Data Deletion",
     "th": "3. สิทธิของผู้ใช้และการลบข้อมูล"
   },
-  "You retain complete ownership of your data. You may export your complete data as a JSON file or delete individual data sections (meals, workouts, weights) or all local data at any time.": {
-    "en": "You retain complete ownership of your data. You may export your complete data as a JSON file or delete individual data sections (meals, workouts, weights) or all local data at any time.",
-    "th": "คุณเป็นเจ้าของข้อมูลทั้งหมด สามารถส่งออกไฟล์สำรองเข้ารหัส หรือลบข้อมูลแต่ละส่วน ได้แก่ มื้ออาหาร การฝึก และน้ำหนัก หรือลบข้อมูลในเครื่องทั้งหมดได้ทุกเมื่อ"
+  "You retain complete ownership of your data. You may export your complete data as a JSON file or delete individual data sections (meals, workouts, weights) or all local data at any time. An account for AI credits is deleted separately, in AI credits.": {
+    "en": "You retain complete ownership of your data. You may export your complete data as a JSON file or delete individual data sections (meals, workouts, weights) or all local data at any time. An account for AI credits is deleted separately, in AI credits.",
+    "th": "คุณเป็นเจ้าของข้อมูลทั้งหมด สามารถส่งออกไฟล์สำรองเข้ารหัส หรือลบข้อมูลแต่ละส่วน ได้แก่ มื้ออาหาร การฝึก และน้ำหนัก หรือลบข้อมูลในเครื่องทั้งหมดได้ทุกเมื่อ ส่วนบัญชีสำหรับเครดิต AI ลบแยกต่างหากที่หน้าเครดิต AI"
   },
   "Health Disclaimer": {
     "en": "Health Disclaimer",
@@ -4996,13 +4992,13 @@
     "en": "• Local Profile",
     "th": "• โปรไฟล์ในเครื่อง"
   },
-  "Account Status: Local Profile": {
-    "en": "Account Status: Local Profile",
-    "th": "สถานะบัญชี: โปรไฟล์ในเครื่อง"
+  "Your health data stays on this device": {
+    "en": "Your health data stays on this device",
+    "th": "ข้อมูลสุขภาพอยู่ในเครื่องนี้"
   },
-  "Stored exclusively on this physical device": {
-    "en": "Stored exclusively on this physical device",
-    "th": "เก็บเฉพาะในอุปกรณ์นี้"
+  "Encrypted, with or without an account. An account is optional and only for AI credits.": {
+    "en": "Encrypted, with or without an account. An account is optional and only for AI credits.",
+    "th": "เก็บแบบเข้ารหัส ไม่ว่าจะมีบัญชีหรือไม่ บัญชีเป็นทางเลือก ใช้กับเครดิต AI เท่านั้น"
   },
   "Offline": {
     "en": "Offline",
@@ -5708,9 +5704,9 @@
     "en": "Encrypted Browser Vault",
     "th": "คลังข้อมูลเบราว์เซอร์เข้ารหัส"
   },
-  "Passphrase protected • No user cloud database": {
-    "en": "Passcode protected • No user cloud database",
-    "th": "ป้องกันด้วยรหัสปลดล็อก • ไม่มีฐานข้อมูลผู้ใช้บนคลาวด์"
+  "Passcode protected • Health data stays in this browser": {
+    "en": "Passcode protected • Health data stays in this browser",
+    "th": "ป้องกันด้วยรหัสปลดล็อก • ข้อมูลสุขภาพอยู่ในเบราว์เซอร์นี้"
   },
   "Your profile, health records, feedback drafts and photo are encrypted before they are saved in this browser. The passphrase is not saved or sent to a server. While unlocked, this app and anyone using your device can access your data. Use Lock when finished. Hosting providers still receive normal page requests and network metadata.": {
     "en": "Your profile, health records, feedback drafts and photo are encrypted before they are saved in this browser. The passcode is not saved or sent to a server. While unlocked, this app and anyone using your device can access your data. Use Lock when finished. Hosting providers still receive normal page requests and network metadata.",
@@ -6364,9 +6360,9 @@
     "en": "Stored on this device",
     "th": "เก็บข้อมูลในเครื่อง"
   },
-  "ข้อมูลส่วนตัวเก็บแบบเข้ารหัสใน browser นี้ ไม่มีบัญชีหรือฐานข้อมูลผู้ใช้บนเซิร์ฟเวอร์": {
-    "en": "Personal data is encrypted in this browser. There is no account or server user database.",
-    "th": "ข้อมูลส่วนตัวเก็บแบบเข้ารหัสในเบราว์เซอร์นี้ ไม่มีบัญชีหรือฐานข้อมูลผู้ใช้บนเซิร์ฟเวอร์"
+  "Your health data stays encrypted in this browser. An account is optional and only for AI credits.": {
+    "en": "Your health data stays encrypted in this browser. An account is optional and only for AI credits.",
+    "th": "ข้อมูลสุขภาพเก็บแบบเข้ารหัสในเบราว์เซอร์นี้ บัญชีเป็นทางเลือก ใช้กับเครดิต AI เท่านั้น"
   },
   "Passphrase / รหัสผ่าน": {
     "en": "Passphrase",
@@ -11449,5 +11445,80 @@
   "Analyzing the missing part…": { "en": "Analyzing the missing part…", "th": "กำลังวิเคราะห์ส่วนที่ขาด…" },
   "That did not work. You can try again.": { "en": "That did not work. You can try again.", "th": "ยังไม่สำเร็จ ลองอีกครั้งได้" },
   "The free analysis of the missing part has expired.": { "en": "The free analysis of the missing part has expired.", "th": "หมดเวลาวิเคราะห์ส่วนที่ขาดฟรีแล้ว" },
-  "Fill in missing nutrients once, free": { "en": "Fill in missing nutrients once, free", "th": "เติมสารอาหารที่ขาดได้ฟรี 1 ครั้ง" }
+  "Fill in missing nutrients once, free": { "en": "Fill in missing nutrients once, free", "th": "เติมสารอาหารที่ขาดได้ฟรี 1 ครั้ง" },
+  "AI credits": { "en": "AI credits", "th": "เครดิต AI" },
+  "Balance, history and account": { "en": "Balance, history and account", "th": "ยอดคงเหลือ ประวัติ และบัญชี" },
+  "Loading…": { "en": "Loading…", "th": "กำลังโหลด…" },
+  "Scanning with AI uses credits. The food library, manual entry and everything offline stay free and need no account.": { "en": "Scanning with AI uses credits. The food library, manual entry and everything offline stay free and need no account.", "th": "การสแกนด้วย AI ใช้เครดิต ส่วนคลังอาหาร การกรอกเอง และทุกอย่างที่ใช้แบบออฟไลน์ยังฟรีและไม่ต้องมีบัญชี" },
+  "New accounts get {0} trial credits.": { "en": "New accounts get {0} trial credits.", "th": "บัญชีใหม่ได้เครดิตทดลองใช้ {0} เครดิต" },
+  "What the server keeps": { "en": "What the server keeps", "th": "เซิร์ฟเวอร์เก็บอะไรบ้าง" },
+  "With an account, the server holds your email, the sign-in method and its ID, your credit balance, and for each scan the time, a random job number and the credits used. That shows when you used AI, not what you ate. No photo, dish or body data is kept with it.": { "en": "With an account, the server holds your email, the sign-in method and its ID, your credit balance, and for each scan the time, a random job number and the credits used. That shows when you used AI, not what you ate. No photo, dish or body data is kept with it.", "th": "ถ้ามีบัญชี เซิร์ฟเวอร์จะเก็บอีเมล วิธีเข้าสู่ระบบและรหัสผู้ใช้ของวิธีนั้น ยอดเครดิต และสำหรับแต่ละสแกนเก็บเวลา เลขงานแบบสุ่ม และเครดิตที่ใช้ ข้อมูลนี้บอกได้ว่าคุณใช้ AI เมื่อไร แต่ไม่บอกว่าคุณกินอะไร และไม่เก็บรูป ชื่ออาหาร หรือข้อมูลร่างกายไว้ด้วย" },
+  "Read all that is kept": { "en": "Read all that is kept", "th": "ดูทั้งหมดที่เก็บ" },
+  "Sign in": { "en": "Sign in", "th": "เข้าสู่ระบบ" },
+  "Sign in with Google": { "en": "Sign in with Google", "th": "เข้าสู่ระบบด้วย Google" },
+  "Or get a code by email": { "en": "Or get a code by email", "th": "หรือรับรหัสทางอีเมล" },
+  "Get a code by email": { "en": "Get a code by email", "th": "รับรหัสทางอีเมล" },
+  "Send the code": { "en": "Send the code", "th": "ส่งรหัส" },
+  "This is not an email address.": { "en": "This is not an email address.", "th": "นี่ไม่ใช่ที่อยู่อีเมล" },
+  "Signing in is not possible right now. Try again later.": { "en": "Signing in is not possible right now. Try again later.", "th": "ตอนนี้ยังเข้าสู่ระบบไม่ได้ ลองใหม่ภายหลัง" },
+  "Sign in on the page that opened. It shows a code. Type it here.": { "en": "Sign in on the page that opened. It shows a code. Type it here.", "th": "เข้าสู่ระบบในหน้าที่เปิดขึ้น หน้านั้นจะแสดงรหัส แล้วนำรหัสมาใส่ที่นี่" },
+  "If a mail could be sent, it arrives in a minute. Look in the spam folder too.": { "en": "If a mail could be sent, it arrives in a minute. Look in the spam folder too.", "th": "ถ้าส่งได้ อีเมลจะถึงภายในหนึ่งนาที ลองดูในโฟลเดอร์สแปมด้วย" },
+  "Enter the 6-digit code": { "en": "Enter the 6-digit code", "th": "ใส่รหัส 6 หลัก" },
+  "Enter all 6 digits.": { "en": "Enter all 6 digits.", "th": "ใส่ให้ครบ 6 หลัก" },
+  "Time left: {0}": { "en": "Time left: {0}", "th": "เหลือเวลา {0}" },
+  "Open the page again": { "en": "Open the page again", "th": "เปิดหน้านั้นอีกครั้ง" },
+  "Send a new code": { "en": "Send a new code", "th": "ส่งรหัสใหม่" },
+  "If a new mail could be sent, it arrives in a minute. If none comes, use the last code.": { "en": "If a new mail could be sent, it arrives in a minute. If none comes, use the last code.", "th": "ถ้าส่งใหม่ได้ อีเมลจะถึงภายในหนึ่งนาที ถ้าไม่มีมา ให้ใช้รหัสล่าสุดที่ได้รับ" },
+  "This code is not right. Tries left: {0}": { "en": "This code is not right. Tries left: {0}", "th": "รหัสไม่ถูกต้อง ลองได้อีก {0} ครั้ง" },
+  "This code no longer works. Start again.": { "en": "This code no longer works. Start again.", "th": "รหัสนี้ใช้ไม่ได้แล้ว เริ่มใหม่อีกครั้ง" },
+  "This account was made with Google. Use that to sign in.": { "en": "This account was made with Google. Use that to sign in.", "th": "บัญชีนี้สร้างด้วย Google ใช้วิธีนั้นเข้าสู่ระบบ" },
+  "This account was made with an email code. Use that to sign in.": { "en": "This account was made with an email code. Use that to sign in.", "th": "บัญชีนี้สร้างด้วยรหัสทางอีเมล ใช้วิธีนั้นเข้าสู่ระบบ" },
+  "You are signed out. Sign in to see your credits.": { "en": "You are signed out. Sign in to see your credits.", "th": "คุณออกจากระบบแล้ว เข้าสู่ระบบเพื่อดูเครดิต" },
+  "You are signed out on all devices.": { "en": "You are signed out on all devices.", "th": "ออกจากระบบทุกเครื่องแล้ว" },
+  "That did not work. You are still signed in.": { "en": "That did not work. You are still signed in.", "th": "ยังไม่สำเร็จ คุณยังเข้าสู่ระบบอยู่" },
+  "Credits cannot be loaded right now. The rest of the app works as usual.": { "en": "Credits cannot be loaded right now. The rest of the app works as usual.", "th": "ตอนนี้โหลดเครดิตไม่ได้ ส่วนอื่นของแอปใช้ได้ตามปกติ" },
+  "Try loading credits again": { "en": "Try again", "th": "ลองใหม่" },
+  "Balance": { "en": "Balance", "th": "ยอดคงเหลือ" },
+  "credits": { "en": "credits", "th": "เครดิต" },
+  "Trial credits: {0}": { "en": "Trial credits: {0}", "th": "เครดิตทดลองใช้: {0}" },
+  "{0} more credits are set aside for a scan that is running.": { "en": "{0} more credits are set aside for a scan that is running.", "th": "กันไว้อีก {0} เครดิตสำหรับสแกนที่กำลังทำอยู่" },
+  "{0} credits expire on {1}": { "en": "{0} credits expire on {1}", "th": "{0} เครดิตหมดอายุวันที่ {1}" },
+  "One AI photo scan uses {0} credits.": { "en": "One AI photo scan uses {0} credits.", "th": "สแกนด้วย AI 1 รูปใช้ {0} เครดิต" },
+  "History": { "en": "History", "th": "ประวัติ" },
+  "Nothing here yet.": { "en": "Nothing here yet.", "th": "ยังไม่มีรายการ" },
+  "The history cannot be loaded right now.": { "en": "The history cannot be loaded right now.", "th": "ตอนนี้โหลดประวัติไม่ได้" },
+  "Show older entries": { "en": "Show older entries", "th": "ดูรายการก่อนหน้า" },
+  "Food scan": { "en": "Food scan", "th": "สแกนอาหาร" },
+  "Canceled by you: {0} credits used": { "en": "Canceled by you: {0} credits used", "th": "คุณยกเลิก: ใช้ไป {0} เครดิต" },
+  "Something went wrong: {0} credits returned": { "en": "Something went wrong: {0} credits returned", "th": "ระบบผิดพลาด: คืนให้ {0} เครดิต" },
+  "Stopped before the AI started: {0} credits returned": { "en": "Stopped before the AI started: {0} credits returned", "th": "หยุดก่อนที่ AI จะเริ่ม: คืนให้ {0} เครดิต" },
+  "Trial credits": { "en": "Trial credits", "th": "เครดิตทดลองใช้" },
+  "Expired: {0} credits": { "en": "Expired: {0} credits", "th": "หมดอายุ: {0} เครดิต" },
+  "Credits added": { "en": "Credits added", "th": "เพิ่มเครดิตให้" },
+  "Corrected by NutriAI": { "en": "Corrected by NutriAI", "th": "NutriAI แก้ยอดให้" },
+  "Account": { "en": "Account", "th": "บัญชี" },
+  "Ways to sign in: {0}": { "en": "Ways to sign in: {0}", "th": "วิธีเข้าสู่ระบบ: {0}" },
+  "email": { "en": "email", "th": "อีเมล" },
+  "Sign out on this device": { "en": "Sign out on this device", "th": "ออกจากระบบในเครื่องนี้" },
+  "Sign out everywhere": { "en": "Sign out everywhere", "th": "ออกจากระบบทุกเครื่อง" },
+  "Delete account": { "en": "Delete account", "th": "ลบบัญชี" },
+  "Delete the account": { "en": "Delete the account", "th": "ลบบัญชี" },
+  "Delete my account": { "en": "Delete my account", "th": "ลบบัญชีของฉัน" },
+  "What you lose: {0} unused credits, your email and the ways to sign in.": { "en": "What you lose: {0} unused credits, your email and the ways to sign in.", "th": "สิ่งที่จะหายไป: เครดิตที่ยังไม่ใช้ {0} เครดิต อีเมล และวิธีเข้าสู่ระบบ" },
+  "The credit history stays under a random number, without your email.": { "en": "The credit history stays under a random number, without your email.", "th": "ประวัติเครดิตยังอยู่ใต้เลขสุ่ม โดยไม่มีอีเมลของคุณ" },
+  "All devices are signed out right away. You have 7 days to change your mind: sign in again to keep the account.": { "en": "All devices are signed out right away. You have 7 days to change your mind: sign in again to keep the account.", "th": "ทุกเครื่องจะออกจากระบบทันที คุณมีเวลา 7 วันเปลี่ยนใจ แค่เข้าสู่ระบบอีกครั้งบัญชีก็จะไม่ถูกลบ" },
+  "This deletes only the account for AI credits. It does not touch the diary and body data on this device. To delete those, use Data & Privacy.": { "en": "This deletes only the account for AI credits. It does not touch the diary and body data on this device. To delete those, use Data & Privacy.", "th": "ลบเฉพาะบัญชีสำหรับเครดิต AI ไม่แตะบันทึกอาหารและข้อมูลร่างกายในเครื่องนี้ ถ้าจะลบส่วนนั้น ให้ไปที่ข้อมูลและความเป็นส่วนตัว" },
+  "Sign in again first, so that nobody else can delete it.": { "en": "Sign in again first, so that nobody else can delete it.", "th": "เข้าสู่ระบบอีกครั้งก่อน เพื่อไม่ให้คนอื่นลบแทนคุณได้" },
+  "Send a code to {0}": { "en": "Send a code to {0}", "th": "ส่งรหัสไปที่ {0}" },
+  "That sign-in belongs to another account. Nothing was deleted.": { "en": "That sign-in belongs to another account. Nothing was deleted.", "th": "การเข้าสู่ระบบนั้นเป็นของบัญชีอื่น ยังไม่มีอะไรถูกลบ" },
+  "A scan is still running. Try again in a few minutes.": { "en": "A scan is still running. Try again in a few minutes.", "th": "ยังมีการสแกนที่ทำอยู่ ลองใหม่ในอีกไม่กี่นาที" },
+  "Your account will be deleted on {0}. Sign in before then to keep it.": { "en": "Your account will be deleted on {0}. Sign in before then to keep it.", "th": "บัญชีจะถูกลบวันที่ {0} ถ้าเปลี่ยนใจให้เข้าสู่ระบบก่อนถึงวันนั้น" },
+  "Keep my account": { "en": "Keep my account", "th": "ไม่ลบแล้ว" },
+  "Your account will not be deleted.": { "en": "Your account will not be deleted.", "th": "บัญชีจะไม่ถูกลบแล้ว" },
+  "Sign in to keep your account.": { "en": "Sign in to keep your account.", "th": "เข้าสู่ระบบเพื่อเก็บบัญชีไว้" },
+  "December 2026": { "en": "December 2026", "th": "ธันวาคม 2026" },
+  "Your account for AI credits is not deleted. You can delete it in Profile, under AI credits.": { "en": "Your account for AI credits is not deleted. You can delete it in Profile, under AI credits.", "th": "บัญชีสำหรับเครดิต AI ไม่ถูกลบ ถ้าจะลบ ให้ไปที่โปรไฟล์ แล้วเปิดเครดิต AI" },
+  "An account is optional and only for AI credits.": { "en": "An account is optional and only for AI credits.", "th": "บัญชีเป็นทางเลือก ใช้กับเครดิต AI เท่านั้น" },
+  "Clearer privacy text": { "en": "Clearer privacy text", "th": "ข้อความความเป็นส่วนตัวชัดขึ้น" },
+  "Clearer privacy text about what stays on your device": { "en": "Clearer privacy text about what stays on your device", "th": "ข้อความความเป็นส่วนตัวชัดขึ้นว่าอะไรอยู่ในเครื่องคุณ" }
 }

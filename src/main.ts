@@ -68,7 +68,7 @@ import { bindExerciseCatalogHandlers, resetExerciseCatalog } from './components/
 import { getTodayKey } from './utils/dateUtils.ts';
 import { toggleDetailedMode } from './utils/displayMode.ts';
 import { resetPreferences } from './services/storagePersistence.ts';
-import { initializeStreamlitFoodAnalysis } from './services/streamlitFoodAnalysis.ts';
+import { initializeStreamlitFoodAnalysis, isBillingAvailable } from './services/streamlitFoodAnalysis.ts';
 import { registerFoodEmbedder } from './services/foodEmbedding.ts';
 import { createBrowserFoodEmbedder } from './services/foodEmbeddingWorker.ts';
 import { renderDiaryScreen } from './screens/DiaryScreen';
@@ -98,6 +98,8 @@ import { renderHelpCenterScreen } from './screens/profile/HelpCenterScreen';
 import { renderLegalDocumentScreen } from './screens/profile/LegalDocumentScreen';
 import { renderMarketingConsentScreen } from './screens/profile/MarketingConsentScreen';
 import { renderDataPrivacyScreen } from './screens/profile/DataPrivacyScreen';
+import { renderAICreditsScreen } from './screens/profile/AICreditsScreen.ts';
+import { bindAICreditsHandlers, forgetCredits, refreshAICredits, syncAICredits } from './screens/profile/aiCreditsController.ts';
 import { renderProfileConfirmationModal } from './components/Modals/ProfileConfirmationModal';
 import { renderWeightEntryModal } from './components/Modals/WeightEntryModal';
 import { renderInsightsScreen } from './screens/InsightsScreen';
@@ -1314,14 +1316,19 @@ window.openProfileSubpage = (subpage: ProfileSubpage, param?: string) => {
   } else if (subpage === 'feedback') {
     activeFeedbackCategory = tr("Bug Report");
   }
+  if (subpage === 'ai_credits' && !isBillingAvailable()) return;
   // A tier tapped on an earlier visit and never saved must not be applied now.
   if (subpage === 'activity_level') pendingActivityLevel = pendingSuggestedTdee = null;
   store.setProfileSubpage(subpage);
 };
 
-window.goBackFromProfileSubpage = () => {
+window.goBackFromProfileSubpage = closeProfileSubpage;
+/** Back to Profile. The credits screen gives the focus back to its row. */
+function closeProfileSubpage() {
+  const row = store.getState().profileSubpage === 'ai_credits' ? 'profile-row-ai-credits' : null;
   store.goBackFromProfileSubpage();
-};
+  if (row) document.getElementById(row)?.focus({ preventScroll: true });
+}
 
 window.showAvatarInfoModal = () => {
   store.setProfileSubpage('personal_info');
@@ -1911,11 +1918,13 @@ window.confirmDeleteWeightHistory = () => {
 window.confirmDeleteAllLocalData = () => {
   store.openProfileConfirmModal({
     title: tr("Delete All Local Data?"),
-    message: tr("This will completely reset NutriAI on this device. All logged meals, workouts, custom foods, weight entries, and preferences will be permanently wiped. Type DELETE to confirm."),
+    message: tr("This will completely reset NutriAI on this device. All logged meals, workouts, custom foods, weight entries, and preferences will be permanently wiped. Type DELETE to confirm.")
+      + (isBillingAvailable() ? ` ${tr('Your account for AI credits is not deleted. You can delete it in Profile, under AI credits.')}` : ''),
     confirmLabel: tr("Delete Everything"),
     confirmColorClass: 'bg-error text-white',
     requireTypingText: 'DELETE',
     onConfirm: () => {
+      forgetCredits();
       store.deleteSelectedLocalData('all');
       store.closeProfileConfirmModal();
     }
@@ -1947,6 +1956,7 @@ bindQuickLogFeedback();
 bindPhasicToolHandlers();
 bindFoodScanHandlers();
 bindExerciseCatalogHandlers();
+bindAICreditsHandlers(() => { if (isVaultUnlocked() && store) renderApp(); });
 
 window.handleProfilePhotoSelected = async (input: HTMLInputElement) => {
   const file = input.files?.[0];
@@ -2012,7 +2022,7 @@ window.addEventListener('keydown', (e) => {
     } else if (state.weightModalOpen) {
       store.closeWeightModal();
     } else if (state.currentScreen === 'profile' && state.profileSubpage) {
-      store.goBackFromProfileSubpage();
+      closeProfileSubpage();
     } else if (state.customFoodShowDiscardConfirm) {
       store.cancelDiscardCustomFood();
     } else if (state.isCustomFoodModalOpen) {
@@ -2060,7 +2070,7 @@ document.addEventListener('backbutton', (e) => {
   }
   if (state.currentScreen === 'profile' && state.profileSubpage) {
     e.preventDefault();
-    store.goBackFromProfileSubpage();
+    closeProfileSubpage();
     return;
   }
   if (state.diaryCalendarOpen) {
@@ -2119,6 +2129,7 @@ function renderApp() {
   syncFoodScanLifecycle();
   const state = store.getState();
   const { currentScreen, fitnessSubView } = state;
+  syncAICredits(currentScreen === 'profile' && state.profileSubpage === 'ai_credits' && isBillingAvailable());
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', state.theme === 'dark' ? '#121e19' : '#effdf4');
 
   let screenHtml = '';
@@ -2198,6 +2209,9 @@ function renderApp() {
           case 'data_privacy':
             screenHtml = renderDataPrivacyScreen();
             break;
+          case 'ai_credits':
+            screenHtml = renderAICreditsScreen();
+            break;
           default:
             screenHtml = renderProfileScreen();
         }
@@ -2268,6 +2282,7 @@ function renderApp() {
   refreshPhasicToolFeedback();
   refreshFoodScanFeedback();
   refreshFoodScanActivity();
+  refreshAICredits();
 
   if (currentScreen === 'coach') {
     const container = document.getElementById('chat-messages-container');
@@ -2284,6 +2299,10 @@ registerFoodEmbedder(foodEmbedder);
 document.addEventListener('nutriai:food-backend-change', () => {
   if (isVaultUnlocked() && store) store.updateFoodScan({ consent: false, error: null });
 });
+// The owner has switched credits off while somebody looked at them.
+document.addEventListener('nutriai:billing-change', () => {
+  if (isVaultUnlocked() && store?.getState().profileSubpage === 'ai_credits' && !isBillingAvailable()) store.goBackFromProfileSubpage();
+});
 document.addEventListener('nutriai:off-library-change', () => {
   if (isVaultUnlocked() && store) store.refreshOffCopy();
 });
@@ -2298,4 +2317,4 @@ void startPrivateApp(() => {
   store.subscribeFoodSearch(updateFoodSearchContent);
   renderApp();
   store.startPhotoMaintenance();
-}, () => { deactivateFoodScanner(); foodEmbedder.release(); deactivatePhasicTools(); screenTransitions.reset(); resetSpecialProgramToolCallbacks(); disposeStore(); });
+}, () => { syncAICredits(false); deactivateFoodScanner(); foodEmbedder.release(); deactivatePhasicTools(); screenTransitions.reset(); resetSpecialProgramToolCallbacks(); disposeStore(); });

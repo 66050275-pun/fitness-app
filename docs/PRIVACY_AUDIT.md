@@ -57,7 +57,7 @@ flowchart TD
 
 The food library and the product library are optional and off by default. The sections dated 2026-12-23 to 2026-12-25 below describe them and the meal photos.
 
-There is no application user database, account login, connected health provider or remote coach. The scanner calls Maxplus through Python only when the owner's key and image-capable model are configured and the user confirms photo processing. Manual entry remains available. The coach remains a local demonstration. Clipboard copy and sharing are explicit user actions; feedback copy can include the email and description the user entered.
+The diary, body data, goals and settings stay encrypted on this device, with or without an account, and the PIN is never saved or sent. An account is optional and only for AI credits, see [Account for AI credits](#account-for-ai-credits--2026-12-25). With one, a server of its own holds the email, the sign-in method and its ID, the credit balance, and for each scan the time, a random job number and the credits used. That shows when somebody used AI, not what they ate. There is no user database for anything else, no connected health provider and no remote coach. The scanner calls Maxplus through Python only when the owner's key and image-capable model are configured and the user confirms photo processing. Manual entry remains available. The coach remains a local demonstration. Clipboard copy and sharing are explicit user actions; feedback copy can include the email and description the user entered.
 
 ## Persistent information
 
@@ -72,6 +72,7 @@ There is no application user database, account login, connected health provider 
 | Feedback subject, description, contact email and diagnostics preference | Plaintext localStorage | Encrypted vault |
 | Profile photo | Plaintext Blob in separate IndexedDB | Encrypted bytes in same vault |
 | Food scan photo | Local preview only | Ephemeral browser/Streamlit session memory; sent to Maxplus/model service only for confirmed AI analysis; not included in app snapshots/backups. Since 2026-12-24 the photo of a logged scan is kept encrypted on the device, see "Meal photos" |
+| Sign-in to the account for AI credits, a sign-in on its way, a paid scan on its way | Did not exist | Encrypted vault only (`DEVICE_ONLY_KEYS` in `src/services/privateStorage.ts`): not in localStorage, not in the page, and left out of backup files |
 | Maxplus owner API key | Not configured | Streamlit Secrets or server environment only; omitted from public component config, browser storage and provider errors |
 | Coach conversation, active workout and unsaved modal/form input | In memory | In memory; discarded on lock |
 | Downloaded backup | Plaintext JSON, omitted photo | Encrypted JSON, includes the profile photo, meal photo thumbnails and saved drafts |
@@ -358,3 +359,17 @@ Meals, shared dishes and meal prep batches can have a photo. It is taken in the 
 - **Deleting:** a photo is deleted when nothing points to it any more. "Delete Food & Diary History" and "Delete All Local Data" delete the photo database, and App Settings can delete the full photos or all of them. Downloaded backups are not erased.
 - **No new CSP source.** Photos are shown from `blob:` URLs, which `img-src` already allowed.
 - **Evidence:** TypeScript tests with a fake IndexedDB, and desktop Chromium at phone size. Nothing was checked on a real phone or in Safari.
+
+## Account for AI credits — 2026-12-25
+
+The app can show an account for AI credits, kept by a service of its own ([PAYMENT_AND_CREDIT_PLAN.md](PAYMENT_AND_CREDIT_PLAN.md), Sections 1.1 and 1.2). This entry updates the earlier statements that there is no account and no request with personal data. The account screen exists only while the scan server announces credits, and in this version the server's switch is locked. So today nobody sees the screen and the page's security policy names no new address.
+
+- **Without an account nothing changes.** The diary, body data, goals and settings stay in the encrypted vault, and no request goes to the credits service. Opening the AI credits screen asks the service what it offers, which shows it the network address.
+- **With an account the service holds** the email, the sign-in method and its ID, the credit balance, and for each scan the time, a random job number and the credits used. That shows when somebody used AI, not what they ate. No photo, dish, body data or PIN. Its own page `/privacy` lists everything, with how long it is kept.
+- **What the app sends there** (`src/services/billingClient.ts`): the email typed for a code, the hash of a random secret, the 6-digit code, the session token, a random job number. Never cookies or a referrer, only to the one announced `https` address, without following redirects, and for 8 seconds at most.
+- **Signing in** happens on the service's page in a new tab. Its address holds only the hash of the secret. The secret itself stays in the vault and is what turns the code into a session, so a code that somebody else has seen is no use without this device.
+- **The session token** is only in the encrypted vault: not in localStorage, the page, an address, a log or feedback text. A lock stops running requests and forgets what the screen knew. When the service says that a session is over, the app forgets it.
+- **Backups** leave out the sign-in, a sign-in on its way and a paid scan on its way. A backup restored on another device starts signed out.
+- **Deleting:** "Delete All Local Data" removes the sign-in from this device and tells the service nothing. It says that the account remains and where to delete it. Deleting the account, in the app or on the service's page, does not touch this device's diary, and says so.
+- **New CSP source, only while the owner has switched credits on:** the address of the service in `connect-src`. `tests/privacy.spec.ts` checks the policy and the requests with credits off and on.
+- **Evidence:** TypeScript tests with a fake IndexedDB, desktop Chromium at phone size, and the real service on the same computer with a Firestore emulator and stand-ins for Google and mail. Nothing was checked with the real Google sign-in from the app, on a real phone or in Safari.

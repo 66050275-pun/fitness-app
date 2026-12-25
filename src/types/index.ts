@@ -1098,7 +1098,8 @@ export type ProfileSubpage =
   | 'privacy_policy'
   | 'marketing_consent'
   | 'health_disclaimer'
-  | 'data_privacy';
+  | 'data_privacy'
+  | 'ai_credits';
 
 export interface ProfileConfirmModalState {
   title: string;

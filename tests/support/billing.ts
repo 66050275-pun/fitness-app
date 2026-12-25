@@ -33,6 +33,8 @@ export const BILLING = { mode: 'optional', apiUrl: API, protocol: 'credits-v1' }
 /** The scan server's public settings, as the bridge passes them on. */
 export const announce = (billing?: unknown, more: object = {}) => emit('message', { source: bridgeWindow, origin: 'https://bridge.example',
   data: { channel: 'nutriai-food-analysis-v1', frame: 'frame-1', type: 'config', config: { ...CONFIG, ...more, ...(billing === undefined ? {} : { billing }) } } });
+// Without an answer the app asks for a minute, and Node waits for that.
+announce();
 
 export interface Asked { path: string; method: string; body: Record<string, unknown> | null; options: RequestInit & { headers: Record<string, string> } }
 type Reply = { status?: number; body?: unknown } | 'silence' | 'offline' | Promise<{ status?: number; body?: unknown }>;
@@ -78,7 +80,12 @@ export const healthy = (asked: Asked): Reply => {
 export const except = (path: string, reply: Reply | ((asked: Asked) => Reply)) => {
   service.answer = asked => (asked.path.split('?')[0] === path ? (typeof reply === 'function' ? reply(asked) : reply) : healthy(asked));
 };
-export const settle = async (turns = 12) => { for (let i = 0; i < turns; i++) await new Promise(resolve => setImmediate(resolve)); };
+// Hashing runs on a thread of its own, so with a busy computer it can take longer than any number of turns.
+let hashing = 0;
+const digest = crypto.subtle.digest.bind(crypto.subtle);
+crypto.subtle.digest = async (...given) => { hashing++; try { return await digest(...given); } finally { hashing--; } };
+/** Until everything that can go on by itself has done so. */
+export const settle = async (turns = 12) => { for (let quiet = 0; quiet < turns; quiet = hashing ? 0 : quiet + 1) await new Promise(resolve => setImmediate(resolve)); };
 export const removeVault = async (name: string) => new Promise<void>((resolve, reject) => {
   const request = indexedDB.deleteDatabase(name); request.onsuccess = () => resolve(); request.onerror = () => reject(request.error);
 });

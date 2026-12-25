@@ -169,7 +169,7 @@ export async function startPrivateApp(activate: () => void, deactivate: () => vo
         <p id="vault-busy" class="vault-pin-feedback" role="status" aria-live="polite"></p>
         <p id="vault-error" role="alert" class="vault-error vault-pin-feedback"></p>
         <p id="vault-lockout" class="vault-pin-feedback" role="status" aria-live="polite"></p>
-        <p class="vault-pin-note">${trHtml("ข้อมูลส่วนตัวเก็บแบบเข้ารหัสใน browser นี้ ไม่มีบัญชีหรือฐานข้อมูลผู้ใช้บนเซิร์ฟเวอร์")}</p>
+        <p class="vault-pin-note">${trHtml("Your health data stays encrypted in this browser. An account is optional and only for AI credits.")}</p>
         <div class="vault-security-note"><span class="material-symbols-outlined" aria-hidden="true">encrypted</span><span>${trHtml("ขณะปลดล็อก ผู้ที่ใช้เครื่องนี้เข้าถึงข้อมูลได้ กดล็อกเมื่อใช้เสร็จ แอปล็อกหลังไม่มีการใช้งาน 5 นาที")}</span></div>
       </section>
       <details class="vault-help-card"><summary>${trHtml("การสำรองข้อมูลและความเป็นส่วนตัว")}</summary><div>

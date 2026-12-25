@@ -69,7 +69,7 @@ export const HELP_CENTER_FAQS: FaqItem[] = [
     id: 'faq-local-data',
     category: 'Data & Privacy',
     get question() { return tr("Where is my data stored?"); },
-    get answer() { return tr("Your logs, profile, feedback drafts and profile photo are saved in an encrypted browser vault protected by your PIN. Hosting services receive normal page requests and network metadata. Export an encrypted backup from Data & Privacy; there is no PIN recovery or automatic device sync."); }
+    get answer() { return tr("Your logs, profile, feedback drafts and profile photo are saved in an encrypted browser vault protected by your PIN. Hosting services receive normal page requests and network metadata. Export an encrypted backup from Data & Privacy; there is no PIN recovery or automatic device sync.") + ' ' + tr("An account is optional and only for AI credits."); }
   },
   {
     id: 'faq-scanner-estimates',
@@ -83,7 +83,7 @@ export const TERMS_OF_USE_DOC: LegalDocument = {
   id: 'terms_of_use',
   get title() { return tr("Terms of Use"); },
   status: 'draft',
-  lastUpdated: 'September 2026',
+  lastUpdated: 'December 2026',
   get summary() { return tr("Draft legal terms. Not yet finalized for commercial release."); },
   sections: [
     {
@@ -96,7 +96,7 @@ export const TERMS_OF_USE_DOC: LegalDocument = {
     },
     {
       get title() { return tr("3. Local Storage & Responsibility"); },
-      get content() { return tr("Because your data resides solely on your physical device, you are responsible for maintaining backups using the built-in encrypted backup feature in Data & Privacy."); }
+      get content() { return tr("Because your diary and health data are only on your device, you are responsible for maintaining backups using the built-in encrypted backup feature in Data & Privacy."); }
     }
   ]
 };
@@ -105,20 +105,20 @@ export const PRIVACY_POLICY_DOC: LegalDocument = {
   id: 'privacy_policy',
   get title() { return tr("Privacy Policy"); },
   status: 'draft',
-  lastUpdated: 'September 2026',
+  lastUpdated: 'December 2026',
   get summary() { return tr("Draft privacy notice for the current public test build."); },
   sections: [
     {
       get title() { return tr("1. On-Device Data Storage"); },
-      get content() { return tr("NutriAI does not operate a remote user database or authentication cloud in this version. Personal fields and the profile photo are encrypted in browser IndexedDB with a passphrase that is not persisted or sent to the host. Data is decrypted in memory while the app is unlocked."); }
+      get content() { return tr("Your diary, body data and goals stay encrypted on this device, with or without an account. The key comes from your PIN, which is never saved or sent. Data is decrypted in memory while the app is unlocked. An account is optional and only for AI credits. With one, the server holds your email, the sign-in method and its ID, your credit balance, and for each scan the time, a random job number and the credits used. That shows when you used AI, not what you ate. No photo, dish or body data is kept with it."); }
     },
     {
       get title() { return tr("2. Zero Telemetry & Tracking"); },
-      get content() { return tr("We do not employ third-party behavioral trackers, advertising pixels, or telemetry SDKs. The app frontend makes no analytics or personal-data API requests in this build. Hosting services handle page requests and network metadata. Public source code does not publish the browser vault. This does not protect against a compromised device, malicious browser extension, or malicious future app update while unlocked."); }
+      get content() { return tr("We do not employ third-party behavioral trackers, advertising pixels, or telemetry SDKs, and the app makes no analytics requests. Only if you link an account for AI credits, the app talks to our credits service about that account: signing in, your email, your balance, and a random job number for each scan. It sends no health data there. Hosting services handle page requests and network metadata. Public source code does not publish the browser vault. This does not protect against a compromised device, malicious browser extension, or malicious future app update while unlocked."); }
     },
     {
       get title() { return tr("3. User Rights & Data Deletion"); },
-      get content() { return tr("You retain complete ownership of your data. You may export your complete data as a JSON file or delete individual data sections (meals, workouts, weights) or all local data at any time."); }
+      get content() { return tr("You retain complete ownership of your data. You may export your complete data as a JSON file or delete individual data sections (meals, workouts, weights) or all local data at any time. An account for AI credits is deleted separately, in AI credits."); }
     }
   ]
 };

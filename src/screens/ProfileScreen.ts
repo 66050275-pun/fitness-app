@@ -15,6 +15,7 @@ import { store } from '../store/appState';
 import { renderProfileMenuSection } from '../components/Profile/ProfileMenuSection';
 import { renderProfileMenuRow } from '../components/Profile/ProfileMenuRow';
 import { APP_METADATA } from '../data/appConfig';
+import { isBillingAvailable } from '../services/streamlitFoodAnalysis';
 import { formatWeight } from '../utils/unitConversions';
 import { escapeHtml } from '../utils/sanitize';
 import { renderDataSources } from '../components/Food/FoodSourceNote.ts';
@@ -203,6 +204,13 @@ export function renderProfileScreen(): string {
 
   // Section D Rows
   const sectionDRows = [
+    ...(isBillingAvailable() ? [renderProfileMenuRow({
+      id: 'ai-credits',
+      label: tr("AI credits"),
+      description: tr("Balance, history and account"),
+      icon: 'toll',
+      action: "window.openProfileSubpage('ai_credits')"
+    })] : []),
     renderProfileMenuRow({
       id: 'data-privacy',
       label: tr("Data & Privacy"),
@@ -318,10 +326,10 @@ export function renderProfileScreen(): string {
               <span class="material-symbols-outlined text-[20px] text-primary">cloud_off</span>
               <div>
                 <span class="font-heading font-bold text-xs text-on-surface dark:text-white block">
-                  ${trHtml("Account Status: Local Profile")}
+                  ${trHtml("Your health data stays on this device")}
                 </span>
                 <span class="text-xs text-ui-muted block mt-0.5">
-                  ${trHtml("Stored exclusively on this physical device")}
+                  ${trHtml("Encrypted, with or without an account. An account is optional and only for AI credits.")}
                 </span>
               </div>
             </div>

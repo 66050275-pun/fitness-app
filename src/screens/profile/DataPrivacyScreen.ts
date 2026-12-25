@@ -75,13 +75,16 @@ export function renderDataPrivacyScreen(): string {
                 ${trHtml("Encrypted Browser Vault")}
               </h2>
               <span class="text-xs text-ui-muted block mt-0.5">
-                ${trHtml("Passphrase protected • No user cloud database")}
+                ${trHtml("Passcode protected • Health data stays in this browser")}
               </span>
             </div>
           </div>
 
           <p class="text-xs text-ui-muted leading-relaxed pt-1 border-t border-outline-variant/20">
             ${trHtml("Your profile, health records, feedback drafts and photo are encrypted before they are saved in this browser. The passphrase is not saved or sent to a server. While unlocked, this app and anyone using your device can access your data. Use Lock when finished. Hosting providers still receive normal page requests and network metadata.")}
+          </p>
+          <p class="text-xs text-ui-muted leading-relaxed">
+            ${trHtml("An account is optional and only for AI credits.")} ${trHtml("With an account, the server holds your email, the sign-in method and its ID, your credit balance, and for each scan the time, a random job number and the credits used. That shows when you used AI, not what you ate. No photo, dish or body data is kept with it.")}
           </p>
 
           <!-- Storage Statistics Matrix -->
