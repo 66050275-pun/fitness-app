@@ -44,13 +44,15 @@ flowchart TD
   R --> S[Photo in the encrypted photo database on this device]
 
   U[Typing in the food search] -->|Search text| W1[NutriAI server answers from memory, text not stored]
-  W1 --> Q2[Portion review]
+  W1 --> PL[Product list on this device]
+  PL --> Q2[Portion review]
+  PL -->|Pictures load from its image server, which sees the products shown and the network address| V
   U2[Search online button] -->|Search text from the browser| V[Open Food Facts]
-  V --> Q2
+  V --> PL
   V -->|Found barcodes only| W[NutriAI server fetches the products]
   W --> AA[(Product library in Firestore)]
   Q2 --> F
-  Q2 -->|Picture loaded once from Open Food Facts| S
+  Q2 -->|When logged, the picture is loaded once more from Open Food Facts| S
 ```
 
 The food library and the product library are optional and off by default. The sections dated 2026-12-23 to 2026-12-25 below describe them and the meal photos.
