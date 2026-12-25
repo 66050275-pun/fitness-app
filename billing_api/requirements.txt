@@ -1,0 +1,7 @@
+# For billing_api/ only. The Streamlit app installs the requirements.txt in the repository's root.
+fastapi==0.168.4
+uvicorn==0.58.0
+google-cloud-firestore==2.34.3
+google-auth==2.63.7
+pyjwt==2.15.1
+httpx==0.29.0
