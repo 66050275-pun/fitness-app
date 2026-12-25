@@ -540,6 +540,8 @@ flowchart TD
 - The cloud backup of a Pro user needs its own step here once it exists (Open Q8).
 - How long receipts must be kept is open (Q4).
 - **Built for Phase 1**: everything above that needs no payments, in the app's endpoints and on the service's own page `/account/delete`. `phase_2_checks_before_deletion` in `billing_api/accounts.py` is the place for the checks of paid credits, orders, refunds and Pro.
+- **For the app's screen**: confirming the deletion signs out every device, this one too. "Keep my account" in the app is therefore a new sign-in, which stops the deletion by itself.
+- **To settle before Phase 2**: a company can give the address of somebody who left to a colleague. With sign-in by email switched on, whoever reads that mailbox gets into the old account. With 15 trial credits in it that is no loss; with paid credits it is.
 
 ---
 
