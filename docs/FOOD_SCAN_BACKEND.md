@@ -39,7 +39,7 @@ Optional protections and notices:
 
 `streamlit_component/index.html` is a small, invisible handshaking component based on Subject AI's session bridge pattern. It runs alongside the existing `st.iframe`, forwarding only the typed food-analysis RPC. The application stays in its original srcdoc iframe and original storage origin, with its existing scrolling/viewport behavior; catalog fetches keep their existing CSP destination.
 
-The Python `BrowserSession` is held in `st.session_state`, with request-ID deduplication, frame binding, acknowledgement, per-session events and cancellation. No separate Uvicorn port, public proxy endpoint, global photo cache or frontend provider key is introduced. Results are shared between sessions only through the optional food library, which stores dish text, nutrition and photo fingerprints in Firestore, never photos or who scanned them. The RPC fragment reruns/polls independently of the app iframe and discards acknowledged upload payloads in the bridge. Jobs release owned photo payloads after completion. For ambiguous recognition, this session temporarily holds at most five sets of validated candidate nutrition (no photos; with the library on, also the photo's fingerprints), expiring after 20 minutes, cleared on cancellation/frame replacement and removed once the result of a pick is out. It also holds at most five meals that were sent with nutrients missing, for the run that can fill them in, under the same 20-minute and frame rules. Acknowledged response events are removed; remaining session/widget memory is subject to Streamlit's session lifetime.
+The Python `BrowserSession` is held in `st.session_state`, with request-ID deduplication, frame binding, acknowledgement, per-session events and cancellation. No separate Uvicorn port, public proxy endpoint, global photo cache or frontend provider key is introduced. While credits are on, a result somebody paid for can move to a new session of the same person ([details](#results-that-wait-20-minutes)). Otherwise results are shared between sessions only through the optional food library, which stores dish text, nutrition and photo fingerprints in Firestore, never photos or who scanned them. The RPC fragment reruns/polls independently of the app iframe and discards acknowledged upload payloads in the bridge. Jobs release owned photo payloads after completion. For ambiguous recognition, this session temporarily holds at most five sets of validated candidate nutrition (no photos; with the library on, also the photo's fingerprints), expiring after 20 minutes, cleared on cancellation/frame replacement and removed once the result of a pick is out. It also holds at most five meals that were sent with nutrients missing, for the run that can fill them in, under the same 20-minute and frame rules. Acknowledged response events are removed; remaining session/widget memory is subject to Streamlit's session lifetime.
 
 The backend is registered in the client only when the public configuration is ready. Public config includes provider/model, processing notice and service-code requirement, plus `foodLibrary` while the library is on; never the API key, service code or service-account key. Changing its version resets client consent. Plain `npm run dev` has no Streamlit parent and retains manual entry; use `python -m streamlit run streamlit_app.py` for the connected server flow.
 
@@ -202,8 +202,8 @@ Anything missing or invalid switches credits off, with one line in the log that 
 | Up to 3 choices, before any pick | settle `choices` | full price |
 | Something failed: the AI, the network, our code, an answer that cannot be used, or no food in the photo | release `system` | 0 |
 | The user canceled after the photo went to the AI | settle `user_cancel` | full price |
-| The scan ended before the photo went to the AI | release `not_started` | 0 |
-| A dish from the library, no free slot, no scan left for today, or a request that is not valid | nothing | 0 |
+| The scan ended before the photo went to the AI: after the hold, after a hold without a clear answer, or because the user canceled | release `not_started` | 0 |
+| A dish from the library, no free slot, no scan left for today, a request that is not valid, a hold that was refused, or a page that went away before the hold | nothing | 0 |
 
 A pick, its repeats and the free run for missing nutrients never hold credits. For a paid scan they report what the AI has cost with `POST /v1/usage`, without a job number, and trouble there changes nothing.
 
@@ -232,13 +232,16 @@ sequenceDiagram
 - `libraryOnly: true` stops after the library, with `{kind: "food_library_miss"}`. The app uses it when there are not enough credits, no account or no billing service.
 - `mode: "required"` without `billing` and without a library match gives the error `account_required`. A hold that fails gives `insufficient_credits`, `account_required` (the token was refused) or `billing_unavailable` (anything else, also no answer within 8 seconds).
 - The answer never waits for the billing service. `close()` repeats after 0.5, 1, 2, 4 … seconds, at most 60 apart, until 8 minutes after the hold. The service gives back a hold that nobody closed after 10 minutes.
-- A hold whose answer never came may still have worked, so it is released. One job number pays for one scan: the same request from a second tab is refused.
+- A hold whose answer never came may still have worked, so it is released.
+- **One job number pays for one scan.** The number is taken when the request arrives, before anything can happen to it, because the end of a second scan with that number would close the hold of the first one. The second request gets the error `resume_first` when it has the right key, and `request_invalid` otherwise. A number that the billing service was asked about as lost cannot be used any more either.
 
 ### Cancel, and a page that is gone
 
 The bridge sends two lists. `cancel` means that the user pressed it, or that the app needs the item no longer. `gone` means that the page went away while the request was running (`pagehide`).
 
 - After `cancel` of a paid scan the page gets one event `{kind: "cancelled", creditsUsed}`, also when the scan had just finished or had never arrived. The server knows whether the cancel came in time, so the app shows this number and not its own guess. `cancel` with the number of a paid scan also throws its waiting result away.
+- Nothing is said when the server cannot know it: a page in a new session has to show its key with `resume_scan` before it can cancel that scan. The app needs a text for this case.
+- After a lost connection the page may send its last request again, to a new session. A photo with `billing` is not scanned then, because the first one may have been charged. The answer is the error `resume_first`: the app asks `resume_scan` and goes on from what that says.
 - After `gone`, or a new page in the same session, a paid scan whose photo is with the AI goes on, is charged as usual and keeps its slot of the 4. Every other job stops as before, and a hold is released.
 
 ### Results that wait 20 minutes
@@ -247,12 +250,13 @@ The bridge sends two lists. `cancel` means that the user pressed it, or that the
 
 | Request (beside a running scan, no consent fields) | Answer |
 | --- | --- |
-| `resume_scan {jobId, resumeKey}`, once a second | `{kind: "scan_running"}`; the result or the choices; `{kind: "scan_failed", code}`; or `{kind: "scan_gone", creditsReturned}`. A wrong key gets the same as an unknown job |
+| `resume_scan {jobId, resumeKey}`, once a second | `{kind: "scan_running"}`; the result or the choices; `{kind: "scan_failed", code}`; or `{kind: "scan_gone", creditsReturned}`. A wrong key gets `scan_gone` with 0. The errors `session_rate_limit` (asked too fast, or about more than 10 lost scans) and `billing_unavailable` are no end: the app keeps its record and asks again |
 | `scan_received {jobId}` | None. The app has shown the final result, so it is deleted here |
 
-- Choices and the free run move to the page that asked, and work there. After a pick its dish takes the place of the choices.
-- For a job this server never worked on, it asks the billing service once (`/lost`). Credits come back only if the server restarted since, which the service sees from `serverRun`, the random name of this memory.
-- `snapshot()` sends `session`, a random name of the browser session. The bridge passes it on with the config. When it changes while a paid scan is open, the app has to ask with `resume_scan`.
+- Choices and the free run move to the page that asked, and work there. One payment gives one dish: only one page can work on it at a time, and after a pick its dish takes the place of the choices. A page that then gets `selection_expired` can ask `resume_scan` for that dish.
+- When the store is full, scans that failed go before results that somebody paid for. The store is a constant of the module and not in `st.cache_resource`, which any visitor's browser can empty for everybody.
+- For a job this server never got, it asks the billing service (`/lost`). Credits come back only if the server restarted since, which the service sees from `serverRun`, the random name of this memory.
+- `snapshot()` sends `session`, a random name of the browser session. The bridge passes it on with the config. When it changes while a paid scan is open, the app has to ask with `resume_scan`. The bridge then frees the place of that scan, so that a pick can go out.
 
 Tests: `tests/test_billing_settings.py`, `tests/test_ai_usage.py`, `tests/test_billing.py`, `tests/test_paid_scan_store.py`, `tests/test_paid_scan.py`, with `tests/fake_billing.py` in place of the service.
 
