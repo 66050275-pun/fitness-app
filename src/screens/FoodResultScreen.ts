@@ -1,4 +1,4 @@
-import { trHtml } from '../i18n/index.ts';
+import { tr, trHtml } from '../i18n/index.ts';
 import { store } from '../store/appState.ts';
 import { readReviewNumber, resolveCookingFatDraft, reviewedNutrition } from '../services/foodScanService.ts';
 import { getFatGauge } from '../services/phasicRecompService.ts';
@@ -11,7 +11,10 @@ import { portionTexts, renderLibraryBadge, renderLibraryPortion, simpleOilText }
 import { isLibraryMeal } from '../services/aiFoodAnalysisAdapter.ts';
 import { isDetailedMode } from '../utils/displayMode.ts';
 import { renderAnalysisDetails } from '../components/FoodScan/AnalysisDetails.ts';
-import { renderScanPlate } from '../components/FoodScan/ScanPlate.ts';
+import { renderPlateSteps, renderScanLeft, renderScanPlate } from '../components/FoodScan/ScanPlate.ts';
+import { renderPlateHead } from '../components/Navigation/PlateHeader.ts';
+import { renderFilledIcon } from '../components/Plate/plateIcons.ts';
+import { icon, renderNumbers, renderSegments } from '../components/Plate/plateParts.ts';
 import { isPlateLook } from '../utils/look.ts';
 import { renderSideThumbnail } from '../components/FoodScan/SidePhoto.ts';
 import { renderMissingNutrients } from '../components/FoodScan/MissingNutrients.ts';
@@ -99,6 +102,40 @@ export function renderFoodResultScreen(): string {
       <p class="phasic-tool-muted text-sm">${trHtml('Unknown fat in other logged meals may reduce the remaining allowance.')}</p>
       <p class="phasic-tool-muted text-sm">${trHtml('Saves one meal with the reviewed totals and analysis history in your encrypted vault. Check the save indicator for storage completion.')}</p>`);
 
+  if (isPlateLook()) {
+    const total = (key: 'calories' | 'protein' | 'carbs' | 'fat') => formatDisplayNumber(nutrition[key], key === 'calories' ? 0 : 1);
+    const unnamed = !review.name.trim() || nutrition.calories === null;
+    return `<div class="food-scan-screen food-scan-layout nutrition-screen plate-screen min-h-screen flex flex-col">
+      ${renderPlateHead({ title: '', back: { onclick: 'window.scanOpenQueue()', label: 'Back to photo queue', id: 'scan-page-back' }, action: renderScanLeft(nutrition.calories) })}
+      <main><form id="scan-review-form" class="plate-review" novalidate onsubmit="event.preventDefault();window.scanSaveReviewedMeal()">
+        ${renderScanPlate(state.foodScan.photoUrl, nutrition.calories, item)}
+        <div class="plate-sheet">
+          ${renderScanReviewErrorSummary()}
+          <div class="plate-title-row"><h2 id="scan-food-title" tabindex="-1"><span id="scan-plate-name">${escapeHtml(review.name || tr('Food name'))}</span></h2><p class="ui-number"><b id="scan-total-calories" aria-live="polite">${total('calories')}</b> ${trHtml('kcal')}</p></div>
+          <div class="scan-source"><p>${renderFilledIcon(fromLibrary ? 'menu_book' : food.source === 'manual' ? 'person' : 'eco')}${trHtml(fromLibrary ? 'From the NutriAI food library' : food.source === 'ai_estimate' ? 'AI estimate' : food.source === 'manual' ? 'Manual nutrition entry' : 'Demo estimate')}</p>
+            ${fromLibrary && state.foodScan.photoUrl ? `<button type="button" id="scan-reject-library" onclick="window.scanRejectLibraryMeal()">${trHtml('Not this dish')}</button>` : ''}</div>
+          ${renderPlateSteps(item)}
+          ${renderNumbers([{ value: total('protein'), unit: 'g-short', label: 'plate-protein', id: 'scan-total-protein' }, { value: total('carbs'), unit: 'g-short', label: 'plate-carbs', id: 'scan-total-carbs' }, { value: total('fat'), unit: 'g-short', label: 'plate-fat', id: 'scan-total-fat' }])}
+          <div id="scan-cooking-card" class="${oilText || oilPresets ? '' : 'hidden'}"><p id="scan-cooking-simple" class="empty:hidden" aria-live="polite">${escapeHtml(oilText)}</p>${oilPresets}</div>
+          ${food.warnings.length ? `<p class="plate-small">${escapeHtml(food.warnings[0]!)}</p>` : ''}
+          ${renderMissingNutrients(item)}
+          <p id="scan-review-consistency" class="food-scan-caution text-sm empty:hidden" role="status"></p>
+          ${renderSegments((['breakfast', 'lunch', 'dinner', 'snack'] as MealType[]).map(type => ({ id: `scan-meal-${type}`, label: trHtml(`plate-${type}`), on: review.mealType === type, onclick: `window.scanReviewMeal('${type}')`, extra: ` data-scan-meal="${type}"` })), 'Assign to Meal')}
+          <p id="scan-review-error" class="phasic-tool-error text-sm empty:hidden" role="alert" tabindex="-1"></p>
+          <button id="scan-save-meal" type="submit" class="plate-action">${trHtml(`plate-save-${review.mealType}`)}</button>
+          <details class="plate-details plate-row"${unnamed ? ' open' : ''}><summary>${icon('edit')}<span>${trHtml('Change the name or numbers')}</span>${icon('expand_more')}</summary><div class="scan-edit">
+            ${field(review, 'name', 'Food name')}${field(review, 'servingDescription', 'Serving description')}
+            ${texts['scan-portion-weight'] ? `<p id="scan-portion-weight" class="plate-small">${escapeHtml(texts['scan-portion-weight'])}</p>` : ''}
+            ${detailed ? `<p id="scan-review-nutrition-help" class="scan-help">${trHtml('Enter nutrition for the whole portion above. Leave unknown macros blank; enter 0 only when known to be zero.')}</p>` : ''}
+            <div class="scan-review-grid">${field(review, 'calories', 'Calories (kcal)', true, detailed)}${field(review, 'protein', 'Protein (g)', true, detailed)}${field(review, 'carbs', 'Carbs (g)', true, detailed)}${field(review, 'fat', 'Total fat (g)', true, detailed)}</div>
+            <p class="plate-small">${trHtml(special ? 'Today’s strict fat allowance after this meal' : 'Today’s fat allowance after this meal')}: <b id="scan-fat-balance" aria-live="polite">${fatBalance === null ? trHtml('Add total fat to preview today’s allowance.') : trHtml(fatBalance < 0 ? '{0} g over the ceiling' : '{0} g remaining', formatDisplayNumber(Math.abs(fatBalance)))}</b></p></div></details>
+          ${detailed ? `<details class="plate-details plate-row" open><summary>${icon('fact_check')}<span>${trHtml('See analysis details')}</span>${icon('expand_more')}</summary><div class="scan-edit">${bothPhotos ? renderSideThumbnail(item!.sidePhotoUrl!) : ''}${source}${warningList(food.warnings)}${libraryActions.replace(/<button type="button" id="scan-reject-library"[\s\S]*?<\/button>/, '')}${hiddenFat}${extras}</div></details>` : analysisDetails}
+          ${otherReviews.length ? `<div class="scan-others"><p>${trHtml('Other results ready to review')}</p>${otherReviews.map(other => `<button type="button" class="plate-pill" onclick="window.scanReviewPhoto('${other.id}')">${trHtml('Photo {0}', queue.indexOf(other) + 1)}</button>`).join('')}</div>` : ''}
+          ${currentIndex >= 0 ? `<button type="button" class="plate-link" onclick="window.scanSkipPhoto('${queue[currentIndex]!.id}')">${trHtml('Skip this photo / duplicate dish')}</button>` : ''}
+        </div>
+      </form></main></div>`;
+  }
+
   return `
     <div class="food-scan-screen food-scan-layout nutrition-screen min-h-screen flex flex-col">
       ${renderFoodScanHeader('Food scan review', currentIndex >= 0 && queue.length > 1
@@ -110,7 +147,7 @@ export function renderFoodResultScreen(): string {
         <p class="font-heading font-bold">${trHtml('Other results ready to review')}</p>
         <div class="flex flex-wrap gap-2">${otherReviews.map(item => `<button type="button" class="phasic-tool-secondary ui-secondary-button" onclick="window.scanReviewPhoto('${item.id}')">${trHtml('Photo {0}', queue.indexOf(item) + 1)}</button>`).join('')}</div>
       </section>` : ''}
-      ${state.foodScan.photoUrl && isPlateLook() ? renderScanPlate(state.foodScan.photoUrl, nutrition.calories, item) : state.foodScan.photoUrl ? `<img src="${escapeHtml(state.foodScan.photoUrl)}" alt="${trHtml('Selected food photo')}" class="food-result-photo w-full rounded-3xl object-contain" />` : ''}
+      ${state.foodScan.photoUrl ? `<img src="${escapeHtml(state.foodScan.photoUrl)}" alt="${trHtml('Selected food photo')}" class="food-result-photo w-full rounded-3xl object-contain" />` : ''}
       ${detailed && item?.sidePhotoUrl ? renderSideThumbnail(item.sidePhotoUrl) : ''}
       ${detailed ? `<section class="phasic-tool-note text-sm flex flex-col gap-2">
         ${source}
@@ -124,7 +161,7 @@ export function renderFoodResultScreen(): string {
         ${libraryActions}
       </section>` : ''}
       ${renderMissingNutrients(item)}
-      ${isPlateLook() && state.foodScan.photoUrl ? '' : renderLibraryPortion(item)}
+      ${renderLibraryPortion(item)}
 
       <section class="phasic-tool-card flex flex-col gap-4">
         <h2 id="scan-food-title" tabindex="-1" class="font-heading font-bold text-base">${trHtml('Food and portion')}</h2>

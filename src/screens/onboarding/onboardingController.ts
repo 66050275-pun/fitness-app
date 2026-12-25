@@ -1,3 +1,4 @@
+import { isPlateLook } from '../../utils/look.ts';
 import { store } from '../../store/appState.ts';
 import { isVaultUnlocked } from '../../services/privateStorage.ts';
 import { tr } from '../../i18n/index.ts';
@@ -82,7 +83,7 @@ export function refreshOnboardingFeedback(): void {
     ? tr('BMR {0} kcal · TDEE {1} kcal', formatDisplayNumber(energy.bmr, 0), formatDisplayNumber(energy.tdee, 0))
     : preview ? tr('Macros are based on your manual calorie target.') : tr('Choose daily calories to preview your macros.'));
   if (!completing) setText('onboarding-next-label', tr(pendingConfirmation() ? 'Retry setup save'
-    : store.getState().onboardingState.currentStep === 0 ? 'Let’s set your goals'
+    : store.getState().onboardingState.currentStep === 0 ? isPlateLook() ? 'Set goals in 4 steps' : 'Let’s set your goals'
       : store.getState().onboardingState.currentStep === 4 ? 'Get Started' : 'Continue'));
   if (validationStep === step) renderErrors(step);
   setBusyControls();

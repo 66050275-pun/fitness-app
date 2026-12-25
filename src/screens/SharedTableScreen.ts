@@ -4,7 +4,7 @@ import { store } from '../store/appState.ts';
 import { renderFoodEntryHeader } from '../components/Food/FoodEntryHeader.ts';
 import { renderFoodThumbnail } from '../components/Food/FoodThumbnail.ts';
 import { renderPhotoButton, renderPhotoRow } from '../components/Food/MealPhoto.ts';
-import { renderSharePlate } from '../components/Food/PlateBits.ts';
+import { renderPlateShared, renderPlateSharedSummary } from '../components/Plate/plateShared.ts';
 import { isPlateLook } from '../utils/look.ts';
 import { BUILT_IN_FOOD_DEFINITIONS } from '../data/foodDefinitions.ts';
 import { foodLabel } from '../i18n/foodLabels.ts';
@@ -44,20 +44,13 @@ function choiceChips(dish: SharedDish, people: number): string {
   }).join('');
 }
 
-/** The dish with the user's part in colour. A photo still opens in full. */
-function sharePicture(dish: SharedDish, people: number): string {
-  const plate = renderSharePlate(dish, people);
-  return dish.photoId ? `<button id="${escapeHtml(`shared-photo-${dish.id}`)}" type="button" class="share-plate-button" onclick="window.openMealPhoto(${htmlJsArg(dish.photoId)}, ${htmlJsArg(dish.name)})"
-    aria-label="${trHtml('View photo of {0}', dish.name)}">${plate}</button>` : plate;
-}
-
 function dishCard(dish: SharedDish, people: number): string {
   const id = escapeHtml(dish.id);
   const food = dish.foodId ? store.getFoodDefinitionById(dish.foodId) : undefined;
   const meta = [dish.amountLabel, tr('Whole dish: {0}', known(dish.totalNutrition.calories, 0, 'kcal'))].filter(Boolean).join(' · ');
   return `<li class="nutrition-card shared-dish">
     <div class="shared-dish-heading">
-      ${isPlateLook() ? sharePicture(dish, people) : dish.photoId ? renderPhotoButton(dish.photoId, dish.name, food?.icon || 'nutrition', `shared-photo-${dish.id}`) : renderFoodThumbnail(food)}
+      ${dish.photoId ? renderPhotoButton(dish.photoId, dish.name, food?.icon || 'nutrition', `shared-photo-${dish.id}`) : renderFoodThumbnail(food)}
       <div class="shared-dish-title"><h3>${escapeHtml(dish.name)}</h3><p class="nutrition-help">${escapeHtml(meta)}</p></div>
       <div class="shared-dish-actions">${renderFoodInfoButton(food, `shared-${dish.id}`)}
         <button type="button" id="shared-edit-${id}" class="ui-icon-button" onclick="window.openSharedDishSheet(${htmlJsArg(dish.id)})" aria-label="${trHtml('Edit {0}', dish.name)}"><span class="material-symbols-outlined" aria-hidden="true">edit</span></button>
@@ -75,6 +68,7 @@ function dishCard(dish: SharedDish, people: number): string {
 
 /** Redrawn alone while the percent slider moves. */
 export function renderSharedSummary(table: SharedTableDraft): string {
+  if (isPlateLook()) return renderPlateSharedSummary(table);
   const { myTotal, eatenDishes } = tableSummary(table);
   const error = validateDraft(table);
   const calories = eatenDishes && myTotal.calories === null ? tr('Unknown calories') : `${formatDisplayNumber(myTotal.calories ?? 0, 0)} ${tr('kcal')}`;
@@ -89,6 +83,7 @@ export function renderSharedTableScreen(): string {
   const header = renderFoodEntryHeader('Shared dishes', 'Log only your part of the table',
     table?.dishes.length ? `<button id="shared-start-over" type="button" class="ui-text-button" onclick="window.startSharedTableOver()">${trHtml('Start over')}</button>` : '');
   if (!table) return `<div class="nutrition-screen shared-table-screen flex flex-col min-h-screen">${header}</div>`;
+  if (isPlateLook()) return renderPlateShared(table);
   const today = getTodayKey();
   const yesterday = getYesterdayKey();
   const dates = [today, yesterday, ...(table.date === today || table.date === yesterday ? [] : [table.date])];

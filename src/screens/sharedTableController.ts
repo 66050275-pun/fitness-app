@@ -2,6 +2,7 @@
 import { tr } from '../i18n/index.ts';
 import { store } from '../store/appState.ts';
 import { renderSharedResults, renderSharedSummary, shareLineText } from './SharedTableScreen.ts';
+import { pickPlateDish } from '../components/Plate/plateShared.ts';
 import { getTodayKey, mealTypeForTime } from '../utils/dateUtils.ts';
 import { cleanShareChoice } from '../services/sharedTableDraft.ts';
 import { shareFraction } from '../utils/sharedTable.ts';
@@ -26,6 +27,7 @@ declare global {
     setSharedManual: (key: keyof SharedDishSheet['manual'], value: string) => void;
     saveSharedDish: () => void;
     logSharedTable: () => void;
+    pickPlateDish: (id: string) => void;
     openSharedDiary: (date: string) => void;
   }
 }
@@ -105,5 +107,6 @@ export function bindSharedTable(): void {
       try { store.showSharedTableToast(null); } catch { /* Nothing left to hide. */ }
     }, TOAST_MS);
   };
+  window.pickPlateDish = id => { pickPlateDish(id); store.updateSharedTable({}); };
   window.openSharedDiary = date => { store.selectDate(date); store.setScreen('diary'); };
 }

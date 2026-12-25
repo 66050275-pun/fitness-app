@@ -1,3 +1,4 @@
+import { isPlateLook } from '../utils/look.ts';
 import { updateScanPlate } from '../components/FoodScan/ScanPlate.ts';
 import { getLanguage, tr } from '../i18n/index.ts';
 import { store } from '../store/appState.ts';
@@ -187,6 +188,7 @@ export function refreshFoodScanFeedback(): void {
   if (item) showPortionError(item);
   const oil = simpleOilText(draft);
   setText('scan-cooking-simple', oil);
+  setText('scan-plate-name', draft.name || tr('Food name'));
   const oilCard = document.getElementById('scan-cooking-card');
   oilCard?.classList.toggle('hidden', !oil && !oilCard.querySelector('button'));
   try {
@@ -813,6 +815,7 @@ export function bindFoodScanHandlers(): void {
     if (!isReview() || !['breakfast', 'lunch', 'dinner', 'snack'].includes(type)) return;
     store.updateFoodScanReview({ mealType: type });
     document.querySelectorAll<HTMLElement>('[data-scan-meal]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.scanMeal === type)));
+    if (isPlateLook()) setText('scan-save-meal', tr(`plate-save-${type}`));
   };
   window.scanSaveReviewedMeal = () => {
     if (!captureReview()) return;

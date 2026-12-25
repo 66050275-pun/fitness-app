@@ -2,6 +2,7 @@ import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { indexedDB } from 'fake-indexeddb';
 import './support/app-modules.ts';
+import { applyLook } from '../src/utils/look.ts';
 import { EXERCISE_CATALOG, catalogExerciseById } from '../src/data/exerciseCatalog.ts';
 import {
   CATALOG_EQUIPMENT, EQUIPMENT_GROUPS, EQUIPMENT_IDS, EQUIPMENT_LABELS, EXERCISE_REQUIREMENT_OVERRIDES,
@@ -441,7 +442,7 @@ function openApp(saved: Record<string, unknown> = {}, workouts: WorkoutHistoryEn
   if (app.store?.getState()) app.disposeStore();
   vault.privateStorage.setItem('nutriai_workout_history', JSON.stringify(workouts));
   vault.privateStorage.setItem(APP_DATA, JSON.stringify({ schemaVersion: 9, onboardingState: { status: 'completed', currentStep: 6 }, ...saved }));
-  app.initializeStore();
+  app.initializeStore(); applyLook('classic');
   return app.store;
 }
 /** Locks the vault and opens it again with the PIN: only what was encrypted and saved comes back. */
@@ -449,7 +450,7 @@ async function reopenApp() {
   app.disposeStore();
   await vault.lockPrivateStorage();
   await vault.unlockPrivateVault(PIN);
-  app.initializeStore();
+  app.initializeStore(); applyLook('classic');
   return app.store;
 }
 const withPlace = (name = 'Home', equipment: EquipmentId[] = ['dumbbell'], workouts: WorkoutHistoryEntry[] = []) => {

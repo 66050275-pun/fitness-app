@@ -28,7 +28,7 @@ async function createVault(app: Page | FrameLocator) {
   await enterPin(app, pin);
   await expect(app.locator('#vault-heading')).toContainText('Re-enter your passcode');
   await enterPin(app, pin);
-  await expect(app.locator('#vault-lock')).toBeVisible();
+  await expect(app.locator('#vault-lock:visible, #plate-lock:visible')).toBeVisible();
 }
 const billingAddress = 'https://billing.example';
 /** The Streamlit page as it is with credits switched on: its policy names the service (allow_address in backend/billing_settings.py),
@@ -97,6 +97,7 @@ test('mobile preview migrates, encrypts, locks and safely renders personal field
   await expect(page.locator('#vault-keypad')).toBeVisible();
   await page.keyboard.press('Escape');
   await createVault(page);
+  await page.evaluate(() => (window as any).navigateApp('profile'));
   await expect(page.locator('#app')).toContainText('PRIVATE-BROWSER-TEST');
   const result = await page.evaluate(async () => {
     const db = await new Promise<IDBDatabase>(resolve => { const req = indexedDB.open('nutriai_private_vault', 1); req.onsuccess = () => resolve(req.result); });
@@ -131,18 +132,20 @@ test('mobile preview migrates, encrypts, locks and safely renders personal field
   await expect(page.locator('#profile-row-data-privacy')).toBeVisible(); await expect(page.locator('#profile-row-ai-credits')).toHaveCount(0);
   await page.evaluate(() => (window as any).openProfileSubpage('ai_credits'));
   await expect(page.locator('#profile-row-data-privacy')).toBeVisible(); await expect(page.locator('#credits-title')).toHaveCount(0);
-  await page.locator('#vault-lock').click();
+  // The plate look has its lock on Home, Fitness and Data & Privacy.
+  await page.evaluate(() => (window as any).navigateApp('dashboard'));
+  await page.locator('#vault-lock:visible, #plate-lock:visible').click();
   await expect(page.locator('#vault-keypad')).toBeVisible();
   await expect(page.locator('#app')).not.toContainText('PRIVATE-BROWSER-TEST');
   await enterPin(page, wrongPin);
   await expect(page.locator('#vault-error')).toContainText('Incorrect');
   await enterPin(page, pin);
-  await expect(page.locator('#vault-lock')).toBeVisible();
+  await expect(page.locator('#vault-lock:visible, #plate-lock:visible')).toBeVisible();
   await page.clock.install();
   await page.clock.fastForward(5 * 60 * 1000 + 2000);
   await expect(page.locator('#vault-keypad')).toBeVisible();
   await enterPin(page, pin);
-  await expect(page.locator('#vault-lock')).toBeVisible();
+  await expect(page.locator('#vault-lock:visible, #plate-lock:visible')).toBeVisible();
   await page.reload();
   await expect(page.locator('#vault-keypad')).toBeVisible();
   await expect(page.locator('#app')).not.toContainText('PRIVATE-BROWSER-TEST');
@@ -156,10 +159,10 @@ test('Streamlit srcdoc preview supports secure storage and lock/unlock', async (
   await expect(frame.locator('meta[http-equiv="Content-Security-Policy"]')).toHaveCount(1);
   await expect(frame.locator('meta[http-equiv="Content-Security-Policy"]')).toHaveAttribute('content', policy);
   await createVault(frame);
-  await expect(frame.locator('#app')).toContainText('Let’s set your goals');
-  await frame.locator('#vault-lock').click();
+  await expect(frame.locator('#app')).toContainText('Set goals in 4 steps');
+  await frame.locator('#vault-lock:visible, #plate-lock:visible').click();
   await enterPin(frame, pin);
-  await expect(frame.locator('#vault-lock')).toBeVisible();
+  await expect(frame.locator('#vault-lock:visible, #plate-lock:visible')).toBeVisible();
   expect(external).toEqual([]);
 });
 

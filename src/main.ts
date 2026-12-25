@@ -1,5 +1,5 @@
 import { ACTIVITY_MULTIPLIERS } from './utils/goalCalculations.ts';
-import { browserBarColor } from './utils/look.ts';
+import { browserBarColor, isPlateLook } from './utils/look.ts';
 import { tr, trHtml } from './i18n/index.ts';
 import { ScreenTransitions } from './ui/screenTransitions';
 import '@fontsource/inter/latin-400.css';
@@ -10,6 +10,14 @@ import '@fontsource/noto-sans-thai/thai-400.css';
 import '@fontsource/noto-sans-thai/thai-500.css';
 import '@fontsource/noto-sans-thai/thai-600.css';
 import '@fontsource/noto-sans-thai/thai-700.css';
+import '@fontsource/anuphan/latin-400.css';
+import '@fontsource/anuphan/latin-500.css';
+import '@fontsource/anuphan/latin-600.css';
+import '@fontsource/anuphan/latin-700.css';
+import '@fontsource/anuphan/thai-400.css';
+import '@fontsource/anuphan/thai-500.css';
+import '@fontsource/anuphan/thai-600.css';
+import '@fontsource/anuphan/thai-700.css';
 import '@fontsource/k2d/latin-600.css';
 import '@fontsource/k2d/latin-700.css';
 import '@fontsource/k2d/thai-600.css';
@@ -42,6 +50,7 @@ import './ui/liquidGlass.css';
 import './ui/plate.css';
 import './ui/plateFood.css';
 import './ui/platePages.css';
+import './ui/plateLayout.css';
 import { store, initializeStore, disposeStore } from './store/appState';
 import { ActiveScreen, DashboardWidgetId, FitnessObjective, MealType, RecommendationFocus, TrainingPlaceKind } from './types/index.ts';
 import type { EnergyLevel, FullnessLevel } from './types/index.ts';
@@ -624,10 +633,14 @@ window.updateActiveSetInput = (exerciseIndex: number, setIndex: number, weightVa
   const newReps = repsVal !== null ? parseInt(repsVal, 10) || 0 : currentSet.actualReps;
   store.updateActiveSetData(exerciseIndex, setIndex, newWeight, newReps);
   updateWorkoutAssistantTip(state.activeWorkout);
+  // The discs and chips show the number too. A moment later, so a tap on the next field keeps its focus.
+  if (isPlateLook()) window.setTimeout(renderApp, 0);
 };
 
 window.completeActiveSet = (exerciseIndex: number, setIndex: number) => {
   store.completeActiveSet(exerciseIndex, setIndex);
+  // In the plate look the rest runs in the bar at the bottom; tapping it opens the clock.
+  if (isPlateLook()) store.closeRestTimer();
 };
 
 window.skipRestTimer = () => {
@@ -2257,11 +2270,14 @@ function renderApp() {
       screenHtml = renderDashboardScreen();
   }
 
+  if (isPlateLook()) screenHtml = screenHtml.replace(/>\s*arrow_back\s*</, '>arrow_back_ios_new<');
+
   // Active workout session, detail, and search screens hide bottom navigation to maximize focus.
   // Profile main screen shows Bottom Nav, but all profile subpages hide Bottom Nav.
   const isWorkoutActive = currentScreen === 'fitness' && fitnessSubView === 'active';
   const isProfileSubpage = currentScreen === 'profile' && !!store.getState().profileSubpage;
-  const showBottomNav = !isWorkoutActive && !isProfileSubpage && ['dashboard', 'diary', 'insights', 'coach', 'profile'].includes(currentScreen);
+  const showBottomNav = !isWorkoutActive && !isProfileSubpage && (['dashboard', 'diary', 'insights', 'coach', 'profile'].includes(currentScreen)
+    || (isPlateLook() && (currentScreen === 'mealPrep' || (currentScreen === 'fitness' && fitnessSubView === 'home'))));
 
   screenTransitions.render(app, state, screenHtml, showBottomNav ? renderBottomNav() : '', `
     ${renderFoodScanActivity()}

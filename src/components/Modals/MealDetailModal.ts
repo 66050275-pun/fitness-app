@@ -1,7 +1,10 @@
 import { renderMealInfoButton } from '../Food/FoodSourceNote.ts';
 import { renderPhotoImage } from '../Food/FoodThumbnail.ts';
 import { renderCheckInChoices } from '../Food/MealCheckInControls.ts';
-import { renderMealPhotoSection } from '../Food/MealPhoto.ts';
+import { renderMealPhotoSection, renderMealPicture } from '../Food/MealPhoto.ts';
+import { renderFilledIcon } from '../Plate/plateIcons.ts';
+import { icon, renderNumbers } from '../Plate/plateParts.ts';
+import { isPlateLook } from '../../utils/look.ts';
 import { isDetailedMode } from '../../utils/displayMode.ts';
 import { renderAnalysisDetails } from '../FoodScan/AnalysisDetails.ts';
 import { formatDisplayNumber } from '../../utils/safeNumbers.ts';
@@ -128,6 +131,32 @@ export function renderMealDetailModal(): string {
               ` : ''}
             `}
           </section>`;
+
+  if (isPlateLook()) {
+    const number = (key: 'calories' | 'protein' | 'carbs' | 'fat') => formatDisplayNumber(getMealNutrientForDisplay(meal, key), 0);
+    const note = [isDemo ? tr('DEMO') : meal.scanAnalysis?.source === 'ai_estimate' ? tr('AI ESTIMATE') : '', meal.mealPrepRef ? mealPrepOrigin(meal) : '', meal.sharedTableRef ? sharedOrigin(meal) : ''].filter(Boolean).join(' · ');
+    const own = meal.foodSource !== 'demo';
+    return `<div id="meal-detail-modal-backdrop" class="ui-dialog-layer plate-page" data-dialog-close="window.closeMealDetail()" role="dialog" aria-modal="true" aria-labelledby="meal-modal-title">
+      <div class="ui-dialog-panel plate-page-panel plate-meal-page">
+        <header class="plate-head"><button type="button" class="plate-round" onclick="window.closeMealDetail()" aria-label="${trHtml('Close')}">${icon('arrow_back_ios_new')}</button><span class="plate-head-title"></span>
+          ${own ? `<button type="button" class="plate-round" onclick="window.pickMealPhoto('meal-photo-detail', false)" aria-label="${trHtml(meal.photoId ? 'Change photo' : 'Choose photo')}">${icon('image')}</button>` : ''}
+          <button type="button" class="plate-round" onclick="window.deleteMeal(${htmlJsArg(meal.id)}); window.closeMealDetail();" aria-label="${trHtml('Remove Meal')}">${icon('delete')}</button></header>
+        <div class="ui-dialog-body">
+          <div class="plate-meal-top">${renderMealPicture(meal, mealLabel(meal, meal.name))}</div>
+          <section class="plate-sheet plate-meal-sheet">
+            <div><h2 id="meal-modal-title">${safeName}</h2><p>${escapeHtml(formatFriendlyDate(meal.date))} ${trHtml(`plate-meal-${meal.mealType}`)} ${escapeHtml(meal.time)} ${renderMealInfoButton(meal)}</p>${note ? `<p class="plate-small">${escapeHtml(note)}</p>` : ''}</div>
+            ${renderNumbers([{ value: number('calories'), label: 'kcal' }, { value: number('protein'), unit: 'g-short', label: 'plate-protein' }, { value: number('carbs'), unit: 'g-short', label: 'plate-carbs' }, { value: number('fat'), unit: 'g-short', label: 'plate-fat' }], 'is-first-large')}
+            ${own ? `<div class="plate-checkin">${renderCheckInChoices('detail', meal.id, store.getState().mealCheckIns[meal.id])}${store.getState().mealCheckIns[meal.id] ? `<button id="detail-checkin-clear" type="button" class="plate-link" onclick="window.clearMealCheckIn(${htmlJsArg(meal.id)})">${trHtml('Clear check-in')}</button>` : ''}</div>` : ''}
+            <details class="plate-details plate-row"><summary>${renderFilledIcon('eco')}<span>${trHtml('Vitamins and minerals')}</span>${icon('expand_more')}</summary>${nutrientSection}</details>
+            ${meal.scanAnalysis ? `<details class="plate-details plate-row"${detailed ? ' open' : ''}><summary>${renderFilledIcon('photo_camera')}<span>${trHtml('Saved scan analysis')}</span>${icon('expand_more')}</summary>${savedAnalysis}</details>` : ''}
+            ${meal.ingredients?.length ? `<p class="plate-small">${trHtml('Ingredients (')}${meal.ingredients.length}) ${escapeHtml(meal.ingredients.map(ing => mealLabel(meal, ing)).join(', '))}</p>` : ''}
+            <button type="button" class="plate-action" onclick="window.closeMealDetail();window.addAgainMeal(${htmlJsArg(meal.id)})">${trHtml('Eat this again')}</button>
+            ${own ? `<details class="plate-details plate-row"><summary>${renderFilledIcon('image')}<span>${trHtml('Meal photo')}</span>${icon('expand_more')}</summary>${renderMealPhotoSection(meal, mealLabel(meal, meal.name))}</details>` : ''}
+          </section>
+        </div>
+      </div>
+    </div>`;
+  }
 
   return `
     <div 

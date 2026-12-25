@@ -29,7 +29,7 @@ async function setup(page: Page, embedded: boolean): Promise<App> {
   for (const digit of pin) await app.locator(`[data-vault-digit="${digit}"]`).click();
   await expect(app.locator('#vault-heading')).toContainText('Re-enter your passcode');
   for (const digit of pin) await app.locator(`[data-vault-digit="${digit}"]`).click();
-  await expect(app.locator('#vault-lock')).toBeVisible();
+  await expect(app.locator('#vault-lock:visible, #plate-lock:visible')).toBeVisible();
   await call(app, 'navigateApp', 'foodSearch');
   await expect(app.locator('#food-search-input')).toBeVisible();
   return app;
@@ -129,7 +129,7 @@ test('online search reports errors, supports retry and discards results for a pr
   const app = await setup(page, false);
   const input = app.locator('#food-search-input');
   await input.fill('retryquery');
-  await app.locator('#food-online-summary').click();
+  await app.locator('#food-online-summary:visible, #food-search-online:visible').click();
   await app.locator('#food-online-submit').click();
   await expect(app.locator('#online-food-search-area')).toContainText('Online search is unavailable.');
   await expect(app.locator('#food-online-summary')).toBeFocused();

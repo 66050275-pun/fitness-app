@@ -1,10 +1,12 @@
-import { trHtml } from '../i18n/index.ts';
+import { tr, trHtml } from '../i18n/index.ts';
 import { formatDisplayNumber } from '../utils/safeNumbers.ts';
 import { getMealNutrientForDisplay } from '../utils/mealNutritionDisplay.ts';
 import { store } from '../store/appState';
 import { getWeekDates, formatDiaryDate } from '../utils/dateUtils';
 import { renderAppHeader } from '../components/Navigation/AppHeader';
 import { renderDiaryWeek, renderDiaryMicros, renderDiaryMeals } from '../components/Food/DiarySections.ts';
+import { renderPlateDiary } from '../components/Plate/plateDiary.ts';
+import { isPlateLook } from '../utils/look.ts';
 import { getFatGauge } from '../services/phasicRecompService.ts';
 
 export function renderDiaryScreen(): string {
@@ -21,6 +23,18 @@ export function renderDiaryScreen(): string {
   const missingCalories = meals.filter(meal => getMealNutrientForDisplay(meal, 'calories') === null).length;
   const targets = { protein: goals.proteinTarget, carbs: goals.carbsTarget, fat: gauge?.ceilingGrams ?? goals.fatTarget };
   const refeedCalories = Math.max(0, goals.calorieTarget - state.nutritionGoals.calorieTarget);
+  if (isPlateLook()) return renderPlateDiary({ date, weekStart, meals, goals, consumed,
+    macros: (['protein', 'carbs', 'fat'] as const).map(key => {
+      const missing = meals.filter(meal => getMealNutrientForDisplay(meal, key) === null).length;
+      return { key, label: key, target: targets[key],
+        amount: meals.length > 0 && missing === meals.length ? null : key === 'fat' ? gauge?.consumedKnownGrams ?? totals.fat : totals[key] };
+    }),
+    notes: [
+      missingCalories ? tr('Known calories only. Missing entries: {0}.', missingCalories) : '',
+      gauge?.usedWeightCap ? tr('Mini Cut uses a daily fat ceiling of {0} g; saved nutrition targets stay unchanged.', formatDisplayNumber(targets.fat)) : '',
+      gauge?.missingWeight ? tr('Add your current weight in Profile to calculate the Mini Cut fat ceiling.') : '',
+      refeedCalories ? tr('Refeed day: +{0} kcal and +{1} g carbs. Log meals as usual.', formatDisplayNumber(refeedCalories, 0), formatDisplayNumber(goals.carbsTarget - state.nutritionGoals.carbsTarget)) : '',
+    ].filter(Boolean) });
   return `<div class="nutrition-screen flex flex-col min-h-screen">
     ${renderAppHeader({ state, subtitleType: 'diary', selectedDate: date, showQuickAdd: true })}
     <main class="nutrition-main">

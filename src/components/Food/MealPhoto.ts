@@ -49,16 +49,19 @@ export function renderPhotoRow(slot: PhotoSlot): string {
   </section>`;
 }
 
-/** The meal's own photo. In the plate look it is round, on glass, and a tap opens all of it; without a photo the plate shows the food's artwork. */
-function detailPicture(meal: MealItem, name: string): string {
-  const { photoId } = meal;
-  const thumb = photoId ? cachedThumbUrl(photoId) : undefined;
-  const figure = photoId ? `<figure class="meal-photo-full" data-meal-photo-full="${escapeHtml(photoId)}">
+/** The meal's own photo, in full. */
+function detailPicture(photoId: string, name: string): string {
+  const thumb = cachedThumbUrl(photoId);
+  return `<figure class="meal-photo-full" data-meal-photo-full="${escapeHtml(photoId)}">
       <img alt="${trHtml('Photo of {0}', name)}" decoding="async"${thumb ? ` src="${escapeHtml(thumb)}"` : ' hidden'}>
-      <figcaption class="nutrition-help" hidden></figcaption></figure>` : '';
-  if (!isPlateLook()) return figure;
+      <figcaption class="nutrition-help" hidden></figcaption></figure>`;
+}
+
+/** The plate look: the meal on a glass plate. A photo is round, and a tap opens all of it. */
+export function renderMealPicture(meal: MealItem, name: string): string {
+  const { photoId } = meal;
   if (!photoId) return `<div class="meal-plate" aria-hidden="true"><span class="plate-glass"></span>${renderPlateDish(meal)}</div>`;
-  return `<div class="meal-plate has-photo"><span class="plate-glass" aria-hidden="true"></span>${figure}
+  return `<div class="meal-plate has-photo"><span class="plate-glass" aria-hidden="true"></span>${detailPicture(photoId, name)}
       <button type="button" id="meal-photo-detail-open" onclick="window.openMealPhoto(${htmlJsArg(photoId)}, ${htmlJsArg(name)})" aria-label="${trHtml('View photo of {0}', name)}"></button></div>`;
 }
 
@@ -68,7 +71,7 @@ export function renderMealPhotoSection(meal: MealItem, name: string): string {
   const photoId = meal.photoId;
   return `<section class="meal-photo-section" aria-labelledby="meal-photo-title">
     <h3 id="meal-photo-title" class="sr-only">${trHtml('Meal photo')}</h3>
-    ${detailPicture(meal, name)}
+    ${photoId && !isPlateLook() ? detailPicture(photoId, name) : ''}
     ${pickers('meal-photo-detail', htmlJsArg(`meal:${meal.id}`), photoId ? 'Take new photo' : 'Take photo', photoId ? 'Change photo' : 'Choose photo', busy)}
     ${photoId ? `<button type="button" id="meal-photo-detail-remove" class="ui-text-button is-danger" onclick="window.removeMealPhoto(${htmlJsArg(meal.id)})"${busy ? ' aria-disabled="true"' : ''}>${trHtml('Remove photo')}</button>` : ''}
     ${status(busy, error)}

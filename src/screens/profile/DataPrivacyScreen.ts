@@ -15,6 +15,7 @@ import { getLanguage, trHtml } from '../../i18n/index.ts';
 import { store } from '../../store/appState';
 import { getFoodAnalysisBackend } from '../../services/foodAnalysisBackend.ts';
 import { escapeHtml } from '../../utils/sanitize.ts';
+import { isPlateLook } from '../../utils/look.ts';
 
 export function renderDataPrivacyScreen(): string {
   const state = store.getState();
@@ -41,6 +42,7 @@ export function renderDataPrivacyScreen(): string {
           </button>
           <h1 class="font-heading font-bold text-base text-on-surface dark:text-white">${trHtml("Data & Privacy")}</h1>
         </div>
+        ${isPlateLook() ? `<button id="plate-lock" type="button" class="plate-pill" onclick="document.getElementById('vault-lock')?.click()"><span class="material-symbols-outlined" aria-hidden="true">lock</span>${trHtml('Lock')}</button>` : ''}
       </header>
 
       <!-- Main Canvas -->

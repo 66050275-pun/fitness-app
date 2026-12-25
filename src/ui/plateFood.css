@@ -11,10 +11,9 @@
 
 /* diary */
 .fill-disc { position: relative; display: grid; place-items: center; width: 38px; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, #fff 0 60%, #eef2df 68%, #fff 76%); box-shadow: 0 2px 5px rgb(40 60 10 / 0.28); }
-.fill-disc > i { display: block; aspect-ratio: 1; max-width: 78%; border-radius: 50%; background: #2f6b4c; }
-.fill-disc.is-over > i { background: #b3301d; }
+.fill-disc > i { display: block; aspect-ratio: 1; max-width: 78%; border-radius: 50%; background: #1e7a4e; }
+.fill-disc.is-over > i { background: #c0361f; } .fill-disc.is-today > i { background: #86a63a; }
 .dark .fill-disc { background: radial-gradient(circle, #f3f8e4 0 60%, #d6e0c2 68%, #f3f8e4 76%); }
-.diary-day-number { font: 700 15px/1.2 var(--ui-font-heading); }
 [data-look="plate"] .diary-day { gap: 5px; border-radius: 24px; }
 [data-look="plate"] .diary-day[aria-pressed="true"] { background: var(--ui-action); color: var(--ui-on-action); border-color: transparent; }
 [data-look="plate"] .diary-day[aria-pressed="true"] .diary-today-marker.is-today { background: var(--ui-on-action); }
@@ -23,8 +22,8 @@
 [data-look="plate"] .diary-delete { align-self: start; }
 @media (max-width: 350px) { [data-look="plate"] .diary-meal-heading { grid-template-columns: 64px minmax(0,1fr) 48px; gap: 8px; } [data-look="plate"] .diary-meal-heading > .food-thumbnail { max-width: 64px; max-height: 64px; } }
 
-/* quick add, fill my day and meal details open on the leaf, so the glass plate reads as glass */
-:root:root[data-look="plate"] :is(#quick-add-sheet, #fill-my-day-sheet) { background: var(--plate-leaf-soft); }
+/* quick add opens on the leaf */
+:root:root[data-look="plate"] #quick-add-sheet { background: var(--plate-leaf-soft); }
 .add-wheel { position: relative; width: 100%; max-width: 356px; aspect-ratio: 1; margin: 2px auto 20px; container-type: inline-size; }
 .add-wheel > .plate-glass { inset: 0; }
 .add-wheel > .plate-glass::before { inset: 27%; }
@@ -52,11 +51,6 @@
 [data-look="plate"] .fill-card:first-child .fill-plate { width: 196px; } [data-look="plate"] .fill-card:first-child h3 { font-size: 20px; }
 
 /* shared dishes */
-.share-plate { position: relative; display: block; flex: 0 0 92px; width: 92px; aspect-ratio: 1; }
-.share-plate > span { position: absolute; inset: 0; } .share-rest { opacity: 0.38; filter: saturate(0.4); }
-.share-mine { -webkit-mask: conic-gradient(#000 var(--share), transparent 0); mask: conic-gradient(#000 var(--share), transparent 0); }
-.share-mine .plate-dish { box-shadow: none; } .share-mine .plate-dish.is-plain { background: #133a29; color: #fff; } .dark .share-mine .plate-dish.is-plain { background: #c6da66; color: #133a29; }
-.share-plate-button { position: relative; flex: 0 0 92px; border-radius: 50%; }
 [data-look="plate"] .shared-dish-heading { align-items: center; } [data-look="plate"] .shared-dish-title { flex-basis: 76px; }
 [data-look="plate"] .shared-share { font: 700 17px/1.5 var(--ui-font-heading); }
 [data-look="plate"] .shared-table-screen .shared-summary { background: var(--lg-card-strong); border-radius: 28px; }
@@ -80,5 +74,5 @@
 [data-look="plate"] [aria-labelledby$="-checkin-fullness-label"] { display: grid; grid-template-columns: repeat(5, minmax(0,1fr)); gap: 4px; }
 [data-look="plate"] [aria-labelledby$="-checkin-fullness-label"] > button { display: flex; flex-direction: column; align-items: center; justify-content: start; gap: 4px; min-height: 76px; padding: 6px 0; border-color: transparent; border-radius: 20px; background: none; box-shadow: none; font-size: 12px; line-height: 1.3; }
 [data-look="plate"] [aria-labelledby$="-checkin-fullness-label"] > button::before { content: ''; width: 40px; height: 40px; border-radius: 50%; background: radial-gradient(circle, #6f9a2c 0 var(--full, 4px), #fff calc(var(--full, 4px) + 1px)); box-shadow: 0 2px 5px rgb(40 60 10 / 0.28); }
-[aria-labelledby$="-checkin-fullness-label"] > :nth-child(2) { --full: 7px; } [aria-labelledby$="-checkin-fullness-label"] > :nth-child(3) { --full: 11px; } [aria-labelledby$="-checkin-fullness-label"] > :nth-child(4) { --full: 14px; } [aria-labelledby$="-checkin-fullness-label"] > :nth-child(5) { --full: 17px; }
+[aria-labelledby$="-checkin-fullness-label"] > :nth-child(2) { --full: 9px; } [aria-labelledby$="-checkin-fullness-label"] > :nth-child(3) { --full: 14px; } [aria-labelledby$="-checkin-fullness-label"] > :nth-child(4) { --full: 18px; } [aria-labelledby$="-checkin-fullness-label"] > :nth-child(5) { --full: 21px; }
 [data-look="plate"] [aria-labelledby$="-checkin-fullness-label"] > button[aria-checked="true"] { background: var(--ui-action); color: var(--ui-on-action); }
