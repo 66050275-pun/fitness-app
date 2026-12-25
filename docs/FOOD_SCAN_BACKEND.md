@@ -231,16 +231,19 @@ sequenceDiagram
 - The job number is the ID of the page's request. The token is read once, for the hold, and is not kept. It never goes to the AI provider, the library or a log.
 - `libraryOnly: true` stops after the library, with `{kind: "food_library_miss"}`. The app uses it when there are not enough credits, no account or no billing service.
 - `mode: "required"` without `billing` and without a library match gives the error `account_required`. A hold that fails gives `insufficient_credits`, `account_required` (the token was refused) or `billing_unavailable` (anything else, also no answer within 8 seconds).
-- The answer never waits for the billing service. `close()` repeats after 0.5, 1, 2, 4 … seconds, at most 60 apart, until 8 minutes after the hold. The service gives back a hold that nobody closed after 10 minutes.
+- Right after the hold the server looks whether the page's line is still open. A page that was closed can seldom say so itself. If it is gone, the hold is released and nothing goes to the AI.
+- The answer never waits for the billing service. So after an error the credits can still be held for a moment. `/v1/me` shows them as `wallet.held`, and they are not in `total`. While `held` is above 0 the app reads the balance again a few seconds later, and does not say "not enough credits" before that.
+- `close()` repeats after 0.5, 1, 2, 4 … seconds, at most 60 apart, until 8 minutes after the hold. The service gives back a hold that nobody closed after 10 minutes.
 - A hold whose answer never came may still have worked, so it is released.
 - **One job number pays for one scan.** The number is taken when the request arrives, before anything can happen to it, because the end of a second scan with that number would close the hold of the first one. The second request gets the error `resume_first` when it has the right key, and `request_invalid` otherwise. A number that the billing service was asked about as lost cannot be used any more either.
 
 ### Cancel, and a page that is gone
 
-The bridge sends two lists. `cancel` means that the user pressed it, or that the app needs the item no longer. `gone` means that the page went away while the request was running (`pagehide`).
+The bridge sends two lists. `cancel` means that the user pressed it, or that the app needs the item no longer. `gone` means that the page went away while the request was running (`pagehide`). The page repeats both until the server has taken a message with them (`turn`).
 
-- After `cancel` of a paid scan the page gets one event `{kind: "cancelled", creditsUsed}`, also when the scan had just finished or had never arrived. The server knows whether the cancel came in time, so the app shows this number and not its own guess. `cancel` with the number of a paid scan also throws its waiting result away.
+- After `cancel` of a paid scan the page gets one event `{kind: "cancelled", creditsUsed}`, also when the scan had just finished, was refused, or had never arrived. The server knows whether the cancel came in time, so the app shows this number and not its own guess. `cancel` with the number of a paid scan also throws its waiting result away.
 - Nothing is said when the server cannot know it: a page in a new session has to show its key with `resume_scan` before it can cancel that scan. The app needs a text for this case.
+- A changed config version is no cancel. For a paid scan that has gone out, and for paid choices or a free run that are open, the app must not send `cancel`, as it does today for every request: that costs the full price and deletes the result. It keeps its record and asks `resume_scan` with the new config, which binds the choices and the free run to the new version.
 - After a lost connection the page may send its last request again, to a new session. A photo with `billing` is not scanned then, because the first one may have been charged. The answer is the error `resume_first`: the app asks `resume_scan` and goes on from what that says.
 - After `gone`, or a new page in the same session, a paid scan whose photo is with the AI goes on, is charged as usual and keeps its slot of the 4. Every other job stops as before, and a hold is released.
 
@@ -253,10 +256,12 @@ The bridge sends two lists. `cancel` means that the user pressed it, or that the
 | `resume_scan {jobId, resumeKey}`, once a second | `{kind: "scan_running"}`; the result or the choices; `{kind: "scan_failed", code}`; or `{kind: "scan_gone", creditsReturned}`. A wrong key gets `scan_gone` with 0. The errors `session_rate_limit` (asked too fast, or about more than 10 lost scans) and `billing_unavailable` are no end: the app keeps its record and asks again |
 | `scan_received {jobId}` | None. The app has shown the final result, so it is deleted here |
 
+- `scan_failed` always means that the scan cost nothing. It does not say that credits came back: perhaps none were held. The app may say "Your credits were returned" only if it had seen `credits.started` for that scan, and otherwise "No credits used". `creditsReturned: 0` means only that nothing came back now. The scan may have cost its price or nothing, so the app claims neither and points to the AI credits page.
+- The `resumeKey` is 22 to 128 characters of A-Z a-z 0-9 _ and -.
 - Choices and the free run move to the page that asked, and work there. One payment gives one dish: only one page can work on it at a time, and after a pick its dish takes the place of the choices. A page that then gets `selection_expired` can ask `resume_scan` for that dish.
 - When the store is full, scans that failed go before results that somebody paid for. The store is a constant of the module and not in `st.cache_resource`, which any visitor's browser can empty for everybody.
 - For a job this server never got, it asks the billing service (`/lost`). Credits come back only if the server restarted since, which the service sees from `serverRun`, the random name of this memory.
-- `snapshot()` sends `session`, a random name of the browser session. The bridge passes it on with the config. When it changes while a paid scan is open, the app has to ask with `resume_scan`. The bridge then frees the place of that scan, so that a pick can go out.
+- `snapshot()` sends `session`, a random name of the browser session. The bridge passes it on with the config. When it changes while a paid scan is open, the app has to ask with `resume_scan`. The bridge then frees the place of that scan, or of the pick or free run that was waiting for an answer.
 
 Tests: `tests/test_billing_settings.py`, `tests/test_ai_usage.py`, `tests/test_billing.py`, `tests/test_paid_scan_store.py`, `tests/test_paid_scan.py`, with `tests/fake_billing.py` in place of the service.
 
