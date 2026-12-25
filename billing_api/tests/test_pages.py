@@ -68,6 +68,8 @@ def test_the_privacy_page_has_the_plans_table(serve):
     assert len(rows) == 5 and shown == rows
     thai = serve().get("/privacy").text
     assert len(re.findall(r"<tr>", thai)) == 5 and len(re.findall(r"<td", thai)) == 12
+    # On a phone the head of the table is not there. "Name, PIN" without its column would say the opposite.
+    assert re.findall(r'<td data-column="([^"]*)"', page) == [html.escape(name) for name in rows[0]] * 4
 
 
 @pytest.mark.parametrize("language, parts", [("en", ["IP addresses for a limited time", "when an account used AI", "10 minutes", "one day"]),

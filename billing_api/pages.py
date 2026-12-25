@@ -35,7 +35,7 @@ button.bad{color:#fff;background:#a3261d}
 :focus-visible{outline:3px solid var(--main);outline-offset:2px}
 table{width:100%;border-collapse:collapse;font-size:.95rem}
 th,td{text-align:left;vertical-align:top;padding:.6rem .5rem;border-bottom:1px solid var(--line)}
-@media(max-width:34rem){thead{display:none}td{display:block;border:0;padding:.2rem 0}td:first-child{font-weight:700}td:last-child{border-bottom:1px solid var(--line);padding-bottom:.8rem;margin-bottom:.8rem}}
+@media(max-width:34rem){thead{display:none}td{display:block;border:0;padding:.2rem 0}td::before{content:attr(data-column) ": ";color:var(--muted)}td:first-child{font-weight:700}td:last-child{border-bottom:1px solid var(--line);padding-bottom:.8rem;margin-bottom:.8rem}}
 """.strip()
 POLICY = ("default-src 'none'; style-src 'sha256-" + base64.b64encode(hashlib.sha256(STYLE.encode()).digest()).decode()
           + "'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'")
@@ -87,10 +87,11 @@ def button(address: str, label: str, language: str) -> str:
 
 
 def table(rows: tuple[tuple[str, ...], ...]) -> str:
+    """On a narrow screen every cell stands under the other one, so it carries the name of its column."""
     head, *body = rows
     line = "".join(f"<th>{escape(cell)}</th>" for cell in head)
     return f"<table><thead><tr>{line}</tr></thead><tbody>" + "".join(
-        "<tr>" + "".join(f"<td>{escape(cell)}</td>" for cell in row) + "</tr>" for row in body) + "</tbody></table>"
+        "<tr>" + "".join(f'<td data-column="{escape(column)}">{escape(cell)}</td>' for column, cell in zip(head, row)) + "</tr>" for row in body) + "</tbody></table>"
 
 
 def date(moment: datetime, language: str) -> str:

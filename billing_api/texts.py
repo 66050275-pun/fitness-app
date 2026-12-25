@@ -71,7 +71,7 @@ TEXTS: dict[str, tuple[str, str]] = {
     "account_is": ("Account: {email}", "บัญชี: {email}"),
     "lost": ("What is lost: {credits} unused credits, the email and the ways to sign in.", "สิ่งที่จะหายไป: เครดิตที่ยังไม่ใช้ {credits} เครดิต อีเมล และวิธีเข้าสู่ระบบ"),
     "stays": ("The credit history stays under a random number, without your email.", "ประวัติเครดิตยังอยู่ใต้เลขสุ่ม โดยไม่มีอีเมลของคุณ"),
-    "seven_days": ("All devices are signed out now. You have 7 days to change your mind: sign in again to keep the account.",
+    "seven_days": ("All devices are signed out right away. You have 7 days to change your mind: sign in again to keep the account.",
                    "ทุกเครื่องจะออกจากระบบทันที คุณมีเวลา 7 วันเปลี่ยนใจ แค่เข้าสู่ระบบอีกครั้งบัญชีก็จะไม่ถูกลบ"),
     "delete_button": ("Delete my account", "ลบบัญชีของฉัน"),
     "closing": ("Your account will be deleted on {date}. Sign in before then to keep it.", "บัญชีจะถูกลบวันที่ {date} ถ้าเปลี่ยนใจให้เข้าสู่ระบบก่อนถึงวันนั้น"),
