@@ -8,9 +8,12 @@ import hashlib
 import json
 import logging
 import os
-from typing import Any, Mapping
+from typing import TYPE_CHECKING, Any, Mapping
 
 from .maxplus import AnalysisError, normalize_base_url, normalize_key, normalize_model
+
+if TYPE_CHECKING:
+    from .billing_settings import BillingSettings
 
 logger = logging.getLogger(__name__)
 
@@ -31,6 +34,12 @@ LIBRARY_NOTICE_TH = (
     "แต่จะไม่เก็บรูปหรือข้อมูลว่าใครเป็นคนสแกน "
     "ตัวจำเมนูจะโหลดจาก Hugging Face ครั้งเดียว ส่วนการประมวลผลและการเก็บข้อมูลของผู้ให้บริการเป็นไปตามนโยบายของผู้ให้บริการนั้น"
 )
+BILLING_NOTICE_EN = (
+    "When a scan uses credits, NutriAI's billing service gets a random job number, the time and the number of credits. "
+    "It never gets the photo or the dish."
+)
+BILLING_NOTICE_TH = "เมื่อการสแกนใช้เครดิต ระบบเครดิตของ NutriAI จะได้รับเลขงานแบบสุ่ม เวลา และจำนวนเครดิต ไม่ได้รับรูปหรือชื่ออาหาร"
+BILLING_PROTOCOL = "credits-v1"
 MAX_NOTICE_LENGTH = 5000
 
 
@@ -48,6 +57,10 @@ class AnalysisSettings:
     # Set only while the shared food library is on: the model whose fingerprints it understands.
     food_library_model: str | None = None
 
+    # Set only while scans can use credits: "optional" or "required", and the address of the billing service.
+    billing_mode: str | None = None
+    billing_api_url: str = ""
+
     # Set only while products found on Open Food Facts are saved to their own library.
     off_library: bool = False
     # When the copy of Open Food Facts that can be searched here was made. None: there is none to search.
@@ -62,6 +75,8 @@ class AnalysisSettings:
                   "notice": {"en": self.notice_en, "th": self.notice_th}}
         if self.food_library_model:
             public["foodLibrary"] = {"enabled": True, "embeddingModel": self.food_library_model}
+        if self.billing_mode:
+            public["billing"] = {"mode": self.billing_mode, "apiUrl": self.billing_api_url, "protocol": BILLING_PROTOCOL}
         # Version only public metadata. Never hash/return the provider key or access code.
         public["version"] = hashlib.sha256(json.dumps(public, ensure_ascii=False, sort_keys=True).encode()).hexdigest()[:24]
         # Added after the version: photo consent is bound to that, and this library never sees a photo.
@@ -71,10 +86,10 @@ class AnalysisSettings:
         return public
 
 
-@lru_cache(maxsize=1)
-def _warn_long_notice() -> None:
+@lru_cache(maxsize=2)
+def _warn_long_notice(what: str = "Food library is off") -> None:
     # Settings are read twice a second, so this is said once. Only setting names are logged, never their text.
-    logger.warning("Food library is off: check the length of MAXPLUS_PHOTO_NOTICE_EN and MAXPLUS_PHOTO_NOTICE_TH")
+    logger.warning("%s: check the length of MAXPLUS_PHOTO_NOTICE_EN and MAXPLUS_PHOTO_NOTICE_TH", what)
 
 
 def with_food_library(settings: AnalysisSettings, embedding_model: str) -> AnalysisSettings:
@@ -90,6 +105,18 @@ def with_food_library(settings: AnalysisSettings, embedding_model: str) -> Analy
         _warn_long_notice()
         return settings
     return replace(settings, food_library_model=embedding_model, **notices)
+
+
+def with_billing(settings: AnalysisSettings, billing: BillingSettings) -> AnalysisSettings:
+    """The same settings with credits announced. Comes after with_food_library: its sentence follows the notice that is there."""
+    if billing.mode == "off" or settings.error:
+        return settings
+    notices = {"notice_en": f"{settings.notice_en} {BILLING_NOTICE_EN}", "notice_th": f"{settings.notice_th} {BILLING_NOTICE_TH}"}
+    # As above: the app refuses a longer notice, and nobody may be charged without having seen it.
+    if max(map(len, notices.values())) > MAX_NOTICE_LENGTH:
+        _warn_long_notice("Credits are off")
+        return settings
+    return replace(settings, billing_mode=billing.mode, billing_api_url=billing.api_url, **notices)
 
 
 def with_off_library(settings: AnalysisSettings, copy_date: str | None = None, data_contact: str = "") -> AnalysisSettings:
