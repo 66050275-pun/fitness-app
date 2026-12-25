@@ -255,7 +255,7 @@ test('deleting the account needs a new sign-in and ends this one', async () => {
   signIn(); const start = async () => { service.answer = healthy; (await billing.startGoogleLink('delete')).opened(); };
   await start(); const kept = secret(); assert.equal(billing.pendingLink()!.purpose, 'delete');
   await assert.rejects(billing.completeLink('123456'), code('link_expired')); assert.equal(service.asked.length, 0, 'a code for deleting signs nobody in');
-  assert.equal(await billing.requestDeletion('123456'), '2027-01-01T09:00:00Z');
+  assert.equal(await billing.requestDeletion('123456'), '2099-01-01T09:00:00Z');
   assert.deepEqual([service.asked[0]!.path, service.asked[0]!.body, privateStorage.getItem(LINK), billing.hasBillingSession()], ['/v1/account/delete', { secret: kept, code: '123456' }, null, false]);
   signIn(); await assert.rejects(billing.requestDeletion('123456'), code('link_expired'));
   for (const [status, answer, left] of [[403, 'other_account', false], [409, 'open_hold', false], [410, 'too_many_tries', false], [400, 'code_wrong', true]] as const) {
@@ -287,14 +287,14 @@ test('a deletion without an answer is remembered until it is certain, also throu
 
 test('an account that is about to go is known until its day, or until a sign-in has stopped that', async () => {
   const remove = async () => { signIn(); service.answer = healthy; (await billing.startGoogleLink('delete')).opened(); await billing.requestDeletion('123456'); }, enter = async (more = {}) => { (await billing.startGoogleLink()).opened(); except('/v1/links/complete', { body: { ...DONE, ...more } }); return billing.completeLink('123456'); };
-  const closing = { on: '2027-01-01T09:00:00Z', isCertain: true }; mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-25T09:00:00Z') });
+  const closing = { on: '2099-01-01T09:00:00Z', isCertain: true }; mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-25T09:00:00Z') });
   try {
     await remove(); assert.deepEqual([billing.closingAccount(), billing.hasBillingSession()], [closing, false]);
     // Another account: that one still goes, also after signing out of this one.
     assert.deepEqual([await enter(), billing.closingAccount(), billing.hasBillingSession()], [{ deletionStopped: false, stillClosing: true }, closing, true]);
     await billing.signOut(false); assert.deepEqual([billing.closingAccount(), billing.hasBillingSession()], [closing, false]); await enter(); service.answer = healthy; await billing.signOut(true); assert.deepEqual(billing.closingAccount(), closing);
     await enter(); except('/v1/me', { status: 401, body: { code: 'session_invalid' } }); await assert.rejects(billing.getAccount(), code('signed_out')); assert.deepEqual(billing.closingAccount(), closing);
-    mock.timers.setTime(Date.parse('2027-01-01T08:59:59Z')); assert.ok(billing.closingAccount()); mock.timers.setTime(Date.parse('2027-01-01T09:00:00Z')); assert.equal(billing.closingAccount(), null); mock.timers.setTime(Date.parse('2026-12-25T09:00:00Z'));
+    mock.timers.setTime(Date.parse('2099-01-01T08:59:59Z')); assert.ok(billing.closingAccount()); mock.timers.setTime(Date.parse('2099-01-01T09:00:00Z')); assert.equal(billing.closingAccount(), null); mock.timers.setTime(Date.parse('2026-12-25T09:00:00Z'));
     assert.deepEqual([await enter({ deletionStopped: true }), billing.closingAccount()], [{ deletionStopped: true, stillClosing: false }, null]); await billing.signOut(false); assert.equal(privateStorage.getItem(SESSION), null);
     await remove(); announce({ ...BILLING, apiUrl: 'https://other.example' }); assert.equal(billing.closingAccount(), null);
   } finally { mock.timers.reset(); }

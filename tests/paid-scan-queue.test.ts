@@ -58,6 +58,8 @@ const app = await import('../src/store/appState.ts');
 const { registerFoodEmbedder, FOOD_EMBEDDING_MODEL_ID } = await import('../src/services/foodEmbedding.ts');
 const { setLanguage } = await import('../src/i18n/index.ts');
 const records = await import('../src/services/paidScanRecords.ts');
+const credits = await import('../src/services/scanCredits.ts');
+const { isBillingAvailable } = await import('../src/services/streamlitFoodAnalysis.ts');
 const scan = await import('../src/screens/foodScanController.ts');
 const screens = { scanner: (await import('../src/screens/ScannerScreen.ts')).renderScannerScreen, pill: (await import('../src/components/FoodScan/FoodScanActivity.ts')).renderFoodScanActivity,
   result: (await import('../src/screens/FoodResultScreen.ts')).renderFoodResultScreen };
@@ -258,7 +260,7 @@ async function plainScan() {
   return { html: html.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, 'id'), messages: messages(), cancelled: server.cancelled.length };
 }
 test('with credits off, or signed out while they are optional, a scan is as it always was', async () => {
-  vault.privateStorage.removeItem('nutriai_billing_session'); setUp(undefined); await settle(); const off = await plainScan();
+  setUp(null); await settle(); assert.equal(isBillingAvailable(), false); const off = await plainScan(); vault.privateStorage.removeItem('nutriai_billing_session');
   assert.equal(off.messages.length, 5); assert.equal(off.messages.some(message => 'billing' in message.payload || 'libraryOnly' in message.payload), false); assert.doesNotMatch(off.html, /credit/i);
   server.sent.length = server.cancelled.length = 0; clock.now += 60_000; setUp(); await settle();
   assert.deepEqual(await plainScan(), off); assert.deepEqual([service.asked, records.paidScans()], [[], []]);
@@ -286,7 +288,7 @@ test('too few credits, no account, or a silent service: only a look into the lib
 });
 
 test('who presses before the balance is there waits a moment, and presses once', async () => {
-  let answer!: (reply: { body: unknown }) => void; except('/v1/me', () => new Promise(resolve => { answer = resolve; }));
+  credits.forgetScanCredits(); let answer!: (reply: { body: unknown }) => void; except('/v1/me', () => new Promise(resolve => { answer = resolve; }));
   library(); await addPhotos(); window.scanAnalyzePhoto(); await settle(); window.scanAnalyzePhoto(); await settle();
   assert.deepEqual([state().checkingCredits, statuses(), server.sent.length], [true, 'ready', 0]); assert.match(screens.scanner(), /Checking your credits…/);
   service.answer = healthy; answer({ body: ME }); await pass(0); assert.deepEqual([state().checkingCredits, state().countdown?.seconds], [false, 3]); await pass(3000); assert.equal(uploads().length, 1);
@@ -336,8 +338,8 @@ test('who has signed in meanwhile, or got credits, can scan the same photo again
 });
 
 test('a photo that waits long for its turn gets a new permission', async () => {
-  const id = await scanning(2); await pass(200_000); reply(id, { result: MEAL }); await pass(8000);
-  assert.equal(uploads().length, 2); assert.ok(uploads()[1]!.at - clock.now < 5 * 60_000); assert.notEqual(uploads()[1]!.id, id); assert.equal((tokens().at(-1)!.body as { jobId: string }).jobId, uploads()[1]!.id);
+  const id = await scanning(2); await pass(200_000); assert.equal(tokens().length, 1, 'nothing is asked for in advance: it would be too old by now'); reply(id, { result: MEAL }); await pass(8000);
+  assert.equal(uploads().length, 2); assert.notEqual(uploads()[1]!.id, id); assert.equal((tokens().at(-1)!.body as { jobId: string }).jobId, uploads()[1]!.id);
 });
 
 test('what cannot be saved is not sent', async () => {
@@ -559,4 +561,286 @@ test('who leaves the scanner while the balance is asked for sees the countdown i
   forgetPrice(); let answer!: (reply: { body: unknown }) => void; except('/v1/me', () => new Promise(resolve => { answer = resolve; }));
   library(); await addPhotos(); window.scanAnalyzePhoto(); await settle(); app.store.setScreen('diary'); await settle(); service.answer = healthy; answer({ body: ME }); await settle();
   assert.match(screens.pill(), /scanCancelCountdown/); await pass(3000); assert.deepEqual([uploads().length, app.store.getState().currentScreen], [1, 'diary']);
+});
+
+// ------------------------------------------------- what the user sees of the countdown
+
+const CREDITS_LOST = /Your photo is with the AI\. If you cancel now, you lose 3 credits\./;
+/** Both photos have failed once, so each can be sent again by itself. */
+async function twoFailed() {
+  library(); await addPhotos(2); window.scanAnalyzePhoto(); await pass(3000);
+  for (const n of [0, 1]) { reply(uploads()[n]!.id, { error: 'photo_invalid' }); await pass(6000); }
+  assert.equal(statuses(), 'error,error'); server.sent.length = server.cancelled.length = 0; app.store.openScannerMode('food'); await settle();
+}
+const paths = (path: string) => service.asked.filter(asked => asked.path === path).length;
+
+test('the number runs on the page itself, on the scanner and in the pill', async () => {
+  library(); await addPhotos(); const seen: string[] = [], big = mount('scan-countdown-number'), small = mount('scan-activity-percent'); window.scanAnalyzePhoto();
+  for (let second = 0; second < 3; second++) { seen.push(`${big.textContent} ${small.textContent}`); await pass(1000); } assert.deepEqual(seen, ['3 3', '2 2', '1 1']);
+});
+
+test('what a cancel costs is on the open scanner as soon as the photo has left, then with the price of the server', async () => {
+  library(); await addPhotos(); window.scanAnalyzePhoto(); app.store.setScreen('diary'); app.store.openScannerMode('food'); await pass(2900); assert.doesNotMatch(screens.scanner(), /you lose/); await pass(100); app.store.openScannerMode('food'); await settle(); assert.match(screens.scanner(), CREDITS_LOST);
+  const before = draws; start(uploads()[0]!.id, 5); assert.ok(draws > before, 'the open scanner is drawn again'); assert.match(screens.scanner(), /If you cancel now, you lose 5 credits\./);
+});
+
+test('Retry in the countdown of Scan: only the new one is seen, and it goes Home as the first one would have', async () => {
+  library(); await addPhotos(); window.scanAnalyzePhoto(); await pass(3000); reply(uploads()[0]!.id, { error: 'photo_invalid' }); await pass(6000); await addPhotos();
+  window.scanAnalyzePhoto(); await pass(2000); window.scanRetryPhoto(items()[0]!.id); await pass(1000);
+  assert.deepEqual([state().countdown?.seconds, state().countdown?.items.length, app.store.getState().currentScreen], [2, 2, 'scanner'], 'the end of the first one is not seen'); await pass(2000); assert.equal(app.store.getState().currentScreen, 'dashboard');
+});
+
+test('a press that can only look into the library leaves the countdown of another photo alone', async () => {
+  await twoFailed(); const [first, second] = items(); window.scanRetryPhoto(first!.id); await pass(1500);
+  service.answer = () => 'offline'; app.store.setScreen('diary'); app.store.openScannerMode('food'); await settle(); window.scanRetryPhoto(second!.id); await settle();
+  assert.deepEqual(state().countdown?.items, [first!.id]); await pass(1500); assert.equal(uploads().length, 1); reply(uploads()[0]!.id, { result: MEAL }); await pass(8000);
+  assert.deepEqual([statuses(), uploads().length], ['review,error', 1]); assert.match(second!.error!, /does not answer/);
+});
+
+test('a refusal after a second press has joined tells both photos the real reason', async () => {
+  await twoFailed(); const [first, second] = items(); except('/v1/scan-token', () => new Promise(resolve => { window.setTimeout(() => resolve({ status: 402, body: { code: 'insufficient_credits', balance: 1 } }), 2000); }));
+  window.scanRetryPhoto(first!.id); await pass(1500); window.scanRetryPhoto(second!.id); await pass(20_000); assert.deepEqual([uploads().length, items().map(item => item.creditsProblem)], [0, ['no_credits', 'no_credits']]);
+});
+
+test('a problem of the service ends the countdown of the photos that wait', async () => {
+  await twoFailed(); const [first, second] = items(); window.scanRetryPhoto(second!.id); await pass(3000); window.scanRetryPhoto(first!.id); await pass(1000); assert.deepEqual(state().countdown?.items, [first!.id]);
+  reply(uploads()[0]!.id, { error: 'service_busy' }); await settle(); assert.deepEqual([state().countdown, statuses()], [null, 'ready,error']); await pass(10_000); assert.equal(uploads().length, 1);
+});
+
+test('while a result is reviewed, the countdown of the other photo is seen and can be stopped', async () => {
+  library({ result: FOUND }); await addPhotos(2); window.scanAnalyzePhoto(); await pass(1000); window.scanReviewPhoto(items()[0]!.id);
+  assert.equal(app.store.getState().currentScreen, 'foodResult'); assert.match(screens.pill(), /scanCancelCountdown\(\)/); window.scanCancelCountdown(); assert.equal(screens.pill(), '');
+});
+
+test('a cancel in the countdown stops the search in the library too, so the next press need not wait for it', async () => {
+  library('silence'); await addPhotos(); window.scanAnalyzePhoto(); await pass(1000); window.scanCancelCountdown(); await settle();
+  assert.deepEqual([state().running, server.cancelled], [false, [sent('lookup_food')[0]!.id]]); library(); window.scanAnalyzePhoto(); await pass(3000); assert.equal(uploads().length, 1);
+});
+
+test('Clear, Stop and new settings leave no countdown behind', async () => {
+  for (const [stop, left] of [[() => window.scanDiscard(), ''], [() => { emit('pagehide'); }, ''], [() => setUp(), 'ready,ready']] as const) {
+    library(); await addPhotos(2); window.scanAnalyzePhoto(); await pass(1000); assert.equal(state().countdown?.seconds, 2); stop(); await settle();
+    assert.deepEqual([state().countdown, statuses()], [null, left]); assert.doesNotMatch(screens.scanner(), /scan-countdown/); await pass(6000); assert.equal(uploads().length, 0); window.scanDiscard(); server.sent.length = 0; clock.now += 10_000;
+  }
+  await twoFailed(); window.scanRetryPhoto(items()[1]!.id); await pass(3000); start(uploads()[0]!.id); window.scanRetryPhoto(items()[0]!.id); await pass(1000); window.scanCancelAnalysis(); question()!.onConfirm(); await settle(); assert.deepEqual([state().countdown, statuses()], [null, 'ready,ready']);
+});
+
+test('the keyboard goes on where the countdown was: after a cancel in the pill, and when a Retry goes out', async () => {
+  library(); await addPhotos(); window.scanAnalyzePhoto(); app.store.setScreen('diary'); mount('scan-activity-stop').focus(); const pill = mount('scan-activity-open'); await pass(1000); window.scanCancelCountdown(); assert.equal(document.activeElement, pill);
+  window.scanDiscard(); clock.now += 10_000; await twoFailed(); const [item] = items(), title = mount(`scan-item-${item!.id}-title`); mount('scan-countdown-cancel'); window.scanRetryPhoto(item!.id); assert.equal(document.activeElement?.id, 'scan-countdown-cancel'); await pass(3000); assert.equal(document.activeElement, title);
+});
+
+test('who cancels the countdown and signs out scans without credits, as before', async () => {
+  library(); await addPhotos(2); window.scanAnalyzePhoto(); await pass(1000); window.scanCancelCountdown(); await settle(); vault.privateStorage.removeItem('nutriai_billing_session');
+  window.scanAnalyzePhoto(); await pass(2000); reply(uploads()[0]!.id, { result: MEAL }); await pass(8000); reply(uploads()[1]!.id, { result: MEAL }); await pass(1000);
+  assert.equal(statuses(), 'review,review'); assert.equal(uploads().some(({ payload }) => 'billing' in payload || 'libraryOnly' in payload), false);
+});
+
+// ------------------------------------------------- the check before a press
+
+test('Clear calls the check of the balance off: its late answer starts nothing', async () => {
+  credits.forgetScanCredits(); let answer!: (reply: { body: unknown }) => void; except('/v1/me', () => new Promise(resolve => { answer = resolve; }));
+  library(); await addPhotos(); window.scanAnalyzePhoto(); await settle(); assert.match(screens.scanner(), /id="scan-analyze-photos"[^>]* disabled>/);
+  const before = paths('/v1/me'); window.scanAnalyzePhoto(); await settle(); assert.equal(paths('/v1/me'), before, 'it is asked once');
+  window.scanDiscard(); assert.equal(state().checkingCredits, false); await addPhotos(); answer({ body: ME }); await pass(6000);
+  assert.deepEqual([statuses(), state().countdown ?? null, server.sent.length], ['ready', null, 0], 'nobody has pressed Scan for this photo');
+});
+
+test('too few credits, and only the server can look: one photo after the other, also when it refuses the fingerprint', async () => {
+  wallet(2); registerFoodEmbedder({ embed: async () => { throw new Error('no model'); } }); server.answer = () => ({ result: MISS }); await addPhotos(2); await settle(); assert.match(screens.scanner(), /id="scan-price"[^>]*>Not enough credits.*Open AI credits/, 'known before the press'); window.scanAnalyzePhoto(); await pass(15_000);
+  assert.equal(uploads().length, 2); assert.ok(uploads()[1]!.at - uploads()[0]!.at >= 5500, 'the server refuses photos that come closer together'); window.scanDiscard(); await pass(6000); server.sent.length = 0;
+  registerFoodEmbedder({ embed: async () => FINGERPRINT }); server.answer = request => (request.action === 'lookup_food' ? { error: 'request_invalid' } : { result: FOUND }); await addPhotos(); window.scanAnalyzePhoto(); await pass(3000);
+  assert.deepEqual([statuses(), uploads().map(({ payload }) => payload.libraryOnly)], ['review', [true]]);
+});
+
+test('the price comes as soon as the server offers credits, and an old one goes with a lock or other settings', async () => {
+  setUp(null); await addPhotos(); assert.doesNotMatch(screens.scanner(), /credits/); setUp(); await settle(); assert.match(screens.scanner(), /Uses 3 credits\./); assert.match(screens.scanner(), /a result you paid for can be fetched for 20 minutes/);
+  except('/v1/me', 'silence'); setUp(null); setUp(); await settle(); assert.equal(credits.scanPrice(), null); assert.doesNotMatch(screens.scanner(), /Uses 3 credits\./);
+  service.answer = healthy; await credits.readScanCredits(); assert.equal(credits.scanPrice(), 3); await lock(); await unlock(); assert.equal(credits.scanPrice(), null);
+});
+
+test('a lower price is another price too', async () => {
+  except('/v1/scan-token', { body: { token: 'aaa.bbb.ccc', price: 2, expiresAt: '2026-12-25T09:05:00Z' } }); library(); await addPhotos(); window.scanAnalyzePhoto(); await pass(5000);
+  assert.deepEqual([uploads().length, statuses(), notice()], [0, 'ready', 'The price has changed. Check it before you press Scan again.']);
+});
+
+test('the price is under every button that sends a photo, and not while there are too few credits', async () => {
+  await twoFailed(); assert.equal(screens.scanner().match(/Uses 3 credits\./g)?.length, 2); wallet(2); app.store.setScreen('diary'); app.store.openScannerMode('food'); await settle(); assert.doesNotMatch(screens.scanner(), /Uses 3 credits\./);
+  window.scanOpenCredits(); const { currentScreen, profileSubpage } = app.store.getState(); assert.deepEqual([currentScreen, profileSubpage], ['profile', 'ai_credits']);
+});
+
+test('a photo that is ready again has no old reason under it', async () => {
+  wallet(2); library(); await addPhotos(2); window.scanAnalyzePhoto(); await pass(6000); assert.equal(screens.scanner().match(/Open AI credits/g)?.length, 2);
+  service.answer = healthy; app.store.setScreen('diary'); app.store.openScannerMode('food'); await settle(); for (const { id } of items()) window.scanRetryPhoto(id); await pass(1000); window.scanCancelCountdown(); await settle();
+  assert.equal(statuses(), 'ready,ready'); assert.doesNotMatch(screens.scanner(), /Open AI credits/);
+});
+
+test('photos keep their distance also when the permission of the first one was slow', async () => {
+  let isSlow = true; except('/v1/scan-token', asked => { const body = { token: 'aaa.bbb.ccc', price: 3, expiresAt: '2026-12-25T09:05:00Z' }; if (!isSlow) return { body }; isSlow = false; return new Promise(resolve => { window.setTimeout(() => resolve({ body }), 6000); }); });
+  library(); await addPhotos(2); window.scanAnalyzePhoto(); await pass(7000); reply(uploads()[0]!.id, { error: 'photo_invalid' }); await pass(8000); assert.equal(uploads().length, 2); assert.ok(uploads()[1]!.at - uploads()[0]!.at >= 5500);
+});
+
+// ------------------------------------------------- the last moment before a photo goes out
+
+/** Does this while the vault saves the record of the scan: the countdown is over, and nothing has gone out. */
+async function whileSaving(stop: () => void) {
+  const { IDBObjectStore } = await import('fake-indexeddb'), { put } = IDBObjectStore.prototype; let isDone = false;
+  IDBObjectStore.prototype.put = function (this: IDBObjectStore, ...given: Parameters<typeof put>) { if (!isDone && records.paidScans().length) { isDone = true; stop(); } return put.apply(this, given); };
+  try { library(); await addPhotos(); window.scanAnalyzePhoto(); await pass(3500); } finally { IDBObjectStore.prototype.put = put; }
+  assert.equal(isDone, true);
+}
+test('a stop in the moment the record is saved is free, is not asked about at the server, and leaves no record', async () => {
+  const stops: [string, () => void, string | undefined, string][] = [['cancel', () => window.scanCancelAnalysis(), 'Canceled. No credits used.', 'ready'], ['clear', () => window.scanDiscard(), 'Canceled. No credits used.', ''],
+    ['page gone', () => emit('pagehide'), undefined, ''], ['settings', () => setUp(), undefined, 'ready']];
+  for (const [name, stop, words, left] of stops) {
+    await whileSaving(stop); assert.deepEqual([uploads().length, records.paidScans(), statuses(), notice()], [0, [], left, words], name);
+    app.store.setScreen('diary'); app.store.openScannerMode('food'); await pass(12_000); assert.deepEqual([server.cancelled, sent('resume_scan').length, statuses()], [[], 0, left], name);
+    window.scanDiscard(); server.sent.length = 0; clock.now += 10_000;
+  }
+});
+
+// ------------------------------------------------- after the photo has gone out
+
+test('the balance is read again after a cancel and a fetched result, and once more while credits are held', async () => {
+  let told = 0; document.addEventListener('nutriai:credits-used', () => { told++; });
+  const id = await scanning(); wallet(9, 3); told = service.asked.length = 0; reply(id, { error: 'provider_timeout' }); await settle(); assert.deepEqual([paths('/v1/me'), told], [1, 1]);
+  service.answer = healthy; await pass(3000); assert.deepEqual([paths('/v1/me'), told], [2, 2]); await pass(20_000); assert.equal(told, 2); window.scanDiscard(); server.sent.length = 0;
+  const other = await scanning(); told = 0; window.scanCancelAnalysis(); question()!.onConfirm(); await settle(); assert.equal(told, 0); used(other, 3); await settle(); assert.equal(told, 1); window.scanDiscard(); await pass(6000); server.sent.length = 0;
+  await scanning(); await lock(); resumes({ result: MEAL }); told = 0; await unlock(); await settle(); assert.deepEqual([statuses(), told], ['review', 1]);
+});
+
+test('a result that the app cannot read claims nothing about the credits', async () => {
+  const id = await scanning(); reply(id, { result: { ...MEAL, calories: 'many' } }); await pass(1000); app.store.openScannerMode('food');
+  assert.match(screens.scanner(), /incomplete or invalid data\. Retry or enter the meal manually\. See AI credits for what was used\./); assert.deepEqual(records.paidScans(), []); window.scanDiscard(); server.sent.length = 0; clock.now += 10_000;
+  await scanning(); await lock(); resumes({ result: { ...MEAL, calories: 'many' } }); await unlock(); await pass(1000); app.store.openScannerMode('food');
+  assert.match(screens.scanner(), /incomplete or invalid data\. Retry or enter the meal manually\. See AI credits for what was used\./); assert.deepEqual(records.paidScans(), []);
+});
+
+test('the end of a scan leaves a question about something else open, and a fetched result closes its own', async () => {
+  const id = await scanning(); window.scanCancelAnalysis(); app.store.closeProfileConfirmModal(); const other = { title: 'Delete this meal?', message: '', cancelLabel: 'Keep', confirmLabel: 'Delete', onConfirm() {} }; app.store.openProfileConfirmModal(other);
+  reply(id, { result: MEAL }); await settle(); assert.deepEqual([statuses(), question()], ['review', other]); app.store.closeProfileConfirmModal(); window.scanDiscard(); server.sent.length = 0; clock.now += 10_000;
+  await scanning(); await lock(); resumes(RUNNING, { result: MEAL }); await unlock(); await settle(); window.scanCancelAnalysis(); assert.equal(question()?.title, 'Cancel this scan?'); await pass(3000); assert.deepEqual([question(), statuses()], [null, 'review']);
+});
+
+test('what the server finds in its library was never paid for, and nothing waits there', async () => {
+  registerFoodEmbedder({ embed: async () => { throw new Error('no model'); } });
+  for (const [found, status] of [[FOUND, 'review'], [choices('library-1', { source: 'library' }), 'needs_choice']] as const) {
+    library(); await addPhotos(); window.scanAnalyzePhoto(); await pass(3000); assert.equal(records.paidScans().length, 1); reply(uploads()[0]!.id, { result: found }); await settle();
+    assert.deepEqual([statuses(), records.paidScans(), items()[0]!.paid], [status, [], undefined]); window.scanDiscard(); server.sent.length = 0; clock.now += 10_000;
+  }
+});
+
+test('the scanner says what a cancel has cost also while the next photo is scanned', async () => {
+  const id = await scanning(2); window.scanSkipPhoto(items()[0]!.id); question()!.onConfirm(); used(id, 3); await pass(2000); assert.equal(state().running, true); app.store.openScannerMode('food'); assert.match(screens.scanner(), /Canceled\. 3 credits used\./);
+});
+
+// ------------------------------------------------- choices are paid for already
+
+/** Choices that are paid for, and with `pick` one of them that the AI works on. */
+async function paidChoices(pick = false) {
+  const id = await scanning(); reply(id, { result: choices(id) }); await pass(1000); app.store.openScannerMode('food'); await settle();
+  if (pick) { window.scanChooseFood(items()[0]!.id, 'option-1'); await pass(6000); assert.equal(sent('confirm_food').length, 1); start(sent('confirm_food')[0]!.id); await settle(); }
+  service.asked.length = 0; return id;
+}
+test('to stop, skip or clear a pick costs nothing more, so nothing is asked and nothing is said about it', async () => {
+  for (const [stop, left, kept] of [[() => window.scanCancelAnalysis(), 'needs_choice', 1], [() => window.scanSkipPhoto(items()[0]!.id), '', 0], [() => window.scanDiscard(), '', 0]] as const) {
+    await paidChoices(true); stop(); assert.equal(question(), null); await settle(); assert.deepEqual([statuses(), notice(), records.paidScans().length], [left, undefined, kept]);
+    await pass(12_000); assert.equal(notice(), undefined); window.scanDiscard(); server.sent.length = 0; clock.now += 10_000;
+  }
+});
+
+test('a lock while the choices are open: they are paid for, so they come back', async () => {
+  for (const pick of [false, true]) {
+    const id = await paidChoices(pick); server.cancelled.length = 0; await lock(); assert.equal(server.cancelled.includes(id), false, 'the server must not forget them'); resumes({ result: choices(id) }); await unlock(); await pass(1000);
+    assert.deepEqual([statuses(), sent('resume_scan').at(-1)!.payload.jobId], ['needs_choice', id]); assert.match(screens.pill(), /Your last scan is ready/); window.scanDiscard(); server.sent.length = 0; clock.now += 10_000;
+  }
+});
+
+test('a pick that the server never knows is fetched once, not for ever', async () => {
+  const id = await paidChoices(); server.answer = request => (request.action === 'confirm_food' ? { error: 'selection_expired' } : request.action === 'resume_scan' ? { result: choices(id) } : 'silence');
+  window.scanChooseFood(items()[0]!.id, 'option-1'); await pass(60_000); assert.deepEqual([sent('confirm_food').length, sent('resume_scan').length, statuses(), state().running, records.paidScans()], [2, 1, 'error', false, []]); assert.match(items()[0]!.error!, /These food choices expired/);
+});
+
+test('Retry instead of a pick is a new scan, and the old one does not come back beside it', async () => {
+  const id = await paidChoices(); library(); window.scanRetryPhoto(items()[0]!.id); await pass(6000); assert.equal(uploads().length, 2); assert.deepEqual(records.paidScans().map(({ jobId }) => jobId), [uploads()[1]!.id]); assert.notEqual(uploads()[1]!.id, id);
+  app.store.setScreen('diary'); app.store.openScannerMode('food'); await pass(1000); assert.deepEqual([items().length, sent('resume_scan').length], [1, 0]);
+});
+
+// ------------------------------------------------- lost connections once more
+
+test('a new session of the server ends a pick at once, but not a search in the library, and nothing while credits are off', async () => {
+  const same = { ...LIBRARY, version: 'e'.repeat(24) }, session = (name: string, billing: unknown = BILLING) => setUp(billing, same, name);
+  session('one'); await settle(); await paidChoices(true); session('two'); await settle(); assert.deepEqual([statuses(), state().running], ['needs_choice', false]); assert.match(items()[0]!.error!, /Pick it again/); window.scanDiscard(); server.sent.length = 0; clock.now += 10_000;
+  library('silence'); await addPhotos(); window.scanAnalyzePhoto(); await pass(1000); session('three'); await settle(); assert.equal(statuses(), 'analyzing'); reply(sent('lookup_food')[0]!.id, { result: MISS }); await pass(3000); assert.equal(uploads().length, 1); window.scanDiscard(); question()?.onConfirm(); server.sent.length = 0; clock.now += 10_000;
+  session('one', null); await settle(); library(); await addPhotos(); window.scanAnalyzePhoto(); await pass(2000); reply(uploads()[0]!.id, { result: choices('free-1') }); await pass(1000); app.store.openScannerMode('food');
+  window.scanChooseFood(items()[0]!.id, 'option-1'); await pass(6000); session('two', null); await settle(); reply(sent('confirm_food')[0]!.id, { result: MEAL }); await settle(); assert.equal(statuses(), 'review');
+});
+
+/** A meal without all its nutrients: the free run for them is still open. */
+const PARTLY = (token: string) => ({ ...MEAL, missingNutrients: { token, batches: 1 } });
+test('the free run of a paid result outlives new settings, and a new session gives its button back at once', async () => {
+  const same = { ...LIBRARY, version: 'e'.repeat(24) }; setUp(BILLING, same, 'one'); await settle();
+  const id = await scanning(); reply(id, { result: PARTLY('run-1') }); await pass(1000); resumes({ result: PARTLY('run-2') }); setUp(BILLING, { ...same, version: 'd'.repeat(24) }, 'one'); await pass(1000);
+  assert.deepEqual([sent('resume_scan').length, statuses(), items()[0]!.result?.missingNutrients?.token, items()[0]!.nutrientsError], [1, 'review', 'run-2', undefined]);
+  app.store.openScannerMode('food'); window.scanConsent(true); window.scanReviewPhoto(items()[0]!.id); window.scanCompleteNutrients(); await pass(6000); assert.deepEqual([sent('complete_nutrients').length, items()[0]!.completingNutrients], [1, true]);
+  setUp(BILLING, { ...same, version: 'd'.repeat(24) }, 'two'); await settle(); assert.deepEqual([items()[0]!.completingNutrients, items()[0]!.nutrientsError], [undefined, 'That did not work. You can try again.']);
+});
+
+test('credits are switched off in the middle: the result can be asked for later, and after a lock nothing is asked', async () => {
+  await scanning(); setUp(null); await pass(20_000); assert.deepEqual([statuses(), state().running, records.paidScans().length, sent('resume_scan').length], ['error', false, 1, 0]); assert.match(items()[0]!.error!, /could not be fetched yet/);
+  await lock(); await unlock(); await pass(20_000); assert.deepEqual([items().length, sent('resume_scan').length], [0, 0]);
+});
+
+test('a server that is silent about a lost scan: the app gives up after a while, and asks again after new settings', async () => {
+  await scanning(); await lock(); resumes(); await unlock(); await pass(55_000); assert.deepEqual([sent('resume_scan').length, state().running], [5, true]); app.store.openScannerMode('food'); await settle(); assert.match(screens.scanner(), /Getting your result back…<\/p>/);
+  await pass(10_000); assert.deepEqual([statuses(), state().running, records.paidScans().length], ['error', false, 1]); assert.match(items()[0]!.error!, /could not be fetched yet/);
+  resumes({ result: MEAL }); setUp(); await pass(1000); assert.deepEqual([sent('resume_scan').length, statuses()], [6, 'review']);
+});
+
+test('new settings or a lock in the middle of the question: it is asked again at once', async () => {
+  for (const interrupt of [() => setUp(), async () => { await lock(); await unlock(); }]) {
+    await scanning(); await lock(); resumes('silence', { result: MEAL }); await unlock(); await pass(1000); assert.deepEqual([sent('resume_scan').length, statuses()], [1, 'analyzing']);
+    await interrupt(); await pass(1000); assert.deepEqual([sent('resume_scan').length, statuses()], [2, 'review']); window.scanDiscard(); server.sent.length = 0; clock.now += 10_000;
+  }
+});
+
+test('only silence without a pause ends the questions about a lost scan', async () => {
+  const FAILS: Reply[] = Array<Reply>(4).fill({ error: 'session_rate_limit' });
+  library(); await addPhotos(); window.scanAnalyzePhoto(); await pass(3000); await lock(); resumes(...FAILS, RUNNING, ...FAILS, { result: { kind: 'scan_failed', code: 'provider_timeout' } }); await unlock(); await pass(40_000); app.store.openScannerMode('food');
+  assert.equal(sent('resume_scan').length, 10); assert.match(screens.scanner(), /Maxplus took too long\./);
+});
+
+test('a cancel while the server is asked is final: its late answer brings nothing back', async () => {
+  const id = await scanning(); resumes('silence'); reply(id, { error: 'resume_first' }); await pass(1000); assert.deepEqual([statuses(), sent('resume_scan').length], ['analyzing', 1]);
+  window.scanCancelAnalysis(); question()!.onConfirm(); await settle(); assert.deepEqual([statuses(), server.cancelled], ['ready', [id]]); reply(sent('resume_scan')[0]!.id, { result: MEAL }); await pass(3000); assert.deepEqual([statuses(), items()[0]!.result, state().running], ['ready', null, false]);
+});
+
+test('Stop ends the scan that runs, and the result that waits is fetched all the same', async () => {
+  const lost = await scanning(); await lock(); resumes(...Array<Reply>(5).fill({ error: 'billing_unavailable' })); await unlock(); await pass(15_000); assert.equal(statuses(), 'error'); server.sent.length = 0; clock.now += 10_000;
+  library(); await addPhotos(); window.scanAnalyzePhoto(); await pass(3000); const [upload] = uploads(); start(upload!.id); app.store.openScannerMode('food'); window.scanFetchResult(items()[0]!.id); await pass(1000); assert.equal(statuses(), 'queued,analyzing');
+  resumes({ result: MEAL }); window.scanCancelAnalysis(); question()!.onConfirm(); await pass(1000); assert.deepEqual([statuses(), sent('resume_scan').map(({ payload }) => payload.jobId), server.cancelled], ['review,ready', [lost], [upload!.id]]);
+});
+
+test('a lost scan comes before a photo that waits: the server does one at a time', async () => {
+  const same = { ...LIBRARY, version: 'e'.repeat(24) }; setUp(BILLING, same, 'one'); await settle(); await twoFailed(); const [first, second] = items();
+  window.scanRetryPhoto(second!.id); await pass(3000); start(uploads()[0]!.id); window.scanRetryPhoto(first!.id); await settle(); resumes(RUNNING, RUNNING, { result: MEAL }); setUp(BILLING, same, 'two'); await pass(5500);
+  assert.deepEqual([sent('resume_scan').length, uploads().length], [2, 1]); await pass(3000); assert.equal(second!.status, 'review'); await pass(3000); assert.equal(uploads().length, 2);
+});
+
+test('a scan from before a lock takes no place: five new photos fit beside it', async () => {
+  await scanning(); await lock(); resumes({ result: MEAL }); await unlock(); await pass(1000); await addPhotos(5); assert.deepEqual([items().length, state().error], [6, null]); assert.match(screens.scanner(), /5 \/ 5 photos/);
+});
+
+test('a lock forgets a cancel whose cost nobody has told yet', async () => {
+  await scanning(); window.scanCancelAnalysis(); question()!.onConfirm(); await settle(); assert.equal(notice(), 'Canceling…'); await lock(); await unlock(); await pass(12_000); assert.equal(notice(), undefined);
+});
+
+test('a result that has waited too long is not asked about, and says so', async () => {
+  await scanning(); await lock(); resumes(...Array<Reply>(5).fill({ error: 'billing_unavailable' })); await unlock(); await pass(15_000); app.store.openScannerMode('food'); await settle(); assert.equal(statuses(), 'error');
+  clock.now += 26 * 60_000; server.sent.length = 0; window.scanFetchResult(items()[0]!.id); await pass(1000); assert.deepEqual([statuses(), sent('resume_scan').length], ['error', 0]); assert.match(screens.scanner(), /no longer there\. See AI credits for what was used\./);
+});
+
+test('who stops the fetching while the server is silent can scan again at once', async () => {
+  const id = await scanning(); await lock(); resumes(); await unlock(); await pass(1000); app.store.openScannerMode('food'); await settle(); window.scanCancelAnalysis(); question()!.onConfirm(); await settle(); assert.deepEqual([server.cancelled, state().running], [[id], false]);
+  server.sent.length = 0; library(); clock.now += 10_000; await addPhotos(); window.scanAnalyzePhoto(); await pass(3000); assert.equal(uploads().length, 1);
 });

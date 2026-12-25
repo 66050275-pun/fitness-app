@@ -213,7 +213,7 @@ test('deleting: what is lost, a new sign-in, the day, and a way back', async () 
   assert.equal(focused.length, 0); assert.ok(tag('credits-google')); assert.ok(!tag('credits-mail-me'), 'only the ways this account has');
   const href = attribute('credits-google', 'href')!; credits().openedGoogle(); await new Promise(resolve => setTimeout(resolve, 5)); await settle(); assert.match(href, /link=/);
   shows('Enter the 6-digit code', 'Delete my account'); await enter('123456');
-  shows('Your account will be deleted on January 1, 2027. Sign in before then to keep it.', 'Keep my account'); hides('12', EMAIL); assert.deepEqual([billing.hasBillingSession(), privateStorage.getItem(LINK)], [false, null]);
+  shows('Your account will be deleted on January 1, 2099. Sign in before then to keep it.', 'Keep my account'); hides('12', EMAIL); assert.deepEqual([billing.hasBillingSession(), privateStorage.getItem(LINK)], [false, null]);
   credits().keep(); await settle(); shows('Sign in to keep your account.'); assert.ok(tag('credits-google'));
   credits().openedGoogle(); await new Promise(resolve => setTimeout(resolve, 5)); except('/v1/links/complete', { body: { ...DONE, deletionStopped: true } }); await enter('123456'); shows('Your account will not be deleted.', '12');
 });
@@ -237,7 +237,7 @@ test('what can stop a deletion', async () => {
   await start(); except('/v1/account/delete', { status: 401, body: { code: 'session_invalid' } }); await enter('123456'); shows('You are signed out. Sign in to see your credits.');
   // Without a session there is nothing that this code could delete.
   service.answer = healthy; (await billing.startGoogleLink('delete')).opened(); privateStorage.removeItem(SESSION); leave(); await visit(); assert.ok(tag('credits-google') && !tag('credits-code'));
-  billing.dropLink(); signIn(); except('/v1/me', { body: { ...ME, account: { ...ACCOUNT, deleteAfter: '2027-01-01T09:00:00Z' } } }); leave(); await visit(); shows('Your account will be deleted on January 1, 2027.', 'Keep my account'); assert.ok(!tag('credits-delete'));
+  billing.dropLink(); signIn(); except('/v1/me', { body: { ...ME, account: { ...ACCOUNT, deleteAfter: '2099-01-01T09:00:00Z' } } }); leave(); await visit(); shows('Your account will be deleted on January 1, 2099.', 'Keep my account'); assert.ok(!tag('credits-delete'));
   service.answer = healthy; credits().keep(); await settle(); assert.ok(service.asked.some(asked => asked.path === '/v1/account/keep')); shows('Your account will not be deleted.');
 });
 
@@ -268,8 +268,8 @@ test('what was asked for goes on when the screen is left, and whoever comes back
   give = waiting('/v1/links/email'); input('credits-email', EMAIL); credits().sendEmail(submitted); await back(() => { const answer = give; service.answer = healthy; answer({ status: 202, body: {} }); }); assert.ok(tag('credits-code'));
   give = waiting('/v1/links/complete'); credits().submitCode(submitted); await back(() => { const answer = give; service.answer = healthy; answer({ status: 400, body: { code: 'code_wrong', left: 2 } }); }); shows('This code is not right. Tries left: 2', 'Enter the 6-digit code');
   // A deletion: the day must not get lost, and it is there until the vault locks.
-  billing.dropLink(); signIn(); (await billing.startGoogleLink('delete')).opened(); service.answer = healthy; leave(); await visit(); give = waiting('/v1/account/delete'); credits().submitCode(submitted); await back(() => { const answer = give; service.answer = healthy; answer({ body: { deleteAfter: '2027-01-01T09:00:00Z' } }); });
-  shows('Your account will be deleted on January 1, 2027.', 'Keep my account'); leave(); await visit(); shows('Your account will be deleted on January 1, 2027.'); credits().keep(); await settle(); shows('Sign in to keep your account.'); assert.ok(tag('credits-google'));
+  billing.dropLink(); signIn(); (await billing.startGoogleLink('delete')).opened(); service.answer = healthy; leave(); await visit(); give = waiting('/v1/account/delete'); credits().submitCode(submitted); await back(() => { const answer = give; service.answer = healthy; answer({ body: { deleteAfter: '2099-01-01T09:00:00Z' } }); });
+  shows('Your account will be deleted on January 1, 2099.', 'Keep my account'); leave(); await visit(); shows('Your account will be deleted on January 1, 2099.'); credits().keep(); await settle(); shows('Sign in to keep your account.'); assert.ok(tag('credits-google'));
 });
 
 test('a deletion without an answer: the app finds out how it stands', async () => {
@@ -299,7 +299,7 @@ test('a deletion without an answer: the app finds out how it stands', async () =
 });
 
 test('the day of a deletion is there until a sign-in has stopped it', async () => {
-  const day = 'Your account will be deleted on January 1, 2027.'; signIn(); (await billing.startGoogleLink('delete')).opened(); await visit(); await enter('123456'); shows(day, 'Use another account'); assert.deepEqual(calls('credits-keep', 'credits-another'), ['keep()', 'useAnother()']);
+  const day = 'Your account will be deleted on January 1, 2099.'; signIn(); (await billing.startGoogleLink('delete')).opened(); await visit(); await enter('123456'); shows(day, 'Use another account'); assert.deepEqual(calls('credits-keep', 'credits-another'), ['keep()', 'useAnother()']);
   emit('nutriai:lock-start'); assert.deepEqual(screens.creditsState(), screens.EMPTY_CREDITS); await vault.lockPrivateStorage(); leave(); emit('nutriai:lock-end'); await vault.unlockPrivateVault(PIN); await visit(); shows(day);
   // The button alone stops nothing.
   credits().keep(); await settle(); shows('Sign in to keep your account.', 'New accounts get'); leave(); await visit(); shows(day); credits().keep(); await settle(); credits().openedGoogle(); await tab(); credits().startOver(); await settle(); shows(day);
@@ -311,7 +311,7 @@ test('what happened while the screen was closed is said once, afterwards', async
   const away = async (answer: () => void) => { await settle(); leave(); answer(); await settle(); service.answer = healthy; await visit(); }; const start = async () => { service.answer = healthy; signIn(); (await billing.startGoogleLink('delete')).opened(); leave(); await visit(); input('credits-code', '123456'); };
   await start(); let give = waiting('/v1/account/delete'); credits().submitCode(submitted); await away(() => give({ status: 409, body: { code: 'open_hold' } })); shows('A scan is still running. Try again in a few minutes.', '12'); leave(); await visit(); hides('A scan is still running.');
   give = waiting('/v1/signout'); credits().signOut(true); await away(() => give({ status: 500, body: {} })); shows('No answer came. It is not certain that all devices are signed out. Try again.', '12');
-  except('/v1/me', { body: { ...ME, account: { ...ACCOUNT, deleteAfter: '2027-01-01T09:00:00Z' } } }); leave(); await visit(); give = waiting('/v1/account/keep'); credits().keep(); await away(() => give({ body: { deletionStopped: true } })); shows('Your account will not be deleted.');
+  except('/v1/me', { body: { ...ME, account: { ...ACCOUNT, deleteAfter: '2099-01-01T09:00:00Z' } } }); leave(); await visit(); give = waiting('/v1/account/keep'); credits().keep(); await away(() => give({ body: { deletionStopped: true } })); shows('Your account will not be deleted.');
   give = waiting('/v1/signout'); credits().signOut(true); await settle(); leave(); give({ status: 500, body: {} }); await settle(); emit('nutriai:lock-start'); emit('nutriai:lock-end'); service.answer = healthy; await visit(); hides('No answer came.');
   // Not after a lock.
   give = waiting('/v1/signout'); credits().signOut(true); await settle(); emit('nutriai:lock-start'); emit('nutriai:lock-end'); await settle(); service.answer = healthy; leave(); await visit(); hides('No answer came.');
@@ -331,7 +331,7 @@ test('while something runs, nothing else begins', async () => {
   try {
     signIn(); (await billing.startGoogleLink('delete')).opened(); leave(); await visit(); const link = privateStorage.getItem(LINK); give = waiting('/v1/account/delete'); input('credits-code', '123456'); credits().submitCode(submitted); await settle(); const asked = service.asked.length;
     credits().startOver(); credits().signOut(false); credits().sendAgain(); credits().askDelete(); mock.timers.tick(21 * 60 * SECOND); await settle();
-    assert.deepEqual([privateStorage.getItem(LINK), billing.hasBillingSession(), service.asked.length], [link, true, asked]); assert.match(tag('credits-start-over'), /disabled/); give({ body: { deleteAfter: '2027-01-01T09:00:00Z' } }); await settle(); shows('Your account will be deleted on January 1, 2027.');
+    assert.deepEqual([privateStorage.getItem(LINK), billing.hasBillingSession(), service.asked.length], [link, true, asked]); assert.match(tag('credits-start-over'), /disabled/); give({ body: { deleteAfter: '2099-01-01T09:00:00Z' } }); await settle(); shows('Your account will be deleted on January 1, 2099.');
   } finally { leave(); mock.timers.reset(); }
 });
 

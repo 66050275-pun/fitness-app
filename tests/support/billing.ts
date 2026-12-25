@@ -75,7 +75,7 @@ export const DONE = { session: TOKEN, account: ACCOUNT, isNew: true, trialGrante
 export const healthy = (asked: Asked): Reply => {
   const route = `${asked.method} ${asked.path.split('?')[0]}`;
   const body = ({ 'GET /v1/public': PUBLIC, 'GET /v1/me': ME, 'GET /v1/history': { entries: LINES, next: null }, 'POST /v1/links/email': {}, 'POST /v1/links/complete': DONE,
-    'POST /v1/scan-token': { token: 'aaa.bbb.ccc', price: 3, expiresAt: '2026-12-25T09:05:00Z' }, 'POST /v1/account/delete': { deleteAfter: '2027-01-01T09:00:00Z' },
+    'POST /v1/scan-token': { token: 'aaa.bbb.ccc', price: 3, expiresAt: '2026-12-25T09:05:00Z' }, 'POST /v1/account/delete': { deleteAfter: '2099-01-01T09:00:00Z' },
     'POST /v1/account/keep': { deletionStopped: true } } as Record<string, unknown>)[route];
   if (route === 'POST /v1/signout') return { status: 204 };
   return body === undefined ? { status: 404, body: { code: 'not_found' } } : { status: route === 'POST /v1/links/email' ? 202 : 200, body };

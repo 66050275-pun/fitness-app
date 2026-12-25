@@ -283,7 +283,6 @@ async function encodePhoto(photo: Blob, signal: AbortSignal): Promise<string> {
 /** `libraryIsOpen`: the server can still find this photo in the library, because the phone could not ask with a fingerprint. */
 async function uploadPhoto({ photo, sidePhoto, maySendSidePhoto, language, signal, onProgress, dishHint, beforePhotoUpload, libraryOnly }: FoodAnalysisRequest,
   libraryFields: Record<string, unknown>, selectedConfig: PublicConfig, selectedFrame: string, libraryIsOpen: boolean): Promise<unknown> {
-  if (libraryOnly && !libraryIsOpen) return { kind: 'food_library_miss' };
   const pass = await beforePhotoUpload?.(libraryIsOpen);
   const paid = pass && 'jobId' in pass ? pass : undefined, onlyLooks = libraryOnly || (pass && 'libraryOnly' in pass);
   if (onlyLooks && !libraryIsOpen) return { kind: 'food_library_miss' };
@@ -424,7 +423,7 @@ export function initializeStreamlitFoodAnalysis(): void {
       registerFoodAnalysisBackend(next.ready ? { label: next.model ? `Maxplus · ${next.model}` : 'Maxplus',
         photoProcessingNotice: next.notice, analyze, confirmSelection, discardSelection, completeNutrients,
         ...(next.foodLibrary ? { library: { rejectMatch } } : {}),
-        ...(next.billing ? { paid: { resume: resumeScan, received: scanReceived, cancel: cancelScan, lose: (jobId: string) => pending.get(jobId)?.lose() } } : {}) } : null);
+        ...(next.billing ? { paid: { resume: resumeScan, received: scanReceived, cancel: cancelScan } } : {}) } : null);
       document.dispatchEvent(new Event('nutriai:food-backend-change'));
       if (billingChanged) document.dispatchEvent(new Event('nutriai:billing-change'));
       if (offLibraryChanged) document.dispatchEvent(new Event('nutriai:off-library-change'));

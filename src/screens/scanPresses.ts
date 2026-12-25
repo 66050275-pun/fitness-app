@@ -53,10 +53,8 @@ export async function countdownOver(id: string): Promise<ScanPress> {
   for (;;) {
     const press = presses.get(id);
     if (!press) throw new ScanGateStopped('left');
-    if (press.problem) return press;
-    try { await press.gate!.done; }
-    catch (error) { if (presses.get(id) === press && !press.problem) throw error; continue; }
-    if (presses.get(id) === press) return press;
+    // Stopped: taken back, given up, or joined by another press. The next round finds out which.
+    if (press.problem || await press.gate!.done.then(() => true, () => false)) return press;
   }
 }
 

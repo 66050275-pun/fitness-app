@@ -64,6 +64,12 @@ test('credits that are still held are waited for before it says that there are t
   } finally { mock.timers.reset(); }
 });
 
+test('what is forgotten stays forgotten, also when an error comes late', async () => {
+  signIn(); except('/v1/me', 'offline'); assert.equal(await credits.readScanCredits(), 'service'); credits.forgetScanCredits(); assert.equal(credits.creditsProblem(), null);
+  let fail!: (reply: { status: number }) => void; except('/v1/me', () => new Promise(resolve => { fail = resolve; })); const late = credits.readScanCredits(); await settle();
+  credits.forgetScanCredits(); fail({ status: 500 }); assert.equal(await late, 'service'); assert.equal(credits.creditsProblem(), null);
+});
+
 test('a ticket is asked for once, and again when it is older than four minutes', async () => {
   signIn(); let now = 1000; const real = performance.now.bind(performance); performance.now = () => now;
   try {

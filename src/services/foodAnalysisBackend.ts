@@ -63,8 +63,6 @@ export interface PaidScans {
   received(jobId: string): void;
   /** Stops the scan and gives what it has cost, or null when the server does not say so within 10 seconds. */
   cancel(jobId: string): Promise<number | null>;
-  /** Nobody waits for the answer any more, but the scan is not canceled. */
-  lose(jobId: string): void;
 }
 
 export interface FoodAnalysisBackend {

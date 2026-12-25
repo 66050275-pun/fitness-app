@@ -128,7 +128,6 @@ export async function passToAI(item: FoodScanItem, { signal, canBeInLibrary, tur
     // A refusal ends the countdown at once.
     const refused = ticket.token().then(() => new Promise<never>(() => {}));
     press = await Promise.race([countdownOver(item.id), refused]);
-    if (signal.aborted) throw aborted();
     if (!press.problem) { await turn(); ({ token, price } = await ticket.token()); }
   } catch (error) {
     if (!(error instanceof BillingError)) throw error;
@@ -245,11 +244,13 @@ export async function fetchLostScan(item: FoodScanItem, signal: AbortSignal): Pr
   const paid = item.paid!;
   item.status = 'analyzing'; item.progress = null; item.error = null; item.creditsNote = undefined;
   queue.redraw();
+  const stopped = new Promise<never>((_, reject) => { signal.addEventListener('abort', () => reject(aborted()), { once: true }); });
+  stopped.catch(() => {});
   const isOver = () => signal.aborted || !queue.isOpen() || item.paid !== paid;
   const fail = (error: string, note?: string) => { endPaidScan(item); queue.end(item, 'error'); item.error = error; item.creditsNote = note; };
   for (let silent = 0; !isOver(); await waitUnlessAborted(ASK_AGAIN_MS, signal)) {
     const record = findPaidScan(paid.jobId), service = getFoodAnalysisBackend()?.paid;
-    const answer = !record ? { kind: 'scan_gone', creditsReturned: 0 } as const : service ? await service.resume(record.jobId, record.resumeKey) : { kind: 'unknown' } as const;
+    const answer = !record ? { kind: 'scan_gone', creditsReturned: 0 } as const : service ? await Promise.race([service.resume(record.jobId, record.resumeKey), stopped]) : { kind: 'unknown' } as const;
     if (isOver()) return;
     if (answer.kind === 'scan_running') { silent = 0; continue; }
     if (answer.kind === 'unknown' && service && ++silent < SILENCE) continue;

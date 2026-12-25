@@ -535,7 +535,7 @@ async function runQueue(token: number): Promise<void> {
       });
       const result = await Promise.race([operation, aborted]);
       if (token !== generation || !available() || controller.signal.aborted || item.status !== 'analyzing') continue;
-      if (press && isLibraryMiss(result)) refuse(item, press.problem ?? 'service'); else takeAnswer(item, result, confirming);
+      if (press && isLibraryMiss(result)) refuse(item, pressOf(item.id)?.problem ?? 'service'); else takeAnswer(item, result, confirming);
     } catch (error) {
       if (token !== generation || !available()) return;
       // Skipping one photo cancels only its job; the remaining queue continues.
@@ -814,8 +814,6 @@ export function bindFoodScanHandlers(): void {
     const fromScannerButton = document.activeElement?.id === 'scan-stop-analysis';
     askBeforeCancel([activeItem()], () => {
       stopQueue();
-      // A scan that was lost before is still to be fetched.
-      startQueue();
       if (fromScannerButton) document.getElementById('scan-queue-title')?.focus({ preventScroll: true });
     });
   };
