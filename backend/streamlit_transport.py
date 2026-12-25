@@ -9,6 +9,7 @@ import asyncio
 import base64
 from collections import deque
 from collections.abc import Callable
+from copy import deepcopy
 from dataclasses import dataclass
 from datetime import datetime
 from functools import partial
@@ -25,13 +26,17 @@ from .food_analysis import validate_food_result
 from .food_cache import PROVIDER, FoodLibrary, LibraryDish, PhotoViews, WriteBackDraft, distinct_dishes
 from .food_embedding import EMBEDDING_MODEL_ID, centre_is_most_of, clean_vector
 from .maxplus import MAX_IMAGE_BYTES, AnalysisError, prepare_server_photo
-from .food_scan_pipeline import TOTAL_BATCHES, analyze_food_in_batches, complete_food_in_batches
+from .food_scan_pipeline import (MISSING_NUTRIENTS_WARNING, TOTAL_BATCHES, analyze_food_in_batches, complete_food_in_batches,
+                                 run_nutrient_batches)
+from .nutrients import complete_micronutrients
 from .off_library import OffLibrary, read_barcodes
 from .off_search import OffSearch, read_query
 from .settings import AnalysisSettings
 
 ID = re.compile(r"[a-zA-Z0-9-]{1,80}")
 SESSION_ITEM_SECONDS = 1200
+# A failed run can be repeated for free, but not in a burst: each one is up to six AI requests.
+RUN_SPACING_SECONDS = 5
 MAX_COUNTED_DISHES = 512
 PHOTO_SLOT_SECONDS = 1
 OFF_PRODUCTS_SPACING_SECONDS = 5
@@ -120,6 +125,19 @@ class PendingChoice:
     # The candidates' portions were judged from a side photo as well.
     from_both_sides: bool = False
     side_mismatch: bool = False
+    last_run: float = -math.inf
+
+
+@dataclass
+class UnfinishedMeal:
+    """An AI result that was sent with nutrients missing. It gets one run for those."""
+    frame: str
+    config_version: str
+    created_at: float
+    meal: dict
+    missing: list[int]
+    language: str
+    last_run: float = -math.inf
 
 
 @dataclass
@@ -150,6 +168,7 @@ class BrowserSession:
         self.attempts: deque[float] = deque()
         self.last_attempt = 0.0
         self.choices: dict[str, PendingChoice] = {}
+        self.unfinished: dict[str, UnfinishedMeal] = {}
         self.lookups: deque[float] = deque()
         self.library_tokens: dict[str, LibraryToken] = {}
         # Dishes this session has counted as a hit, and as a rejection. A new frame does not clear them.
@@ -160,7 +179,7 @@ class BrowserSession:
 
     def _prune_expired(self):
         now = time.monotonic()
-        for held in (self.choices, self.library_tokens):
+        for held in (self.choices, self.unfinished, self.library_tokens):
             for token in list(held):
                 if now - held[token].created_at > SESSION_ITEM_SECONDS:
                     del held[token]
@@ -174,6 +193,19 @@ class BrowserSession:
                 del self.choices[min(self.choices, key=lambda held: self.choices[held].created_at)]
             self.choices[token] = choice
             return True
+
+    def _hold_unfinished(self, job: Job, config_version: str, meal: dict, missing: list[int], language: str) -> dict:
+        """Keeps the meal for the run that may follow. Returns what the app needs to ask for it."""
+        meal = deepcopy(meal)
+        # The next run sees the meal as the first one did, without the note that some of it failed.
+        meal["warnings"] = [warning for warning in meal["warnings"] if warning != MISSING_NUTRIENTS_WARNING[language]]
+        token = str(uuid.uuid4())
+        with self.lock:
+            self._prune_expired()
+            if len(self.unfinished) >= 5:
+                del self.unfinished[min(self.unfinished, key=lambda held: self.unfinished[held].created_at)]
+            self.unfinished[token] = UnfinishedMeal(job.frame, config_version, time.monotonic(), meal, missing, language)
+        return {"token": token, "batches": len(missing)}
 
     def _admit_lookup(self, now: float) -> bool:
         while self.lookups and now - self.lookups[0] > 3600:
@@ -303,11 +335,11 @@ class BrowserSession:
             if from_library and message["action"] == "lookup_food" and not self._admit_lookup(now):
                 self._emit(request_id, frame, kind="error", code="session_rate_limit")
                 return
-            is_confirmation = message.get("action") == "confirm_food" or from_library
-            if not is_confirmation and ((self.last_attempt and now - self.last_attempt < 5) or len(self.attempts) >= 10):
+            sends_no_photo = message.get("action") in ("confirm_food", "complete_nutrients") or from_library
+            if not sends_no_photo and ((self.last_attempt and now - self.last_attempt < 5) or len(self.attempts) >= 10):
                 self._emit(request_id, frame, kind="error", code="session_rate_limit")
                 return
-            if not is_confirmation:
+            if not sends_no_photo:
                 self.last_attempt = now
                 self.attempts.append(now)
             job = Job(frame)
@@ -341,7 +373,8 @@ class BrowserSession:
                 if settings.error:
                     raise AnalysisError(settings.error)
                 action = message.get("action")
-                fields = {"analyze": {"photo", "dishHint", "sidePhoto"}, "confirm_food": {"selectionToken", "candidateId"}}
+                fields = {"analyze": {"photo", "dishHint", "sidePhoto"}, "confirm_food": {"selectionToken", "candidateId"},
+                          "complete_nutrients": {"resultToken"}}
                 if library is not None:
                     fields["analyze"] |= {"clientVector", "embeddingModel", "skipCache"}
                     fields |= {"lookup_food": {"vector", "embeddingModel"}, "reject_cache_match": {"cacheToken"}}
@@ -384,6 +417,49 @@ class BrowserSession:
                         return
                     finish(kind="result", result=found or {"kind": "food_library_miss"})
                     return record
+                last_progress = {"completedBatches": 0, "totalBatches": TOTAL_BATCHES}
+
+                def on_progress(progress: dict):
+                    last_progress.update(progress)
+                    if not job.cancelled:
+                        self._emit(request_id, job.frame, kind="progress", progress=progress)
+
+                def start_run(held: PendingChoice | UnfinishedMeal) -> None:
+                    """Takes a slot for another AI run of something this session holds. It is no new scan."""
+                    nonlocal reserved
+                    if time.monotonic() - held.last_run < RUN_SPACING_SECONDS:
+                        raise AnalysisError("session_rate_limit")
+                    budget.reserve(settings.daily_limit, count_scan=False)
+                    reserved = True
+                    held.last_run = time.monotonic()
+
+                if action == "complete_nutrients":
+                    token = body.get("resultToken")
+                    if not isinstance(token, str) or not ID.fullmatch(token):
+                        raise AnalysisError("selection_expired")
+                    with self.lock:
+                        self._prune_expired()
+                        unfinished = self.unfinished.get(token)
+                    if (unfinished is None or unfinished.frame != job.frame
+                            or unfinished.config_version != body["configVersion"]):
+                        raise AnalysisError("selection_expired")
+                    start_run(unfinished)
+                    known = unfinished.meal["micronutrients"]
+                    profile, missing = await run_nutrient_batches(settings.api_key, settings.model, unfinished.meal,
+                                                                  unfinished.missing, unfinished.language, settings.base_url,
+                                                                  on_progress)
+                    if len(missing) == len(unfinished.missing):
+                        raise AnalysisError("provider_error")
+                    found = {row["key"]: row for rows in profile.values() for row in rows}
+                    completed = complete_micronutrients({category: [found.get(row["key"], row) for row in rows]
+                                                         for category, rows in known.items()})
+                    # One step: a stop comes either before the answer, and the run is kept, or after it.
+                    with self.lock:
+                        if not job.cancelled:
+                            finish(kind="result", result={"kind": "nutrients_completed", "micronutrients": completed,
+                                                          "missing": len(missing)})
+                            self.unfinished.pop(token, None)
+                    return
                 hint = body.get("dishHint", "")
                 if not isinstance(hint, str) or len(hint) > 160:
                     raise AnalysisError("request_invalid")
@@ -417,12 +493,6 @@ class BrowserSession:
                     # A result mixed from two languages does not belong in either library.
                     if choice.draft is not None and choice.draft.language == body["language"]:
                         draft, views = choice.draft, choice.views
-                last_progress = {"completedBatches": 0, "totalBatches": TOTAL_BATCHES}
-
-                def on_progress(progress: dict):
-                    last_progress.update(progress)
-                    if not job.cancelled:
-                        self._emit(request_id, job.frame, kind="progress", progress=progress)
 
                 photo = None
                 # A dish hint tells the AI something the library cannot know, so such a scan never reads or writes it.
@@ -451,10 +521,13 @@ class BrowserSession:
                         if found:
                             finish(kind="result", result=found)
                             return record
-                budget.reserve(settings.daily_limit, count_scan=action == "analyze")
-                reserved = True
-                if action == "analyze" and photo is None:
-                    photo = prepare_server_photo(body.get("photo"))
+                if action == "confirm_food":
+                    start_run(choice)
+                else:
+                    budget.reserve(settings.daily_limit)
+                    reserved = True
+                    if photo is None:
+                        photo = prepare_server_photo(body.get("photo"))
                 side_photo = None
                 if "sidePhoto" in body:
                     try:
@@ -474,11 +547,9 @@ class BrowserSession:
 
                 outcome: dict = {}
                 if action == "confirm_food":
-                    with self.lock:
-                        if self.choices.pop(body["selectionToken"], None) is not choice or job.cancelled:
-                            raise AnalysisError("selection_expired")
-                    result = await complete_food_in_batches(settings.api_key, settings.model, selected, body["language"],
-                                                           settings.base_url, on_progress, outcome)
+                    # The choice stays until its result is out, so this works on a copy: a second try starts from the same meal.
+                    result = await complete_food_in_batches(settings.api_key, settings.model, deepcopy(selected),
+                                                           body["language"], settings.base_url, on_progress, outcome)
                 else:
                     if side_photo is not None:
                         # Shows the owner in the app's log that both photos go out together. Never what is in them.
@@ -502,12 +573,20 @@ class BrowserSession:
                     # Only for this user. The library's copy has no side photo to talk about.
                     warning = SIDE_MISMATCH_WARNING[body["language"]]
                     shown = {**validated, "warnings": [warning, *validated["warnings"][:29]]}
-                if not job.cancelled:
-                    on_progress({**last_progress, "percent": 100, "stage": "complete"})
+                on_progress({**last_progress, "percent": 100, "stage": "complete"})
+                # One step: a stop comes either before the result, and the choice is kept, or after it.
+                with self.lock:
+                    if job.cancelled:
+                        return
+                    if outcome["missing"]:
+                        shown = {**shown, "missingNutrients": self._hold_unfinished(job, body["configVersion"], validated,
+                                                                                     outcome["missing"], body["language"])}
                     finish(kind="result", result=shown)
-                    if library is not None and draft is not None:
-                        return partial(library.write_back, validated, draft, settings.model,
-                                       picked=action == "confirm_food", complete=outcome.get("allBatches") is True, views=views)
+                    if action == "confirm_food":
+                        self.choices.pop(body["selectionToken"], None)
+                if library is not None and draft is not None:
+                    return partial(library.write_back, validated, draft, settings.model,
+                                   picked=action == "confirm_food", complete=outcome.get("allBatches") is True, views=views)
             except asyncio.CancelledError:
                 pass
             except AnalysisError as error:
@@ -560,6 +639,7 @@ class BrowserSession:
                 self.seen_order.clear()
                 self.events.clear()
                 self.choices.clear()
+                self.unfinished.clear()
                 self.library_tokens.clear()
                 self.frame = frame
             if message.get("type") == "boot":

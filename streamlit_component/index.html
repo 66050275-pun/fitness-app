@@ -84,7 +84,7 @@
       search = data.id;
       outgoing.set(data.id,{id:data.id,action:data.action,payload:{query}}); send('requests'); return;
     }
-    if (data.type !== 'request' || !['analyze','confirm_food','lookup_food','reject_cache_match'].includes(data.action) || pending.has(data.id)) return;
+    if (data.type !== 'request' || !['analyze','confirm_food','complete_nutrients','lookup_food','reject_cache_match'].includes(data.action) || pending.has(data.id)) return;
     if (pending.size >= 1) { tellApp({type:'response',id:data.id,kind:'error',code:'service_busy'}); return; }
     const payload = data.payload;
     if (!payload || typeof payload !== 'object' || Array.isArray(payload)
@@ -92,6 +92,8 @@
         || ('sidePhoto' in payload && (typeof payload.sidePhoto !== 'string' || payload.sidePhoto.length > 5592408))))
       || (data.action === 'confirm_food' && (typeof payload.selectionToken !== 'string'
         || !/^[a-zA-Z0-9-]{1,80}$/.test(payload.selectionToken) || !/^option-[1-3]$/.test(payload.candidateId)))
+      || (data.action === 'complete_nutrients' && (typeof payload.resultToken !== 'string'
+        || !/^[a-zA-Z0-9-]{1,80}$/.test(payload.resultToken)))
       || (data.action === 'lookup_food' && (!Array.isArray(payload.vector) || payload.vector.length > 4096
         || !payload.vector.every(Number.isFinite)))
       || (data.action === 'reject_cache_match' && (typeof payload.cacheToken !== 'string'
