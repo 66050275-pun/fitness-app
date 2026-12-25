@@ -8,6 +8,8 @@ import { resolvePortionToBaseAmount } from '../../utils/portionCalculations.ts';
 import type { FillSuggestion } from '../../utils/fillMyDay.ts';
 import type { FoodDefinition } from '../../types/index.ts';
 import { renderFoodThumbnail, renderPhotoImage } from '../Food/FoodThumbnail.ts';
+import { batchFoodId, renderFillPlate } from '../Food/PlateBits.ts';
+import { isPlateLook } from '../../utils/look.ts';
 
 const number = (value: number | null) => formatDisplayNumber(value, 0);
 
@@ -26,6 +28,12 @@ function amountLabel(item: FillSuggestion, food?: FoodDefinition): string {
 }
 
 function thumbnail(item: FillSuggestion, food?: FoodDefinition): string {
+  if (isPlateLook()) {
+    const batch = item.source === 'meal_prep' ? store.getState().mealPrepBatches.find(entry => entry.id === item.batchId) : undefined;
+    const calories = item.nutrition.calories ?? 0;
+    const batchFood = batch && batchFoodId(batch);
+    return renderFillPlate(batchFood ? store.getFoodDefinitionById(batchFood) : food, batch?.photoId, calories, item.after.kcal + calories);
+  }
   if (item.source !== 'meal_prep') return renderFoodThumbnail(food, true);
   const photoId = store.getState().mealPrepBatches.find(entry => entry.id === item.batchId)?.photoId;
   return `<span class="food-thumbnail" aria-hidden="true">${photoId ? renderPhotoImage(photoId, 'kitchen')

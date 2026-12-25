@@ -1,6 +1,7 @@
 import { trHtml } from '../../i18n/index.ts';
 import { getFoodAnalysisBackend } from '../../services/foodAnalysisBackend.ts';
 import { store } from '../../store/appState';
+import { isPlateLook } from '../../utils/look.ts';
 import { QUICK_ADD_ACTIONS, type QuickAddAction } from './quickAddActions';
 import {
   renderSpecialProgramActivationFooter,
@@ -54,7 +55,13 @@ function renderWideAction(action: QuickAddAction): string {
 
 const WIDE_ACTIONS: readonly QuickAddAction['id'][] = ['meal-prep', 'shared-table', 'more'];
 
+/** The plate look: the same nine actions on one round plate, scanning in the middle. */
+function renderPlateMenu(): string {
+  return `<div class="add-wheel"><span class="plate-glass" aria-hidden="true"></span>${QUICK_ADD_ACTIONS.map(renderAction).join('')}</div>`;
+}
+
 function renderPrimaryMenu(): string {
+  if (isPlateLook()) return renderPlateMenu();
   return `
     <div class="quick-add-action-grid">
       ${QUICK_ADD_ACTIONS.filter((action) => !WIDE_ACTIONS.includes(action.id)).map(renderAction).join('')}

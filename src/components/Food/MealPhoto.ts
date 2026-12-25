@@ -5,6 +5,8 @@ import { store } from '../../store/appState.ts';
 import { escapeHtml, htmlJsArg } from '../../utils/sanitize.ts';
 import type { MealItem } from '../../types/index.ts';
 import { renderFoodThumbnail, renderPhotoImage } from './FoodThumbnail.ts';
+import { renderPlateDish } from './PlateDish.ts';
+import { isPlateLook } from '../../utils/look.ts';
 
 const icon = (name: string) => `<span class="material-symbols-outlined" aria-hidden="true">${name}</span>`;
 const ACCEPT = 'image/jpeg,image/png,image/webp';
@@ -47,16 +49,26 @@ export function renderPhotoRow(slot: PhotoSlot): string {
   </section>`;
 }
 
+/** The meal's own photo. In the plate look it is round, on glass, and a tap opens all of it; without a photo the plate shows the food's artwork. */
+function detailPicture(meal: MealItem, name: string): string {
+  const { photoId } = meal;
+  const thumb = photoId ? cachedThumbUrl(photoId) : undefined;
+  const figure = photoId ? `<figure class="meal-photo-full" data-meal-photo-full="${escapeHtml(photoId)}">
+      <img alt="${trHtml('Photo of {0}', name)}" decoding="async"${thumb ? ` src="${escapeHtml(thumb)}"` : ' hidden'}>
+      <figcaption class="nutrition-help" hidden></figcaption></figure>` : '';
+  if (!isPlateLook()) return figure;
+  if (!photoId) return `<div class="meal-plate" aria-hidden="true"><span class="plate-glass"></span>${renderPlateDish(meal)}</div>`;
+  return `<div class="meal-plate has-photo"><span class="plate-glass" aria-hidden="true"></span>${figure}
+      <button type="button" id="meal-photo-detail-open" onclick="window.openMealPhoto(${htmlJsArg(photoId)}, ${htmlJsArg(name)})" aria-label="${trHtml('View photo of {0}', name)}"></button></div>`;
+}
+
 /** The photo section of meal details. Changes are saved at once. */
 export function renderMealPhotoSection(meal: MealItem, name: string): string {
   const { busy, error } = store.getState().mealPhotoEdit?.mealId === meal.id ? store.getState().mealPhotoEdit! : { busy: false, error: null };
   const photoId = meal.photoId;
-  const thumb = photoId ? cachedThumbUrl(photoId) : undefined;
   return `<section class="meal-photo-section" aria-labelledby="meal-photo-title">
     <h3 id="meal-photo-title" class="sr-only">${trHtml('Meal photo')}</h3>
-    ${photoId ? `<figure class="meal-photo-full" data-meal-photo-full="${escapeHtml(photoId)}">
-      <img alt="${trHtml('Photo of {0}', name)}" decoding="async"${thumb ? ` src="${escapeHtml(thumb)}"` : ' hidden'}>
-      <figcaption class="nutrition-help" hidden></figcaption></figure>` : ''}
+    ${detailPicture(meal, name)}
     ${pickers('meal-photo-detail', htmlJsArg(`meal:${meal.id}`), photoId ? 'Take new photo' : 'Take photo', photoId ? 'Change photo' : 'Choose photo', busy)}
     ${photoId ? `<button type="button" id="meal-photo-detail-remove" class="ui-text-button is-danger" onclick="window.removeMealPhoto(${htmlJsArg(meal.id)})"${busy ? ' aria-disabled="true"' : ''}>${trHtml('Remove photo')}</button>` : ''}
     ${status(busy, error)}

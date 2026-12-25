@@ -4,6 +4,8 @@ import { store } from '../store/appState.ts';
 import { renderFoodEntryHeader } from '../components/Food/FoodEntryHeader.ts';
 import { renderFoodThumbnail } from '../components/Food/FoodThumbnail.ts';
 import { renderPhotoButton, renderPhotoRow } from '../components/Food/MealPhoto.ts';
+import { renderSharePlate } from '../components/Food/PlateBits.ts';
+import { isPlateLook } from '../utils/look.ts';
 import { BUILT_IN_FOOD_DEFINITIONS } from '../data/foodDefinitions.ts';
 import { foodLabel } from '../i18n/foodLabels.ts';
 import { searchFoodDefinitions } from '../utils/foodSearch.ts';
@@ -42,13 +44,20 @@ function choiceChips(dish: SharedDish, people: number): string {
   }).join('');
 }
 
+/** The dish with the user's part in colour. A photo still opens in full. */
+function sharePicture(dish: SharedDish, people: number): string {
+  const plate = renderSharePlate(dish, people);
+  return dish.photoId ? `<button id="${escapeHtml(`shared-photo-${dish.id}`)}" type="button" class="share-plate-button" onclick="window.openMealPhoto(${htmlJsArg(dish.photoId)}, ${htmlJsArg(dish.name)})"
+    aria-label="${trHtml('View photo of {0}', dish.name)}">${plate}</button>` : plate;
+}
+
 function dishCard(dish: SharedDish, people: number): string {
   const id = escapeHtml(dish.id);
   const food = dish.foodId ? store.getFoodDefinitionById(dish.foodId) : undefined;
   const meta = [dish.amountLabel, tr('Whole dish: {0}', known(dish.totalNutrition.calories, 0, 'kcal'))].filter(Boolean).join(' · ');
   return `<li class="nutrition-card shared-dish">
     <div class="shared-dish-heading">
-      ${dish.photoId ? renderPhotoButton(dish.photoId, dish.name, food?.icon || 'nutrition', `shared-photo-${dish.id}`) : renderFoodThumbnail(food)}
+      ${isPlateLook() ? sharePicture(dish, people) : dish.photoId ? renderPhotoButton(dish.photoId, dish.name, food?.icon || 'nutrition', `shared-photo-${dish.id}`) : renderFoodThumbnail(food)}
       <div class="shared-dish-title"><h3>${escapeHtml(dish.name)}</h3><p class="nutrition-help">${escapeHtml(meta)}</p></div>
       <div class="shared-dish-actions">${renderFoodInfoButton(food, `shared-${dish.id}`)}
         <button type="button" id="shared-edit-${id}" class="ui-icon-button" onclick="window.openSharedDishSheet(${htmlJsArg(dish.id)})" aria-label="${trHtml('Edit {0}', dish.name)}"><span class="material-symbols-outlined" aria-hidden="true">edit</span></button>

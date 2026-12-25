@@ -41,11 +41,11 @@ test('an unknown look falls back to the default, and each look keeps its own mar
 test('the plate style sheets come last, and only style the plate look', () => {
   const read = (file: string) => readFileSync(new URL(`../src/${file}`, import.meta.url), 'utf8');
   const main = read('main.ts');
-  const order = ['liquidGlass', 'plate'].map(name => main.indexOf(`import './ui/${name}.css'`));
+  const order = ['liquidGlass', 'plate', 'plateFood'].map(name => main.indexOf(`import './ui/${name}.css'`));
   assert.ok(order.every((at, i) => at > (order[i - 1] ?? 0)));
   // Every selector asks for the plate look, or for a class that only plate components write.
   const own = /plate|scan-|fill-disc|diary-day-number|add-wheel|share-|prep-box|day-plates|weight-dial|weight-needle|set-disc|welcome-table|settings-look|checkin-fullness/;
-  for (const file of ['plate']) {
+  for (const file of ['plate', 'plateFood']) {
     const css = read(`ui/${file}.css`).replace(/\/\*[\s\S]*?\*\//g, '');
     for (const [, selector] of css.matchAll(/([^{}]+)\{/g)) if (!selector!.trim().startsWith('@')) assert.match(selector!, own, `${file}.css`);
   }

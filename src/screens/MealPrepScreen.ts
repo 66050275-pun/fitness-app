@@ -6,6 +6,8 @@ import { getTodayKey, parseLocalDateKey } from '../utils/dateUtils.ts';
 import { escapeHtml, htmlJsArg } from '../utils/sanitize.ts';
 import { formatDisplayNumber } from '../utils/safeNumbers.ts';
 import { renderPhotoButton } from '../components/Food/MealPhoto.ts';
+import { renderPrepBoxes } from '../components/Food/PlateBits.ts';
+import { isPlateLook } from '../utils/look.ts';
 import type { MealPrepBatch } from '../types/index.ts';
 
 export function cookedLabel(cookedOn: string, today = getTodayKey()): string {
@@ -22,6 +24,7 @@ const known = (value: number | null, digits: number, unit: string) =>
 const photo = (batch: MealPrepBatch) => batch.photoId ? renderPhotoButton(batch.photoId, batch.name, 'kitchen', `meal-prep-photo-${batch.id}`) : '';
 
 function boxIcons(batch: MealPrepBatch): string {
+  if (isPlateLook()) return renderPrepBoxes(batch);
   return `<div class="meal-prep-boxes" aria-hidden="true">${batch.loggedMealIds.map(id =>
     `<span class="material-symbols-outlined meal-prep-box${id === null ? '' : ' is-eaten'}">${id === null ? 'check_box_outline_blank' : 'check_box'}</span>`).join('')}</div>`;
 }

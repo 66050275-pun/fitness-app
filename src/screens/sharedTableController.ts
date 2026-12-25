@@ -71,6 +71,7 @@ export function bindSharedTable(): void {
     paint(`shared-readout-${id}`, `${Number(value)}%`);
     const line = document.getElementById(`shared-share-${id}`);
     if (line) line.textContent = shareLineText(next, current.people);
+    document.getElementById(`shared-plate-${id}`)?.setAttribute('style', `--share:${Number(value)}%`);
     paint('shared-summary', renderSharedSummary({ ...current, dishes: current.dishes.map(item => item.id === id ? next : item) }));
   };
   window.setSharedPercent = (id, value) => { store.updateSharedDish(id, { choice: { kind: 'percent', value: Number(value) } }); };

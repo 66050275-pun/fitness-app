@@ -8,6 +8,8 @@ import { aggregateDailyMicronutrients } from '../../utils/nutrientCalculations.t
 import { ENERGY_LABELS, FULLNESS_LABELS } from '../../utils/mealCheckIn.ts';
 import { store } from '../../store/appState.ts';
 import { renderMealThumbnail } from './MealPhoto.ts';
+import { mealPlateSize, renderFillDisc } from './PlateBits.ts';
+import { isPlateLook } from '../../utils/look.ts';
 import { renderCalorieProgressRing } from '../Nutrition/CalorieProgressRing.ts';
 import type { MealItem } from '../../types/index.ts';
 
@@ -25,7 +27,8 @@ export function renderDiaryWeek(weekStart: string, selectedDate: string, calorie
         const target = targetFor(day.dateKey);
         const label = `${day.dayName}, ${day.monthName} ${day.dayNum}, ${day.year}. ${tr('{0} of {1} calories logged', formatDisplayNumber(consumed, 0), formatDisplayNumber(target, 0))}${day.isToday ? tr('. Today') : ''}`;
         return `<button id="diary-day-${day.dateKey}" type="button" class="diary-day" aria-pressed="${day.dateKey === selectedDate}" aria-label="${escapeHtml(label)}" onclick="window.selectDate(${htmlJsArg(day.dateKey)})">
-          <span>${escapeHtml(day.dayName)}</span><span aria-hidden="true">${renderCalorieProgressRing({ consumed, target, size: 36, strokeWidth: 3, innerContentHtml: `<span class="font-bold">${day.dayNum}</span>` })}</span>
+          <span>${escapeHtml(day.dayName)}</span>${isPlateLook() ? `${renderFillDisc(consumed, target)}<span class="diary-day-number" aria-hidden="true">${day.dayNum}</span>`
+            : `<span aria-hidden="true">${renderCalorieProgressRing({ consumed, target, size: 36, strokeWidth: 3, innerContentHtml: `<span class="font-bold">${day.dayNum}</span>` })}</span>`}
           <span class="diary-today-marker ${day.isToday ? 'is-today' : ''}" aria-hidden="true"></span>
         </button>`;
       }).join('')}
@@ -77,7 +80,7 @@ function renderDiaryMeal(meal: MealItem): string {
   const checkIn = checkInParts(meal, name);
   const profile = getMealMicronutrientsForDisplay(meal);
   const hasMicro = profile && [...profile.vitamins, ...profile.minerals, ...(profile.otherNutrients ?? [])].some(row => row.amount !== null && Number.isFinite(row.amount));
-  return `<li class="nutrition-card diary-meal-card"><div class="diary-meal-heading">
+  return `<li class="nutrition-card diary-meal-card"><div class="diary-meal-heading"${isPlateLook() ? ` style="--meal-plate:${mealPlateSize(getMealNutrientForDisplay(meal, 'calories'))}px"` : ''}>
     ${renderMealThumbnail(meal, name, `diary-photo-${meal.id}`)}
     <button id="diary-meal-${escapeHtml(meal.id)}" type="button" class="diary-open-meal" onclick="window.openMealDetail(${htmlJsArg(meal.id)})" aria-label="${trHtml('View meal {0}', name)}">
       <span class="diary-meal-name">${meal.mealPrepRef ? '<span class="material-symbols-outlined diary-meal-prep-icon" aria-hidden="true">kitchen</span>' : meal.foodSource === 'shared_table' ? '<span class="material-symbols-outlined diary-meal-prep-icon" aria-hidden="true">groups</span>' : ''}${escapeHtml(name)}</span><span class="nutrition-help">${escapeHtml(mealDescription(meal))} · ${escapeHtml(meal.time)}</span>
