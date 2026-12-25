@@ -158,14 +158,16 @@ def test_a_body_over_4_kb_is_refused(http):
     assert http.post("/v1/usage", content=b"").status_code == 400
 
 
-def test_no_pages_about_the_service(http):
-    for path in ("/docs", "/redoc", "/openapi.json", "/"):
+def test_no_pages_about_the_endpoints(http):
+    for path in ("/docs", "/redoc", "/openapi.json"):
         assert http.get(path).status_code == 404
 
 
 @pytest.mark.parametrize("trouble", [ServiceUnavailable("down"), RetryError("too late", None), StoreBusy()])
 def test_trouble_that_passes_is_a_503(clock, trouble):
     class Down:
+        client = None
+
         def add_usage(self, *_):
             raise trouble
 
@@ -175,10 +177,14 @@ def test_trouble_that_passes_is_a_503(clock, trouble):
 
 def test_trouble_is_answered_and_logged_without_details(clock, caplog):
     class Broken:
+        client = None
+
         def settle_hold(self, *_):
             raise RuntimeError(f"cannot save {EMAIL}")
 
     class Down:
+        client = None
+
         def settle_hold(self, *_):
             raise ServiceUnavailable(f"wallet of {EMAIL}")
 

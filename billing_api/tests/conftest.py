@@ -23,6 +23,7 @@ import pytest
 from billing_api import accounts as accounts_module
 from billing_api import service_auth
 from billing_api.settings import Settings
+from billing_api.tests.fakes import BILLING, CLIENT_ID, CLIENT_SECRET, CRON, FakeGoogle, FakeMailer
 
 SERVICE_KEY = "service-key-for-tests-" + "s" * 20
 OLD_SERVICE_KEY = "old-service-key-for-tests-" + "o" * 20
@@ -30,6 +31,10 @@ TOKEN_KEY = "token-key-for-tests-" + "t" * 20
 EMAIL = "somebody@example.com"
 START = datetime(2026, 12, 25, 5, 0, tzinfo=timezone.utc)
 SETTINGS = Settings(service_keys=(SERVICE_KEY, OLD_SERVICE_KEY), token_key=TOKEN_KEY)
+APP = "https://nutriai-test.streamlit.app"
+# As the owner sets it up, with everything on.
+FULL = Settings(service_keys=(SERVICE_KEY,), token_key=TOKEN_KEY, trial_credits=15, public_url=BILLING, app_origins=(APP,), google_client_id=CLIENT_ID,
+                google_client_secret=CLIENT_SECRET, mail_user="codes@example.com", mail_password="mail-password-for-tests", maintenance_account=CRON)
 
 
 class Clock:
@@ -117,6 +122,32 @@ def accounts(store):
 
 
 @pytest.fixture
+def google(clock, secrets_seen):
+    secrets_seen += [CLIENT_SECRET, "mail-password-for-tests", "codes@example.com", "ann@gmail.com", "ann@work.example", "bob@gmail.com"]
+    return FakeGoogle(clock)
+
+
+@pytest.fixture
+def mailer():
+    return FakeMailer()
+
+
+@pytest.fixture
+def serve(store, clock, google, mailer):
+    """The whole service with a browser in front of it. `settings` changes what the owner has set."""
+    from dataclasses import replace
+
+    from fastapi.testclient import TestClient
+
+    from billing_api.app import create_app
+
+    def start(**settings):
+        app = create_app(replace(FULL, **settings), store, clock, mailer=mailer, http=google.http)
+        return TestClient(app, base_url=BILLING, follow_redirects=False, headers={"X-Forwarded-For": "203.0.113.9"})
+    return start
+
+
+@pytest.fixture
 def account() -> str:
     return str(uuid.uuid4())
 
@@ -148,3 +179,9 @@ def secrets_seen(caplog, capfd, monkeypatch):
     for secret in secrets:
         # Six digits can be a part of any longer number.
         assert not re.search(rf"(?<!\w){re.escape(secret)}(?!\w)", everything), "a secret was logged"
+
+
+@pytest.fixture
+def person(serve, google, mailer):
+    from billing_api.tests.person import Person
+    return Person(serve(), google, mailer)

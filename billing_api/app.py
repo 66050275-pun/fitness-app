@@ -1,4 +1,9 @@
-"""The Billing API over HTTP. For now only for the AI backend, which proves itself with X-Service-Key.
+"""The Billing API over HTTP: for the AI backend, for the app, the pages, and the cleanup.
+
+  /v1/holds, /v1/usage      the AI backend, which proves itself with X-Service-Key (below)
+  the rest of /v1           the app (app_api.py)
+  /, /privacy, /signin and /account    pages for people (web.py)
+  /internal/maintenance     Cloud Scheduler, every half hour
 
 No request or answer is ever logged. Trouble is logged as the kind of error and where it happened, without its message.
 """
@@ -8,38 +13,33 @@ from collections.abc import Callable
 from datetime import datetime, timezone
 import logging
 import os
+import re
 import traceback
-from typing import Annotated, Any, Literal, TypeVar
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, FastAPI, Header, Request
 from fastapi.responses import JSONResponse, Response
 from google.api_core.exceptions import GoogleAPICallError, RetryError
 from google.cloud import firestore
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+import httpx
+from pydantic import Field
 
 from . import __version__
+from .accounts import AccountStore
+from .app_api import app_routes
+from .google import GoogleSignIn, GoogleTokens, GoogleUnavailable, TokenRefused
+from .http_tools import ApiError, AppCors, Body, Name, read_body
+from .mail import Mailer
 from .service_auth import TokenInvalid, is_service_key, read_scan_token
 from .settings import Settings, SettingsError, load_settings
-from .store import HoldClosed, StoreBusy, TooManyOpen, WalletStore
+from .sign_in import Providers
+from .store import HoldClosed, TooManyOpen, WalletStore
+from .transactions import StoreBusy
 from .wallet import ID, InsufficientCredits
+from .web import web_routes
 
 LOG = logging.getLogger("billing_api")
-MAX_BODY_BYTES = 4096
-
-
-class ApiError(Exception):
-    def __init__(self, status: int, code: str, **more: Any):
-        super().__init__(code)
-        self.status = status
-        self.body = {"code": code, **more}
-
-
-class Body(BaseModel):
-    model_config = ConfigDict(extra="forbid", strict=True)
-
-
 Count = Annotated[int, Field(ge=0, le=1_000_000_000)]
-Name = Annotated[str, Field(pattern=f"^{ID.pattern}$")]
 
 
 class Usage(Body):
@@ -73,26 +73,6 @@ class UsageBody(Body):
     usage: Usage
 
 
-AnyBody = TypeVar("AnyBody", bound=Body)
-
-
-def read_body(model: type[AnyBody]) -> Callable[[Request], Any]:
-    """Reads at most 4 KB. FastAPI's own reading has no limit, and its errors repeat what was sent."""
-
-    async def read(request: Request) -> AnyBody:
-        data = bytearray()
-        async for piece in request.stream():
-            data += piece
-            if len(data) > MAX_BODY_BYTES:
-                raise ApiError(400, "request_invalid")
-        try:
-            return model.model_validate_json(bytes(data))
-        except ValidationError:
-            raise ApiError(400, "request_invalid") from None
-
-    return read
-
-
 def read_job_id(job_id: str) -> str:
     if not ID.fullmatch(job_id):
         raise ApiError(400, "request_invalid")
@@ -102,9 +82,21 @@ def read_job_id(job_id: str) -> str:
 JobId = Annotated[str, Depends(read_job_id)]
 
 
-def create_app(settings: Settings, store: WalletStore, clock: Callable[[], datetime]) -> FastAPI:
+def create_app(settings: Settings, store: WalletStore, clock: Callable[[], datetime], mailer: Mailer | None = None,
+               http: httpx.Client | None = None) -> FastAPI:
+    """`mailer` and `http`, the way to Google, are only given by tests."""
+    http = http or httpx.Client(timeout=8, follow_redirects=False)
+    accounts = AccountStore(store, settings.token_key)
+    google_tokens = GoogleTokens(http, clock)
+    google = GoogleSignIn(settings.google_client_id, settings.google_client_secret, f"{settings.public_url}/signin/google/callback", google_tokens,
+                          http) if settings.google_on else None
+    mailer = (mailer or Mailer(settings.mail_user, settings.mail_password, settings.mail_host)) if settings.mail_on else None
+    providers = Providers(accounts, google, mailer)
+    app_router = app_routes(settings, accounts, providers, clock)
     app = FastAPI(title="NutriAI Billing API", version=__version__, docs_url=None, redoc_url=None, openapi_url=None)
     app.add_middleware(QuietErrors)
+    # Around the other one, so that the app can read its answers too.
+    app.add_middleware(AppCors, is_app=settings.is_app_origin, paths=[route.path for route in app_router.routes])
     app.add_exception_handler(ApiError, lambda _, error: JSONResponse(error.body, error.status))
 
     def require_service_key(x_service_key: Annotated[str | None, Header()] = None) -> None:
@@ -151,7 +143,21 @@ def create_app(settings: Settings, store: WalletStore, clock: Callable[[], datet
         store.add_usage(body.kind, body.usage.model_dump(), clock())
         return Response(status_code=204)
 
+    @app.post("/internal/maintenance")
+    def maintenance(request: Request) -> dict[str, int]:
+        given = re.fullmatch(r"Bearer (\S+)", request.headers.get("authorization", ""))
+        try:
+            claims = google_tokens.check(given[1], settings.public_url) if given and settings.maintenance_account else {}
+        except TokenRefused:
+            claims = {}
+        if not claims or claims.get("email") != settings.maintenance_account or claims.get("email_verified") is not True:
+            raise ApiError(401, "not_allowed")
+        now = clock()
+        return {"released": store.release_stale(now), "erased": accounts.erase_due(now), "deleted": accounts.delete_expired(now)}
+
     app.include_router(backend)
+    app.include_router(app_router)
+    app.include_router(web_routes(settings, accounts, providers, clock))
     return app
 
 
@@ -174,14 +180,14 @@ class QuietErrors:
         except Exception as error:
             if scope["type"] != "http":
                 raise
-            is_firestore = isinstance(error, (GoogleAPICallError, RetryError, StoreBusy))
-            if is_firestore:
-                LOG.warning("Firestore did not answer as expected: %s", type(error).__name__)
+            is_outside = isinstance(error, (GoogleAPICallError, RetryError, StoreBusy, GoogleUnavailable))
+            if is_outside:
+                LOG.warning("Firestore or Google did not answer as expected: %s", type(error).__name__)
             else:
                 LOG.error("%s at\n%s", type(error).__name__, "".join(traceback.format_tb(error.__traceback__)))
             if not started:
-                body = {"code": "unavailable" if is_firestore else "server_error"}
-                await JSONResponse(body, 503 if is_firestore else 500)(scope, receive, send)
+                body = {"code": "unavailable" if is_outside else "server_error"}
+                await JSONResponse(body, 503 if is_outside else 500)(scope, receive, send)
 
 
 def from_environment() -> FastAPI:
@@ -190,5 +196,8 @@ def from_environment() -> FastAPI:
         settings = load_settings(os.environ)
     except SettingsError as error:
         raise SystemExit(str(error)) from None
+    for name, on, parts in (("Google", settings.google_on, ("GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET")), ("email", settings.mail_on, ("MAIL_USER", "MAIL_PASSWORD"))):
+        if not on and any(os.environ.get(part) for part in parts):
+            LOG.warning("Sign-in with %s is off: it needs %s and %s.", name, *parts)
     store = WalletStore(firestore.Client(database="(default)"), settings.hold_max_seconds)
     return create_app(settings, store, lambda: datetime.now(timezone.utc))

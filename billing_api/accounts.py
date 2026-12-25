@@ -222,6 +222,9 @@ class AccountStore(Transactions):
                 raise SignedOut from None
         return session["accountId"], account
 
+    def read_account(self, account_id: str) -> dict[str, Any] | None:
+        return self._account(account_id).get(**self._quick).to_dict()
+
     def sign_out(self, token: str) -> None:
         self._session(token).delete(**self._quick)
 

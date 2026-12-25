@@ -34,6 +34,11 @@ REFUND_WINDOW = timedelta(minutes=20)
 SETTLE_REASONS = ("result", "choices", "user_cancel")
 RELEASE_REASONS = ("system", "not_started", "stale", "result_lost")
 RUN_KINDS = ("choice_run", "choice_retry", "free_run")
+# Entries that start a line of the history. The other ones say how a job ended.
+LINE_KINDS = {"grant": "grant", "adjust": "adjustment", "expire": "expired"}
+HISTORY_LINES = 30
+CURSOR = re.compile(r"([0-9]{1,17})_([a-zA-Z0-9-]{1,100})")
+EPOCH = datetime(1970, 1, 1, tzinfo=timezone.utc)
 USAGE_FIELDS = ("calls", "promptTokens", "completionTokens")
 NO_USAGE = dict.fromkeys(USAGE_FIELDS, 0)
 
@@ -223,6 +228,38 @@ class WalletStore(Transactions):
     def read_wallet(self, account_id: str) -> Wallet | None:
         return self._wallet(account_id).get().to_dict()
 
+    def history(self, account_id: str, before: str | None = None) -> tuple[list[dict[str, Any]], str | None]:
+        """The newest lines: {at, kind, credits, returned, reason}, one for each job, and where the next page starts.
+
+        The owner's reasons for an adjustment and the job IDs are left out. Raises ValueError for a `before` that is none.
+        """
+        ledger = self._wallet(account_id).collection("ledger")
+        newest_first = ledger.order_by("at", direction=firestore.Query.DESCENDING).order_by("__name__", direction=firestore.Query.DESCENDING)
+        found: list[tuple[str, dict[str, Any]]] = []
+        position = _read_cursor(before) if before is not None else None
+        while len(found) <= HISTORY_LINES:  # One more than fits tells whether there is another page.
+            query = newest_first.limit(3 * HISTORY_LINES)
+            entries = list((query.start_after({"at": position[0], "__name__": position[1]}) if position else query).stream(**self._quick))
+            found += [(entry.id, entry.to_dict()) for entry in entries if entry.get("type") == "hold" or entry.get("type") in LINE_KINDS]
+            if len(entries) < 3 * HISTORY_LINES:
+                break
+            position = (entries[-1].get("at"), entries[-1].id)
+        more, found = len(found) > HISTORY_LINES, found[:HISTORY_LINES]
+        jobs = [entry["jobId"] for _, entry in found if entry["type"] == "hold"]
+        holds = {hold.id: hold.to_dict() for hold in self.client.get_all(map(self._hold, jobs), **self._quick)} if jobs else {}
+        ends = [ledger.document(f"{job_id}-{end}") for job_id in jobs if holds[job_id]["state"] == "released" for end in ("release", "refund")]
+        returned = {end.get("jobId"): end.get("delta") for end in self.client.get_all(ends, **self._quick) if end.exists} if ends else {}
+        lines = []
+        for entry_id, entry in found:
+            line = {"at": entry["at"], "kind": LINE_KINDS.get(entry["type"], entry["feature"]), "credits": entry["credits"], "returned": 0, "reason": None}
+            if entry["type"] == "hold":
+                line |= {"returned": returned.get(entry["jobId"], 0), "reason": holds[entry["jobId"]]["reason"]}
+            elif entry_id == "trial":
+                line["kind"] = "trial"
+            lines.append(line)
+        last_id, last = found[-1] if found else ("", {})
+        return lines, f"{(last['at'] - EPOCH) // timedelta(microseconds=1)}_{last_id}" if more else None
+
     def ledger_sum(self, account_id: str) -> int:
         return sum(entry.get("delta") for entry in self._wallet(account_id).collection("ledger").select(["delta"]).stream())
 
@@ -347,6 +384,13 @@ class _Change:
             number += 1
             entry_id = f"{lot_id}-expire-{number}"
         return entry_id
+
+
+def _read_cursor(text: str) -> tuple[datetime, str]:
+    parts = CURSOR.fullmatch(text)
+    if not parts:
+        raise ValueError("Not a page of the history.")
+    return EPOCH + timedelta(microseconds=int(parts[1])), parts[2]
 
 
 def _check(allowed: object) -> None:
