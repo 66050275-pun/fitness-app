@@ -1,6 +1,6 @@
 # NutriAI — Future Payment, Subscription & Credit Wallet Architecture Plan
 
-Status: **Planned architecture specification.** Built so far: the service with accounts and wallets in `billing_api/` (on Google Cloud since 2026-12-25), the two scan repairs from Section 3.2 (v1.12.0), the scan server's part in `backend/`, and the account and credits screen in `src/` (v1.12.1). No user sees any of the credits yet: the switch in `backend/billing_settings.py` is locked until the 3-second countdown exists (Section 6). Revised 2026-12-25 against the code at v1.10.0 and the payment providers' public pages (Section 8). Rewarded ads (Section 3.4) and hosting (Section 1.3) added the same day.
+Status: **Planned architecture specification.** Built: **Phase 1** (Section 6). That is the service with accounts and wallets in `billing_api/` (on Google Cloud since 2026-12-25), the two scan repairs from Section 3.2, the scan server's part in `backend/`, and in the app the account and credits screen, the 3-second countdown, cancel, and results that come back after a lost connection. No user sees any of the credits before the owner sets `BILLING_MODE` in Streamlit ([BILLING_SETUP.md](BILLING_SETUP.md)). Everything about payments is still a plan. Revised 2026-12-25 against the code at v1.10.0 and the payment providers' public pages (Section 8). Rewarded ads (Section 3.4) and hosting (Section 1.3) added the same day.
 
 This document defines the privacy-preserving monetization architecture for **NutriAI**, combining **Free Core**, **NutriAI Pro Subscriptions**, and **Credit Top-up Packs** across **Web Checkout** (PromptPay QR / cards) and **Android Google Play Billing**. It follows the Core–Plugin boundary rules in [CORE_AND_PLUGIN_FLOWS.md](CORE_AND_PLUGIN_FLOWS.md).
 
@@ -279,7 +279,7 @@ How the rule works in detail **(Decided D8)**:
 
 Not part of that decision:
 
-- **Not enough credits** (technical detail): skip the countdown, look only in the library, and offer a Top-up if there is no match.
+- **Not enough credits** (technical detail): skip the countdown, look only in the library, and say why if there is no match. A Top-up button comes with Phase 2.
 - **Voice (`F03`) and the coach**: decide when they are designed, because 3 seconds before every chat message may feel slow.
 
 ### 3.2 One Scan from the AI to Settlement
@@ -351,7 +351,7 @@ Holds and settlement:
 | The result is ready but the Billing API does not answer | Show the result and repeat the settle request until the hold is released |
 | A hold from last month's quota is released after the monthly reset | That part is not added to the new month's quota |
 
-- **Keeping a result after a lost connection needs new code**: today a reload cancels the running job, and results live only in that browser session (`BrowserSession` in `backend/streamlit_transport.py`). The result may wait only in the AI backend's memory, never in the Billing API, and is deleted once it is delivered or after 20 minutes.
+- **A result after a lost connection (built)**: it waits only in the AI backend's memory (`backend/paid_scans.py`), never in the Billing API, and is deleted once it is delivered or after 20 minutes. The app keeps the key for it in the encrypted vault until the user has opened the result (`src/services/paidScanRecords.ts`).
 - **When the vault locks**, the app still clears everything on the device. It only leaves out the cancel message to the server, and asks for the result again after unlocking.
 
 ### 3.4 Free Credits from Ads the User Chooses to Watch
@@ -592,9 +592,9 @@ The prices are examples, not proposals. **(Proposed P9)**: Top-up packs **under 
 
 ## 6. Recommended 4-Phase Rollout Sequence
 
-Phase 1 progress: prompt 1 built. Prompt 2 built (v1.12.0), works for everybody without credits. Prompt 3 built and set up on Google Cloud by the owner (2026-12-25), not connected to the app yet: sign-in, trial credits, account deletion and the setup for Google Cloud ([BILLING_SETUP.md](BILLING_SETUP.md)). Prompt 4 built: the scan server can charge a scan and keep its result ([FOOD_SCAN_BACKEND.md](FOOD_SCAN_BACKEND.md#scans-that-use-credits)), but the switch stays locked until prompt 6. Prompt 5 built: the account and credits screen in the app and the privacy text (v1.12.1). The screen stays hidden while the switch is locked.
+**Phase 1 is built** (2026-12-25, prompts 1 to 6) and switched off. The service is on Google Cloud ([BILLING_SETUP.md](BILLING_SETUP.md)), and the owner decides in Streamlit Secrets when the app uses it: first `"optional"` for a test, where only people who have signed in use credits. How a scan with credits works: [FOOD_SCAN_BACKEND.md](FOOD_SCAN_BACKEND.md#scans-that-use-credits). Still to do before Phase 2: measure what a scan really costs, free retries included.
 
-1. **Phase 1 — Billing API, Wallet & Trial Credits (No Payments Yet)**
+1. **Phase 1 — Billing API, Wallet & Trial Credits (No Payments Yet): built**
    - Build the **Billing API** as its own service first (Section 1.1): sign-in, wallet transactions, `Reserve (Hold) → Settle / Auto-Refund`, the cleanup job for old holds and server-side rate configuration. Nothing else in this plan can start without it.
    - Add optional lightweight account linking (Google / Apple / Email) exclusively for AI features, together with **account deletion** (Section 4.4) and the corrected privacy text (Section 1.2) in the same release.
    - Add the 3-second countdown, its warnings in Thai and English, and the separate handling of user cancel and system failure (Sections 3.1 and 3.3).

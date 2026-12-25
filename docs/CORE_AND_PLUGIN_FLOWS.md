@@ -131,7 +131,7 @@ flowchart LR
   billing -.->|"Hold credits before an AI call, settle after"| vision
 ```
 
-Billing is specified in [PAYMENT_AND_CREDIT_PLAN.md](PAYMENT_AND_CREDIT_PLAN.md). The owner has decided the main points: a separate Billing API on Google Cloud Run with its own Firestore database, Stripe for web payments, and a 3-second countdown with a free Cancel before a photo goes to the AI. The service, the scan server's part and the account screen are built, and no user sees them yet. The countdown and everything about payments have no code. What is built when: Section 6 of the plan.
+Billing is specified in [PAYMENT_AND_CREDIT_PLAN.md](PAYMENT_AND_CREDIT_PLAN.md). The owner has decided the main points: a separate Billing API on Google Cloud Run with its own Firestore database, Stripe for web payments, and a 3-second countdown with a free Cancel before a photo goes to the AI. Phase 1 is built: the service, the scan server's part, the account screen, the countdown and cancel. It is switched off until the owner sets `BILLING_MODE`. Nothing about payments has code yet. What is built when: Section 6 of the plan.
 
 ### 0.3 Where Everything Runs
 
@@ -405,7 +405,22 @@ flowchart TD
   s1_done --> s1_photo(["Main photo kept encrypted on the device; side photo & scan buffers released"])
 ```
 
-Planned with billing: a 3-second countdown with a free Cancel before the photo goes to the AI, then a credit hold that is settled or released ([PAYMENT_AND_CREDIT_PLAN.md](PAYMENT_AND_CREDIT_PLAN.md), Section 3). Library matches stay free.
+While the owner has switched credits on, whoever pays with them gets these steps before "photo sent" to the AI. Library matches stay free. The rules are in [PAYMENT_AND_CREDIT_PLAN.md](PAYMENT_AND_CREDIT_PLAN.md), Section 3, and the code in [FOOD_SCAN_BACKEND.md](FOOD_SCAN_BACKEND.md#what-the-app-does).
+
+```mermaid
+flowchart TD
+  c_press["Press: price shown next to the button"] --> c_enough{"Enough credits?"}
+  c_enough -.->|"No, no account, or no answer: library only"| c_manual["No match: the reason and Enter manually (free)"]
+  c_enough -->|"Yes"| c_count["3-2-1 with a free Cancel; the library lookup already runs"]
+  c_count -->|"Cancel, app hidden, offline, locked"| c_ready(["Nothing sent, 0 credits, photo stays ready"])
+  c_count -->|"All photos found in the library"| c_free(["Library result, 0 credits"])
+  c_count -.->|"3 seconds over & no match"| c_ai["Hold the credits, then the photo goes to the AI"]
+  c_ai -.->|"Result or choices"| c_paid(["Full price, once"])
+  c_ai -.->|"System failure"| c_back(["Credits returned automatically"])
+  c_ai -->|"User cancels: the app asks first"| c_lost(["Full price, no result"])
+  c_ai -.->|"Lock, reload or lost connection"| c_wait["The scan goes on; its result waits 20 minutes"]
+  c_wait -.-> c_paid
+```
 
 ### Path 2: Restaurant Menu Scan Recommender (`F02`, planned)
 
@@ -588,7 +603,7 @@ flowchart TD
 | 13 | **Special Program Custom Tool Hooks** | D (Extension) | `registerSpecialProgramToolCallbacks` (`src/services/specialProgramToolCallbacks.ts`) | Callbacks take zero personal-data arguments and clear synchronously on vault lock | Hook ready + 6 built-in tools |
 | 14 | **Zero-Knowledge Encrypted Cloud Sync** | D (Extension) | `src/services/privateStorage.ts` (backup envelope) | Uploads `AES-256-GCM` ciphertext encrypted on-device; server cannot decrypt | Manual encrypted `.json` export/restore only (includes meal photo thumbnails, full photos on request) |
 | 15 | **Thai Product Copy (Open Food Facts)** | C (Data) | `src/services/packagedProductSearch.ts` + `backend/off_search.py`, `backend/off_library.py`, `scripts/off_import.py` | While typing, only the search text goes to the NutriAI server, which does not store or log it. After an online search only the found barcodes go (max 15). Pictures load from Open Food Facts. Firestore holds public product data, never who searched | Implemented: saving found products since v1.10.0, search while typing since v1.11.0. Both are off until Streamlit has the service account and `OFF_USER_AGENT`, and either the food library (row 7) is on or `OFF_LIBRARY_ENABLED = true`. The search also needs the two GitHub secrets and a first import |
-| 16 | **Billing API: Pro Subscription & Credit Wallet** | D (Extension) | Own service on Google Cloud Run; see [PAYMENT_AND_CREDIT_PLAN.md](PAYMENT_AND_CREDIT_PLAN.md) | Plan: optional account for billing only; the billing server never receives the PIN, vault key, meal photos or health records | Planned (main decisions made; the service with accounts and wallets is built in `billing_api/` and on Google Cloud since 2026-12-25; the scan server's part and the account screen are built and stay hidden while the switch in `backend/billing_settings.py` is locked) |
+| 16 | **Billing API: Pro Subscription & Credit Wallet** | D (Extension) | Own service on Google Cloud Run; see [PAYMENT_AND_CREDIT_PLAN.md](PAYMENT_AND_CREDIT_PLAN.md) | Plan: optional account for billing only; the billing server never receives the PIN, vault key, meal photos or health records | Phase 1 built and switched off (accounts, wallets and trial credits in `billing_api/` on Google Cloud, scans with credits, the account screen, countdown and cancel); payments and Pro are planned |
 
 ---
 

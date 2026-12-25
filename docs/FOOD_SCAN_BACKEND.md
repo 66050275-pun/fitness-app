@@ -48,7 +48,7 @@ The backend is registered in the client only when the public configuration is re
 1. Take photos or choose up to five JPEG/PNG/WebP photos using the platform picker. The gallery accepts multiple selections; the camera can append another photo. Each photo represents one dish/portion, with a Skip duplicate action. The camera option is a browser/native picker hint.
 2. Locally decode, resize to at most 1,600px per side and re-encode as JPEG. Reject input files over 12 MiB, unreasonable decoded dimensions and prepared payloads over 4 MiB. Re-encoding removes original EXIF metadata and the original filename; visible content in the photo remains visible.
 3. Show the configured backend label and EN/TH processing notice. Require explicit consent for the selected queue. Adding photos or changing backend registration resets consent. An optional dish hint (160 characters) is treated as untrusted data, not instructions.
-4. Analyze starts a sequential queue and returns to Home. A floating activity pill displays completed milestones and opens the queue. Navigation inside the unlocked app preserves work; Cancel, Clear, page close and vault lock stop work and ignore late responses. Each image/confirmation RPC has a 240-second client deadline. No OS background worker or cross-device job exists; ordinary privacy/idle locking remains active.
+4. Analyze starts a sequential queue and returns to Home. A floating activity pill displays completed milestones and opens the queue. Navigation inside the unlocked app preserves work; Cancel, Clear, page close and vault lock stop work and ignore late responses. With credits a countdown comes first, and a lock or a closed page does not lose a scan that is with the AI ([details](#what-the-app-does)). Each image/confirmation RPC has a 240-second client deadline. No OS background worker or cross-device job exists; ordinary privacy/idle locking remains active.
 5. With the food library on, search it first ([flow](#flow)). Otherwise, or when nothing matches, analyze with AI and validate the JSON. A clear high-confidence single dish proceeds to detailed nutrients. An uncertain/low-or-unknown-confidence dish or multiple identities pauses that photo with 1–3 choices, while other photos continue. Selecting ONE candidate resumes its detailed nutrients via a text-only confirmation RPC without another photo upload. If that fails or is stopped, the choices come back and can be picked again. Selecting a library dish returns its stored meal with no AI call. None fitting allows a user-initiated hint/retry or manual entry. Genuine non-food/unrecognizable images remain errors, not forced invented choices.
 6. Review and confirm each portion separately in the actual local day's diary. Alternatives and unfinished results never add calories. Scan IDs prevent duplicate confirmation of that draft; different photos of the same dish need the explicit Skip action. Saving one leaves the other results available; a rejected persistence queue restores the draft. Missing nutrition/confidence stays `null`; accepted writes use existing vault status/retry controls.
 
@@ -182,7 +182,7 @@ The review then shows **Some nutrients are missing** with the button **Analyze t
 
 ## Scans that use credits
 
-**Locked for now.** `CLIENT_READY` in `backend/billing_settings.py` is `False`, so every `BILLING_MODE` counts as `"off"` and nothing below happens. The app has no countdown and no warning yet, and nobody may be charged without them ([plan](PAYMENT_AND_CREDIT_PLAN.md), D5). While credits are off, the public config, the notices, the page's security policy and every scan are as they were.
+Off by default. The owner switches it on with `BILLING_MODE` in Streamlit Secrets ([BILLING_SETUP.md](BILLING_SETUP.md), step 6). While credits are off, the public config, the notices, the page's security policy and every scan are as they were. `CLIENT_READY` in `backend/billing_settings.py` says that this version of the app counts down and warns before it charges ([plan](PAYMENT_AND_CREDIT_PLAN.md), D5). With `False` every mode counts as `"off"`.
 
 | Secret | Value |
 | --- | --- |
@@ -242,7 +242,7 @@ sequenceDiagram
 The bridge sends two lists. `cancel` means that the user pressed it, or that the app needs the item no longer. `gone` means that the page went away while the request was running (`pagehide`). The page repeats both until the server has taken a message with them (`turn`).
 
 - After `cancel` of a paid scan the page gets one event `{kind: "cancelled", creditsUsed}`, also when the scan had just finished, was refused, or had never arrived. The server knows whether the cancel came in time, so the app shows this number and not its own guess. `cancel` with the number of a paid scan also throws its waiting result away.
-- Nothing is said when the server cannot know it: a page in a new session has to show its key with `resume_scan` before it can cancel that scan. The app needs a text for this case.
+- Nothing is said when the server cannot know it: a page in a new session has to show its key with `resume_scan` before it can cancel that scan. The app has a text for this case.
 - A changed config version is no cancel. For a paid scan that has gone out, and for paid choices or a free run that are open, the app must not send `cancel`, as it does today for every request: that costs the full price and deletes the result. It keeps its record and asks `resume_scan` with the new config, which binds the choices and the free run to the new version.
 - After a lost connection the page may send its last request again, to a new session. A photo with `billing` is not scanned then, because the first one may have been charged. The answer is the error `resume_first`: the app asks `resume_scan` and goes on from what that says.
 - After `gone`, or a new page in the same session, a paid scan whose photo is with the AI goes on, is charged as usual and keeps its slot of the 4. Every other job stops as before, and a hold is released.
@@ -263,7 +263,22 @@ The bridge sends two lists. `cancel` means that the user pressed it, or that the
 - For a job this server never got, it asks the billing service (`/lost`). Credits come back only if the server restarted since, which the service sees from `serverRun`, the random name of this memory.
 - `snapshot()` sends `session`, a random name of the browser session. The bridge passes it on with the config. When it changes while a paid scan is open, the app has to ask with `resume_scan`. The bridge then frees the place of that scan, or of the pick or free run that was waiting for an answer.
 
-Tests: `tests/test_billing_settings.py`, `tests/test_ai_usage.py`, `tests/test_billing.py`, `tests/test_paid_scan_store.py`, `tests/test_paid_scan.py`, with `tests/fake_billing.py` in place of the service.
+### What the app does
+
+`paysWithCredits()` in `src/services/scanCredits.ts` is the one question: credits are on, and somebody is signed in or the mode is `"required"`. If not, there is no price, no countdown and no other message to the server than before.
+
+- **A press** is one action that sends photos toward the AI: Analyze, Retry, None of these, Not this dish, Re-check portion. All its photos share one countdown of 3 seconds (`src/screens/scanPresses.ts`). A press during a running countdown takes the waiting photos along and starts again at 3, so one Cancel is true for all of them. A press has a feature name, so that a photo of a menu can use the same gate later. Picking a dish and the free run for missing nutrients have no countdown.
+- **During the countdown** the library lookup already runs. A photo goes out only when the time is over **and** its own lookup had no match. If every photo is found, the countdown ends at once. Hidden, offline, locked or closed: nothing is sent, and it never starts again by itself. Another screen of the app is no cancel: the pill shows the same number and the same Cancel.
+- **Right before a photo goes out** (`passToAI` in `src/screens/paidScans.ts`) the app asks the billing service for a token, compares its price with the one on the screen, and saves `{jobId, resumeKey, startedAt, price}` in the vault. If any of that fails, nothing is sent.
+- **Without enough credits, without an account in `"required"`, or without an answer from the billing service** there is no countdown. The photo is looked up in the library with `libraryOnly`, and without a match the item says why.
+- **A cancel** asks first while the AI works on that photo, because it costs the full price. The app then shows what the server says in `cancelled`, or points to the AI credits screen when nothing comes within 10 seconds. A photo that waits is removed without a question.
+- **A lock, a reload, a new session, a changed config and the 240-second limit** are lost connections and no cancels. The app asks `resume_scan` every 3 seconds, before any other photo of the queue, because the server does one scan at a time. After a reload the result is a new item without a photo, and the pill says "Your last scan is ready". After 5 questions without an answer the item offers **Get the result** instead, and the record stays.
+- **The records** are in the vault under `nutriai_paid_scan`, at most 10, each for 25 minutes, and in no backup. There can be several, because a result counts as delivered (`scan_received`) only when the user has opened its review, and for choices only with the final dish.
+- **The balance** is read when the scanner opens and after every scan that went out.
+
+Tests of the app's part: `tests/scan-countdown.test.ts`, `tests/paid-scan-records.test.ts`, `tests/paid-scan-queue.test.ts`.
+
+Tests of the server's part: `tests/test_billing_settings.py`, `tests/test_ai_usage.py`, `tests/test_billing.py`, `tests/test_paid_scan_store.py`, `tests/test_paid_scan.py`, with `tests/fake_billing.py` in place of the service.
 
 ## Accounting and persistence
 
@@ -292,7 +307,8 @@ Tests: `tests/test_billing_settings.py`, `tests/test_ai_usage.py`, `tests/test_b
 - `backend/food_scan_pipeline.py`: six sequential nutrient batches, or only the missing ones, bounded cancellation, partial-result handling and real stage progress.
 - `backend/food_analysis.py`: strict server response schema and included-fat validation.
 - `backend/streamlit_transport.py`: session jobs, cancellation, deduplication and bounded owner request budget.
-- `backend/billing_settings.py`, `backend/billing.py`, `backend/paid_scans.py`: [scans that use credits](#scans-that-use-credits), locked for now.
+- `backend/billing_settings.py`, `backend/billing.py`, `backend/paid_scans.py`: [scans that use credits](#scans-that-use-credits).
+- `src/screens/scanPresses.ts`, `src/screens/paidScans.ts`, `src/utils/scanCountdown.ts`, `src/services/scanCredits.ts`, `src/services/paidScanRecords.ts`, `src/components/FoodScan/ScanCredits.ts`: [the app's part of it](#what-the-app-does).
 - Food library files: see [its own code map](#library-code-map).
 
 ## Batched analysis and percentage progress
