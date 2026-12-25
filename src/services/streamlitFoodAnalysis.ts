@@ -1,6 +1,6 @@
 import { getLanguage } from '../i18n/index.ts';
 import { registerFoodAnalysisBackend } from './foodAnalysisBackend.ts';
-import type { FoodAnalysisRequest, FoodSelectionRequest } from './foodAnalysisBackend.ts';
+import type { FoodAnalysisRequest, FoodSelectionRequest, PaidUpload, ResumedScan } from './foodAnalysisBackend.ts';
 import type { FoodAnalysisProgress } from '../types/index.ts';
 import { normalizeFoodScanProgress } from '../utils/foodScanProgress.ts';
 import { waitUnlessAborted } from '../utils/foodScanQueue.ts';
@@ -14,6 +14,8 @@ const LOOKUP_SPACING_MS = 1200;
 const SEARCH_TIMEOUT_MS = 8000;
 /** The server gives up on its store after 4 s. Past this the bridge itself is stuck, so use the photo path. */
 const LOOKUP_TIMEOUT_MS = 8000;
+/** How long to wait for what a canceled scan has cost, and for what became of a lost one. */
+const CREDITS_ANSWER_MS = 10_000;
 interface PublicConfig {
   ready: boolean;
   provider: 'Maxplus';
@@ -45,13 +47,22 @@ export interface BillingConfig {
 type BridgeAction = 'analyze' | 'confirm_food' | 'complete_nutrients' | 'lookup_food' | 'reject_cache_match';
 type RequestOptions = Pick<FoodAnalysisRequest, 'language' | 'signal' | 'onProgress'>;
 interface PendingRequest {
+  action: BridgeAction;
   resolve: (result: unknown) => void;
   reject: (reason: Error) => void;
   signal: AbortSignal;
   abort: () => void;
   onProgress?: (progress: FoodAnalysisProgress) => void;
   lastProgress: number;
+  /** Nobody waits any more, and no cancel is sent. */
+  lose: () => void;
+  /** Set for a scan with credits. */
+  paid?: PaidUpload;
 }
+/** Abort with this reason when the page goes away: a scan with credits is not canceled by that, and everything else is. */
+export const SCAN_LOST = new DOMException('Lost', 'AbortError');
+/** The answer to a scan with credits, or to a pick of it, will not come this way any more. It can be asked for with resume(). */
+export class ScanLostError extends Error { constructor() { super('The answer to this scan was lost.'); this.name = 'ScanLostError'; } }
 
 const ERROR_KEYS: Readonly<Record<string, string>> = {
   service_not_configured: 'AI scanning is not available yet. You can enter nutrition manually.',
@@ -75,6 +86,9 @@ const ERROR_KEYS: Readonly<Record<string, string>> = {
   daily_limit_reached: 'Today’s AI scan allowance has been reached. You can enter nutrition manually.',
   service_busy: 'The AI service is busy. Wait before trying again.',
   selection_expired: 'These food choices expired. Add a dish name and analyze the photo again.',
+  insufficient_credits: 'Not enough credits for an AI scan. You can still enter it yourself, free.',
+  account_required: 'Link an account to scan with AI.',
+  billing_unavailable: 'The credit system does not answer, so nothing was sent to the AI and no credits were used.',
 };
 
 export class FoodAnalysisServiceError extends Error {
@@ -94,6 +108,11 @@ let bridgeOrigin = '';
 let lastLookup = -Infinity;
 const pending = new Map<string, PendingRequest>();
 let search: { id: string; end: (answer: unknown) => void } | null = null;
+let resume: { id: string; end: (answer: ResumedScan) => void } | null = null;
+/** Canceled scans whose cost the server has not told yet. */
+const cancels = new Map<string, (creditsUsed: number | null) => void>();
+/** The server's name of this browser session. Another one does not know what the one before was working on. */
+let session: string | null = null;
 
 export function isFoodAnalysisAccessCodeRequired(): boolean { return config?.ready === true && config.accessCodeRequired; }
 export function setFoodAnalysisAccessCode(value: string): void { accessCode = value.slice(0, 256); }
@@ -161,19 +180,23 @@ function normalizeConfig(value: unknown): PublicConfig | null {
 }
 
 function requestAnalysis(action: BridgeAction, payload: Record<string, unknown>,
-  { language, signal, onProgress }: RequestOptions, selectedConfig = config, selectedFrame = frame): Promise<unknown> {
+  { language, signal, onProgress }: RequestOptions, selectedConfig = config, selectedFrame = frame, paid?: PaidUpload): Promise<unknown> {
   if (!selectedConfig?.ready || !selectedFrame) return Promise.reject(new FoodAnalysisServiceError('service_not_configured'));
   if (signal.aborted || frame !== selectedFrame || config?.version !== selectedConfig.version)
     return Promise.reject(new DOMException('Aborted', 'AbortError'));
-  const id = crypto.randomUUID();
+  const id = paid?.jobId ?? crypto.randomUUID();
   return new Promise((resolve, reject) => {
-    const item: PendingRequest = { resolve, reject, signal, onProgress, lastProgress: 0, abort: () => {
+    const lose = () => { release(id, item); reject(new ScanLostError()); };
+    const item: PendingRequest = { action, resolve, reject, signal, onProgress, lastProgress: 0, lose, paid, abort: () => {
+      if (paid && signal.reason === SCAN_LOST) { lose(); return; }
       release(id, item); post({ type: 'cancel', id }); reject(new DOMException('Aborted', 'AbortError'));
     } };
     signal.addEventListener('abort', item.abort, { once: true }); pending.set(id, item);
+    paid?.onSent();
     post({ type: 'request', id, action, payload: {
       ...payload, language, consent: true, configVersion: selectedConfig.version,
-      accessCode: selectedConfig.accessCodeRequired ? accessCode : ''
+      accessCode: selectedConfig.accessCodeRequired ? accessCode : '',
+      ...(paid ? { billing: { token: paid.token, resumeKey: paid.resumeKey } } : {})
     } });
   });
 }
@@ -216,9 +239,9 @@ async function analyze(request: FoodAnalysisRequest): Promise<unknown> {
   for (const image of [photo, request.sidePhoto])
     if (image && (image.type !== 'image/jpeg' || image.size > 4 * 1024 * 1024)) throw new FoodAnalysisServiceError('photo_invalid');
   const library = selectedConfig.foodLibrary;
-  if (!library) return uploadPhoto(request, {}, selectedConfig, selectedFrame);
-  // A hint tells the AI something the library cannot know.
-  if (request.skipLibrary || request.dishHint?.trim()) return uploadPhoto(request, { skipCache: true }, selectedConfig, selectedFrame);
+  if (!library) return uploadPhoto(request, {}, selectedConfig, selectedFrame, false);
+  // A hint tells the AI something the library cannot know. Without the AI the library is still worth a look.
+  if (request.skipLibrary || (request.dishHint?.trim() && !request.libraryOnly)) return uploadPhoto(request, { skipCache: true }, selectedConfig, selectedFrame, false);
 
   const report = (percent: number, stage: FoodAnalysisProgress['stage'], downloadPercent?: number) => {
     try {
@@ -237,11 +260,11 @@ async function analyze(request: FoodAnalysisRequest): Promise<unknown> {
   if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
   report(12, 'matching');
   // Without a fingerprint the server makes one from the photo and looks it up before any AI work.
-  if (!vector) return uploadPhoto(request, {}, selectedConfig, selectedFrame);
+  if (!vector) return uploadPhoto(request, {}, selectedConfig, selectedFrame, true);
   const { found, vectorRefused } = await findInLibrary(vector, request, selectedConfig, selectedFrame);
   if (found) return found;
   report(14, 'meal');
-  return uploadPhoto(request, vectorRefused ? {} : { clientVector: vector, embeddingModel: FOOD_EMBEDDING_MODEL_ID }, selectedConfig, selectedFrame);
+  return uploadPhoto(request, vectorRefused ? {} : { clientVector: vector, embeddingModel: FOOD_EMBEDDING_MODEL_ID }, selectedConfig, selectedFrame, !!vectorRefused);
 }
 
 async function encodePhoto(photo: Blob, signal: AbortSignal): Promise<string> {
@@ -253,15 +276,20 @@ async function encodePhoto(photo: Blob, signal: AbortSignal): Promise<string> {
   return btoa(binary);
 }
 
-async function uploadPhoto({ photo, sidePhoto, maySendSidePhoto, language, signal, onProgress, dishHint, beforePhotoUpload }: FoodAnalysisRequest,
-  libraryFields: Record<string, unknown>, selectedConfig: PublicConfig, selectedFrame: string): Promise<unknown> {
-  await beforePhotoUpload?.();
+/** `libraryIsOpen`: the server can still find this photo in the library, because the phone could not ask with a fingerprint. */
+async function uploadPhoto({ photo, sidePhoto, maySendSidePhoto, language, signal, onProgress, dishHint, beforePhotoUpload, libraryOnly }: FoodAnalysisRequest,
+  libraryFields: Record<string, unknown>, selectedConfig: PublicConfig, selectedFrame: string, libraryIsOpen: boolean): Promise<unknown> {
+  if (libraryOnly && !libraryIsOpen) return { kind: 'food_library_miss' };
+  const pass = await beforePhotoUpload?.();
+  const paid = pass && 'jobId' in pass ? pass : undefined, onlyLooks = libraryOnly || (pass && 'libraryOnly' in pass);
+  if (onlyLooks && !libraryIsOpen) return { kind: 'food_library_miss' };
   const encoded = await encodePhoto(photo, signal);
   const side = sidePhoto && maySendSidePhoto?.() !== false ? { sidePhoto: await encodePhoto(sidePhoto, signal) } : {};
   if (signal.aborted || frame !== selectedFrame || config?.version !== selectedConfig.version)
     throw new DOMException('Aborted', 'AbortError');
+  if (onlyLooks) return requestAnalysis('analyze', { photo: encoded, dishHint: '', libraryOnly: true }, { language, signal, onProgress }, selectedConfig, selectedFrame);
   return requestAnalysis('analyze', { photo: encoded, ...side, dishHint: (dishHint ?? '').slice(0, 160), ...libraryFields },
-    { language, signal, onProgress }, selectedConfig, selectedFrame);
+    { language, signal, onProgress }, selectedConfig, selectedFrame, paid);
 }
 
 function confirmSelection(request: FoodSelectionRequest): Promise<unknown> {
@@ -279,6 +307,54 @@ async function rejectMatch(token: string, options: RequestOptions): Promise<void
 /** Whether there are credits at all: the one question that screens ask. Never without a scan server, as in the Android app. */
 export function isBillingAvailable(): boolean { return !!config?.billing; }
 export function getBillingConfig(): BillingConfig | null { return config?.billing ?? null; }
+
+// ------------------------------------------------- scans with credits
+
+const isScanId = (value: unknown): value is string => typeof value === 'string' && /^[a-zA-Z0-9-]{1,80}$/.test(value);
+const isCredits = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) >= 0 && (value as number) <= 1_000_000_000;
+
+function readResumed(message: Record<string, unknown>): ResumedScan {
+  if (message.kind !== 'result' || !message.result || typeof message.result !== 'object') return { kind: 'unknown' };
+  const { kind, code, creditsReturned } = message.result as Record<string, unknown>;
+  if (kind === 'scan_running') return { kind };
+  if (kind === 'scan_failed') return { kind, code: typeof code === 'string' ? code : 'service_error' };
+  if (kind === 'scan_gone') return isCredits(creditsReturned) ? { kind, creditsReturned } : { kind: 'unknown' };
+  return { kind: 'answer', result: message.result };
+}
+function endResume(answer: ResumedScan): void { const ended = resume; resume = null; ended?.end(answer); }
+function resumeScan(jobId: string, resumeKey: string): Promise<ResumedScan> {
+  endResume({ kind: 'unknown' });
+  if (!config?.billing || !frame) return Promise.resolve({ kind: 'unknown' });
+  const id = crypto.randomUUID();
+  return new Promise(resolve => {
+    const timer = window.setTimeout(() => { if (resume?.id === id) endResume({ kind: 'unknown' }); }, CREDITS_ANSWER_MS);
+    resume = { id, end: answer => { window.clearTimeout(timer); resolve(answer); } };
+    post({ type: 'request', id, action: 'resume_scan', payload: { jobId, resumeKey } });
+  });
+}
+function scanReceived(jobId: string): void {
+  if (config?.billing && frame) post({ type: 'request', id: crypto.randomUUID(), action: 'scan_received', payload: { jobId } });
+}
+function cancelScan(jobId: string): Promise<number | null> {
+  return new Promise(resolve => {
+    const timer = window.setTimeout(() => cancels.get(jobId)?.(null), CREDITS_ANSWER_MS);
+    cancels.set(jobId, creditsUsed => { cancels.delete(jobId); window.clearTimeout(timer); resolve(creditsUsed); });
+    const item = pending.get(jobId);
+    if (item) item.abort(); else post({ type: 'cancel', id: jobId });
+  });
+}
+/** The page goes on, but not with these answers. Only a scan with credits can be asked for again. */
+function losePending(): void { for (const item of pending.values()) if (item.paid) item.lose(); else item.abort(); }
+/** The bridge has given up on these three as well (streamlit_component/index.html). */
+function loseSession(): void {
+  for (const item of pending.values()) if (item.paid) item.lose(); else if (item.action === 'confirm_food' || item.action === 'complete_nutrients') item.abort();
+}
+/** Everything ends here, for example with a lock. A scan with credits goes on at the server. */
+function endAll(): void {
+  accessCode = ''; endSearch(null); endResume({ kind: 'unknown' });
+  for (const end of cancels.values()) end(null);
+  losePending();
+}
 
 export function isOffLibraryOn(): boolean { return !!config?.offLibrary; }
 /** When our copy of Open Food Facts was made, or null while the server has none to search. */
@@ -325,6 +401,10 @@ export function initializeStreamlitFoodAnalysis(): void {
     if (message.type === 'config') {
       const next = normalizeConfig(message.config);
       if (!next) return;
+      // A new session at the server, after a lost connection for example, knows nothing of what was asked before.
+      const before = session;
+      session = isScanId(message.session) ? message.session : null;
+      if (before && session && session !== before && next.billing && message.frame === frame) loseSession();
       // The Open Food Facts library has nothing to do with scans: a change of it must not end one, or its consent.
       const signature = `${message.frame}:${JSON.stringify({ ...next, offLibrary: undefined })}`;
       const offLibraryChanged = JSON.stringify(next.offLibrary) !== JSON.stringify(config?.offLibrary);
@@ -333,13 +413,14 @@ export function initializeStreamlitFoodAnalysis(): void {
         if (offLibraryChanged) document.dispatchEvent(new Event('nutriai:off-library-change'));
         return;
       }
-      for (const item of pending.values()) item.abort();
-      endSearch(null);
+      losePending();
+      endSearch(null); endResume({ kind: 'unknown' });
       const billingChanged = JSON.stringify(next.billing) !== JSON.stringify(config?.billing);
       config = next; frame = message.frame; configurationSignature = signature; accessCode = '';
       registerFoodAnalysisBackend(next.ready ? { label: next.model ? `Maxplus · ${next.model}` : 'Maxplus',
         photoProcessingNotice: next.notice, analyze, confirmSelection, discardSelection, completeNutrients,
-        ...(next.foodLibrary ? { library: { rejectMatch } } : {}) } : null);
+        ...(next.foodLibrary ? { library: { rejectMatch } } : {}),
+        ...(next.billing ? { paid: { resume: resumeScan, received: scanReceived, cancel: cancelScan, lose: (jobId: string) => pending.get(jobId)?.lose() } } : {}) } : null);
       document.dispatchEvent(new Event('nutriai:food-backend-change'));
       if (billingChanged) document.dispatchEvent(new Event('nutriai:billing-change'));
       if (offLibraryChanged) document.dispatchEvent(new Event('nutriai:off-library-change'));
@@ -350,8 +431,12 @@ export function initializeStreamlitFoodAnalysis(): void {
       endSearch(message.kind === 'result' ? message.result : message.code === 'session_rate_limit' ? 'busy' : null);
       return;
     }
+    if (message.id === resume?.id) { endResume(readResumed(message)); return; }
+    if (message.kind === 'cancelled') { cancels.get(message.id)?.(isCredits(message.creditsUsed) ? message.creditsUsed : null); return; }
     const item = pending.get(message.id); if (!item) return;
     if (message.kind === 'progress') {
+      const credits = message.credits as { charged?: unknown; started?: unknown } | undefined;
+      if (item.paid && credits?.started === true && isCredits(credits.charged)) item.paid.onCharged(credits.charged);
       const progress = normalizeFoodScanProgress(message.progress);
       if (progress && !item.signal.aborted && progress.percent >= item.lastProgress) {
         item.lastProgress = progress.percent;
@@ -363,12 +448,8 @@ export function initializeStreamlitFoodAnalysis(): void {
     if (message.kind === 'result') item.resolve(message.result);
     else item.reject(new FoodAnalysisServiceError(typeof message.code === 'string' ? message.code : 'service_error'));
   });
-  document.addEventListener('nutriai:lock-start', () => {
-    accessCode = ''; endSearch(null); for (const item of pending.values()) item.abort();
-  });
-  window.addEventListener('pagehide', () => {
-    accessCode = ''; endSearch(null); for (const item of pending.values()) item.abort();
-  });
+  document.addEventListener('nutriai:lock-start', endAll);
+  window.addEventListener('pagehide', endAll);
   // The backend sidecar is mounted alongside the original st.iframe. Only its public handshake is retried.
   // The app itself never moves to a component asset origin, so existing encrypted IndexedDB stays accessible.
   let attempts = 0;
