@@ -13,13 +13,16 @@ from pathlib import Path
 import streamlit as st
 import streamlit.components.v1 as components
 
+from backend.billing import BillingClient
+from backend.billing_settings import BillingSettings, allow_address, load_billing_settings
 from backend.food_cache import FoodLibrary, open_food_library
 from backend.food_cache_settings import FoodCacheSettings, load_food_cache_settings
 from backend.food_embedding import EMBEDDING_MODEL_ID
 from backend.off_library import OffLibrary, open_off_library
 from backend.off_library_settings import OffLibrarySettings, load_off_library_settings
 from backend.off_search import OffSearch, open_off_search
-from backend.settings import load_settings, with_food_library, with_off_library
+from backend.paid_scans import PaidScanStore
+from backend.settings import load_settings, with_billing, with_food_library, with_off_library
 from backend.streamlit_transport import BrowserSession, ScanBudget
 
 
@@ -79,8 +82,12 @@ def prepare_frontend(source_signature: str, dependency_signature: str) -> str:
 
 
 @st.cache_data(show_spinner=False)
-def load_frontend_html(frontend_path: str, source_signature: str) -> str:
-    """Inline the Vite output so Streamlit does not expect component handshakes."""
+def load_frontend_html(frontend_path: str, source_signature: str, billing_address: str) -> tuple[str, str]:
+    """Inline the Vite output so Streamlit does not expect component handshakes.
+
+    The page may talk to `billing_address`, when there is one. Returns that too, or "" when the page's policy has no place for
+    it: then there are no credits.
+    """
     assets = Path(frontend_path) / "assets"
     javascript_files = sorted(assets.glob("*.js"))
     css_files = sorted(assets.glob("*.css"))
@@ -88,6 +95,13 @@ def load_frontend_html(frontend_path: str, source_signature: str) -> str:
         raise RuntimeError("Expected one bundled JavaScript file and one CSS file in dist/assets")
 
     html = (Path(frontend_path) / "index.html").read_text(encoding="utf-8")
+    if billing_address:
+        allowed = allow_address(html, billing_address)
+        if allowed is None:
+            print("Credits are off: the security policy of the built page is not as expected", flush=True)
+            billing_address = ""
+        else:
+            html = allowed
     javascript = javascript_files[0].read_text(encoding="utf-8")
     stylesheet = css_files[0].read_text(encoding="utf-8")
 
@@ -115,7 +129,7 @@ def load_frontend_html(frontend_path: str, source_signature: str) -> str:
     if script_count != 1 or stylesheet_count != 1:
         raise RuntimeError("Could not inline the JavaScript and CSS references in dist/index.html")
 
-    return html
+    return html, billing_address
 
 
 st.markdown(
@@ -151,7 +165,7 @@ try:
     source_signature = fingerprint(frontend_files)
     dependency_signature = fingerprint([ROOT / "package.json", ROOT / "package-lock.json"])
     frontend_path = prepare_frontend(source_signature, dependency_signature)
-    frontend_html = load_frontend_html(frontend_path, source_signature)
+    frontend_html, billing_address = load_frontend_html(frontend_path, source_signature, load_billing_settings(st.secrets).api_url)
 except (FileNotFoundError, RuntimeError, subprocess.CalledProcessError) as exc:
     st.error("NutriAI could not prepare its web files. Check the app logs and try again.")
     st.exception(exc)
@@ -184,6 +198,17 @@ def off_product_search(off_settings: OffLibrarySettings) -> OffSearch:
     return open_off_search(off_settings)
 
 
+@st.cache_resource(show_spinner=False)
+def paid_scan_store() -> PaidScanStore:
+    # One for the whole process: a paid result waits here for 20 minutes, also for a new session. No photo, token or account.
+    return PaidScanStore()
+
+
+@st.cache_resource(show_spinner=False, max_entries=1)
+def billing_client(billing_settings: BillingSettings) -> BillingClient:
+    return BillingClient(billing_settings.api_url, billing_settings.service_key, paid_scan_store().server_run)
+
+
 if "nutriai_food_transport" not in st.session_state:
     st.session_state.nutriai_food_transport = BrowserSession()
 
@@ -196,6 +221,12 @@ def render_workspace() -> None:
     library = shared_food_library(cache_settings) if cache_settings.enabled else None
     if library is not None:
         settings = with_food_library(settings, EMBEDDING_MODEL_ID)
+    billing_settings = load_billing_settings(st.secrets)
+    billing = None
+    # After new Secrets the page has to load again before it may talk to a new address.
+    if billing_settings.mode != "off" and billing_settings.api_url == billing_address:
+        settings = with_billing(settings, billing_settings)
+        billing = billing_client(billing_settings)
     off_settings = load_off_library_settings(st.secrets)
     off_library = off_product_library(off_settings) if off_settings.enabled else None
     off_search = None
@@ -208,7 +239,7 @@ def render_workspace() -> None:
         key="nutriai-workspace",
         default=None,
     )
-    session.accept(value, settings, scan_budget(), library, off_library, off_search)
+    session.accept(value, settings, scan_budget(), library, off_library, off_search, billing, paid_scan_store() if billing else None)
 
 
 render_workspace()
