@@ -3,18 +3,23 @@
   python -m billing_api.admin stats --days 14
   python -m billing_api.admin grant <accountId> <credits> --reason "..."
   python -m billing_api.admin check <accountId>
+
+It uses the project that is selected in gcloud, or GOOGLE_CLOUD_PROJECT, and shows its name first.
 """
 from __future__ import annotations
 
 import argparse
 from collections.abc import Callable, Sequence
 from datetime import datetime, timezone
+import os
 import sys
 from typing import Any
 import uuid
 
+from google.api_core.exceptions import GoogleAPICallError, RetryError
+
 from . import wallet as rules
-from .store import USAGE_FIELDS, WalletStore
+from .store import USAGE_FIELDS, StoreBusy, WalletStore
 
 SETTLED = {"result": "ได้ผลเลย", "choices": "ให้เลือกจาน", "user_cancel": "ผู้ใช้ยกเลิก"}
 RELEASED = {"system": "ระบบผิดพลาด", "not_started": "ยังไม่ได้เริ่ม", "stale": "ค้างนานเกินไป", "result_lost": "ผลหาย"}
@@ -27,6 +32,9 @@ def main(arguments: Sequence[str], store: WalletStore | None = None, clock: Call
     if store is None:
         from google.cloud import firestore
         store = WalletStore(firestore.Client(database="(default)"))
+    # The food library has a database with the same name in its own project.
+    emulator = os.environ.get("FIRESTORE_EMULATOR_HOST")
+    print(f"โปรเจกต์: {store.client.project}" + (f" (emulator ที่ {emulator} ไม่ใช่ของจริง)" if emulator else ""))
     if options.command == "stats":
         return stats(store, options.days, now)
     if options.command == "grant":
@@ -67,13 +75,24 @@ def stats(store: WalletStore, days: int, now: datetime) -> int:
 def grant(store: WalletStore, account_id: str, credits: int, reason: str, now: datetime, ask: Callable[[str], str]) -> int:
     wallet = store.read_wallet(account_id)
     if wallet is None:
-        print("บัญชีนี้ยังไม่มีกระเป๋า ตรวจเลขบัญชีอีกครั้งก่อนตอบ y")
+        print("บัญชีนี้ยังไม่มีกระเป๋าในโปรเจกต์นี้ ตรวจชื่อโปรเจกต์กับเลขบัญชีก่อนตอบ y")
     print(f"บัญชี: {account_id}\nยอดตอนนี้: {rules.balance(wallet or rules.empty_wallet(), now)}\nให้เพิ่ม: {credits}\nเหตุผล: {reason}")
     if ask("ให้เครดิตเลยไหม (y/N) ").strip().lower() != "y":
         print("ไม่ได้ให้เครดิต")
         return 1
-    store.grant(account_id, "adjustment", credits, reason, f"adjust-{uuid.uuid4()}", now)
-    print(f"ให้แล้ว ยอดใหม่: {rules.balance(store.read_wallet(account_id), now)}")
+    entry_id = f"adjust-{uuid.uuid4()}"
+    for _ in range(3):
+        try:
+            # With the same entry a second try gives nothing when the first one worked and only its answer got lost.
+            store.grant(account_id, "adjustment", credits, reason, entry_id, now)
+            break
+        except (GoogleAPICallError, RetryError, StoreBusy):
+            continue
+    else:
+        print("ติดต่อฐานข้อมูลไม่สำเร็จ เครดิตอาจให้ไปแล้ว ใช้คำสั่ง check ดูยอดก่อนลองใหม่")
+        return 1
+    print("ให้แล้ว")
+    print(f"ยอดใหม่: {rules.balance(store.read_wallet(account_id), now)}")
     return 0
 
 

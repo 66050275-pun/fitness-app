@@ -110,6 +110,7 @@ class WalletStore:
             change.save()
             return result
 
+        self._owner(job_id)  # Only to notice soon when Firestore does not answer: a transaction tries for a minute to begin.
         result = self._run(account_id, work)
         if isinstance(result, Exception):
             raise result
@@ -340,7 +341,8 @@ class _Change:
         self._add(entry_id, "adjust" if kind == "adjustment" else "grant", credits, credits, [_lot_part(entry_id, credits)], reason)
 
     def save(self) -> None:
-        if self.wallet == self.saved:
+        # A hold can be closed without a change of the wallet: when all of it came from a quota that is over.
+        if self.wallet == self.saved and not self.entries:
             return
         self.transaction.set(self.store._wallet(self.account_id), self.wallet)
         for entry_id, entry in self.entries.items():

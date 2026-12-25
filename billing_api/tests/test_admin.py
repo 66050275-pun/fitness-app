@@ -1,3 +1,6 @@
+import os
+
+from google.api_core.exceptions import ServiceUnavailable
 import pytest
 
 from billing_api import admin
@@ -39,7 +42,8 @@ def test_stats(run, store, clock, account):
         assert line in text, text
     assert account not in text
     clock.pass_time(days=1)
-    assert run("stats", "--days", "14") == (0, "14 วันล่าสุด: ยังไม่มีการสแกนที่ใช้เครดิต\n")
+    status, text = run("stats", "--days", "14")
+    assert status == 0 and text.endswith("14 วันล่าสุด: ยังไม่มีการสแกนที่ใช้เครดิต\n")
 
 
 def test_grant_asks_first(run, store, account):
@@ -63,7 +67,8 @@ def test_wrong_commands_do_nothing(store, client, clock, capfd, words):
 
 
 def test_check(run, store, client, account):
-    assert run("check", account) == (1, "ไม่พบกระเป๋าของบัญชีนี้\n")
+    status, text = run("check", account)
+    assert status == 1 and "ไม่พบกระเป๋าของบัญชีนี้" in text
     store.grant(account, "topup", 9, "test", "lot-1", START)
     store.open_hold(account, "job-1", "food_scan", 3, "run-1", START)
     status, text = run("check", account)
@@ -81,3 +86,33 @@ def test_check_knows_credits_that_expired_but_are_not_written_off(run, store, cl
     clock.pass_time(days=2)
     status, text = run("check", account)
     assert status == 0 and "ยอดที่ใช้ได้: 0" in text and "หมดอายุแล้ว รอตัดออก: 3" in text
+
+
+@pytest.mark.parametrize("words", [("stats",), ("check", "a"), ("grant", "a", "5", "--reason", "x")])
+def test_every_command_says_first_which_project_it_uses(run, client, words):
+    """The food library has a database with the same name in another project."""
+    first, *_ = run(*words, answer="n")[1].splitlines()
+    assert client.project in first and "emulator" in first and os.environ["FIRESTORE_EMULATOR_HOST"] in first
+
+
+def test_a_grant_whose_answer_got_lost_is_not_given_twice(run, store, account, monkeypatch):
+    real, answers = store.grant, iter([True, False])
+
+    def grant(*words):
+        given = real(*words)
+        if next(answers):
+            raise ServiceUnavailable("the answer got lost")
+        return given
+
+    monkeypatch.setattr(store, "grant", grant)
+    status, text = run("grant", account, "5", "--reason", "sorry")
+    assert status == 0 and "ยอดใหม่: 5" in text and store.ledger_sum(account) == 5
+
+
+def test_a_grant_that_may_have_worked_says_so(run, store, account, monkeypatch):
+    def grant(*_):
+        raise ServiceUnavailable("down")
+
+    monkeypatch.setattr(store, "grant", grant)
+    status, text = run("grant", account, "5", "--reason", "sorry")
+    assert status == 1 and "อาจให้ไปแล้ว" in text and "ให้แล้ว" not in text

@@ -208,6 +208,24 @@ def test_a_lost_result(store, account, clock, reason, run, minutes, returned):
     assert ("job-1-refund" in entries(store, account)) == bool(returned)
 
 
+def test_a_lost_result_is_closed_also_when_nothing_can_come_back(store, client, account):
+    """Paid from last month's quota, which does not come back in the new month."""
+    fund(store, account)
+
+    def month(key):
+        client.document("wallets", account).update({"monthly": {"periodKey": key, "granted": 50, "remaining": 50}})
+
+    month("2026-12")
+    hold(store, account)
+    store.settle_hold("job-1", "result", USED, START)
+    month("2027-01")
+    assert store.refund_lost("job-1", "run-2", START) == ("released", 0)
+    entry = entries(store, account)["job-1-refund"]
+    assert (entry["type"], entry["delta"], entry["credits"]) == ("refund", 0, 3)
+    assert store.settle_hold("job-1", "result", USED, START).state == "released"
+    assert balance(store, account) == 59
+
+
 def test_a_lost_hold_that_is_still_open_is_released(store, account):
     fund(store, account)
     hold(store, account)
@@ -370,7 +388,7 @@ def test_without_a_database_the_repeated_calls_fail_soon(monkeypatch):
     monkeypatch.setenv("FIRESTORE_EMULATOR_HOST", "127.0.0.1:9")
     lonely = WalletStore(firestore.Client(project="demo-nobody", credentials=AnonymousCredentials()), quick_seconds=0.5)
     started = time.monotonic()
-    for call in (lambda: lonely.settle_hold("job-1", "result", USED, START), lambda: lonely.release_hold("job-1", "system", USED, START),
+    for call in (lambda: hold(lonely, "account"), lambda: lonely.settle_hold("job-1", "result", USED, START), lambda: lonely.release_hold("job-1", "system", USED, START),
                  lambda: lonely.refund_lost("job-1", "run-1", START), lambda: lonely.add_usage("free_run", USED, START)):
         with pytest.raises((GoogleAPICallError, RetryError)):
             call()
