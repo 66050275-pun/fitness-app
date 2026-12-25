@@ -62,6 +62,7 @@ declare global {
   }
 }
 
+const COUNTDOWN_CANCEL = 'scan-countdown-cancel';
 let blocked = true;
 let generation = 0;
 const photos = new Map<string, Blob>();
@@ -304,8 +305,14 @@ function updateQueue(notify = true): void {
   if (!available()) return;
   const scan = store.getState().foodScan;
   const active = scan.items.find(item => item.id === scan.activeItemId);
+  const hadFocus = document.activeElement?.id === COUNTDOWN_CANCEL;
   store.updateFoodScan({ items: [...scan.items], progress: active?.progress ?? null,
     status: scan.status === 'preparing' ? 'preparing' : scan.running ? 'analyzing' : scan.items.length ? 'ready' : 'idle' }, notify);
+  // The countdown is over, and with it the button that had the focus: go on at what became of it.
+  if (hadFocus && notify && isScanner() && !document.getElementById(COUNTDOWN_CANCEL)) {
+    if (scan.notice) document.getElementById('scan-notice')?.focus();
+    else focusQueueItem(scan.activeItemId ?? scan.items.find(item => item.error)?.id ?? '');
+  }
 }
 
 function refreshQueueProgress(item: FoodScanItem): void {
@@ -493,7 +500,7 @@ async function runQueue(token: number): Promise<void> {
     };
     // With the library on, only a photo that is really uploaded waits its turn; a match needs no image request.
     const beforePhotoUpload = press ? (canBeInLibrary: boolean) => passToAI(item, { signal: controller.signal, canBeInLibrary, turn,
-      sent: () => { wasSent = true; lastImageAttempt = performance.now(); }, priceChanged: () => { stopPress(pressOf(item.id), NOTICES.price); void refreshCredits(); } }) : backend.library ? turn : undefined;
+      sent: () => { wasSent = true; lastImageAttempt = performance.now(); updateQueue(); }, priceChanged: () => { stopPress(pressOf(item.id), NOTICES.price); void refreshCredits(); } }) : backend.library ? turn : undefined;
     try {
       // Cancellation delivery through Streamlit also needs time to clear the previous server job.
       await waitUnlessAborted(Math.max(750, confirming ? runDelay(item.choices!) : beforePhotoUpload ? 0 : imageDelay()), controller.signal);
@@ -567,7 +574,6 @@ async function runQueue(token: number): Promise<void> {
       if (available() && token === generation) {
         // An answer without choices to pick from ends the countdown, when it was the last photo of its press.
         leavePress(item.id);
-        if (item.paid) item.paid.atStake = undefined;
         closeQuestion(item);
         if (wasSent) void refreshCredits();
         store.updateFoodScan({ activeItemId: null }, false); updateQueue();
@@ -606,7 +612,7 @@ function stopQueue(notify = true, lost = false): void {
   for (const item of scan.items) if (item.status === 'analyzing' && item.paid && !item.choices) {
     if (!lost) cancelPaidScan(item);
     else if (!item.paid.isSent) endPaidScan(item);
-    else { item.paid.isLost = true; item.paid.atStake = undefined; item.status = 'queued'; }
+    else { item.paid.isLost = true; item.status = 'queued'; }
   }
   request?.abort(lost ? SCAN_LOST : undefined); request = null;
   for (const item of scan.items) {
@@ -631,11 +637,8 @@ function pressScan(ids: string[], { pays, problem }: Means, goHome = false): voi
 function countdownEnded(press: ScanPress): void {
   store.updateFoodScan({ countdown: null }, false);
   if (press.goHome && isScanner()) { store.setScreen('dashboard'); return; }
-  const hadFocus = document.activeElement?.id === COUNTDOWN_CANCEL;
   updateQueue();
-  if (hadFocus) focusQueueItem(store.getState().foodScan.activeItemId ?? '');
 }
-const COUNTDOWN_CANCEL = 'scan-countdown-cancel';
 /** The button that was pressed makes room for the countdown, and its Cancel is what the user may need now. */
 function focusAfterPress(id: string): void {
   const cancel = isScanner() && countingDown() ? document.getElementById(COUNTDOWN_CANCEL) : null;
@@ -660,7 +663,6 @@ function cancelCountdown(notice: FoodScanNotice = NOTICES.free): void {
   const press = countingDown(), pressed = document.activeElement?.id;
   if (!press) return;
   stopPress(press, notice);
-  if (pressed === COUNTDOWN_CANCEL) (document.getElementById('scan-analyze-photos') ?? document.getElementById('scan-queue-title'))?.focus({ preventScroll: true });
   if (pressed === 'scan-activity-stop') document.getElementById('scan-activity-open')?.focus({ preventScroll: true });
 }
 
@@ -818,7 +820,7 @@ export function bindFoodScanHandlers(): void {
     });
   };
   window.scanCancelCountdown = () => cancelCountdown();
-  window.scanCloseNotice = () => { say(null); updateQueue(); };
+  window.scanCloseNotice = () => { say(null); updateQueue(); document.getElementById('scan-queue-title')?.focus({ preventScroll: true }); };
   window.scanOpenCredits = () => { if (available()) { store.setScreen('profile'); window.openProfileSubpage('ai_credits'); } };
   window.scanFetchResult = id => {
     const item = itemById(id);
@@ -1036,7 +1038,7 @@ function noticeScanner(now: boolean): void {
   isOnScanner = now;
   if (before && !now && !store.getState().foodScan.countdown) say(null);
   // Not at once: the app is drawing right now.
-  if (now && !before && paysWithCredits()) queueMicrotask(() => { fetchLostScans(); void refreshCredits(); });
+  if (now && !before && paysWithCredits()) queueMicrotask(() => { fetchLostScans(); void refreshCredits(true); });
 }
 /** Navigation preserves the in-memory queue. Lock/discard/pagehide is the privacy boundary. */
 export function syncFoodScanLifecycle(): void {

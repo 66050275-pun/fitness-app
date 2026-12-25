@@ -73,3 +73,9 @@
 .scan-countdown { display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; }
 .scan-countdown-number { font: 800 56px/1.1 var(--ui-font-heading); color: var(--ui-primary); }
 .scan-countdown > button { width: 100%; }
+/* Stays in sight below the header: the photo it is about can be far down. */
+.scan-notice { position: sticky; top: calc(var(--vault-bar-height) + 88px); z-index: 4; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.food-scan-layout .scan-notice { padding: 8px 8px 8px 16px; background: var(--ui-card); }
+.scan-notice > p { scroll-margin-top: calc(var(--vault-bar-height) + 120px); }
+/* With large text the sentence about a cancel can be long. The rest of the screen stays within reach. */
+.food-scan-activity-open { max-height: 40dvh; overflow-y: auto; }

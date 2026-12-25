@@ -12,8 +12,10 @@ import type { FoodScanItem } from '../../types/index.ts';
 /** Under choices that are still there after a pick failed or was stopped. */
 export const PICK_AGAIN = 'Could not finish this dish. Pick it again: no new photo is needed.';
 
-function renderItem(item: FoodScanItem, index: number, canSelect: boolean, detailed: boolean, busy: boolean): string {
+function renderItem(item: FoodScanItem, index: number, canSelect: boolean, detailed: boolean, busy: boolean, waits: boolean): string {
   const id = item.id;
+  // In the countdown the AI has not begun, although the look into the food library has.
+  const shown = waits && item.status === 'analyzing' ? { ...item, status: 'queued' as const } : item;
   const finished = item.status === 'saved' || item.status === 'skipped';
   const hintEditable = !item.isResumed && ['ready', 'error', 'needs_choice'].includes(item.status);
   const progress = item.progress;
@@ -26,7 +28,7 @@ function renderItem(item: FoodScanItem, index: number, canSelect: boolean, detai
   return `<article class="phasic-tool-card food-scan-queue-item flex flex-col gap-3" aria-labelledby="scan-item-${id}-title">
     <div class="flex items-start gap-3">
       <div class="min-w-0 flex-1"><h3 id="scan-item-${id}-title" tabindex="-1" class="font-heading font-bold">${item.isResumed ? trHtml('Your last scan') : trHtml('Photo {0}', index + 1)}</h3>
-        <p class="scan-status mt-2" data-status="${item.status}"><span class="material-symbols-outlined" aria-hidden="true">${statusIcon[item.status]}</span>${escapeHtml(scanItemStatus(item))}</p></div>
+        <p class="scan-status mt-2" data-status="${shown.status}"><span class="material-symbols-outlined" aria-hidden="true">${statusIcon[shown.status]}</span>${escapeHtml(scanItemStatus(shown))}</p></div>
       ${!finished ? `<button type="button" id="scan-skip-${id}" class="food-scan-skip" onclick="window.scanSkipPhoto('${id}')" aria-label="${trHtml('Skip photo {0}', index + 1)}">
         <span class="material-symbols-outlined" aria-hidden="true">close</span></button>` : ''}
     </div>
@@ -37,7 +39,7 @@ function renderItem(item: FoodScanItem, index: number, canSelect: boolean, detai
       <input id="scan-hint-${id}" type="text" class="ui-field w-full font-sans font-normal" maxlength="160" autocomplete="off"
         value="${escapeHtml(item.dishHint)}" placeholder="${trHtml('For example: papaya salad, no peanuts')}" oninput="window.scanDishHint('${id}',this.value)" />
     </label>` : ''}
-    ${item.status === 'analyzing' && progress ? `<div class="food-scan-queue-progress space-y-2">
+    ${shown.status === 'analyzing' && progress ? `<div class="food-scan-queue-progress space-y-2">
       <div class="flex gap-2 items-center"><span class="material-symbols-outlined animate-spin text-primary" aria-hidden="true">progress_activity</span>
         <p id="scan-item-${id}-stage" class="flex-1 text-sm">${escapeHtml(progressLabel)}</p>
         <span id="scan-item-${id}-percent" class="font-bold tabular-nums shrink-0" aria-hidden="true">${progress.percent}%</span></div>
@@ -52,6 +54,7 @@ function renderItem(item: FoodScanItem, index: number, canSelect: boolean, detai
       <h4 class="font-heading font-bold">${trHtml(libraryChoices && detailed ? 'Similar dishes in the NutriAI food library' : 'Which food is in this photo?')}</h4>
       ${item.choices.question ? `<p class="phasic-tool-muted text-sm">${escapeHtml(item.choices.question)}</p>` : ''}
       ${libraryChoices && !detailed ? '' : `<p class="phasic-tool-muted text-sm">${trHtml(libraryChoices ? 'Library values are earlier AI estimates of the same dish.' : 'Choose one portion. Nutrition is calculated only for your selection.')}</p>`}
+      ${item.isResumed && !canSelect ? `<p class="scan-help">${trHtml('Agree to photo analysis above to enable AI scanning.')}</p>` : ''}
       ${item.choices.candidates.map(candidate => `<button type="button" id="scan-choice-${id}-${candidate.id}" class="food-scan-choice" onclick="window.scanChooseFood('${id}','${candidate.id}')" ${canSelect ? '' : 'disabled'}>
         <span class="material-symbols-outlined text-primary shrink-0" aria-hidden="true">restaurant</span>
         <span class="min-w-0 flex-1 text-left"><span class="block font-heading font-bold">${escapeHtml(candidate.name)}</span>
@@ -85,13 +88,13 @@ export function renderFoodScanQueue(): string {
   return `<section class="flex flex-col gap-3" aria-label="${trHtml('Food photo queue')}">
     <div class="scan-queue-summary">
       <div class="scan-section-heading"><h2 id="scan-queue-title" tabindex="-1">${trHtml('Food photo queue')}</h2><span class="nutrition-badge">${trHtml('{0} / 5 photos', countScanPhotos(scan.items))}</span></div>
-      ${scan.started ? `<div class="scan-section-heading mt-3"><p id="scan-queue-label" class="font-bold text-sm" role="status">${escapeHtml(scanActivityLabel(scan))}</p><span id="scan-queue-percent" class="font-bold ui-number" aria-hidden="true">${percent}%</span></div>
+      ${scan.started ? `<div class="scan-section-heading mt-3"><p id="scan-queue-label" class="font-bold text-sm" ${scan.countdown ? '' : 'role="status"'}>${escapeHtml(scanActivityLabel(scan))}</p><span id="scan-queue-percent" class="font-bold ui-number" aria-hidden="true">${percent}%</span></div>
         <div id="scan-queue-progress" class="food-scan-progress-track" role="progressbar" aria-label="${trHtml('Food analysis workflow progress')}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${percent}">
           <div id="scan-queue-fill" class="food-scan-progress-fill" style="width:${percent}%"></div></div>
         ${detailed ? `<p id="scan-queue-detail" class="scan-help">${escapeHtml(scanActivityDetail(scan))}</p>
         <p class="scan-help mt-2">${trHtml('Progress counts handled steps, including errors and skipped photos. Review each result before logging.')}</p>` : ''}`
         : `<p class="scan-help mt-2">${trHtml('Add a dish clue to help AI identify an unclear photo.')}</p>`}
     </div>
-    ${scan.items.map((item, index) => renderItem(item, index, scan.consent, detailed, busy)).join('')}
+    ${scan.items.map((item, index) => renderItem(item, index, scan.consent, detailed, busy, !!scan.countdown?.items.includes(item.id))).join('')}
   </section>`;
 }

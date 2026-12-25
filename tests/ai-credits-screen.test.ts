@@ -361,6 +361,16 @@ test('the balance is asked for again when the user comes back to the app, and be
   service.answer = healthy; signIn(); leave(); await visit(); except('/v1/me', { status: 401, body: { code: 'session_invalid' } }); credits().askDelete(); await settle(); shows('You are signed out. Sign in to see your credits.');
 });
 
+test('a scan that ends while the screen is open changes the numbers where they are', async () => {
+  signIn(); const older = LINES.map(line => ({ ...line, at: line.at.replace('-25T', '-20T') }));
+  service.answer = asked => asked.path.startsWith('/v1/history') ? { body: asked.path.includes('before') ? { entries: older, next: null } : { entries: LINES, next: 'more' } } : healthy(asked);
+  await visit(); credits().moreHistory(); await settle(); assert.equal(screens.creditsState().history.lines.length, 8); focused.length = 0; scrolled.length = 0; const steps: string[] = [];
+  const fresh = [{ ...LINES[0]!, at: '2026-12-25T10:00:00Z' }, ...LINES.slice(0, 3)]; service.answer = asked => asked.path === '/v1/me' ? { body: { ...ME, wallet: { ...ME.wallet, other: 9, total: 9 } } } : asked.path === '/v1/history' ? { body: { entries: fresh, next: 'more' } } : healthy(asked);
+  emit('nutriai:credits-used'); steps.push(screens.creditsState().step); await settle(); shows('9 credits'); hides('12 credits'); assert.deepEqual([steps, focused, scrolled], [['account'], [], []]);
+  assert.deepEqual([screens.creditsState().history.lines.map(line => line.at), screens.creditsState().history.next], [[...fresh, LINES[3]!, ...older].map(line => line.at), null]);
+  service.answer = () => 'offline'; emit('nutriai:credits-used'); await settle(); shows('9 credits'); leave(); service.asked.length = 0; emit('nutriai:credits-used'); await settle(); assert.equal(service.asked.length, 0);
+});
+
 test('another address while the screen is open starts it again', async () => {
   signIn(); await visit(); shows('12'); service.asked.length = 0; announce({ ...BILLING, mode: 'required' }); await settle(); assert.ok(service.asked.some(asked => asked.path === '/v1/me')); shows('12');
   service.asked.length = 0; announce({ ...BILLING, mode: 'required' }, { model: 'vision-2' }); await settle(); assert.equal(service.asked.length, 0, 'another change does not touch it'); leave(); announce(BILLING); await settle(); assert.equal(service.asked.length, 0, 'nor is anything asked while it is closed');

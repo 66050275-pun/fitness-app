@@ -26,6 +26,11 @@ export function canChangeSidePhoto(item: FoodScanItem): boolean {
   return !!item.photoUrl && (item.status === 'ready' || item.status === 'error' || (item.status === 'review' && !!item.libraryMeal));
 }
 
+/** What a cancel of this photo can cost: from the moment it has left, and while nobody knows how far a lost one is. */
+export function creditsAtStake({ status, paid, choices }: FoodScanItem): number {
+  return paid && (paid.isLost || (paid.isSent && status === 'analyzing' && !choices)) ? paid.price : 0;
+}
+
 export function scanItemStatus(item: FoodScanItem): string {
   if (item.paid?.isLost && (item.status === 'queued' || item.status === 'analyzing')) return tr('Getting your result back…');
   const labels: Record<FoodScanItem['status'], string> = {
@@ -48,6 +53,7 @@ export function scanQueuePercent(scan: FoodScanState): number {
 export function scanActivityLabel(scan: FoodScanState): string {
   const choices = scan.items.filter(item => item.status === 'needs_choice').length;
   if (choices) return tr('Choose food for {0} photo(s)', choices);
+  if (scan.countdown?.items.includes(scan.activeItemId ?? '')) return tr('Sending your photo to the AI');
   if (scan.running) return tr(scan.items.some(item => item.id === scan.activeItemId && item.paid?.isLost) ? 'Getting your result back…' : 'Analyzing your food');
   const ready = scan.items.filter(item => item.status === 'review').length;
   if (ready) return tr('{0} result(s) ready to review', ready);

@@ -10,7 +10,7 @@ import { FoodAnalysisServiceError } from '../services/streamlitFoodAnalysis.ts';
 import { BillingError } from '../services/billingClient.ts';
 import { findPaidScan, forgetPaidScan, keepPaidScan, markPaidScanCharged, paidScans } from '../services/paidScanRecords.ts';
 import { createScanTicket, creditsProblem, CREDITS_PROBLEMS, hasEnoughCredits, isHoldingCredits, paysWithCredits, problemOf, readScanCredits, type CreditsProblem } from '../services/scanCredits.ts';
-import { createFoodScanItem, waitUnlessAborted } from '../utils/foodScanQueue.ts';
+import { createFoodScanItem, creditsAtStake, waitUnlessAborted } from '../utils/foodScanQueue.ts';
 import { countdownOver, givePressUp, pressOf } from './scanPresses.ts';
 import type { FoodScanItem, FoodScanNotice, ProfileConfirmModalState } from '../types/index.ts';
 
@@ -78,8 +78,8 @@ export function meansFor(again: () => void): Means | null {
 export function stopCheck(): void { checks++; if (store.getState().foodScan.checkingCredits) store.updateFoodScan({ checkingCredits: false }, false); }
 
 let reading = 0;
-/** The balance after a scan, on the scanner and on the screen of the credits. */
-export async function refreshCredits(): Promise<void> {
+/** The balance after a scan, on the scanner and on the screen of the credits. `isBack`: the user comes to the scanner, perhaps from signing in. */
+export async function refreshCredits(isBack = false): Promise<void> {
   const mine = ++reading;
   for (let tries = 0; tries < 3; tries++) {
     if (tries) await new Promise(resolve => { window.setTimeout(resolve, HELD_MS); });
@@ -87,6 +87,11 @@ export async function refreshCredits(): Promise<void> {
     await readScanCredits();
     if (mine !== reading || !queue.isOpen()) return;
     document.dispatchEvent(new Event('nutriai:credits-used'));
+    if (isBack && !creditsProblem()) for (const item of store.getState().foodScan.items) if (item.creditsProblem === 'account' || item.creditsProblem === 'no_credits') {
+      // What was missing is there now.
+      if (item.status === 'error' && item.photoUrl) queue.end(item, 'ready');
+      item.error = null; item.creditsProblem = undefined;
+    }
     queue.redraw();
     if (!isHoldingCredits()) return;
   }
@@ -128,7 +133,7 @@ export async function passToAI(item: FoodScanItem, { signal, canBeInLibrary, tur
     press = pressOf(item.id);
     if (!press || signal.aborted) throw aborted();
     if (isFree()) return goFree();
-    givePressUp(press, problemOf(error));
+    givePressUp(press, problemOf(error)); queue.redraw();
   }
   if (signal.aborted) throw aborted();
   // The permission may be older than a sign-out.
@@ -146,8 +151,8 @@ export async function passToAI(item: FoodScanItem, { signal, canBeInLibrary, tur
   const upload: PaidUpload = { jobId, token, resumeKey,
     onSent() { paid.isSent = true; sent(); },
     onCharged(credits) {
-      if (item.paid !== paid || paid.atStake !== undefined) return;
-      paid.atStake = credits; markPaidScanCharged(jobId); queue.redraw();
+      if (item.paid !== paid || paid.isCharged) return;
+      paid.isCharged = true; paid.price = credits; markPaidScanCharged(jobId); queue.redraw();
     } };
   return upload;
 }
@@ -179,7 +184,7 @@ export function refusedForCredits(item: FoodScanItem, code: string): boolean {
 }
 /** What the scan has cost, after an error that the server or the way to it had. `isUnreadable`: there was a result, but the app cannot use it. */
 export function settleFailure(item: FoodScanItem, isUnreadable = false): void {
-  item.creditsNote = isUnreadable && item.paid?.isSent ? SEE_CREDITS : item.paid?.atStake !== undefined ? RETURNED : UNUSED;
+  item.creditsNote = isUnreadable && item.paid?.isSent ? SEE_CREDITS : item.paid?.isCharged ? RETURNED : UNUSED;
   endPaidScan(item);
 }
 
@@ -206,10 +211,6 @@ export function cancelPaidScan(item: FoodScanItem): void {
   });
 }
 
-/** What a cancel of this photo costs: while the AI works on it, and while nobody knows how far it is. */
-function creditsAtStake({ status, paid }: FoodScanItem): number {
-  return paid?.isLost ? paid.price : status === 'analyzing' ? paid?.atStake ?? 0 : 0;
-}
 let question: { items: FoodScanItem[]; modal: ProfileConfirmModalState } | null = null;
 /** A cancel that costs credits needs a second look, so the user is asked first. In all other cases `go` runs at once. */
 export function askBeforeCancel(all: (FoodScanItem | undefined)[], go: () => void): void {
@@ -240,8 +241,6 @@ export function lostScanItems(items: readonly FoodScanItem[]): FoodScanItem[] {
 /** Asks for the result of a lost scan until there is one, or it is clear that there will be none. */
 export async function fetchLostScan(item: FoodScanItem, signal: AbortSignal): Promise<void> {
   const paid = item.paid!;
-  // Nobody knows how far it is, so a cancel may cost all of it.
-  paid.atStake = paid.price;
   item.status = 'analyzing'; item.progress = null; item.error = null; item.creditsNote = undefined;
   queue.redraw();
   const isOver = () => signal.aborted || !queue.isOpen() || item.paid !== paid;
@@ -252,7 +251,6 @@ export async function fetchLostScan(item: FoodScanItem, signal: AbortSignal): Pr
     if (isOver()) return;
     if (answer.kind === 'scan_running') { silent = 0; continue; }
     if (answer.kind === 'unknown' && service && ++silent < SILENCE) continue;
-    paid.atStake = undefined;
     if (answer.kind === 'unknown') {
       // The record stays, and so does the way to ask again. Nothing has ended yet, so no earlier answer comes back.
       item.status = 'error'; item.error = NOT_FETCHED;

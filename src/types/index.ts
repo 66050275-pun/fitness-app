@@ -685,12 +685,12 @@ export interface FoodScanItem {
 
 export interface PaidScanJob {
   jobId: string;
-  /** What the user was told that it costs. */
+  /** What the user was told that it costs, and then what the server took for it. */
   price: number;
   /** The photo has left the phone. Before that nothing can have cost anything. */
   isSent: boolean;
-  /** The AI works on it now, and a cancel costs so many credits. */
-  atStake?: number;
+  /** The AI has started, so credits were taken. */
+  isCharged?: boolean;
   /** Its answer will not come by itself any more, so the app asks for it. */
   isLost?: boolean;
   /** That was already done for a pick, once. */

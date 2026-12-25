@@ -194,12 +194,12 @@ function requestAnalysis(action: BridgeAction, payload: Record<string, unknown>,
       release(id, item); post({ type: 'cancel', id }); reject(new DOMException('Aborted', 'AbortError'));
     } };
     signal.addEventListener('abort', item.abort, { once: true }); pending.set(id, item);
-    paid?.onSent();
     post({ type: 'request', id, action, payload: {
       ...payload, language, consent: true, configVersion: selectedConfig.version,
       accessCode: selectedConfig.accessCodeRequired ? accessCode : '',
       ...(paid ? { billing: { token: paid.token, resumeKey: paid.resumeKey } } : {})
     } });
+    paid?.onSent();
   });
 }
 

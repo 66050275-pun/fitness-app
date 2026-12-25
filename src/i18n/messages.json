@@ -11558,7 +11558,7 @@
   "The price has changed. Check it before you press Scan again.": { "en": "The price has changed. Check it before you press Scan again.", "th": "ราคาเปลี่ยนไปแล้ว ดูราคาก่อนกดสแกนอีกครั้ง" },
   "Your credits were returned.": { "en": "Your credits were returned.", "th": "คืนเครดิตให้แล้ว" },
   "No credits were used.": { "en": "No credits were used.", "th": "ไม่ได้ใช้เครดิต" },
-  "See AI credits for what was used.": { "en": "See AI credits for what was used.", "th": "ดูเครดิตที่ใช้ได้ที่หน้าเครดิต AI" },
+  "See AI credits for what was used.": { "en": "See AI credits for what was used.", "th": "ดูว่าใช้ไปกี่เครดิตได้ที่หน้าเครดิต AI" },
   "Nothing can be saved on this device right now, so nothing was sent to the AI and no credits were used.": { "en": "Nothing can be saved on this device right now, so nothing was sent to the AI and no credits were used.", "th": "ตอนนี้บันทึกลงเครื่องไม่ได้ จึงยังไม่ได้ส่งรูปให้ AI และไม่ได้ใช้เครดิต" },
   "Your last scan is ready": { "en": "Your last scan is ready", "th": "ผลสแกนครั้งก่อนพร้อมแล้ว" },
   "Your last scan": { "en": "Your last scan", "th": "สแกนครั้งก่อน" },
@@ -11568,5 +11568,8 @@
   "The result of this scan is no longer there.": { "en": "The result of this scan is no longer there.", "th": "ผลของสแกนนี้ไม่มีแล้ว" },
   "None of these? Enter nutrition manually.": { "en": "None of these? Enter nutrition manually.", "th": "ไม่มีตัวเลือกที่ตรง? กรอกสารอาหารเองได้" },
   "Open AI credits": { "en": "Open AI credits", "th": "เปิดหน้าเครดิต AI" },
-  "Analysis continues while you use this app. If you lock or close it, a result you paid for can be fetched for 20 minutes. Photos that wait are cleared.": { "en": "Analysis continues while you use this app. If you lock or close it, a result you paid for can be fetched for 20 minutes. Photos that wait are cleared.", "th": "ใช้หน้าอื่นในแอปได้ระหว่างวิเคราะห์ ถ้าล็อกหรือปิดแอป ผลสแกนที่ใช้เครดิตไปแล้วยังรับคืนได้ภายใน 20 นาที ส่วนรูปที่ยังรออยู่จะถูกล้าง" }
+  "Analysis continues while you use this app. If you lock or close it, a result you paid for can be fetched for 20 minutes. Photos that wait are cleared.": { "en": "Analysis continues while you use this app. If you lock or close it, a result you paid for can be fetched for 20 minutes. Photos that wait are cleared.", "th": "ใช้หน้าอื่นในแอปได้ระหว่างวิเคราะห์ ถ้าล็อกหรือปิดแอป ผลสแกนที่ใช้เครดิตไปแล้วยังรับคืนได้ภายใน 20 นาที ส่วนรูปที่ยังรออยู่จะถูกล้าง" },
+  "Up to {0} credits for {1} photos.": { "en": "Up to {0} credits for {1} photos.", "th": "ใช้ไม่เกิน {0} เครดิตสำหรับ {1} รูป" },
+  "The credit system does not answer right now, so the AI cannot scan.": { "en": "The credit system does not answer right now, so the AI cannot scan.", "th": "ตอนนี้ระบบเครดิตไม่ตอบ จึงยังสแกนด้วย AI ไม่ได้" },
+  "Scan {0} photo(s)": { "en": "Scan photos ({0})", "th": "สแกน {0} รูป" }
 }

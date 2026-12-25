@@ -16,6 +16,7 @@ export function renderScannerScreen(): string {
   const barcode = state.scannerMode === 'barcode';
   const backend = getFoodAnalysisBackend();
   const detailed = isDetailedMode();
+  const pays = paysWithCredits();
   const busy = scan.status === 'preparing' || scan.running;
   const disabled = busy ? 'disabled' : '';
   const readyCount = scan.items.filter(item => item.status === 'ready' && item.photoUrl).length;
@@ -54,7 +55,7 @@ export function renderScannerScreen(): string {
         <h2 id="scan-analysis-title" class="font-heading font-bold">${trHtml(backend ? 'AI food analysis' : 'AI analysis is awaiting backend setup.')}</h2>
         ${backend && !detailed ? '' : `<p>${backend ? trHtml(backend.library ? 'NutriAI checks its food library first. Only photos that need AI go to {0}.' : 'Your photos will be processed by {0}.', backend.label)
           : trHtml('You can prepare a photo and enter nutrition yourself. AI results will become available when the service is connected.')}</p>`}
-        <p>${trHtml(paysWithCredits() ? 'Analysis continues while you use this app. If you lock or close it, a result you paid for can be fetched for 20 minutes. Photos that wait are cleared.'
+        <p>${trHtml(pays ? 'Analysis continues while you use this app. If you lock or close it, a result you paid for can be fetched for 20 minutes. Photos that wait are cleared.'
           : 'Analysis continues while you use this app. Keep it open and unlocked; closing or locking clears unfinished scans.')}</p>
         <details class="scan-privacy"><summary class="font-heading font-bold">${trHtml('Photo privacy')}</summary>
           <p>${trHtml('Photos and unfinished results stay in memory until you clear this queue, close or lock the app. When you log a meal, its photo is kept encrypted on this device only.')}</p>
@@ -68,8 +69,8 @@ export function renderScannerScreen(): string {
       </section>
       <p id="scan-queue-error" class="phasic-tool-error text-sm empty:hidden" role="alert">${scan.error ? trHtml(scan.error) : ''}</p>
       ${renderScanNotice(scan)}
-      ${scan.countdown ? renderCountdown(scan) : readyCount ? `<button type="button" class="ui-primary-button flex items-center justify-center gap-2" id="scan-analyze-photos" onclick="window.scanAnalyzePhoto()" aria-describedby="scan-analysis-explanation" ${busy || scan.checkingCredits || !backend || !scan.consent ? 'disabled' : ''}>
-        <span class="material-symbols-outlined" aria-hidden="true">auto_awesome</span>${trHtml('Analyze {0} photo(s)', readyCount)}</button>` : ''}
+      ${scan.countdown ? renderCountdown(scan) : readyCount ? `<button type="button" class="ui-primary-button flex items-center justify-center gap-2" id="scan-analyze-photos" onclick="window.scanAnalyzePhoto()" aria-describedby="${pays ? 'scan-price ' : ''}scan-analysis-explanation" ${busy || scan.checkingCredits || !backend || !scan.consent ? 'disabled' : ''}>
+        <span class="material-symbols-outlined" aria-hidden="true">auto_awesome</span>${trHtml(pays ? 'Scan {0} photo(s)' : 'Analyze {0} photo(s)', readyCount)}</button>` : ''}
       ${scan.checkingCredits ? renderCheckingCredits() : ''}
       ${readyCount && !scan.countdown ? renderScanPrice(readyCount) : ''}
       ${(readyCount && !scan.countdown) || needsConsent ? `<p id="scan-analysis-explanation" class="scan-help">${trHtml(!backend ? 'AI analysis is awaiting backend setup.' : !scan.consent ? 'Agree to photo analysis above to enable AI scanning.' : 'Analysis opens Home; tap the activity card to return to this queue.')}</p>` : ''}

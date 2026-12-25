@@ -155,6 +155,17 @@ async function checkBalance(): Promise<void> {
   }
 }
 
+/** A scan has ended while this screen is open. The numbers change where they are: the user may be reading, or about to press something. */
+async function updateNumbers(): Promise<void> {
+  const here = visit, isStillThere = () => here === visit && !state.busy && state.step === 'account' && state.history.is === 'ready';
+  try {
+    const overview = await getAccount(), page = await getHistory();
+    if (!isStillThere()) return;
+    const last = page.lines.at(-1)?.at ?? '', older = state.history.lines.filter(line => line.at < last);
+    show({ overview, history: { lines: [...page.lines, ...older], next: older.length ? state.history.next : page.next, is: 'ready' } });
+  } catch { /* It is looked at again when the user comes back. */ }
+}
+
 function wordsFor(error: unknown, otherwise: CreditsNotice = DID_NOT_WORK): CreditsNotice | null {
   const { code, left, provider, deletionAsked } = error instanceof BillingError ? error : new BillingError('unavailable');
   if (code === 'code_wrong') return { text: 'This code is not right. Tries left: {0}', value: left, bad: true, field: CODE };
@@ -309,8 +320,6 @@ export function bindAICreditsHandlers(redraw: () => void): void {
   // user is back and presses the button.
   document.addEventListener('nutriai:lock-end', () => { if (isOpen && isVaultUnlocked()) show({ ...EMPTY_CREDITS, step: 'unavailable' }); });
   document.addEventListener('nutriai:billing-change', () => { if (isOpen && isBillingAvailable()) void load(); });
-  const lookAgain = () => { if (!document.hidden && isOpen && state.step === 'account' && !state.busy) void checkBalance(); };
-  document.addEventListener('visibilitychange', lookAgain);
-  // A scan has ended while this screen is open.
-  document.addEventListener('nutriai:credits-used', lookAgain);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && isOpen && state.step === 'account' && !state.busy) void checkBalance(); });
+  document.addEventListener('nutriai:credits-used', () => { if (isOpen) void updateNumbers(); });
 }
