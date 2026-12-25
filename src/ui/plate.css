@@ -1,0 +1,140 @@
+/*
+ * The plate look: html[data-look="plate"]. Imported last, over Liquid Glass.
+ * The classic look must not change, so a rule here is either under [data-look="plate"] or for a class
+ * that only the plate look's own components use (plate-*, scan-*, weight-plate).
+ */
+:root:root[data-look="plate"] {
+  /* Tailwind colour names (tailwind.config.js), as "R G B". */
+  --c-primary: 19 58 41; --c-primary-container: 47 107 76; --c-on-primary-container: 19 58 41; --c-secondary: 19 58 41; --c-secondary-container: 226 238 176; --c-on-secondary-container: 19 58 41;
+  --c-tertiary: 19 76 105; --c-tertiary-container: 40 110 146; --c-surface: 198 218 102; --c-background: 198 218 102;
+  --c-surface-container-lowest: 246 250 228; --c-surface-container-low: 230 240 188; --c-surface-container: 222 234 170; --c-surface-container-high: 212 227 150; --c-surface-container-highest: 236 244 206;
+  --c-on-surface: 19 58 41; --c-on-background: 19 58 41; --c-on-surface-variant: 44 69 48; --c-outline: 74 100 64; --c-outline-variant: 74 100 64; --c-error: 143 29 16;
+  --plate-leaf: #c6da66; --plate-leaf-soft: #d5e487; --plate-ink: #133a29; --plate-hot: #b86a00;
+  --ui-surface: #c6da66; --ui-card: rgb(255 255 255 / 0.56); --ui-panel: rgb(255 255 255 / 0.40); --ui-panel-high: rgb(255 255 255 / 0.62);
+  --ui-text: #133a29; --ui-muted: #2c4530; --ui-border: rgb(19 58 41 / 0.18); --ui-control-border: #4a6440;
+  --ui-primary: #133a29; --ui-primary-soft: rgb(255 255 255 / 0.62); --ui-primary-label: #133a29;
+  --ui-action: #133a29; --ui-action-hover: #0d2c1f; --ui-action-pressed: #0a2318; --ui-info: #134c69; --ui-caution: #6b4300; --ui-error: #8f1d10; --ui-error-soft: #ffdad6;
+  --ui-font-heading: 'K2D', 'Plus Jakarta Sans', 'Noto Sans Thai', sans-serif;
+  --lg-card: rgb(255 255 255 / 0.56); --lg-card-strong: rgb(246 250 228 / 0.94); --lg-panel: rgb(255 255 255 / 0.40); --lg-panel-high: rgb(255 255 255 / 0.62); --lg-chrome: rgb(200 220 108 / 0.78); --lg-blur: blur(16px); --lg-blur-strong: blur(18px) saturate(110%);
+  --lg-edge: rgb(255 255 255 / 0.75); --lg-edge-soft: rgb(255 255 255 / 0.45); --lg-sheen: linear-gradient(transparent, transparent);
+  --lg-shadow: 0 6px 18px rgb(20 35 10 / 0.16), 0 1px 3px rgb(20 35 10 / 0.14);
+  --lg-field: linear-gradient(97deg, transparent 0 62.6%, rgb(240 255 150 / 0.75) 63.1% 63.5%, transparent 64.2%),
+    repeating-linear-gradient(160deg, rgb(90 120 20 / 0.055) 0 1px, transparent 1px 7px),
+    radial-gradient(120% 70% at 20% 0%, rgb(225 240 140 / 0.55), transparent 70%), linear-gradient(170deg, #cbdd6d, #bcd259);
+}
+:root:root[data-look="plate"].dark {
+  --c-primary: 52 112 78; --c-on-primary: 19 58 41; --c-primary-container: 211 230 122; --c-surface: 20 56 40; --c-background: 20 56 40;
+  --c-surface-container-lowest: 15 43 32; --c-surface-container-low: 27 66 48; --c-surface-container: 33 75 55; --c-surface-container-high: 39 84 63; --c-surface-container-highest: 46 94 71;
+  --c-on-surface: 243 248 228; --c-on-background: 243 248 228; --c-on-surface-variant: 198 214 182; --c-tertiary: 143 208 240;
+  --c-dark-surface: 20 56 40; --c-dark-surface-card: 15 43 32; --c-dark-surface-card-high: 39 84 63; --c-dark-border: 74 110 90; --c-outline-variant: 143 174 140; --c-error: 255 180 171;
+  --plate-leaf: #1a4432; --plate-leaf-soft: #1f4d39; --plate-ink: #f3f8e4; --plate-hot: #f5a81c;
+  --ui-surface: #143828; --ui-card: rgb(9 32 22 / 0.60); --ui-panel: rgb(255 255 255 / 0.08); --ui-panel-high: rgb(255 255 255 / 0.16);
+  --ui-text: #f3f8e4; --ui-muted: #c6d6b6; --ui-border: rgb(255 255 255 / 0.14); --ui-control-border: #8fae8c;
+  --ui-primary: #d3e67a; --ui-primary-soft: rgb(211 230 122 / 0.16); --ui-primary-label: #e4f2a4;
+  --ui-action: #c6da66; --ui-action-hover: #d3e67a; --ui-action-pressed: #b4ca4f; --ui-on-action: #133a29; --ui-info: #8fd0f0; --ui-caution: #f5c05a; --ui-error: #ffb4ab; --ui-error-soft: #44241f;
+  --lg-card: rgb(9 32 22 / 0.60); --lg-card-strong: rgb(9 32 22 / 0.78); --lg-panel: rgb(255 255 255 / 0.08); --lg-panel-high: rgb(255 255 255 / 0.16); --lg-chrome: rgb(20 56 40 / 0.72);
+  --lg-edge: rgb(255 255 255 / 0.30); --lg-edge-soft: rgb(255 255 255 / 0.16); --lg-shadow: 0 8px 20px rgb(0 0 0 / 0.35);
+  --lg-field: linear-gradient(97deg, transparent 0 62.6%, rgb(120 180 140 / 0.35) 63.1% 63.5%, transparent 64.2%), repeating-linear-gradient(160deg, rgb(0 0 0 / 0.10) 0 1px, transparent 1px 7px), linear-gradient(170deg, #1f4d39, #14382a);
+}
+[data-look="plate"] .app-nav-fab > .material-symbols-outlined, [data-look="plate"] .ui-primary-button { color: var(--ui-on-action); }
+
+[data-look="plate"] :is(.bg-gradient-to-r, .bg-gradient-to-tr, .bg-gradient-to-br).from-primary { background: var(--ui-action); color: var(--ui-on-action); }
+.dark[data-look="plate"] :is(.bg-primary, .bg-error):is(button, a, [aria-pressed="true"]).text-white { background: var(--ui-action); color: var(--ui-on-action); }
+.dark[data-look="plate"] :is(.text-tertiary, .text-blue-500) { color: var(--ui-info); }
+.dark[data-look="plate"] :is(.text-primary, .group:hover .group-hover\:text-primary) { color: var(--ui-primary); }
+.dark[data-look="plate"] div.bg-gradient-to-br.from-primary { background: #0d2c1f; color: #fff; }
+[data-look="plate"] .text-on-surface-variant\/70 { color: var(--ui-muted); }
+/* greens that index.css writes as plain colours */
+:root[data-look="plate"] :is(.rest-timer-primary, .workout-assistant-apply, .exercise-catalog-add), :root[data-look="plate"] :is(.rest-timer-primary, .workout-assistant-apply, .exercise-catalog-add):hover { background: var(--ui-action); color: var(--ui-on-action); }
+:root[data-look="plate"] .vault-password-toggle input { accent-color: var(--ui-action); }
+/* Tailwind's ambers, blues and reds are too pale on the leaf. */
+:root:not(.dark)[data-look="plate"] :is([class*=" text-amber-"], [class^="text-amber-"], [class*=" text-orange-"], [class*="text-[#FF6B00]"]):not([class*="bg-amber-6"]) { color: var(--ui-caution); }
+:root:not(.dark)[data-look="plate"] :is([class*=" text-emerald-"], [class^="text-emerald-"]) { color: var(--ui-primary); }
+:root:not(.dark)[data-look="plate"] :is([class*=" text-blue-"], [class*=" text-cyan-"], [class^="text-blue-"]) { color: var(--ui-info); }
+:root:not(.dark)[data-look="plate"] :is([class*=" text-rose-"], [class*=" text-red-"], [class^="text-rose-"]) { color: var(--ui-error); }
+/* Every page heading is in the plate look's own face. */
+[data-look="plate"] :is(.font-heading, .font-display, h1, h2, h3, .ui-primary-button, .quick-add-action-label, .quick-add-more-label > :first-child) { font-family: var(--ui-font-heading); }
+[data-look="plate"] :is(.nutrition-header, .app-header, .onboarding-header, header.sticky:not(.plate-header)) { background: var(--lg-chrome); border-color: transparent; }
+.settings-look-sample { width: 44px; height: 44px; border-radius: 12px; border: 1px solid rgb(0 0 0 / 0.15); }
+.settings-look-sample.is-plate { background: radial-gradient(circle, #f6fae4 0 8px, #dcea9e 9px 12px, #f6fae4 13px 14px, #c6da66 15px); }
+.settings-look-sample.is-classic { background: radial-gradient(circle at 20% 15%, #a9ebc6, transparent 60%), radial-gradient(circle, transparent 9px, #006d36 10px 13px, transparent 14px), #effdf4; }
+
+/* header */
+.plate-header { z-index: 40; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 12px; top: var(--ui-shell-top-inset, var(--vault-bar-height)); background: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+:is(.plate-tabs, .plate-header-actions) { display: flex; align-items: center; padding: 0 6px; border-radius: 999px; background: var(--lg-card); border: 1px solid var(--lg-edge); box-shadow: var(--lg-highlight), var(--lg-shadow); -webkit-backdrop-filter: blur(8px) saturate(140%); backdrop-filter: blur(8px) saturate(140%); }
+.plate-tabs button { min-height: 48px; padding: 0 10px; font: 600 17px/1.4 var(--ui-font-heading); color: var(--ui-muted); }
+.plate-tabs [aria-current="page"] { color: var(--ui-text); font-weight: 700; text-decoration: underline 3px; text-underline-offset: 6px; }
+.plate-header-actions button { display: grid; place-items: center; width: 48px; height: 48px; font: 700 15px var(--ui-font-heading); }
+.plate-header-actions img { border-radius: 50%; width: 36px; height: 36px; object-fit: cover; }
+.plate-date { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0 12px; min-height: 32px; padding: 4px 20px 0; font-size: 14px; }
+.plate-date h1 { font: 700 16px/1.5 var(--ui-font-heading); }
+.plate-date p { display: flex; align-items: center; gap: 4px; } .plate-date .material-symbols-outlined { font-size: 18px; }
+[data-look="plate"] .dashboard-main { gap: 12px; padding: 0 12px 24px; }
+
+/* table */
+.plate-stage { position: relative; width: 100%; container-type: inline-size; }
+.plate-item { position: absolute; aspect-ratio: 1; }
+.plate-item > button { position: relative; display: block; width: 100%; height: 100%; border-radius: 50%; }
+.plate-dish { position: relative; display: grid; place-items: center; width: 100%; aspect-ratio: 1; border-radius: 50%; overflow: hidden; background: radial-gradient(circle, #fbfcf8 0 58%, #e4e8da 66%, #fff 72%); color: #133a29; box-shadow: 0 7px 14px rgb(40 60 10 / 0.30), 0 1px 2px rgb(40 60 10 / 0.35); }
+.plate-dish img { position: absolute; max-width: none; }
+.plate-dish.is-photo img { inset: 5%; width: 90%; height: 90%; border-radius: 50%; object-fit: cover; }
+.plate-dish.is-plain img { width: 62%; height: 62%; object-fit: contain; }
+.plate-dish > .material-symbols-outlined { font-size: 30px; } .plate-dish > strong { font: 700 22px var(--ui-font-heading); }
+.plate-label { position: absolute; left: 50%; bottom: -5px; z-index: 2; transform: translateX(-50%); padding: 1px 9px 2px; border-radius: 999px; white-space: nowrap; font-size: 12.5px; line-height: 1.5; font-weight: 600; background: rgb(255 255 255 / 0.90); color: #133a29; box-shadow: 0 1px 4px rgb(20 35 10 / 0.25); }
+.plate-item.is-above .plate-label { bottom: auto; top: -5px; }
+.plate-label b { font: 700 15px var(--ui-font-heading); }
+.plate-glass { position: absolute; aspect-ratio: 1; z-index: 1; display: grid; place-content: center; justify-items: center; text-align: center; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle, rgb(255 255 255 / 0.46) 0 56%, rgb(255 255 255 / 0.10) 66%, rgb(255 255 255 / 0.20) 100%);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.65), inset 3px 5px 5px rgb(255 255 255 / 0.85), inset -3px -5px 6px rgb(255 255 255 / 0.70), inset 0 0 26px rgb(255 255 255 / 0.35), 0 12px 22px rgb(40 60 10 / 0.28);
+  -webkit-backdrop-filter: blur(3px) saturate(125%); backdrop-filter: blur(3px) saturate(125%); }
+.plate-glass::before { content: ""; position: absolute; inset: 16.5%; border-radius: 50%; box-shadow: inset 1.5px 2px 3px rgb(60 80 10 / 0.22), inset -1.5px -2px 3px rgb(255 255 255 / 0.80); }
+.dark .plate-glass { background: radial-gradient(circle, rgb(16 48 35 / 0.72) 0 56%, rgb(255 255 255 / 0.05) 66%, rgb(255 255 255 / 0.12)); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.25), inset 2px 3px 4px rgb(255 255 255 / 0.35), inset -2px -3px 4px rgb(255 255 255 / 0.22), 0 12px 24px rgb(0 0 0 / 0.4); }
+.dark .plate-glass::before { box-shadow: inset 1px 2px 3px rgb(0 0 0 / 0.4), inset -1px -2px 3px rgb(255 255 255 / 0.25); }
+.plate-stage .plate-glass strong { font: 700 clamp(30px, 11.5cqw, 52px)/1 var(--ui-font-heading); position: relative; }
+.plate-stage .plate-glass span { font-size: 13px; font-weight: 600; margin-top: 4px; position: relative; }
+.plate-over { display: flex; justify-content: center; align-items: baseline; gap: 8px; font-weight: 600; } .plate-over strong { font: 700 44px/1.1 var(--ui-font-heading); } .plate-over.is-over { color: var(--ui-error); }
+.plate-sum { display: flex; justify-content: center; flex-wrap: wrap; gap: 0 18px; margin-top: 8px; font-size: 14px; } .plate-sum > div { display: flex; gap: 6px; align-items: baseline; } .plate-sum dd { font: 700 16px var(--ui-font-heading); }
+
+/* the other Home cards, quieter */
+[data-look="plate"] .dashboard-card { padding: 14px 18px; border-radius: 28px; }
+[data-look="plate"] .dashboard-day-context { padding: 2px 18px; }
+[data-look="plate"] .dashboard-card-heading { margin-bottom: 4px; }
+[data-look="plate"] .dashboard-macro-grid { gap: 8px; }
+[data-look="plate"] .dashboard-macro { --dashboard-meter-fill: var(--plate-ink); display: grid; grid-template-columns: 1fr auto; column-gap: 12px; align-items: baseline; padding: 0; background: none; }
+[data-look="plate"] .dashboard-macro-protein { --dashboard-meter-fill: var(--plate-hot); }
+[data-look="plate"] .dashboard-macro-top { gap: 6px; justify-content: start; } [data-look="plate"] .dashboard-macro-percent { color: var(--ui-muted); }
+[data-look="plate"] .dashboard-macro-reading { margin: 0; } [data-look="plate"] .dashboard-macro-reading strong { font-size: 17px; }
+[data-look="plate"] .dashboard-macro > :is(.dashboard-meter, .dashboard-note) { grid-column: 1 / -1; margin-top: 2px; }
+[data-look="plate"] .dashboard-meter { background: rgb(255 255 255 / 0.70); } .dark[data-look="plate"] .dashboard-meter { background: rgb(255 255 255 / 0.16); } .dark[data-look="plate"] .dashboard-macro:not(.dashboard-macro-protein) { --dashboard-meter-fill: #c6da66; }
+[data-look="plate"] .dashboard-hydration { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; column-gap: 12px; }
+[data-look="plate"] .dashboard-hydration > .dashboard-card-heading { display: none; }
+[data-look="plate"] .dashboard-water-row { margin: 0; } [data-look="plate"] .dashboard-water-controls { margin: 0; } [data-look="plate"] .dashboard-water-controls .dashboard-note { display: none; }
+[data-look="plate"] .dashboard-hydration > .dashboard-meter { grid-row: 2; grid-column: 1 / -1; margin-top: 10px; }
+[data-look="plate"] .dashboard-water-summary strong { font-size: 20px; }
+.plate-customize { align-self: center; }
+:root:root[data-look="plate"] .dashboard-widget-panel { background: var(--lg-card-strong) !important; } /* liquidGlass.css sets this one from a rule that weighs as much as an id */
+:root:root[data-look="plate"] .dashboard-water-add { background: var(--ui-action); color: var(--ui-on-action); }
+:root:root[data-look="plate"] #app :is(.glass-note, .food-scan-layout .phasic-tool-note) { background: var(--ui-panel); border-color: var(--lg-edge-soft); box-shadow: none; }
+
+/* scan review */
+.scan-stage { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.scan-left { text-align: center; padding: 6px 16px; border-radius: 999px; font: 600 15px/1.5 var(--ui-font-heading); background: var(--lg-card); border: 1px solid var(--lg-edge); box-shadow: var(--lg-highlight), var(--lg-shadow); } .scan-left.is-over { background: var(--ui-error-soft); color: var(--ui-error); }
+.scan-stage .plate-glass { position: relative; width: min(100%, 300px); pointer-events: auto; }
+.scan-stage .plate-glass > .plate-dish { position: absolute; inset: 0; margin: auto; width: var(--dish); height: var(--dish); transition: width var(--ui-motion-duration), height var(--ui-motion-duration); }
+.scan-stage .plate-dish[aria-pressed="true"] { width: 100%; height: 100%; border-radius: 28px; } .scan-stage .plate-dish[aria-pressed="true"] img { inset: 0; width: 100%; height: 100%; border-radius: 28px; object-fit: contain; background: #10251b; }
+.scan-portion { display: flex; flex-direction: column; align-items: center; gap: 12px; margin-top: -44px; z-index: 2; }
+.scan-stepper { display: flex; align-items: center; border-radius: 999px; background: rgb(255 255 255 / 0.62); border: 1px solid var(--lg-edge); box-shadow: var(--lg-highlight), var(--lg-shadow); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); font-weight: 600; }
+.dark .scan-stepper { background: rgb(9 32 22 / 0.72); }
+.scan-stepper button { width: 56px; height: 54px; display: grid; place-items: center; }
+.scan-stepper input { width: 4.2ch; min-height: 48px; background: none; text-align: right; font: 700 26px var(--ui-font-heading); margin-right: 6px; border-bottom: 2px solid var(--ui-control-border); } .scan-stepper input[aria-invalid="true"] { border-color: var(--ui-error); }
+.scan-portion-steps { display: flex; gap: 8px; }
+[data-look="plate"] .scan-review-form > .phasic-tool-card { padding: 16px 18px; border-radius: 28px; }
+:root:root[data-look="plate"] .food-scan-modes > button { min-height: 44px; background: var(--ui-panel-high); border-radius: 999px; }
+:root:root[data-look="plate"] .food-scan-modes > button[aria-pressed="true"] { background: var(--ui-action); color: var(--ui-on-action); border-color: var(--ui-action); }
+[data-look="plate"] .scan-review-grid { gap: 10px 18px; }
+[data-look="plate"] .scan-review-grid .ui-field { padding: 4px 2px; background: none; border: 0; border-bottom: 2px solid var(--ui-control-border); border-radius: 0; box-shadow: none; font: 700 22px var(--ui-font-heading); }
+[data-look="plate"] .scan-review-totals { grid-template-columns: repeat(4, auto); gap: 8px; justify-content: space-between; } [data-look="plate"] .scan-review-totals > div { padding: 0; background: none; } [data-look="plate"] .scan-review-totals :is(dt, dd > span:last-child) { font-size: 12px; } [data-look="plate"] .scan-review-totals dd { font-size: 18px; }
+@media (min-height: 700px) { [data-look="plate"] #scan-save-meal { position: sticky; bottom: max(12px, env(safe-area-inset-bottom, 0px)); z-index: 5; } }
+@media (max-width: 359px) { .scan-left { font-size: 13.5px; padding: 6px 12px; } }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .plate-glass { background-color: rgb(255 255 255 / 0.55); } }
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) { :root:root[data-look="plate"] { --lg-field: #c6da66; --lg-card: #f4f8e2; --lg-card-strong: #f8fbec; --lg-panel: #e8f0c8; } :root:root[data-look="plate"].dark { --lg-field: #143828; --lg-card: #0f2b20; --lg-card-strong: #0f2b20; --lg-panel: #234536; } .plate-glass { background: #f4f8e2; } .dark .plate-glass { background: #0f2b20; } }

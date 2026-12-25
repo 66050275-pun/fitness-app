@@ -1,4 +1,5 @@
 import { ACTIVITY_MULTIPLIERS } from './utils/goalCalculations.ts';
+import { browserBarColor } from './utils/look.ts';
 import { tr, trHtml } from './i18n/index.ts';
 import { ScreenTransitions } from './ui/screenTransitions';
 import '@fontsource/inter/latin-400.css';
@@ -9,6 +10,10 @@ import '@fontsource/noto-sans-thai/thai-400.css';
 import '@fontsource/noto-sans-thai/thai-500.css';
 import '@fontsource/noto-sans-thai/thai-600.css';
 import '@fontsource/noto-sans-thai/thai-700.css';
+import '@fontsource/k2d/latin-600.css';
+import '@fontsource/k2d/latin-700.css';
+import '@fontsource/k2d/thai-600.css';
+import '@fontsource/k2d/thai-700.css';
 import '@fontsource/plus-jakarta-sans/latin-500.css';
 import '@fontsource/plus-jakarta-sans/latin-600.css';
 import '@fontsource/plus-jakarta-sans/latin-700.css';
@@ -33,6 +38,8 @@ import './components/Insights/insightsProfile.css';
 import './components/Coach/coach.css';
 // Liquid Glass layer: keep this import after every other stylesheet.
 import './ui/liquidGlass.css';
+// The plate look: after Liquid Glass, because it changes its colours. Every rule starts with [data-look="plate"].
+import './ui/plate.css';
 import { store, initializeStore, disposeStore } from './store/appState';
 import { ActiveScreen, DashboardWidgetId, FitnessObjective, MealType, RecommendationFocus, TrainingPlaceKind } from './types/index.ts';
 import type { EnergyLevel, FullnessLevel } from './types/index.ts';
@@ -117,6 +124,7 @@ import {
   FoodUnit,
   ProfileSubpage,
   ThemePreference,
+  AppLook,
   WeightUnit,
   HeightUnit,
   WeekStart,
@@ -370,6 +378,7 @@ declare global {
 
     // App Settings
     setAppTheme: (theme: ThemePreference) => void;
+    setAppLook: (look: AppLook) => void;
     setAppWeightUnit: (unit: WeightUnit) => void;
     setAppMassUnit: (unit: 'g' | 'oz') => void;
     setAppVolumeUnit: (unit: 'ml' | 'cup') => void;
@@ -1728,6 +1737,8 @@ window.setAppTheme = (theme: ThemePreference) => {
   store.setThemePreference(theme);
 };
 
+window.setAppLook = look => { store.updateUserPreferences({ look }); };
+
 window.setAppWeightUnit = (unit: WeightUnit) => {
   store.updateUserPreferences({ weightUnit: unit });
 };
@@ -2130,7 +2141,7 @@ function renderApp() {
   const state = store.getState();
   const { currentScreen, fitnessSubView } = state;
   syncAICredits(currentScreen === 'profile' && state.profileSubpage === 'ai_credits' && isBillingAvailable());
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', state.theme === 'dark' ? '#121e19' : '#effdf4');
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', browserBarColor(state.theme === 'dark'));
 
   let screenHtml = '';
   switch (currentScreen) {

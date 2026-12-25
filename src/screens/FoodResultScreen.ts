@@ -11,6 +11,8 @@ import { portionTexts, renderLibraryBadge, renderLibraryPortion, simpleOilText }
 import { isLibraryMeal } from '../services/aiFoodAnalysisAdapter.ts';
 import { isDetailedMode } from '../utils/displayMode.ts';
 import { renderAnalysisDetails } from '../components/FoodScan/AnalysisDetails.ts';
+import { renderScanPlate } from '../components/FoodScan/ScanPlate.ts';
+import { isPlateLook } from '../utils/look.ts';
 import { renderSideThumbnail } from '../components/FoodScan/SidePhoto.ts';
 import { renderMissingNutrients } from '../components/FoodScan/MissingNutrients.ts';
 import { renderFoodScanHeader } from '../components/FoodScan/FoodScanHeader.ts';
@@ -108,7 +110,7 @@ export function renderFoodResultScreen(): string {
         <p class="font-heading font-bold">${trHtml('Other results ready to review')}</p>
         <div class="flex flex-wrap gap-2">${otherReviews.map(item => `<button type="button" class="phasic-tool-secondary ui-secondary-button" onclick="window.scanReviewPhoto('${item.id}')">${trHtml('Photo {0}', queue.indexOf(item) + 1)}</button>`).join('')}</div>
       </section>` : ''}
-      ${state.foodScan.photoUrl ? `<img src="${escapeHtml(state.foodScan.photoUrl)}" alt="${trHtml('Selected food photo')}" class="food-result-photo w-full rounded-3xl object-contain" />` : ''}
+      ${state.foodScan.photoUrl && isPlateLook() ? renderScanPlate(state.foodScan.photoUrl, nutrition.calories, item) : state.foodScan.photoUrl ? `<img src="${escapeHtml(state.foodScan.photoUrl)}" alt="${trHtml('Selected food photo')}" class="food-result-photo w-full rounded-3xl object-contain" />` : ''}
       ${detailed && item?.sidePhotoUrl ? renderSideThumbnail(item.sidePhotoUrl) : ''}
       ${detailed ? `<section class="phasic-tool-note text-sm flex flex-col gap-2">
         ${source}
@@ -122,7 +124,7 @@ export function renderFoodResultScreen(): string {
         ${libraryActions}
       </section>` : ''}
       ${renderMissingNutrients(item)}
-      ${renderLibraryPortion(item)}
+      ${isPlateLook() && state.foodScan.photoUrl ? '' : renderLibraryPortion(item)}
 
       <section class="phasic-tool-card flex flex-col gap-4">
         <h2 id="scan-food-title" tabindex="-1" class="font-heading font-bold text-base">${trHtml('Food and portion')}</h2>

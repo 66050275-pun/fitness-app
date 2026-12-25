@@ -18,6 +18,7 @@
     "@capacitor/core": "^7.0.1",
     "@fontsource-variable/material-symbols-outlined": "^5.3.8",
     "@fontsource/inter": "^5.3.0",
+    "@fontsource/k2d": "^5.3.1",
     "@fontsource/noto-sans-thai": "^5.3.1",
     "@fontsource/plus-jakarta-sans": "^5.3.0",
     "onnxruntime-web": "1.30.0"
