@@ -12,9 +12,9 @@ from typing import Any
 from .settings import read_value
 
 logger = logging.getLogger(__name__)
-# The app cannot count down and warn yet, and nobody may be charged without that (docs/PAYMENT_AND_CREDIT_PLAN.md, D5).
-# While this is False, every mode counts as off.
-CLIENT_READY = False
+# This version of the app counts down and warns before it charges anybody (docs/PAYMENT_AND_CREDIT_PLAN.md, D5).
+# With False every mode counts as off. The owner decides with BILLING_MODE, which is off by default.
+CLIENT_READY = True
 MODES = ("optional", "required")
 # An origin and nothing after it. It becomes a part of the page's security policy, so no other character may be in it.
 ORIGIN = re.compile(r"https://(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}(?::[0-9]{1,5})?")

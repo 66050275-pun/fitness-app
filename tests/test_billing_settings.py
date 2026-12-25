@@ -84,9 +84,10 @@ def test_a_missing_setting_and_the_environment(client_ready, monkeypatch, caplog
     assert load_billing_settings(NoFile()) == BILLING
 
 
-def test_the_app_is_not_ready_so_every_mode_counts_as_off(caplog):
-    """The app has no countdown and no warning yet, and nobody may be charged without them (plan, D5)."""
-    assert billing_settings.CLIENT_READY is False
+def test_an_app_that_cannot_warn_counts_as_off(monkeypatch, caplog):
+    """Nobody may be charged without a countdown and a warning (plan, D5). This version has them."""
+    assert billing_settings.CLIENT_READY is True
+    monkeypatch.setattr(billing_settings, "CLIENT_READY", False)
     for mode in ("optional", "required"):
         for _ in range(2):
             assert load_billing_settings({**BILLING_SECRETS, "BILLING_MODE": mode}) == NO_BILLING
