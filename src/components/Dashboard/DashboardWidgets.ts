@@ -75,7 +75,7 @@ export interface DashboardMacro {
   missing: number;
 }
 
-export function renderMacrosCard(macros: readonly DashboardMacro[], fatNote: string): string {
+export function renderMacrosCard(macros: readonly DashboardMacro[], fatNote: string, footerHtml = ''): string {
   return `<section class="dashboard-card" aria-labelledby="dashboard-macros-title">
     ${heading('macros', 'Macronutrients', `<button id="dashboard-view-diary" type="button" class="dashboard-text-action ui-text-button" onclick="window.navigateApp('diary')">${trHtml('View Diary')}<span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span></button>`)}
     <div class="dashboard-macro-grid">
@@ -93,7 +93,7 @@ export function renderMacrosCard(macros: readonly DashboardMacro[], fatNote: str
         </div>`;
       }).join('')}
     </div>
-    ${fatNote ? `<p class="dashboard-program-note">${escapeHtml(fatNote)}</p>` : ''}
+    ${fatNote ? `<p class="dashboard-program-note">${escapeHtml(fatNote)}</p>` : ''}${footerHtml}
   </section>`;
 }
 

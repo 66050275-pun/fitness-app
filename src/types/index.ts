@@ -202,6 +202,8 @@ export interface PersistedAppData {
   /** Keyed by meal id. */
   mealCheckIns?: Record<string, MealCheckIn>;
   dismissedCheckInMealIds?: string[];
+  /** The day "Not today" was pressed, YYYY-MM-DD. */
+  fillMyDayDismissedOn?: string | null;
 }
 
 export type FullnessLevel = 1 | 2 | 3 | 4 | 5; // 1 still hungry, 2 a bit hungry, 3 just right, 4 very full, 5 too full
@@ -776,6 +778,8 @@ export interface AppState {
   sharedTableDraft: SharedTableDraft | null;
   mealCheckIns: Record<string, MealCheckIn>;
   dismissedCheckInMealIds: string[];
+  fillMyDayDismissedOn?: string | null;
+  fillMyDayOpen: boolean;
   mealPhotoViewer: { photoId: string; name: string } | null;
   /** The open info dialog. */
   foodInfo: FoodInfo | null;
@@ -1032,6 +1036,8 @@ export interface UserPreferences {
   detailedMode: boolean;
   /** A short question on Home a while after a meal. */
   mealCheckInPrompts: boolean;
+  /** "Fill my day" ideas on Home. */
+  fillMyDaySuggestions: boolean;
   /** Days a full-size meal photo stays on this device. Its thumbnail stays with the meal. */
   fullPhotoDays: FullPhotoDays;
   marketingConsent: boolean;

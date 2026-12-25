@@ -1,6 +1,6 @@
 import { offProductIds } from '../utils/offProductIds.ts';
 import { safeOpenFoodFactsImageUrl } from '../utils/openFoodFactsImage.ts';
-import { sanitizeDismissedCheckIns, sanitizeMealCheckIns } from './mealCheckInStorage.ts';
+import { isDateKey, sanitizeDismissedCheckIns, sanitizeMealCheckIns } from './mealCheckInStorage.ts';
 import { isMealPhotoId } from '../utils/mealPhotoId.ts';
 import { sanitizeDayContextMap } from './dayContext.ts';
 import { sanitizeWeeklyFocusMap } from './weeklyFocus.ts';
@@ -416,6 +416,7 @@ export function sanitizeUserPreferences(raw: any): UserPreferences {
     onDeviceFoodRecognition: true,
     detailedMode: false,
     mealCheckInPrompts: true,
+    fillMyDaySuggestions: true,
     fullPhotoDays: 60,
     marketingConsent: false,
     marketingConsentUpdatedAt: null
@@ -437,6 +438,7 @@ export function sanitizeUserPreferences(raw: any): UserPreferences {
     // Preferences saved before this setting belong to someone who knows the detailed screens. A new user starts simple.
     detailedMode: typeof raw.detailedMode === 'boolean' ? raw.detailedMode : true,
     mealCheckInPrompts: typeof raw.mealCheckInPrompts === 'boolean' ? raw.mealCheckInPrompts : true,
+    fillMyDaySuggestions: typeof raw.fillMyDaySuggestions === 'boolean' ? raw.fillMyDaySuggestions : true,
     fullPhotoDays: [30, 60, 90].includes(raw.fullPhotoDays) ? raw.fullPhotoDays : 60,
     marketingConsent: typeof raw.marketingConsent === 'boolean' ? raw.marketingConsent : false,
     marketingConsentUpdatedAt: typeof raw.marketingConsentUpdatedAt === 'string' ? raw.marketingConsentUpdatedAt : null
@@ -776,7 +778,8 @@ export function loadPersistedAppData(_initialDefaultMeals: MealItem[] = []): Per
           mealPrepBatches: sanitizeMealPrepBatches(parsed.mealPrepBatches),
           sharedTableDraft: sanitizeSharedTableDraft(parsed.sharedTableDraft),
           mealCheckIns: sanitizeMealCheckIns(parsed.mealCheckIns),
-          dismissedCheckInMealIds: sanitizeDismissedCheckIns(parsed.dismissedCheckInMealIds)
+          dismissedCheckInMealIds: sanitizeDismissedCheckIns(parsed.dismissedCheckInMealIds),
+          fillMyDayDismissedOn: isDateKey(parsed.fillMyDayDismissedOn) ? parsed.fillMyDayDismissedOn : null
         };
       }
     }

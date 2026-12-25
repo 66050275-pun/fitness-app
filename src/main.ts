@@ -47,6 +47,8 @@ import { renderPlannerDateDetailModal } from './components/Fitness/PlannerDateDe
 import { readTrainingPlaceForm, renderTrainingPlaceModal, showTrainingPlaceNameError, tickStarterEquipment } from './components/Fitness/TrainingPlaceModal.ts';
 import { renderRestTimerDialog, updateRestTimerDisplay } from './components/Fitness/RestTimerDialog';
 import { updateWorkoutAssistantTip } from './components/Fitness/WorkoutAssistantTip';
+import { renderFillMyDaySheet } from './components/BottomSheets/FillMyDaySheet.ts';
+import { bindFillMyDay } from './screens/fillMyDayController.ts';
 import { renderQuickAddBottomSheet } from './components/BottomSheets/QuickAddBottomSheet';
 import { QUICK_ADD_ACTIONS, type QuickAddActionId } from './components/BottomSheets/quickAddActions';
 import { getSpecialProgramAction } from './components/BottomSheets/specialProgramActions';
@@ -1973,6 +1975,7 @@ window.removeProfilePhoto = async () => {
 
 window.restartGoalSetup = () => store.restartGoalSetup();
 bindMealPrep();
+bindFillMyDay();
 bindSharedTable();
 bindMealPhotos();
 
@@ -2236,6 +2239,7 @@ function renderApp() {
   screenTransitions.render(app, state, screenHtml, showBottomNav ? renderBottomNav() : '', `
     ${renderFoodScanActivity()}
     ${renderQuickAddBottomSheet()}
+    ${renderFillMyDaySheet()}
     ${renderDashboardWidgetDrawer()}
     ${renderWeeklyProgramEditorModal()}
     ${renderPlannerDateDetailModal()}

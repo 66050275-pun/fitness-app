@@ -13,6 +13,9 @@ import { PackagedProductSearch } from '../services/packagedProductSearch.ts';
 import { offProductIds } from '../utils/offProductIds.ts';
 import { loadProductPhoto } from '../services/productPhoto.ts';
 import { pendingCheckIn } from '../utils/mealCheckIn.ts';
+import { getFatGauge } from '../services/phasicRecompService.ts';
+import { roomLeft, suggestFill, type FillRoom, type FillSuggestion } from '../utils/fillMyDay.ts';
+import { THAI_SINGLE_DISH_CATALOG } from '../data/thaiFoodCatalog.ts';
 import { mergeWidgetOrder, sanitizeDayContextMap, withDayContext } from '../services/dayContext.ts';
 import { sanitizeWeeklyFocusMap, withWeeklyFocus } from '../services/weeklyFocus.ts';
 import { MAX_TRAINING_PLACES, activeTrainingPlace, sanitizeActiveTrainingPlaceId, sanitizeTrainingPlaces } from '../services/trainingPlaces.ts';
@@ -571,6 +574,8 @@ class Store {
       sharedTableToast: null,
       mealCheckIns: sanitizeMealCheckIns(persisted.mealCheckIns),
       dismissedCheckInMealIds: sanitizeDismissedCheckIns(persisted.dismissedCheckInMealIds),
+      fillMyDayDismissedOn: persisted.fillMyDayDismissedOn ?? null,
+      fillMyDayOpen: false,
       homeCheckIn: null,
       mealPhotoViewer: null,
       foodInfo: null,
@@ -1377,6 +1382,8 @@ class Store {
       this.state.sharedTableDraft = null;
       this.state.sharedDishSheet = null;
       this.clearAllCheckIns();
+      this.state.fillMyDayDismissedOn = null;
+      this.state.fillMyDayOpen = false;
       void this.erasePhotos();
     } else if (target === 'workouts') {
       this.state.workoutHistory = [];
@@ -1627,7 +1634,8 @@ class Store {
       mealPrepBatches: this.state.mealPrepBatches,
       sharedTableDraft: this.state.sharedTableDraft,
       mealCheckIns: this.state.mealCheckIns,
-      dismissedCheckInMealIds: this.state.dismissedCheckInMealIds
+      dismissedCheckInMealIds: this.state.dismissedCheckInMealIds,
+      fillMyDayDismissedOn: this.state.fillMyDayDismissedOn
     });
   }
 
@@ -1955,6 +1963,48 @@ class Store {
 
   public getPendingCheckIn(now = new Date()): MealItem | null {
     return pendingCheckIn(this.state.meals, this.state.mealCheckIns, this.state.dismissedCheckInMealIds, now);
+  }
+
+  // "Fill my day". It never changes meals, goals or targets.
+  public getFillRoom(dateKey: string = getTodayKey()): FillRoom {
+    const goals = this.getEffectiveNutritionGoals(dateKey);
+    const meals = this.getMealsForDate(dateKey);
+    // One unknown value leaves that total unknown.
+    const total = (key: 'calories' | 'protein' | 'fat') => meals.reduce<number | null>((sum, meal) => {
+      const value = getMealNutrientForDisplay(meal, key);
+      return sum === null || value === null ? null : sum + value;
+    }, 0);
+    // The same fat figure the macros card shows, which in a Mini Cut is the ceiling.
+    const gauge = Number.isFinite(goals.fatTarget) && goals.fatTarget > 0
+      ? getFatGauge(meals, dateKey, goals.fatTarget, this.state.userProfile.dietProgram ?? 'standard', this.state.userProfile.currentWeightKg)
+      : null;
+    return roomLeft({ ...goals, fatTarget: gauge?.ceilingGrams ?? goals.fatTarget },
+      { calories: total('calories'), protein: total('protein'), fat: total('fat') }, this.getBurnedCalories(dateKey));
+  }
+
+  public getFillSuggestions(now = new Date()): FillSuggestion[] {
+    const dateKey = formatLocalDateKey(now);
+    const recent = this.state.recentFoods.map(entry => this.getFoodDefinitionById(entry.foodId))
+      .filter((food): food is FoodDefinition => !!food && !THAI_SINGLE_DISH_CATALOG.some(item => item.id === food.id));
+    // An edited copy of a catalog dish takes the place of the built-in one.
+    const catalog = THAI_SINGLE_DISH_CATALOG.map(food => this.getFoodDefinitionById(food.id) ?? food);
+    return suggestFill({
+      room: this.getFillRoom(dateKey), recentFoods: this.state.recentFoods, foods: [...recent, ...catalog],
+      mealPrepBatches: this.state.mealPrepBatches, meals: this.state.meals, dateKey, now,
+      limit: this.state.userPreferences.detailedMode ? 3 : 2,
+    });
+  }
+
+  public dismissFillMyDay(dateKey: string) {
+    this.state.fillMyDayDismissedOn = dateKey;
+    this.state.fillMyDayOpen = false;
+    this.persistState();
+    this.notify();
+  }
+
+  public setFillMyDayOpen(open: boolean) {
+    this.state.fillMyDayOpen = open;
+    this.notify();
   }
 
   public setScannedFood(food: ScannedFood | null, notify = true) {

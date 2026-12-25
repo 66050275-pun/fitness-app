@@ -6,6 +6,7 @@ import { getMealNutrientForDisplay } from '../utils/mealNutritionDisplay.ts';
 import type { DashboardWidgetId } from '../types/index.ts';
 import { renderMealPrepReminder } from './MealPrepScreen.ts';
 import { renderMealCheckInRow } from '../components/Dashboard/MealCheckInRow.ts';
+import { renderFillMyDayRow } from '../components/Dashboard/FillMyDayRow.ts';
 import { renderAppHeader } from '../components/Navigation/AppHeader';
 import { getFatGauge } from '../services/phasicRecompService.ts';
 import { renderDayContextCard, renderEnergyCard, renderMacrosCard, renderHydrationCard, renderCoachCard, renderMealsCard } from '../components/Dashboard/DashboardWidgets.ts';
@@ -56,7 +57,7 @@ export function renderDashboardScreen(): string {
       refeedCarbs: Math.max(0, goals.carbsTarget - state.nutritionGoals.carbsTarget),
     }),
     dayContext: () => renderDayContextCard(selectedDate, store.getDayContext(selectedDate)),
-    macros: () => renderMacrosCard(macros, fatNote),
+    macros: () => renderMacrosCard(macros, fatNote, renderFillMyDayRow(selectedDate)),
     hydration: () => renderHydrationCard(selectedDate, store.getWaterGlasses(selectedDate), goals.waterTarget),
     coach: () => renderCoachCard(coachMessage),
     meals: () => renderMealsCard(dayMeals, mealTitle, renderMealCheckInRow(selectedDate) + renderMealPrepReminder(state.mealPrepBatches)),

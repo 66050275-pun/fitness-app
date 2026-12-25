@@ -34,6 +34,7 @@ export function renderAppSettingsScreen(): string {
     onDeviceFoodRecognition: true,
     detailedMode: false,
     mealCheckInPrompts: true,
+    fillMyDaySuggestions: true,
     fullPhotoDays: 60,
     marketingConsent: false
   };
@@ -89,6 +90,19 @@ export function renderAppSettingsScreen(): string {
               onclick="window.toggleMealCheckInPrompts()" class="settings-switch"
             >
               <span class="settings-switch-track ${prefs.mealCheckInPrompts ? 'is-on' : ''}" aria-hidden="true"><span class="settings-switch-knob"></span></span>
+            </button>
+          </div>
+          <div class="settings-row flex items-center justify-between py-1 border-t border-outline-variant/20 pt-2.5">
+            <div class="flex-1">
+              <span class="text-xs font-semibold text-ui-text block">${trHtml("Fill my day ideas on Home")}</span>
+              <span id="settings-fill-help" class="text-xs text-ui-muted block">${trHtml("Shows foods you already eat that fit what is left of today's targets.")}</span>
+            </div>
+            <button
+              type="button"
+              id="settings-fill-my-day" role="switch" aria-checked="${prefs.fillMyDaySuggestions}" aria-label="${trHtml("Fill my day ideas on Home")}" aria-describedby="settings-fill-help"
+              onclick="window.toggleFillMyDaySuggestions()" class="settings-switch"
+            >
+              <span class="settings-switch-track ${prefs.fillMyDaySuggestions ? 'is-on' : ''}" aria-hidden="true"><span class="settings-switch-knob"></span></span>
             </button>
           </div>
         </div>

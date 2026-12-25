@@ -6,7 +6,7 @@ export const MAX_DISMISSED_CHECK_INS = 50;
 const level = <T extends number>(value: unknown, max: number): T | null =>
   Number.isInteger(value) && (value as number) >= 1 && (value as number) <= max ? value as T : null;
 
-function isDateKey(value: unknown): value is string {
+export function isDateKey(value: unknown): value is string {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const time = Date.parse(`${value}T00:00:00Z`);
   return Number.isFinite(time) && new Date(time).toISOString().slice(0, 10) === value;

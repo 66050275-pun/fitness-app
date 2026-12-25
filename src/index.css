@@ -814,3 +814,16 @@ html.ui-dialog-open, html.ui-dialog-open body { overflow: hidden; overscroll-beh
 .meal-feelings-item { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
 .meal-feelings-item .weekly-story-days { width: 100%; }
 .meal-feelings .meal-feelings-note { font-size: 12px; color: var(--ui-muted); }
+
+/* Fill my day: the Home row and the cards in its sheet. */
+.fill-row { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; padding: 12px; border: 1px solid var(--ui-border); border-radius: var(--ui-radius); }
+.fill-row-title { margin: 0; font-size: 14px; font-weight: 700; line-height: 1.6; }
+.fill-row-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.fill-sheet-body { display: flex; flex-direction: column; gap: 10px; }
+.fill-list { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.fill-card { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; padding: 12px; border: 1px solid var(--ui-border); border-radius: var(--ui-radius); }
+.fill-card-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.fill-card-text h3 { margin: 0; font-size: 14px; font-weight: 700; line-height: 1.5; }
+.fill-card-text p { margin: 0; font-size: 13px; line-height: 1.6; }
+p.fill-card-note, .fill-card-text p.fill-card-note { margin: 0; font-size: 12px; line-height: 1.6; color: var(--ui-muted); }
+.fill-card-log { grid-column: 1 / -1; min-height: 44px; }

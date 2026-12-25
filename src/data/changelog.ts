@@ -29,6 +29,8 @@ export const CHANGELOG: readonly ChangelogEntry[] = [
       'A product you log keeps its picture in your diary',
       'Fixed: one egg from the food list was counted as 50 servings',
       'See where product data comes from and under which licences: tap the i on a product, or look in Profile',
+      'See foods you already eat that fit what is left of today',
+      'A box you already cooked comes first',
     ]
   },
   {
