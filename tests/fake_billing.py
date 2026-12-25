@@ -48,7 +48,12 @@ class FakeBilling:
         if kind == "hold" and self.on_hold:
             self.on_hold()
         if self.slow.get(kind):
-            await asyncio.sleep(self.slow[kind])
+            try:
+                await asyncio.sleep(self.slow[kind])
+            except asyncio.CancelledError:
+                # Nobody waits for the answer any more, and the real service does the work all the same.
+                self._work(kind, path, body)
+                raise
         answer = self.answers.get(kind)
         if isinstance(answer, list):
             answer = answer.pop(0) if answer else None
@@ -56,11 +61,14 @@ class FakeBilling:
             raise answer
         if answer is not None:
             return answer
-        with self.lock:
-            done = getattr(self, "_" + kind)(path.split("/")[3] if path.startswith("/v1/holds/") else "", body)
+        done = self._work(kind, path, body)
         if kind == "hold" and self.after_hold:
             self.after_hold()
         return done
+
+    def _work(self, kind: str, path: str, body: dict) -> httpx.Response:
+        with self.lock:
+            return getattr(self, "_" + kind)(path.split("/")[3] if path.startswith("/v1/holds/") else "", body)
 
     def _hold(self, job_id: str, body: dict) -> httpx.Response:
         assert set(body) == {"token", "serverRun"} and body["token"] == TOKEN

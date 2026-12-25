@@ -48,6 +48,11 @@ class BillingClient:
         """We have no result for this job. Returns the credits that came back because of that, or None without an answer."""
         status, answer = asyncio.run(self._ask("POST", f"/v1/holds/{job_id}/lost", {"serverRun": self._server_run}))
         returned = answer.get("returned") if status == 200 and isinstance(answer, dict) else None
+        if returned == 0 and answer.get("state") == "released":
+            # They came back before, perhaps for a question whose answer was too late. The answer to a release still has the
+            # number, and it changes nothing any more.
+            status, answer = asyncio.run(self._ask("POST", f"/v1/holds/{job_id}/release", {"reason": "system", "usage": new_usage()}))
+            returned = answer.get("credits") if status == 200 and isinstance(answer, dict) else None
         return returned if type(returned) is int and returned >= 0 else None
 
     def report_usage(self, kind: str, usage: dict[str, int]) -> None:

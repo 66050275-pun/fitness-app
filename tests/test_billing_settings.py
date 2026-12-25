@@ -1,15 +1,23 @@
 """The switch for credits: which settings count, what the app is told, and which address its page may talk to. No network."""
 
+import ast
 from pathlib import Path
+import re
+from types import SimpleNamespace
 
 import pytest
 
 from test_food_cache import OFF, ON, SECRETS
 
 from backend import billing_settings
+from backend import settings as app_settings
+from backend.billing import BillingClient
 from backend.billing_settings import OFF as NO_BILLING
 from backend.billing_settings import BillingSettings, allow_address, load_billing_settings
+from backend.food_cache_settings import FoodCacheSettings
 from backend.food_embedding import EMBEDDING_MODEL_ID
+from backend.off_library_settings import OffLibrarySettings
+from backend.paid_scans import PaidScanStore
 from backend.settings import MAX_NOTICE_LENGTH, load_settings, with_billing, with_food_library, with_off_library
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -22,9 +30,11 @@ PAGE = f'<!doctype html><html><head><meta http-equiv="Content-Security-Policy" c
 
 @pytest.fixture(autouse=True)
 def warnings_start_anew():
-    billing_settings._warn_once.cache_clear()
+    for warn in (billing_settings._warn_once, app_settings._warn_long_notice):
+        warn.cache_clear()
     yield
-    billing_settings._warn_once.cache_clear()
+    for warn in (billing_settings._warn_once, app_settings._warn_long_notice):
+        warn.cache_clear()
 
 
 @pytest.fixture
@@ -133,6 +143,20 @@ def test_without_its_notice_there_are_no_credits(caplog):
     assert with_billing(broken, BILLING) is broken
 
 
+@pytest.mark.parametrize("long", ["EN", "TH"])
+def test_either_notice_can_be_too_long(long):
+    notices = {"MAXPLUS_PHOTO_NOTICE_EN": "x", "MAXPLUS_PHOTO_NOTICE_TH": "x", f"MAXPLUS_PHOTO_NOTICE_{long}": "x" * (MAX_NOTICE_LENGTH - 20)}
+    settings = load_settings({**SECRETS, **notices})
+    assert with_billing(settings, BILLING) is settings
+
+
+def test_two_things_are_off_and_each_is_said_once(caplog):
+    long = load_settings({**SECRETS, "MAXPLUS_PHOTO_NOTICE_EN": "x" * (MAX_NOTICE_LENGTH - 20), "MAXPLUS_PHOTO_NOTICE_TH": "x"})
+    for _ in range(3):
+        assert with_billing(with_food_library(long, EMBEDDING_MODEL_ID), BILLING) is long
+    assert [line.split(":")[0] for line in caplog.messages] == ["Food library is off", "Credits are off"]
+
+
 # --- Where the page may go ------------------------------------------------------------------------------------
 
 def test_the_address_is_added_to_the_policy_and_nothing_else_changes():
@@ -158,3 +182,51 @@ def test_the_built_page_of_this_app():
 def test_the_policy_of_the_app_names_no_billing_address():
     """The address is a setting of the server, so it is never in what is built."""
     assert "billing" not in (ROOT / "vite.config.ts").read_text(encoding="utf-8").lower()
+
+
+# --- How streamlit_app.py puts it together ---------------------------------------------------------------------
+
+def app_functions(**names):
+    """Some functions of streamlit_app.py by themselves: running the whole file builds the web app."""
+    tree = ast.parse((ROOT / "streamlit_app.py").read_text(encoding="utf-8"))
+    tree.body = [node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name in ("load_frontend_html", "render_workspace", "billing_client")]
+    for node in tree.body:
+        node.decorator_list, node.returns = [], None
+        for argument in node.args.args:
+            argument.annotation = None
+    scope = {"Path": Path, "re": re, **names}
+    exec(compile(tree, "streamlit_app.py", "exec"), scope)
+    return SimpleNamespace(**{node.name: scope[node.name] for node in tree.body})
+
+
+@pytest.mark.parametrize("policy, address", [("connect-src 'self';", URL), ("img-src 'self';", "")])
+def test_a_page_that_may_not_talk_to_the_service_has_no_credits(tmp_path, policy, address):
+    (tmp_path / "assets").mkdir()
+    (tmp_path / "assets/a.js").write_text("1")
+    (tmp_path / "assets/a.css").write_text("a{}")
+    (tmp_path / "index.html").write_text(f'<meta content="{policy}"><script src="/a.js"></script><link href="/a.css">')
+    app = app_functions(allow_address=allow_address)
+    page, allowed = app.load_frontend_html(str(tmp_path), "x", URL)
+    assert allowed == address and (URL in page) == bool(address)
+    assert URL not in app.load_frontend_html(str(tmp_path), "x", "")[0]
+
+
+@pytest.mark.parametrize("allowed", [URL, "", "https://old.example"])
+def test_credits_are_on_only_when_the_page_may_talk_to_the_service(allowed):
+    seen, scans = {}, PaidScanStore()
+    session = SimpleNamespace(snapshot=lambda: {}, accept=lambda *given: seen.update(billing=given[6], scans=given[7]))
+    app = app_functions(
+        st=SimpleNamespace(session_state=SimpleNamespace(nutriai_food_transport=session), secrets={}), billing_address=allowed,
+        load_settings=lambda _: OFF, load_food_cache_settings=lambda _: FoodCacheSettings(), load_off_library_settings=lambda _: OffLibrarySettings(),
+        load_billing_settings=lambda _: BILLING, with_billing=with_billing, BillingClient=BillingClient, scan_budget=lambda: None, paid_scans=scans,
+        workspace=lambda config, **_: seen.update(config=config))
+    app.render_workspace()
+    assert ("billing" in seen["config"], seen["billing"] is not None, seen["scans"] is scans) == ((allowed == URL,) * 3)
+    if allowed == URL:
+        assert seen["billing"]._server_run == scans.server_run
+
+
+def test_the_paid_results_are_not_in_a_cache_that_a_visitor_can_empty():
+    """Streamlit empties st.cache_resource for everybody when any browser asks for it."""
+    app = (ROOT / "streamlit_app.py").read_text(encoding="utf-8")
+    assert "from backend.paid_scans import STORE as paid_scans" in app and "PaidScanStore(" not in app

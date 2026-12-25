@@ -91,6 +91,14 @@ def test_calls_that_failed_are_counted_too(meter):
     assert outcome["usage"] == counted(2, 100, 10)
 
 
+def test_an_answer_that_is_no_object_is_the_providers_failure(monkeypatch):
+    async def listed(*_):
+        return []
+    monkeypatch.setattr("backend.maxplus._request_json", listed)
+    with pytest.raises(AnalysisError, match="response_invalid"):
+        scan({"usage": new_usage()})
+
+
 def test_nobody_has_to_count(meter):
     outcome = {}
     scan(outcome)

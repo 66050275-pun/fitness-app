@@ -165,6 +165,91 @@ def test_two_hundred_scans(store):
     assert store.find("job-0", KEY) and store.find("job-2", KEY), "a running one stays"
 
 
+def test_the_result_that_ended_first_makes_room(store, clock):
+    scans = [scan(number) for number in range(200)]
+    for one in scans:
+        store.enter(one)
+    for one in reversed(scans):
+        clock.now += 1
+        store.done(one, {})
+    assert store.enter(scan(200))
+    assert store.find("job-199", KEY) is None and store.find("job-0", KEY) and store.find("job-198", KEY)
+
+
+def test_a_result_somebody_paid_for_stays_when_others_send_nonsense(store, clock):
+    paid = scan("paid")
+    store.enter(paid)
+    store.done(paid, {"foodName": "Rice"})
+    for number in range(500):
+        clock.now += 1
+        one = scan(number)
+        store.enter(one)
+        store.failed(one, "account_required")
+    assert store.find("job-paid", KEY) is paid and len(store._scans) == 200
+
+
+def test_every_result_goes_on_its_own_time(store, clock, monkeypatch):
+    alarms = []
+
+    class Alarm:
+        def __init__(self, seconds, work):
+            self.at, self.work = clock.now + seconds, work
+            alarms.append(self)
+
+        def start(self): pass
+        def cancel(self): pass
+    monkeypatch.setattr(module.threading, "Timer", Alarm)
+    for number in range(3):
+        one = scan(number)
+        store.enter(one)
+        store.done(one, {"foodName": "Rice"})
+        clock.now += 300
+    left = []
+    while alarms and len(left) < 5:
+        alarm = alarms.pop(0)
+        clock.now = alarm.at
+        alarm.work()
+        left.append((round(alarm.at) - 5000, len(store._scans)))
+    assert left == [(1200, 2), (1500, 1), (1800, 0)]
+
+
+@pytest.mark.parametrize("how", ["forgotten", "too old", "pushed out"])
+def test_who_still_has_the_scan_finds_nothing_in_it(store, clock, how):
+    """Browser sessions keep it, to say what it has cost."""
+    one = scan()
+    store.enter(one)
+    store.done(one, {"foodName": "Rice"}, choice="choice", unfinished="record")
+    assert store.read(one) == ("done", {"foodName": "Rice"}, "choice", "record")
+    if how == "forgotten":
+        store.forget(one)
+    elif how == "too old":
+        clock.now += 1201
+        store.find("other", KEY)
+    else:
+        for number in range(100, 300):
+            other = scan(number)
+            store.enter(other)
+            store.done(other, {})
+    assert store.read(one) == ("gone", None, None, None) and store.knows("job-1")
+
+
+def test_a_job_that_was_asked_about_cannot_start_any_more(store):
+    """The answer of the billing service closes its hold, whenever it comes."""
+    assert store.ask("job-1") and store.ask("job-1") and not store.enter(scan(1)) and not store.knows("job-1")
+    assert store.enter(scan(2)) and not store.ask("job-2")
+
+
+def test_a_scan_that_is_still_here_keeps_its_number(store, monkeypatch):
+    """Also when so many others have come since that the list of used numbers has forgotten it."""
+    monkeypatch.setattr(module, "KNOWN_JOBS", 3)
+    one = scan(1)
+    store.enter(one)
+    store.done(one, {"foodName": "Rice"})
+    for number in range(10, 20):
+        store.enter(scan(number))
+    assert not store.knows("job-1") and not store.enter(scan(1)) and not store.ask("job-1") and store.find("job-1", KEY) is one
+
+
 def test_the_memory_of_used_job_numbers_has_a_limit(store):
     for number in range(module.KNOWN_JOBS + 5):
         one = scan(number)
@@ -180,6 +265,11 @@ def test_credits_that_came_back_are_remembered(store):
     for number in range(300):
         store.note_returned(f"other-{number}", 0)
     assert store.returned("job-9") is None and len(store._returned) <= module.MOST
+
+
+def test_the_process_has_one_store():
+    from backend.paid_scans import STORE
+    assert isinstance(STORE, PaidScanStore) and STORE is module.STORE
 
 
 def test_every_process_has_its_own_number():

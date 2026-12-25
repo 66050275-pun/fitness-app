@@ -18,7 +18,8 @@
   const cancelled = new Set();
   const gone = new Set();
   const pending = new Set();
-  let search = null, resume = null;
+  // `paid`: the scan with credits that is in `pending`.
+  let search = null, resume = null, paid = null;
   let appWindow = null, appOrigin = null, parentOrigin = null, config = null, session = null, ack = 0;
 
   function send(type) {
@@ -41,7 +42,11 @@
       parentOrigin = event.origin;
       const args = data.args || {};
       config = args.config || null;
+      const before = session;
       session = typeof args.session === 'string' ? args.session : null;
+      // The session that had the paid scan is gone, and so is its answer. The app asks for the result with resume_scan, and
+      // needs the place for a pick. A photo that nobody has confirmed is sent again and keeps its place.
+      if (paid && before && session && session !== before && !outgoing.has(paid)) { pending.delete(paid); paid = null; }
       if (args.frame !== frame) return;
       tellConfig();
       let changed = false;
@@ -134,6 +139,7 @@
       tellApp({type:'response',id:data.id,kind:'error',code:'request_invalid'}); return;
     }
     pending.add(data.id); outgoing.set(data.id,{id:data.id,action:data.action,payload}); send('requests');
+    paid = payload.billing ? data.id : null;
   });
   window.addEventListener('pagehide', () => {
     for (const id of pending) gone.add(id);

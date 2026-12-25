@@ -21,7 +21,7 @@ from backend.food_embedding import EMBEDDING_MODEL_ID
 from backend.off_library import OffLibrary, open_off_library
 from backend.off_library_settings import OffLibrarySettings, load_off_library_settings
 from backend.off_search import OffSearch, open_off_search
-from backend.paid_scans import PaidScanStore
+from backend.paid_scans import STORE as paid_scans
 from backend.settings import load_settings, with_billing, with_food_library, with_off_library
 from backend.streamlit_transport import BrowserSession, ScanBudget
 
@@ -198,15 +198,9 @@ def off_product_search(off_settings: OffLibrarySettings) -> OffSearch:
     return open_off_search(off_settings)
 
 
-@st.cache_resource(show_spinner=False)
-def paid_scan_store() -> PaidScanStore:
-    # One for the whole process: a paid result waits here for 20 minutes, also for a new session. No photo, token or account.
-    return PaidScanStore()
-
-
 @st.cache_resource(show_spinner=False, max_entries=1)
 def billing_client(billing_settings: BillingSettings) -> BillingClient:
-    return BillingClient(billing_settings.api_url, billing_settings.service_key, paid_scan_store().server_run)
+    return BillingClient(billing_settings.api_url, billing_settings.service_key, paid_scans.server_run)
 
 
 if "nutriai_food_transport" not in st.session_state:
@@ -239,7 +233,7 @@ def render_workspace() -> None:
         key="nutriai-workspace",
         default=None,
     )
-    session.accept(value, settings, scan_budget(), library, off_library, off_search, billing, paid_scan_store() if billing else None)
+    session.accept(value, settings, scan_budget(), library, off_library, off_search, billing, paid_scans if billing else None)
 
 
 render_workspace()

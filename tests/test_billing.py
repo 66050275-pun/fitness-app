@@ -89,7 +89,18 @@ def test_a_hold_that_did_not_work(service, charge, answer, code):
     service.answers["hold"] = answer
     with pytest.raises(AnalysisError) as error:
         hold(charge)
-    assert error.value.code == code and charge.price == 0 and len(service.calls) == 1, "no redirect is followed and nothing is asked twice"
+    assert error.value.code == code and charge.price == 0 and len(service.calls) == 1, "nothing is asked twice"
+
+
+def test_a_redirect_is_not_followed(clock):
+    asked = []
+
+    def elsewhere(request):
+        asked.append(str(request.url))
+        return httpx.Response(307, headers={"location": "https://evil.example/"})
+    with pytest.raises(AnalysisError, match="billing_unavailable"):
+        hold(ScanCharge(BillingClient(URL, KEY, "server-run-1", httpx.MockTransport(elsewhere)), JOB))
+    assert asked == [f"{URL}/v1/holds/{JOB}"], "the key and the token go nowhere else"
 
 
 def test_a_slow_service_is_not_waited_for(service, charge, monkeypatch):
@@ -209,7 +220,7 @@ def test_a_hold_that_was_cut_off_is_released(service, charge):
 
 
 @pytest.mark.parametrize("answer, told", [
-    (httpx.Response(500), True), (httpx.ReadTimeout("x"), True), (httpx.Response(200, json={}), True), (httpx.Response(200, text="?"), True),
+    (httpx.Response(500), True), (httpx.Response(502), True), (httpx.Response(503), True), (httpx.Response(504), True), (httpx.ReadTimeout("x"), True), (httpx.Response(200, json={}), True), (httpx.Response(200, text="?"), True),
     # A clear no: there is no hold of ours. With 409 the job may even be somebody else's.
     (httpx.Response(402, json={"code": "insufficient_credits"}), False), (httpx.Response(401, json={"code": "token_invalid"}), False),
     (httpx.Response(409, json={"code": "hold_closed"}), False), (httpx.Response(429, json={"code": "too_many_open"}), False)])
@@ -229,6 +240,30 @@ def test_it_is_told_until_the_service_answers(service, charge, clock):
     assert service.ending(JOB) == ("settled", "result") and service.balance == 12
     # Closed is closed.
     assert charge.close() and len(service.calls) == 6
+
+
+@pytest.mark.parametrize("answer", [httpx.Response(401, json={"code": "service_key_invalid"}), httpx.Response(429), httpx.Response(404), httpx.Response(200)])
+def test_only_the_services_own_yes_ends_the_telling(service, charge, clock, answer):
+    started(charge).note_result("result")
+    service.answers["settle"] = [answer]
+    assert charge.close() and clock.pauses == [0.5] and service.ending(JOB) == ("settled", "result")
+
+
+def test_a_cancel_after_the_end_changes_nothing(service, charge):
+    assert started(charge).close() and service.ending(JOB) == ("released", "system")
+    charge.note_user_cancel()
+    assert charge.credits_used == 0
+
+
+def test_every_word_about_the_end_waits_for_its_turn(charge):
+    started(charge)
+    for word in (charge.mark_started, charge.note_failure, charge.note_user_cancel, lambda: charge.note_result("result"), charge.close):
+        with charge._lock:
+            thread = threading.Thread(target=word, daemon=True)
+            thread.start()
+            thread.join(0.05)
+            assert thread.is_alive()
+        thread.join(5)
 
 
 def test_the_first_try_does_not_wait(service, charge, clock):
@@ -267,7 +302,23 @@ def test_a_lost_result(service):
     charge.close()
     assert service.client.lost(JOB) == 0 and service.balance == 12, "the same server still has the result, or had it"
     later = BillingClient(URL, KEY, "server-run-2", httpx.MockTransport(service._answer))
-    assert later.lost(JOB) == 3 and later.lost(JOB) == 0 and later.lost("unknown-job") == 0 and service.balance == 15
+    assert later.lost(JOB) == 3 and later.lost("unknown-job") == 0 and service.balance == 15
+    # Asked again it is still true that they came back, and they come back once.
+    assert later.lost(JOB) == 3 and service.balance == 15 and service.names()[-2:] == ["lost", "release system"]
+
+
+def test_the_answer_about_a_lost_result_comes_too_late(service, monkeypatch):
+    """The service had to wake up. It gave the credits back, and nobody heard it."""
+    charge = ScanCharge(service.client, JOB)
+    started(charge).note_result("result")
+    charge.close()
+    later = BillingClient(URL, KEY, "server-run-2", httpx.MockTransport(service._answer))
+    monkeypatch.setattr(module, "ANSWER_SECONDS", 0.05)
+    service.slow["lost"] = 5
+    assert later.lost(JOB) is None and service.balance == 15
+    service.slow.clear()
+    monkeypatch.setattr(module, "ANSWER_SECONDS", 5)
+    assert later.lost(JOB) == 3 and service.balance == 15
 
 
 @pytest.mark.parametrize("answer", [httpx.Response(503), httpx.ReadTimeout("x"), httpx.Response(200, json={}), httpx.Response(200, json={"returned": -1}),
