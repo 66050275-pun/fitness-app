@@ -266,9 +266,9 @@ export const privateStorage = {
   getItem(name: string): string | null { requireUnlocked(); return values[name] ?? null; },
   setItem(name: string, value: string): void { requireUnlocked(); values[name] = value; generation++; scheduleSave(); },
   removeItem(name: string): void { requireUnlocked(); delete values[name]; generation++; scheduleSave(); },
-  /** For a value that is worth nothing any more. The next save leaves it out. Saving at once would bring two open tabs into conflict
-   * when somebody has only looked at a screen. */
-  forgetItem(name: string): void { requireUnlocked(); delete values[name]; },
+  /** For what the app finds out while somebody only looks at a screen: the next save takes it along (null: leaves the value out).
+   * Saving at once would bring two open tabs into conflict. */
+  setUnsaved(name: string, value: string | null): void { requireUnlocked(); if (value === null) delete values[name]; else values[name] = value; },
 };
 export async function flushPrivateStorage(): Promise<void> { await pending; if (failure) throw failure; }
 export async function retryPrivateStorage(): Promise<void> { requireUnlocked(); scheduleSave(); await flushPrivateStorage(); }

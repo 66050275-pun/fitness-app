@@ -27,13 +27,16 @@ const TITLE = 'credits-title', NOTICE = 'credits-notice';
 const waiting = (path: string) => { let give = (_: object) => {}; except(path, () => new Promise(resolve => { give = resolve; })); return (answer: object) => give(answer); };
 const tab = () => new Promise(resolve => setTimeout(resolve, 5));
 let renders = 0;
+/** What the app has drawn last. */
+let drawn = '';
+const calls = (...ids: string[]) => ids.map(id => attribute(id, 'onclick')?.replace('window.aiCredits.', '') ?? attribute(id, 'onsubmit')?.replace('window.aiCredits.', ''));
 
 /** The app opens the screen, and tells the controller with every drawing whether it is there. */
 const visit = async () => { screens.syncAICredits(true); await settle(); };
 const leave = () => screens.syncAICredits(false);
 const enter = async (code: string) => { input('credits-code', code); credits().submitCode(submitted); await settle(); };
 
-before(async () => { await vault.createPrivateVault(PIN); screens.bindAICreditsHandlers(() => { renders++; screens.refreshAICredits(); }); });
+before(async () => { await vault.createPrivateVault(PIN); screens.bindAICreditsHandlers(() => { renders++; drawn = renderAICreditsScreen(); screens.refreshAICredits(); }); });
 after(async () => { leave(); mock.timers.reset(); if (vault.isVaultUnlocked()) await vault.lockPrivateStorage(); });
 beforeEach(() => {
   leave(); setLanguage('en'); announce(BILLING); service.asked.length = 0; service.aborted = 0; service.answer = healthy; elements.clear(); focused.length = 0; scrolled.length = 0;
@@ -99,9 +102,27 @@ test('a mail address that is none, and a code that is none, are said right there
   assert.match(tag('credits-email'), /aria-invalid="true" aria-describedby="credits-notice"/); assert.match(renderAICreditsScreen(), /id="credits-email-form-submit"/);
   except('/v1/links/email', 'offline'); input('credits-code', ''); credits().sendEmail(submitted); await settle(); shows('No answer came. If a mail arrives, type its code here. If not, send a new code.');
   assert.ok(tag('credits-code') && !tag('credits-code').includes('aria-invalid')); assert.equal(focused.at(-1), 'credits-code'); const again = { hidden: true }; elements.set('credits-resend', again); screens.refreshAICredits(); assert.equal(again.hidden, false, 'at once: there may have been no mail at all');
+  service.answer = healthy; credits().sendAgain(); await settle(); assert.deepEqual(service.asked.filter(asked => asked.path === '/v1/links/email').slice(-2).map(asked => asked.body!.email), ['a@b', 'a@b']); hides('No answer came.');
   (await billing.startGoogleLink()).opened(); leave(); service.answer = healthy; await visit(); service.asked.length = 0;
   await enter('12 34'); shows('Enter all 6 digits.'); assert.equal(service.asked.length, 0);
   await enter(' 123 456 '); assert.equal(service.asked[0]!.body!.code, '123456');
+});
+
+test('the page has what the state says, and its buttons call what they are named after', async () => {
+  await visit(); assert.deepEqual(calls('credits-google', 'credits-email-form'), ['openedGoogle()', 'sendEmail(event)']); assert.match(tag('credits-title'), /^<h1 .*tabindex="-1"/); assert.match(renderAICreditsScreen(), /onclick="window\.goBackFromProfileSubpage\(\)"/);
+  input('credits-email', EMAIL); credits().sendEmail(submitted); await settle(); assert.equal(drawn, renderAICreditsScreen(), 'nothing is drawn too early'); assert.ok(!/disabled/.test(/<[^>]*id="credits-code-form-submit"[^>]*>/.exec(drawn)![0]));
+  assert.deepEqual(calls('credits-code-form', 'credits-resend', 'credits-start-over'), ['submitCode(event)', 'sendAgain()', 'startOver()']);
+  // Back to the start and once more: over its limit the service sends no other mail, so the last code has to go on working.
+  credits().startOver(); await settle(); credits().sendEmail(submitted); await settle(); const mails = service.asked.filter(asked => asked.path === '/v1/links/email'); assert.deepEqual([mails.length, mails[1]!.body!.link], [2, mails[0]!.body!.link]);
+  billing.dropLink(); signIn(); except('/v1/history', { body: { entries: LINES, next: 'page2' } }); leave(); await visit(); assert.equal(drawn, renderAICreditsScreen());
+  assert.deepEqual(calls('credits-sign-out', 'credits-sign-out-all', 'credits-delete', 'credits-more'), ['signOut(false)', 'signOut(true)', 'askDelete()', 'moreHistory()']); assert.match(tag('credits-history-title'), /tabindex="-1"/);
+  except('/v1/me', { body: { ...ME, account: { ...ACCOUNT, providers: ['google', 'email'] } } }); leave(); await visit(); credits().askDelete(); await settle(); assert.deepEqual(calls('credits-mail-me', 'credits-start-over', 'credits-google'), ['mailMe()', 'retry()', 'openedGoogle()']); assert.match(tag('credits-delete-title'), /tabindex="-1"/);
+  const give = waiting('/v1/links/email'); credits().mailMe(); await settle(); assert.match(tag('credits-google'), /aria-disabled="true"/); give({ status: 202, body: {} }); await settle();
+  except('/v1/me', 'offline'); billing.dropLink(); leave(); await visit(); assert.deepEqual(calls('credits-retry'), ['retry()']);
+  // A way in that is off is not offered, and one that has just been switched off says so.
+  service.answer = healthy; leave(); await visit(); except('/v1/public', { body: { ...PUBLIC, providers: ['email'] } }); credits().askDelete(); await settle(); assert.ok(!tag('credits-google')); shows('Signing in is not possible right now. Try again later.');
+  privateStorage.removeItem(SESSION); service.answer = healthy; leave(); await visit(); service.answer = (asked: Asked) => (asked.path === '/v1/links/email' ? { status: 404, body: { code: 'provider_off' } } : asked.path === '/v1/public' ? { body: { ...PUBLIC, providers: ['google'] } } : healthy(asked)); credits().sendEmail(submitted); await settle();
+  shows('This way to sign in is switched off right now. Use another one or try again later.'); assert.ok(tag('credits-google') && !tag('credits-email'));
 });
 
 test('every way a code can fail has its own words', async () => {
@@ -109,6 +130,7 @@ test('every way a code can fail has its own words', async () => {
   await start(); except('/v1/links/complete', { status: 400, body: { code: 'code_wrong', left: 4 } }); const field = input('credits-code', '111111'); credits().submitCode(submitted); await settle();
   shows('This code is not right. Tries left: 4', 'Enter the 6-digit code'); assert.deepEqual([field.value, focused.at(-1), scrolled], ['', 'credits-code', [0]]);
   assert.match(renderAICreditsScreen(), /role="alert"[^>]*>\s*(?:<[^>]*>\s*)*[^<]*(?:<\/span>\s*)?(?:<span[^>]*>)?This code is not right/);
+  const give = waiting('/v1/links/complete'); input('credits-code', '222222'); credits().submitCode(submitted); await settle(); hides('Tries left'); give({ status: 400, body: { code: 'code_wrong', left: 3 } }); await settle(); shows('Tries left: 3');
   for (const [answer, text] of [[{ code: 'link_expired' }, 'This code no longer works. Start again.'], [{ code: 'too_many_tries' }, 'This code no longer works. Start again.'],
     [{ code: 'use_first_method', provider: 'google' }, 'This account was made with Google. Use that to sign in.'], [{ code: 'use_first_method', provider: 'email' }, 'This account was made with an email code. Use that to sign in.']] as const) {
     await start(); except('/v1/links/complete', { status: 410, body: answer }); await enter('111111');
@@ -145,9 +167,9 @@ test('signed in: one balance, its parts, the price, the address and the history'
 test('the history says what happened, in the numbers of the server', async () => {
   signIn(); const line = { at: '2026-12-20T09:00:00Z', credits: 5, returned: 0, reason: null };
   except('/v1/history', asked => ({ body: asked.path.includes('before=page2') ? { entries: [{ ...line, kind: 'grant', credits: 50 }], next: null }
-    : { entries: [{ ...line, kind: 'expired', credits: 7 }, { ...line, kind: 'adjustment', credits: 2 }, { ...line, kind: 'food_scan', returned: 5, reason: 'not_started' }, { ...line, kind: 'food_scan' }], next: 'page2' } }));
-  await visit(); shows('Expired: 7 credits', 'Corrected by NutriAI', '+2', 'Stopped before the AI started: 5 credits returned', 'Food scan', '−5'); hides('Something went wrong'); assert.ok(tag('credits-more'));
-  credits().moreHistory(); await settle(); shows('Expired: 7 credits', 'Credits added', '+50'); assert.ok(!tag('credits-more'));
+    : { entries: [{ ...line, kind: 'expired', credits: 7 }, { ...line, kind: 'adjustment', credits: 2 }, { ...line, kind: 'food_scan', returned: 5, reason: 'not_started' }, { ...line, kind: 'food_scan' }, { ...line, kind: 'food_scan', returned: 2, reason: 'system' }, { ...line, kind: 'food_scan', credits: 9, returned: 9, reason: 'stale' }, { ...line, kind: 'food_scan', credits: 9, returned: 8, reason: 'result_lost' }], next: 'page2' } }));
+  await visit(); shows('Expired: 7 credits', 'Corrected by NutriAI', '+2', 'Stopped before the AI started: 5 credits returned', 'Food scan', '−5', 'Something went wrong: 2 credits returned', 'Something went wrong: 9 credits returned', 'Something went wrong: 8 credits returned'); assert.ok(tag('credits-more'));
+  credits().moreHistory(); shows('Expired: 7 credits', 'Loading…'); await settle(); shows('Expired: 7 credits', 'Credits added', '+50'); assert.ok(!tag('credits-more'));
   except('/v1/history', { body: { entries: [], next: null } }); leave(); await visit(); shows('Nothing here yet.');
   except('/v1/history', 'offline'); leave(); await visit(); shows('12', 'The history cannot be loaded right now.');
   assert.ok(tag('credits-more')); shows('Try again'); service.answer = healthy; credits().moreHistory(); await settle(); shows('Food scan'); hides('The history cannot be loaded right now.');
@@ -171,7 +193,13 @@ test('a session that is over signs out one time, without a loop', async () => {
   signIn(); except('/v1/history', { status: 401, body: { code: 'session_invalid' } }); leave(); await visit(); await settle(); shows('You are signed out. Sign in to see your credits.'); assert.equal(service.asked.length, 5);
 });
 
+test('a refusal from in front of the service is no reason to begin again and again', async () => {
+  except('/v1/public', { status: 401, body: { code: 'session_invalid' } }); await visit(); assert.equal(service.asked.length, 1); shows('Credits cannot be loaded right now.');
+});
+
 test('signing out, here and everywhere', async () => {
+  signIn(); await visit(); service.answer = () => 'silence'; credits().signOut(false); await settle(); shows('You are signed out on this device.', 'Loading…'); billing.stopBillingRequests(); leave();
+  signIn(); service.answer = healthy; await visit(); service.answer = () => 'offline'; credits().signOut(false); await settle(); shows('You are signed out on this device.', 'Credits cannot be loaded right now.'); leave(); service.answer = healthy;
   signIn(); await visit(); places(TITLE); credits().signOut(false); await settle(); assert.ok(tag('credits-google')); shows('You are signed out on this device.'); assert.equal(focused.at(-1), TITLE); assert.equal(billing.hasBillingSession(), false); hides(EMAIL);
   signIn(); leave(); await visit(); except('/v1/signout', 'offline'); credits().signOut(true); await settle(); places(NOTICE, TITLE); shows('No answer came. It is not certain that all devices are signed out. Try again.', '12');
   service.answer = healthy; credits().signOut(true); await settle(); shows('You are signed out on all devices.'); assert.ok(tag('credits-google'));
@@ -246,14 +274,46 @@ test('what was asked for goes on when the screen is left, and whoever comes back
 
 test('a deletion without an answer: the app finds out how it stands', async () => {
   const lose = async () => { service.answer = healthy; signIn(); (await billing.startGoogleLink('delete')).opened(); leave(); await visit(); };
+  const MAYBE = 'If you asked to delete your account, it will be deleted 7 days after that. Sign in before then only if you want to keep it.', UNSURE = 'No answer came, so it is not certain yet whether your account will be deleted. Look here again in a few minutes.';
   const over = { status: 401, body: { code: 'session_invalid' } }, two = (me: object | 'offline') => { service.answer = (asked: Asked) => (asked.path === '/v1/account/delete' ? 'offline' : asked.path === '/v1/me' ? me as never : healthy(asked)); };
-  await lose(); two(over); await enter('123456'); shows('If you asked to delete your account, it will be deleted 7 days after that. Sign in before then only if you want to keep it.', 'New accounts get'); hides('Sign in to see your credits.');
-  leave(); await visit(); shows('If you asked to delete your account'); (await billing.startGoogleLink()).opened(); leave(); await visit(); service.answer = healthy; await enter('123456'); shows('12'); credits().signOut(false); await settle(); leave(); await visit(); hides('If you asked to delete your account');
-  await lose(); two({ body: ME }); await enter('123456'); shows('No answer came, and your account is not being deleted so far. You can try again.', '12', 'Delete account'); assert.equal(billing.pendingLink(), null);
-  await lose(); two('offline'); await enter('123456'); shows('No answer came, so it is not certain whether your account will be deleted.', 'Try again'); hides('12');
-  // It is still not known after a lock. Then the code step is no answer either.
-  emit('nutriai:lock-start'); await vault.lockPrivateStorage(); leave(); await vault.unlockPrivateVault(PIN); await visit(); shows('No answer came, so it is not certain whether your account will be deleted.'); assert.ok(!tag('credits-code'));
-  two(over); credits().retry(); await settle(); shows('If you asked to delete your account');
+  const relock = async () => { emit('nutriai:lock-start'); await vault.lockPrivateStorage(); leave(); emit('nutriai:lock-end'); await vault.unlockPrivateVault(PIN); await visit(); };
+  await lose(); two(over); await enter('123456'); shows(MAYBE, 'New accounts get'); hides('Sign in to see your credits.');
+  leave(); await visit(); shows(MAYBE); (await billing.startGoogleLink()).opened(); leave(); await visit();
+  // What went wrong just now is more important than what may happen in 7 days.
+  except('/v1/links/complete', { status: 409, body: { code: 'use_first_method', provider: 'email' } }); await enter('123456'); shows('This account was made with an email code. Use that to sign in.'); hides(MAYBE);
+  (await billing.startGoogleLink()).opened(); leave(); await visit(); service.answer = healthy; await enter('123456'); shows('12', 'This sign-in did not stop a deletion.'); credits().signOut(false); await settle(); leave(); await visit(); hides(MAYBE);
+  mock.timers.enable({ apis: ['Date'], now: Date.now() });
+  try {
+    // The session is good, but the request may still be on its way: a minute later the account is gone.
+    await lose(); two({ body: ME }); await enter('123456'); shows(UNSURE, '12', 'Delete account'); assert.equal(billing.pendingLink(), null);
+    await relock(); shows(UNSURE); two(over); emit('visibilitychange'); await settle(); shows(MAYBE);
+    // Or it never arrived.
+    await lose(); two({ body: ME }); await enter('123456'); mock.timers.tick(119 * SECOND); leave(); await visit(); shows(UNSURE); mock.timers.tick(SECOND); emit('visibilitychange'); await settle(); shows('Your account is not being deleted. Your request did not arrive. You can try again.', '12'); leave(); await visit(); hides('Your request did not arrive.');
+    // Asked again since: that code is a good one, also after a lock.
+    await lose(); two({ body: ME }); await enter('123456'); mock.timers.tick(SECOND); (await billing.startGoogleLink('delete')).opened(); await relock(); shows('Enter the 6-digit code', 'Delete my account'); billing.dropLink();
+  } finally { mock.timers.reset(); }
+  await lose(); two('offline'); await enter('123456'); shows(UNSURE, 'Try again'); hides('12');
+  await relock(); shows(UNSURE); assert.ok(!tag('credits-code')); two(over); credits().retry(); await settle(); shows(MAYBE);
+  // Left while the app finds out.
+  await lose(); two('offline'); await enter('123456'); const give = waiting('/v1/me'); credits().retry(); await settle(); leave(); give(over); await settle(); service.answer = healthy; await visit(); shows(MAYBE);
+});
+
+test('the day of a deletion is there until a sign-in has stopped it', async () => {
+  const day = 'Your account will be deleted on January 1, 2027.'; signIn(); (await billing.startGoogleLink('delete')).opened(); await visit(); await enter('123456'); shows(day, 'Use another account'); assert.deepEqual(calls('credits-keep', 'credits-another'), ['keep()', 'useAnother()']);
+  emit('nutriai:lock-start'); assert.deepEqual(screens.creditsState(), screens.EMPTY_CREDITS); await vault.lockPrivateStorage(); leave(); emit('nutriai:lock-end'); await vault.unlockPrivateVault(PIN); await visit(); shows(day);
+  // The button alone stops nothing.
+  credits().keep(); await settle(); shows('Sign in to keep your account.', 'New accounts get'); leave(); await visit(); shows(day); credits().keep(); await settle(); credits().openedGoogle(); await tab(); credits().startOver(); await settle(); shows(day);
+  credits().useAnother(); await settle(); hides('Sign in to keep your account.'); credits().openedGoogle(); await tab(); await enter('123456'); shows('12', 'This sign-in did not stop a deletion. To keep another account, sign in with that one.'); credits().signOut(false); await settle(); shows(day);
+  credits().keep(); await settle(); credits().openedGoogle(); await tab(); except('/v1/links/complete', { body: { ...DONE, deletionStopped: true } }); await enter('123456'); shows('Your account will not be deleted.'); credits().signOut(false); await settle(); hides(day); shows('New accounts get');
+});
+
+test('what happened while the screen was closed is said once, afterwards', async () => {
+  const away = async (answer: () => void) => { await settle(); leave(); answer(); await settle(); service.answer = healthy; await visit(); }; const start = async () => { service.answer = healthy; signIn(); (await billing.startGoogleLink('delete')).opened(); leave(); await visit(); input('credits-code', '123456'); };
+  await start(); let give = waiting('/v1/account/delete'); credits().submitCode(submitted); await away(() => give({ status: 409, body: { code: 'open_hold' } })); shows('A scan is still running. Try again in a few minutes.', '12'); leave(); await visit(); hides('A scan is still running.');
+  give = waiting('/v1/signout'); credits().signOut(true); await away(() => give({ status: 500, body: {} })); shows('No answer came. It is not certain that all devices are signed out. Try again.', '12');
+  except('/v1/me', { body: { ...ME, account: { ...ACCOUNT, deleteAfter: '2027-01-01T09:00:00Z' } } }); leave(); await visit(); give = waiting('/v1/account/keep'); credits().keep(); await away(() => give({ body: { deletionStopped: true } })); shows('Your account will not be deleted.');
+  // Not after a lock, and not when something else was asked for since.
+  give = waiting('/v1/signout'); credits().signOut(true); await settle(); emit('nutriai:lock-start'); emit('nutriai:lock-end'); await settle(); service.answer = healthy; leave(); await visit(); hides('No answer came.');
 });
 
 test('a code that ran out while nobody looked is mentioned', async () => {
@@ -285,20 +345,29 @@ test('an answer that comes after leaving or after a lock changes nothing', async
 test('the balance is asked for again when the user comes back to the app, and before deleting', async () => {
   signIn(); await visit(); shows('12'); service.asked.length = 0; emit('visibilitychange'); await settle(); assert.deepEqual(service.asked.map(asked => asked.path), ['/v1/me'], 'nothing has changed'); shows('Food scan');
   const nine = { ...ME, wallet: { ...ME.wallet, other: 9, total: 9 } }; except('/v1/me', { body: nine }); emit('visibilitychange'); await settle(); shows('9 credits'); hides('12 credits');
+  except('/v1/me', { body: { ...nine, wallet: { ...nine.wallet, held: 3 } } }); emit('visibilitychange'); await settle(); shows('3 more credits are set aside');
+  // The answer comes when the user has gone on to something else, or has left.
+  service.answer = healthy; credits().retry(); await settle(); for (const answer of [{ body: nine }, { status: 500, body: {} }]) {
+    const give = waiting('/v1/me'); emit('visibilitychange'); await settle(); service.answer = healthy; credits().askDelete(); await settle(); shows('12 unused credits'); give(answer); await settle(); shows('12 unused credits'); credits().openedGoogle(); await tab(); shows('Delete my account'); credits().startOver(); await settle();
+    const later = waiting('/v1/me'); emit('visibilitychange'); await settle(); leave(); later(answer); await settle(); assert.deepEqual(screens.creditsState(), screens.EMPTY_CREDITS); service.answer = healthy; await visit();
+  }
+  (await billing.startGoogleLink()).opened(); leave(); await visit(); service.asked.length = 0; emit('visibilitychange'); await settle(); assert.equal(service.asked.length, 0, 'not in another step'); billing.dropLink(); leave(); await visit();
   Object.assign(document, { hidden: true }); service.asked.length = 0; emit('visibilitychange'); await settle(); Object.assign(document, { hidden: false }); assert.equal(service.asked.length, 0);
   service.answer = healthy; credits().askDelete(); await settle(); shows('12 unused credits'); credits().retry(); await settle();
   places(TITLE); except('/v1/me', 'offline'); credits().askDelete(); await settle(); shows('Credits cannot be loaded right now.', 'Try again'); hides('12'); assert.equal(focused.at(-1), TITLE);
   service.answer = healthy; credits().retry(); await settle(); except('/v1/me', 'offline'); emit('visibilitychange'); await settle(); shows('Credits cannot be loaded right now.'); hides('12');
-  service.answer = healthy; credits().retry(); await settle(); except('/v1/me', { status: 401, body: { code: 'session_invalid' } }); credits().askDelete(); await settle(); shows('You are signed out. Sign in to see your credits.');
+  service.answer = healthy; credits().retry(); await settle(); except('/v1/me', { status: 401, body: { code: 'session_invalid' } }); emit('visibilitychange'); await settle(); shows('You are signed out. Sign in to see your credits.');
+  service.answer = healthy; signIn(); leave(); await visit(); except('/v1/me', { status: 401, body: { code: 'session_invalid' } }); credits().askDelete(); await settle(); shows('You are signed out. Sign in to see your credits.');
 });
 
 test('another address while the screen is open starts it again', async () => {
   signIn(); await visit(); shows('12'); service.asked.length = 0; announce({ ...BILLING, mode: 'required' }); await settle(); assert.ok(service.asked.some(asked => asked.path === '/v1/me')); shows('12');
+  service.asked.length = 0; announce({ ...BILLING, mode: 'required' }, { model: 'vision-2' }); await settle(); assert.equal(service.asked.length, 0, 'another change does not touch it'); leave(); announce(BILLING); await settle(); assert.equal(service.asked.length, 0, 'nor is anything asked while it is closed');
 });
 
 test('the focus goes to what is new', async () => {
-  places(TITLE, NOTICE, 'credits-delete-title'); signIn(); await visit(); assert.deepEqual(focused, [], 'the app itself does that when a screen opens');
-  credits().askDelete(); await settle(); assert.equal(focused.at(-1), 'credits-delete-title'); assert.deepEqual(scrolled, [0]); credits().retry(); await settle(); assert.equal(focused.at(-1), TITLE);
+  places(TITLE, NOTICE, 'credits-delete-title', 'credits-history-title'); signIn(); await visit(); assert.deepEqual([focused, scrolled], [[], []], 'the app itself does that when a screen opens');
+  credits().askDelete(); await settle(); assert.deepEqual([focused, scrolled], [['credits-delete-title'], [0]]); screens.refreshAICredits(); assert.equal(focused.length, 1, 'once'); credits().retry(); await settle(); assert.equal(focused.at(-1), TITLE);
   except('/v1/signout', 'offline'); credits().signOut(true); await settle(); assert.equal(focused.at(-1), NOTICE, 'the button may be far below the message'); assert.match(tag(NOTICE), /tabindex="-1"/);
   (await billing.startGoogleLink()).opened(); service.answer = healthy; privateStorage.removeItem(SESSION); leave(); await visit(); places(TITLE); await enter('123456'); assert.equal(focused.at(-1), TITLE);
   (await billing.startGoogleLink()).opened(); privateStorage.removeItem(SESSION); leave(); await visit(); credits().openedGoogle(); places('credits-code'); await tab(); assert.equal(focused.at(-1), 'credits-code'); focused.length = 0; credits().startOver(); await settle(); assert.equal(focused.at(-1), TITLE);

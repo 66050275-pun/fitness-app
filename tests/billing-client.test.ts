@@ -71,6 +71,7 @@ test('answers are read as they are', async () => {
   assert.deepEqual(await billing.getPublic(), { providers: ['google', 'email'], price: 3, trialCredits: 15 });
   assert.deepEqual(await billing.getAccount(), { account: ACCOUNT, wallet: ME.wallet, price: 3 });
   assert.deepEqual(await billing.getHistory(), { lines: LINES, next: null });
+  except('/v1/history', { body: { entries: Array(30).fill(LINES[0]), next: 'x' } }); assert.equal((await billing.getHistory()).lines.length, 30);
   except('/v1/history', { body: { entries: [], next: '1766650000000000_trial' } });
   assert.deepEqual(await billing.getHistory('17666_a b&c'), { lines: [], next: '1766650000000000_trial' });
   assert.equal(service.asked.at(-1)!.path, '/v1/history?before=17666_a%20b%26c');
@@ -104,6 +105,7 @@ test('an answer that does not fit is an error and not a guess', async () => {
 // ------------------------------------------------- signing in
 
 test('the Google page gets the hash of a secret, and the secret stays in the vault', async () => {
+  await vault.flushPrivateStorage(); // Saving needs random bytes too.
   const random = crypto.getRandomValues.bind(crypto), given: Buffer[] = [];
   crypto.getRandomValues = (<T extends ArrayBufferView>(bytes: T) => { random(bytes as never); given.push(Buffer.from(bytes.buffer as ArrayBuffer, bytes.byteOffset, bytes.byteLength)); return bytes; }) as typeof crypto.getRandomValues;
   let link; try { link = await billing.startGoogleLink(); } finally { crypto.getRandomValues = random; }
@@ -152,6 +154,8 @@ test('a mail can arrive although the answer does not, so its sign-in is kept bef
   assert.equal(billing.pendingLink(), null); await assert.rejects(billing.completeLink('123456'), code('link_expired'));
   await billing.startEmailLink(EMAIL); assert.deepEqual([secret(), billing.pendingLink()!.isExact], [last, false]);
   (await billing.startGoogleLink()).opened(); billing.setLinkAside(); assert.equal(privateStorage.getItem(LINK), null, 'a new page of Google always has a new code');
+  // One wrong address in between: the sign-in of the last mail is still there.
+  await billing.startEmailLink(EMAIL); billing.setLinkAside(); const kept2 = secret(); except('/v1/links/email', { status: 400, body: { code: 'email_invalid' } }); await assert.rejects(billing.startEmailLink('a@b'), code('email_invalid')); assert.equal(billing.pendingLink(), null); service.answer = healthy; await billing.startEmailLink(EMAIL); assert.equal(secret(), kept2);
   // Somebody has pressed the Google button while the mail was on its way: a refusal of the mail does not touch that.
   let refuse = (_: { status: number; body: unknown }) => {}; except('/v1/links/email', () => new Promise(resolve => { refuse = resolve; }));
   const mail = assert.rejects(billing.startEmailLink('x@y'), code('email_invalid')); await settle(2); (await billing.startGoogleLink()).opened(); const google = secret(); refuse({ status: 400, body: { code: 'email_invalid' } }); await mail; assert.equal(secret(), google);
@@ -172,9 +176,9 @@ test('the right code signs in, and a wrong one says how many tries are left', as
   assert.deepEqual([service.asked.at(-1)!.body, secret()], [{ secret: kept, code: '111111' }, kept], 'the same sign-in can be tried again');
   except('/v1/links/complete', { status: 400, body: { code: 'code_wrong', left: 0 } }); const last = privateStorage.getItem(LINK)!;
   await assert.rejects(billing.completeLink('111111'), code('too_many_tries')); assert.equal(privateStorage.getItem(LINK), null, 'no try is left'); privateStorage.setItem(LINK, last);
-  service.answer = healthy; assert.deepEqual(await billing.completeLink('222222'), { deletionStopped: false });
+  service.answer = healthy; assert.deepEqual(await billing.completeLink('222222'), { deletionStopped: false, stillClosing: false });
   assert.deepEqual([JSON.parse(privateStorage.getItem(SESSION)!), privateStorage.getItem(LINK), billing.hasBillingSession()], [{ api: API, token: TOKEN }, null, true]);
-  await start(); except('/v1/links/complete', { body: { ...DONE, deletionStopped: true } }); assert.deepEqual(await billing.completeLink('222222'), { deletionStopped: true });
+  await start(); except('/v1/links/complete', { body: { ...DONE, deletionStopped: true } }); assert.deepEqual(await billing.completeLink('222222'), { deletionStopped: true, stillClosing: false });
   privateStorage.removeItem(SESSION);
   for (const [status, answer] of [[410, 'link_expired'], [410, 'too_many_tries'], [409, 'use_first_method']] as const) {
     await start(); except('/v1/links/complete', { status, body: { code: answer, provider: 'email' } });
@@ -215,8 +219,9 @@ test('a session that is over is forgotten once, and only that one', async () => 
 
 test('only looking at a balance writes nothing, so two open tabs stay out of conflict', async () => {
   signIn(); await vault.flushPrivateStorage(); const seen: string[] = []; const stop = vault.onSaveStatus(status => seen.push(status)); seen.length = 0;
+  (await billing.startGoogleLink('delete')).opened(); await vault.flushPrivateStorage(); seen.length = 0;
   await billing.getAccount(); await billing.getHistory(); except('/v1/me', { status: 401, body: { code: 'session_invalid' } }); await assert.rejects(billing.getAccount(), code('signed_out')); billing.pendingLink(); await vault.flushPrivateStorage(); stop();
-  assert.deepEqual([seen, billing.hasBillingSession()], [[], false]);
+  assert.deepEqual([seen, billing.hasBillingSession(), privateStorage.getItem(LINK)], [[], false, null]);
   privateStorage.setItem('profile', 'x'); await vault.lockPrivateStorage(); await vault.unlockPrivateVault(PIN); assert.equal(privateStorage.getItem(SESSION), null, 'the next save leaves it out');
 });
 
@@ -261,21 +266,46 @@ test('deleting the account needs a new sign-in and ends this one', async () => {
   signIn(); service.answer = healthy; assert.equal(await billing.keepAccount(), true); assert.equal(service.asked.at(-1)!.path, '/v1/account/keep');
 });
 
-test('a deletion without an answer is remembered until it is clear, also through a lock', async () => {
-  const over = { status: 401, body: { code: 'session_invalid' } }, said = (wanted: boolean) => (error: unknown) => code('signed_out')(error) && (error as { deletionAsked: boolean }).deletionAsked === wanted;
-  const lose = async (how: 'offline' | { body: object } = 'offline') => { signIn(); service.answer = healthy; (await billing.startGoogleLink('delete')).opened(); except('/v1/account/delete', how); await assert.rejects(billing.requestDeletion('123456'), code('unavailable')); assert.equal(billing.isDeletionUncertain(), true); };
-  // It has happened: every session is over.
-  await lose(); await vault.lockPrivateStorage(); await vault.unlockPrivateVault(PIN); assert.equal(billing.isDeletionUncertain(), true);
-  except('/v1/me', over); await assert.rejects(billing.getAccount(), said(true)); assert.deepEqual([billing.hasBillingSession(), billing.isDeletionUncertain(), billing.pendingLink()], [false, false, null]);
+test('a deletion without an answer is remembered until it is certain, also through a lock', async () => {
+  const over = { status: 401, body: { code: 'session_invalid' } }, said = (wanted: boolean) => (error: unknown) => code('signed_out')(error) && !!(error as { deletionAsked?: boolean }).deletionAsked === wanted;
+  const lose = async (how: 'offline' | { body: object } = 'offline') => { signIn(); service.answer = healthy; (await billing.startGoogleLink('delete')).opened(); except('/v1/account/delete', how); await assert.rejects(billing.requestDeletion('123456'), code('unavailable')); assert.ok(Math.abs(billing.deletionAskedAt()! - Date.now()) < 1000); };
+  const relock = async () => { await vault.lockPrivateStorage(); await vault.unlockPrivateVault(PIN); };
+  // It has happened: every session is over. That is all this device ever hears of it, so it keeps it for the 7 days.
+  await lose(); const asked = billing.deletionAskedAt()!; await relock(); assert.equal(billing.deletionAskedAt(), asked);
+  except('/v1/me', over); await assert.rejects(billing.getAccount(), said(true)); assert.deepEqual([billing.hasBillingSession(), billing.deletionAskedAt(), billing.pendingLink()], [false, null, null]);
+  assert.deepEqual(billing.closingAccount(), { on: new Date(asked + 7 * 24 * 60 * MINUTE).toISOString(), isCertain: false });
   await lose({ body: { deleteAfter: 'soon' } }); except('/v1/account/delete', over); await assert.rejects(billing.requestDeletion('123456'), said(true), 'the same code again');
-  // It has not: this session is still good.
-  await lose(); service.answer = healthy; await billing.getAccount(); assert.equal(billing.isDeletionUncertain(), false); except('/v1/me', over); await assert.rejects(billing.getAccount(), said(false));
+  // The session is still good. That proves nothing while the request may be on its way, so the client does not decide.
+  await lose(); service.answer = healthy; await billing.getAccount(); assert.ok(billing.deletionAskedAt()); billing.dropDeletionRequest(); assert.equal(billing.deletionAskedAt(), null); except('/v1/me', over); await assert.rejects(billing.getAccount(), said(false)); assert.equal(billing.closingAccount(), null);
   // Signed out for another reason, or refused.
-  signIn(); service.answer = healthy; (await billing.startGoogleLink('delete')).opened(); except('/v1/account/delete', over); await assert.rejects(billing.requestDeletion('123456'), said(false));
-  signIn(); service.answer = healthy; (await billing.startGoogleLink('delete')).opened(); except('/v1/account/delete', { status: 400, body: { code: 'code_wrong', left: 3 } }); await assert.rejects(billing.requestDeletion('123456'), code('code_wrong')); assert.deepEqual([billing.isDeletionUncertain(), billing.hasBillingSession()], [false, true]);
+  signIn(); service.answer = healthy; (await billing.startGoogleLink('delete')).opened(); except('/v1/account/delete', over); await assert.rejects(billing.requestDeletion('123456'), said(false)); assert.equal(billing.closingAccount(), null);
+  signIn(); service.answer = healthy; (await billing.startGoogleLink('delete')).opened(); except('/v1/account/delete', { status: 400, body: { code: 'code_wrong', left: 3 } }); await assert.rejects(billing.requestDeletion('123456'), code('code_wrong')); assert.deepEqual([billing.deletionAskedAt(), billing.hasBillingSession()], [null, true]);
+  await lose(); except('/v1/account/delete', { status: 400, body: { code: 'code_wrong', left: 3 } }); await assert.rejects(billing.requestDeletion('123456'), code('code_wrong')); assert.ok(billing.deletionAskedAt(), 'this one was refused, and the one before is as uncertain as it was');
   // The vault locks in the middle.
-  except('/v1/account/delete', () => 'silence'); const locked = assert.rejects(billing.requestDeletion('123456'), code('stopped')); await settle(2); billing.stopBillingRequests(); await locked; assert.equal(billing.isDeletionUncertain(), true);
-  assert.ok(billing.pendingLink(), 'the code may still be good');
+  signIn(); service.answer = healthy; (await billing.startGoogleLink('delete')).opened(); except('/v1/account/delete', () => 'silence'); const locked = assert.rejects(billing.requestDeletion('123456'), code('stopped')); await settle(2); billing.stopBillingRequests(); await locked; await relock(); assert.ok(billing.deletionAskedAt() && billing.pendingLink());
+});
+
+test('an account that is about to go is known until its day, or until a sign-in has stopped that', async () => {
+  const remove = async () => { signIn(); service.answer = healthy; (await billing.startGoogleLink('delete')).opened(); await billing.requestDeletion('123456'); }, enter = async (more = {}) => { (await billing.startGoogleLink()).opened(); except('/v1/links/complete', { body: { ...DONE, ...more } }); return billing.completeLink('123456'); };
+  const closing = { on: '2027-01-01T09:00:00Z', isCertain: true }; mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-25T09:00:00Z') });
+  try {
+    await remove(); assert.deepEqual([billing.closingAccount(), billing.hasBillingSession()], [closing, false]);
+    // Another account: that one still goes, also after signing out of this one.
+    assert.deepEqual([await enter(), billing.closingAccount(), billing.hasBillingSession()], [{ deletionStopped: false, stillClosing: true }, closing, true]);
+    await billing.signOut(false); assert.deepEqual([billing.closingAccount(), billing.hasBillingSession()], [closing, false]); await enter(); service.answer = healthy; await billing.signOut(true); assert.deepEqual(billing.closingAccount(), closing);
+    await enter(); except('/v1/me', { status: 401, body: { code: 'session_invalid' } }); await assert.rejects(billing.getAccount(), code('signed_out')); assert.deepEqual(billing.closingAccount(), closing);
+    mock.timers.setTime(Date.parse('2027-01-01T08:59:59Z')); assert.ok(billing.closingAccount()); mock.timers.setTime(Date.parse('2027-01-01T09:00:00Z')); assert.equal(billing.closingAccount(), null); mock.timers.setTime(Date.parse('2026-12-25T09:00:00Z'));
+    assert.deepEqual([await enter({ deletionStopped: true }), billing.closingAccount()], [{ deletionStopped: true, stillClosing: false }, null]); await billing.signOut(false); assert.equal(privateStorage.getItem(SESSION), null);
+    await remove(); announce({ ...BILLING, apiUrl: 'https://other.example' }); assert.equal(billing.closingAccount(), null);
+  } finally { mock.timers.reset(); }
+});
+
+test('signing out and dropping a sign-in are saved', async () => {
+  const relock = async () => { await vault.lockPrivateStorage(); await vault.unlockPrivateVault(PIN); };
+  signIn(); await vault.flushPrivateStorage(); service.answer = () => 'offline'; await billing.signOut(false); await settle(); await relock(); assert.equal(billing.hasBillingSession(), false);
+  signIn(); await vault.flushPrivateStorage(); service.answer = healthy; await billing.signOut(true); await relock(); assert.equal(billing.hasBillingSession(), false);
+  (await billing.startGoogleLink()).opened(); await vault.flushPrivateStorage(); billing.dropLink(); await relock(); assert.equal(billing.pendingLink(), null);
+  privateStorage.setItem(LINK, JSON.stringify({ api: API, secret: 'x'.repeat(43), provider: 'email', purpose: 'sign_in', expiresAt: Date.now() - 5000 })); await vault.flushPrivateStorage(); assert.equal(billing.hasLinkJustEnded(), true); await relock(); assert.equal(billing.hasLinkJustEnded(), false, 'said once');
 });
 
 // ------------------------------------------------- locking

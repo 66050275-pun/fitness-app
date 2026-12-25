@@ -27,6 +27,7 @@ def test_only_things_without_a_limit_are_in_a_cache_that_a_visitor_can_empty():
 
 
 def test_the_scans_of_a_day_stay_counted(monkeypatch):
+    assert isinstance(streamlit_transport.SCAN_BUDGET, ScanBudget)
     monkeypatch.setattr(streamlit_transport, "SCAN_BUDGET", budget := ScanBudget())
     budget.reserve(1)
     budget.release()

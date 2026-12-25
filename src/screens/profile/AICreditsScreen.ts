@@ -97,14 +97,15 @@ function renderHistory({ history: { lines, next, is }, busy }: CreditsState): st
     is === 'failed' || next ? button('credits-more', trHtml(is === 'failed' ? 'Try loading credits again' : 'Show older entries'), 'moreHistory()', busy) : '',
   );
 }
-const renderClosing = (deleteAfter: string, busy: boolean) => card(
+const renderClosing = (deleteAfter: string, busy: boolean, isSignedIn: boolean) => card(
   `<p class="text-sm font-semibold text-ui-text leading-relaxed">${trHtml('Your account will be deleted on {0}. Sign in before then to keep it.', day(deleteAfter))}</p>`,
-  button('credits-keep', trHtml('Keep my account'), 'keep()', busy, 'ui-primary-button'));
+  button('credits-keep', trHtml('Keep my account'), 'keep()', busy, 'ui-primary-button'),
+  isSignedIn ? '' : button('credits-another', trHtml('Use another account'), 'useAnother()', busy, 'ui-text-button self-center'));
 
 function renderAccount(state: CreditsState): string {
   if (!state.overview) return '';
   const { account, wallet, price } = state.overview, { busy } = state;
-  return (account.deleteAfter ? renderClosing(account.deleteAfter, busy) : '') + card(
+  return (account.deleteAfter ? renderClosing(account.deleteAfter, busy, true) : '') + card(
     heading('Balance'),
     `<p class="flex flex-wrap items-baseline gap-x-2 text-ui-text"><span id="credits-balance" class="min-w-0 break-words font-heading font-extrabold text-4xl leading-tight">${number(wallet.total)}</span><span class="text-sm font-semibold text-ui-muted">${trHtml('credits')}</span></p>`,
     wallet.held > 0 ? text('{0} more credits are set aside for a scan that is running.', number(wallet.held)) : '',
@@ -143,7 +144,7 @@ function renderStep(state: CreditsState): string {
     case 'code': return renderCode(state);
     case 'account': return renderAccount(state);
     case 'delete': return renderDelete(state);
-    case 'closing': return state.deleteAfter ? renderClosing(state.deleteAfter, state.busy) : '';
+    case 'closing': return state.deleteAfter ? renderClosing(state.deleteAfter, state.busy, false) : '';
   }
 }
 

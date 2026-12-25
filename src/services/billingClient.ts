@@ -11,6 +11,8 @@ const LINK_KEY = 'nutriai_billing_link';
 const TIMEOUT_MS = 8000;
 /** A code works for 10 minutes. With Google they begin when its page shows the code, and up to 10 minutes may go by before that. */
 export const LINK_LIFETIME_MS = { google: 20 * 60_000, email: 10 * 60_000 } as const;
+/** How long the service waits before it deletes an account. */
+const CLOSING_MS = 7 * 24 * 60 * 60_000;
 const PROVIDERS = ['google', 'email'] as const;
 const PURPOSES = ['sign_in', 'delete'] as const;
 const HISTORY_KINDS = ['food_scan', 'trial', 'grant', 'adjustment', 'expired'] as const;
@@ -95,12 +97,28 @@ function readLine(value: unknown): HistoryLine {
 function kept(key: string): Record<string, unknown> {
   try { return record(JSON.parse(privateStorage.getItem(key) ?? '')); } catch { return {}; }
 }
-/** The token, when it belongs to the service that is announced now. */
-function readSession(): string | null {
-  if (!isVaultUnlocked()) return null;
-  const { api, token } = kept(SESSION_KEY);
-  return api === getBillingConfig()?.apiUrl && typeof token === 'string' && SECRET.test(token) ? token : null;
+/** The account that this device has asked to delete. Uncertain when the answer to that got lost. */
+export interface ClosingAccount { on: string; isCertain: boolean }
+/** Under SESSION_KEY. Without a token nobody is signed in, but there may still be an account that is about to go. */
+interface KeptSession { token?: string; deletionAskedAt?: number; closing?: ClosingAccount }
+/** Only what belongs to the service that is announced now. */
+function keptSession(): KeptSession {
+  if (!isVaultUnlocked()) return {};
+  const { api, token, deletionAskedAt, closing } = kept(SESSION_KEY);
+  if (typeof api !== 'string' || api !== getBillingConfig()?.apiUrl) return {};
+  const { on, isCertain } = (closing ?? {}) as Record<string, unknown>;
+  return { ...(typeof token === 'string' && SECRET.test(token) ? { token } : {}), ...(typeof deletionAskedAt === 'number' ? { deletionAskedAt } : {}),
+    ...(typeof on === 'string' && Date.parse(on) > Date.now() ? { closing: { on, isCertain: isCertain === true } } : {}) };
 }
+/** What to keep, or null when there is nothing. */
+function sessionRecord({ token, deletionAskedAt, closing }: KeptSession, api = getBillingConfig()?.apiUrl): string | null {
+  return token || closing ? JSON.stringify({ api, token, deletionAskedAt, closing }) : null;
+}
+function keepSession(session: KeptSession, api?: string): void {
+  const record = sessionRecord(session, api);
+  if (record === null) privateStorage.removeItem(SESSION_KEY); else privateStorage.setItem(SESSION_KEY, record);
+}
+const readSession = () => keptSession().token ?? null;
 /** Not even its age is checked. */
 function keptLink(): KeptLink | null {
   if (!isVaultUnlocked()) return null;
@@ -112,19 +130,19 @@ function keptLink(): KeptLink | null {
 function readLink(): KeptLink | null {
   const link = keptLink(), now = Date.now();
   if (link && link.expiresAt > now && link.expiresAt <= now + LINK_LIFETIME_MS[link.provider]) return link;
-  if (isVaultUnlocked()) privateStorage.forgetItem(LINK_KEY);
+  if (isVaultUnlocked()) privateStorage.setUnsaved(LINK_KEY, null);
   return null;
 }
 function keepLink(link: Omit<KeptLink, 'api' | 'expiresAt'>): void {
   privateStorage.setItem(LINK_KEY, JSON.stringify({ api: getBillingConfig()?.apiUrl, ...link, expiresAt: Date.now() + LINK_LIFETIME_MS[link.provider] }));
 }
 export function hasBillingSession(): boolean { return readSession() !== null; }
-/** Whether a deletion was asked for whose answer never came. */
-export function isDeletionUncertain(): boolean { return hasBillingSession() && kept(SESSION_KEY).deletionAsked === true; }
-function markDeletion(asked: boolean): void {
-  const { api, token } = kept(SESSION_KEY);
-  privateStorage.setItem(SESSION_KEY, JSON.stringify({ api, token, ...(asked ? { deletionAsked: true } : {}) }));
-}
+/** When a deletion was asked for whose answer never came. The service ends every session with a deletion. So a refused session settles
+ * it, and one that is still good settles it only after a while: the request may still be on its way. */
+export function deletionAskedAt(): number | null { return hasBillingSession() ? keptSession().deletionAskedAt ?? null : null; }
+/** That request did not arrive. */
+export function dropDeletionRequest(): void { keepSession({ ...keptSession(), deletionAskedAt: undefined }); }
+export function closingAccount(): ClosingAccount | null { return keptSession().closing ?? null; }
 /** The sign-in that waits for its code, without its secret. */
 export function pendingLink(): PendingLink | null {
   const link = readLink();
@@ -134,7 +152,7 @@ export function pendingLink(): PendingLink | null {
 export function hasLinkJustEnded(): boolean {
   const link = keptLink(), over = link ? Date.now() - link.expiresAt : -1;
   if (over < 0) return false;
-  privateStorage.forgetItem(LINK_KEY);
+  dropLink();
   return !link!.aside && over < 60 * 60_000;
 }
 export function dropLink(): void { privateStorage.removeItem(LINK_KEY); }
@@ -175,12 +193,13 @@ async function ask(path: string, { body, session }: { body?: object; session?: s
   if (request.signal.reason === STOPPED) throw STOPPED;
   if (status >= 200 && status < 300) return answer;
   if (status === 401 && session) {
-    const { token, deletionAsked } = kept(SESSION_KEY);
+    const { token, deletionAskedAt: asked, closing } = keptSession();
     // Only that one: somebody may have signed in again since.
-    if (token === session) privateStorage.forgetItem(SESSION_KEY);
+    if (token !== session) throw new BillingError('signed_out');
+    privateStorage.setUnsaved(SESSION_KEY, sessionRecord({ closing: asked ? { on: new Date(asked + CLOSING_MS).toISOString(), isCertain: false } : closing }));
     // Without a session there is nothing that its code could delete.
-    if (keptLink()?.purpose === 'delete') privateStorage.forgetItem(LINK_KEY);
-    throw new BillingError('signed_out', { deletionAsked: token === session && deletionAsked === true });
+    if (keptLink()?.purpose === 'delete') privateStorage.setUnsaved(LINK_KEY, null);
+    throw new BillingError('signed_out', { deletionAsked: !!asked });
   }
   const refusal = record(answer), code = oneOf(refusal.code, REFUSALS);
   throw new BillingError(code, { ...(code === 'code_wrong' ? { left: count(refusal.left) } : {}),
@@ -225,13 +244,14 @@ export async function reopenGoogleLink(): Promise<GoogleLink | null> {
 /** Has a code sent. A second one belongs to the same sign-in: when the service sends no more mails, it does not say so, and then the
  * code of the mail before it still works. */
 export async function startEmailLink(email: string, purpose: LinkPurpose = 'sign_in'): Promise<void> {
-  const link = readLink(), again = link?.provider === 'email' && link.purpose === purpose, secret = again ? link.secret : newSecret();
+  const link = readLink(), before = privateStorage.getItem(LINK_KEY), again = link?.provider === 'email' && link.purpose === purpose, secret = again ? link.secret : newSecret();
   const hash = await hashOf(secret);
   // Before asking: the mail may arrive although the answer does not.
   keepLink({ secret, provider: 'email', purpose, again });
   try { await ask('/links/email', { body: { link: hash, email: email.trim(), language: getLanguage() } }); }
   catch (error) {
-    if (error instanceof BillingError && !NO_ANSWER.includes(error.code) && readLink()?.secret === secret) dropLink();
+    // Refused: there was no mail. What was there before stays good, an older mail for example.
+    if (error instanceof BillingError && !NO_ANSWER.includes(error.code) && readLink()?.secret === secret) { if (again) privateStorage.setItem(LINK_KEY, before!); else dropLink(); }
     throw error;
   }
 }
@@ -249,26 +269,25 @@ async function finishLink(purpose: LinkPurpose, code: string, send: (body: { sec
     throw error;
   }
 }
-/** Signs in. That also stops a deletion on its way. */
-export async function completeLink(code: string): Promise<{ deletionStopped: boolean }> {
+/** Signs in. That also stops a deletion on its way, of that account. `stillClosing`: there was one to stop, and it was not of this
+ * account, or somebody has stopped it elsewhere. */
+export async function completeLink(code: string): Promise<{ deletionStopped: boolean; stillClosing: boolean }> {
   let api = '';
   const answer = await finishLink('sign_in', code, (body, from) => { api = from; return ask('/links/complete', { body }); });
   const token = text(answer.session, SECRET);
   readAccount(answer.account); flag(answer.isNew); flag(answer.trialGranted);
   const deletionStopped = answer.deletionStopped === undefined ? false : flag(answer.deletionStopped);
-  privateStorage.setItem(SESSION_KEY, JSON.stringify({ api, token }));
+  const closing = deletionStopped ? undefined : keptSession().closing;
+  keepSession({ token, ...(closing?.isCertain ? { closing } : {}) }, api);
   dropLink();
-  return { deletionStopped };
+  return { deletionStopped, stillClosing: !!closing };
 }
 
 // ------------------------------------------------- signed in
 
 export async function getAccount(): Promise<BillingOverview> {
   const answer = record(await askSignedIn('/me'));
-  const overview = { account: readAccount(answer.account), wallet: readWallet(answer.wallet), price: price(answer.price) };
-  // A deletion would have ended this session.
-  if (isDeletionUncertain()) markDeletion(false);
-  return overview;
+  return { account: readAccount(answer.account), wallet: readWallet(answer.wallet), price: price(answer.price) };
 }
 /** `before` is the `next` of the page before. */
 export async function getHistory(before?: string): Promise<{ lines: HistoryLine[]; next: string | null }> {
@@ -281,30 +300,30 @@ export async function getScanToken(jobId: string): Promise<{ token: string; pric
   return { token: text(answer.token, /^[A-Za-z0-9._-]{1,1000}$/), price: count(answer.price, 1), expiresAt: time(answer.expiresAt) };
 }
 export async function signOut(everywhere: boolean): Promise<void> {
-  if (everywhere) { await askSignedIn('/signout', { everywhere }); privateStorage.removeItem(SESSION_KEY); return; }
+  if (everywhere) { await askSignedIn('/signout', { everywhere }); keepSession({ closing: keptSession().closing }); return; }
   const session = readSession();
-  privateStorage.removeItem(SESSION_KEY);
+  keepSession({ closing: keptSession().closing });
   // Here it is over already. The service hears of it when it can.
   if (session) void ask('/signout', { session, body: { everywhere } }).catch(() => {});
 }
 /** Needs a new sign-in. Ends every session, this one too. Returns the day of the deletion. */
 export async function requestDeletion(code: string): Promise<string> {
-  const wasUncertain = isDeletionUncertain();
+  const earlier = deletionAskedAt(), { closing } = keptSession();
   const answer = await finishLink('delete', code, async body => {
     // Before asking: without an answer the user has to hear later that the account may go, also after a lock.
-    if (hasBillingSession()) markDeletion(true);
+    if (hasBillingSession()) keepSession({ ...keptSession(), deletionAskedAt: Date.now() });
     try { return await askSignedIn('/account/delete', body); }
     catch (error) {
       if (!(error instanceof BillingError) || NO_ANSWER.includes(error.code)) throw error;
-      // Signed out: by an earlier try, or for another reason. This one has done nothing.
-      if (error.code === 'signed_out') throw new BillingError('signed_out', { deletionAsked: wasUncertain });
-      markDeletion(false);
+      // Refused, so this one has done nothing. Signed out: by an earlier one, or for another reason.
+      if (error.code !== 'signed_out') keepSession({ ...keptSession(), deletionAskedAt: earlier ?? undefined });
+      else if (earlier === null) { keepSession({ closing }); throw new BillingError('signed_out'); }
       throw error;
     }
   });
-  const deleteAfter = time(answer.deleteAfter);
-  privateStorage.removeItem(SESSION_KEY); dropLink();
-  return deleteAfter;
+  const on = time(answer.deleteAfter);
+  keepSession({ closing: { on, isCertain: true } }); dropLink();
+  return on;
 }
 /** Whether there was a deletion to stop. */
 export async function keepAccount(): Promise<boolean> { return flag(record(await askSignedIn('/account/keep', {})).deletionStopped); }
