@@ -7,6 +7,7 @@ import math
 import sys
 import threading
 import time
+from itertools import count
 from types import SimpleNamespace
 
 import httpx
@@ -1311,10 +1312,11 @@ def test_the_page_sends_a_cancel_and_a_goodbye_apart():
 ask('scan', 'analyze', { photo, billing }); seen.push(last());
 leave(); seen.push(last());
 render({ accepted: ['scan'] }); seen.push(last());
+render({ accepted: ['scan'], turn: toServer.find(item => item.requests.length).turn }); seen.push(last());
 render({ accepted: ['scan'], turn: toServer.at(-1).turn }); seen.push(last());
 console.log(JSON.stringify(seen));
 """)
-    assert seen == [[["scan"], [], []], [[], [], ["scan"]], [[], [], ["scan"]], [[], [], []]]
+    assert seen == [[["scan"], [], []], [[], [], ["scan"]], [[], [], ["scan"]], [[], [], ["scan"]], [[], [], []]]
     seen = bridge(PAID + """
 ask('scan', 'analyze', { photo, billing });
 say({ type: 'cancel', id: 'scan' }); seen.push(last());
@@ -1427,6 +1429,19 @@ render({ config: { version: 'v1' }, session: 'session-1' }); render({ config: { 
 console.log(JSON.stringify(toApp.filter(item => item.type === 'config').map(item => item.session ?? null)));
 """)
     assert seen[-3:] == ["session-1", "session-2", None]
+
+
+def test_the_server_says_which_message_it_has_read():
+    settings, session, numbers = with_billing(OFF, OPTIONAL), BrowserSession(), count()
+    def read(**message):
+        session.accept({"nonce": f"nonce-{next(numbers)}", "requests": [], **message}, settings, ScanBudget())
+        return session.snapshot()["turn"]
+    assert read(type="boot", frame="page-one-1234567", turn=1) == 0, "a page that has just opened has nothing to confirm"
+    assert read(type="control", frame="page-one-1234567", turn=7) == 7
+    for wrong in ("9", 9.5, True, None):
+        assert read(type="control", frame="page-one-1234567", turn=wrong) == 7
+    # A number of the page before would confirm a cancel that this page has not even sent yet.
+    assert read(type="boot", frame="page-two-1234567") == 0
 
 
 def test_the_page_and_the_server_understand_each_other_about_credits(service, cook):
