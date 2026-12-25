@@ -532,6 +532,8 @@ export interface ScannedFood {
   analysisModel?: string;
   /** Only on a food-library result: an opaque session token for "Not this dish". Never saved to the diary. */
   cacheMatch?: FoodLibraryMatch;
+  /** Only on an AI result that came without some nutrients. Never saved to the diary. */
+  missingNutrients?: MissingNutrients;
   /** Missing means 'top', as in every meal analyzed before the side photo existed. */
   views?: FoodPhotoViews;
   imageUrl?: string;
@@ -539,6 +541,9 @@ export interface ScannedFood {
 }
 
 export interface FoodLibraryMatch { token: string }
+
+/** An opaque session token for one more run, and how many of the six nutrient batches it asks for. */
+export interface MissingNutrients { token: string; batches: number }
 
 /** Which photos an AI analysis saw: the main one from above, or a side photo of the same serving as well. */
 export type FoodPhotoViews = 'top' | 'top_side';
@@ -583,6 +588,8 @@ export interface FoodAnalysisResult {
   analysisModel?: string;
   /** Present when the meal came from the shared food library instead of a new AI analysis. */
   cacheMatch?: FoodLibraryMatch;
+  /** Present when some nutrient batches failed. */
+  missingNutrients?: MissingNutrients;
   views?: FoodPhotoViews;
 }
 
@@ -660,6 +667,10 @@ export interface FoodScanItem {
   /** Text in the grams field, kept across redraws even while it is not a usable portion. */
   portionInput?: string;
   portionCorrections?: PortionCorrections;
+  /** The run for the missing nutrients works, or waits for the photo before it. */
+  completingNutrients?: boolean;
+  /** Why that run brought nothing. Shown next to its button. */
+  nutrientsError?: string;
 }
 
 /**

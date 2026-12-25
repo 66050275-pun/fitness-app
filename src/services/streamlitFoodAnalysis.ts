@@ -33,7 +33,7 @@ interface OffLibraryConfig {
   /** Where people can ask for that data: one email address or one https address. */
   dataContact?: string;
 }
-type BridgeAction = 'analyze' | 'confirm_food' | 'lookup_food' | 'reject_cache_match';
+type BridgeAction = 'analyze' | 'confirm_food' | 'complete_nutrients' | 'lookup_food' | 'reject_cache_match';
 type RequestOptions = Pick<FoodAnalysisRequest, 'language' | 'signal' | 'onProgress'>;
 interface PendingRequest {
   resolve: (result: unknown) => void;
@@ -248,6 +248,10 @@ function confirmSelection(request: FoodSelectionRequest): Promise<unknown> {
   return requestAnalysis('confirm_food', { selectionToken: request.selectionToken, candidateId: request.candidateId }, request);
 }
 
+function completeNutrients(token: string, options: RequestOptions): Promise<unknown> {
+  return requestAnalysis('complete_nutrients', { resultToken: token }, options);
+}
+
 async function rejectMatch(token: string, options: RequestOptions): Promise<void> {
   if (FOOD_LIBRARY_TOKEN.test(token)) await requestAnalysis('reject_cache_match', { cacheToken: token }, options);
 }
@@ -309,7 +313,7 @@ export function initializeStreamlitFoodAnalysis(): void {
       endSearch(null);
       config = next; frame = message.frame; configurationSignature = signature; accessCode = '';
       registerFoodAnalysisBackend(next.ready ? { label: next.model ? `Maxplus · ${next.model}` : 'Maxplus',
-        photoProcessingNotice: next.notice, analyze, confirmSelection, discardSelection,
+        photoProcessingNotice: next.notice, analyze, confirmSelection, discardSelection, completeNutrients,
         ...(next.foodLibrary ? { library: { rejectMatch } } : {}) } : null);
       document.dispatchEvent(new Event('nutriai:food-backend-change'));
       if (offLibraryChanged) document.dispatchEvent(new Event('nutriai:off-library-change'));

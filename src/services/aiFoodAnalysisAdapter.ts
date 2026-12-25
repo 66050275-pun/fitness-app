@@ -1,4 +1,4 @@
-import type { CookingFatAnalysis, FoodAnalysisResult, FoodPhotoViews, FoodLibraryMatch, FoodRecognitionChoices, MicronutrientProfile, NutrientUnit, NutrientValue, ScannedFood } from '../types/index.ts';
+import type { CookingFatAnalysis, FoodAnalysisResult, FoodPhotoViews, FoodLibraryMatch, FoodRecognitionChoices, MicronutrientProfile, MissingNutrients, NutrientUnit, NutrientValue, ScannedFood } from '../types/index.ts';
 import nutrientCatalog from '../data/foodAnalysisNutrients.json' with { type: 'json' };
 import { getNutrientReference } from '../data/nutrientReferenceValues.ts';
 import { calculateDailyValuePercent } from '../utils/nutrientCalculations.ts';
@@ -23,6 +23,18 @@ function normalizeCacheMatch(value: unknown): FoodLibraryMatch | undefined {
   const token = value && typeof value === 'object' ? (value as Record<string, unknown>).token : undefined;
   return typeof token === 'string' && FOOD_LIBRARY_TOKEN.test(token) ? { token } : undefined;
 }
+
+/** The token only feeds the button for the missing nutrients, so an unusable field is dropped and the meal is kept. */
+function normalizeMissingNutrients(value: unknown): MissingNutrients | undefined {
+  const { token, batches } = (value && typeof value === 'object' ? value : {}) as Record<string, unknown>;
+  return typeof token === 'string' && /^[a-zA-Z0-9-]{1,80}$/.test(token)
+    && typeof batches === 'number' && Number.isInteger(batches) && batches >= 1 && batches <= 6 ? { token, batches } : undefined;
+}
+
+/** What the server adds to the warnings of such a result: MISSING_NUTRIENTS_WARNING in backend/food_scan_pipeline.py. */
+const MISSING_NUTRIENTS_WARNINGS: readonly string[] = [
+  'Some detailed nutrient batches could not be analyzed. Unavailable values remain unknown; review the meal totals before saving.',
+  'วิเคราะห์สารอาหารรองบางชุดไม่สำเร็จ ค่าที่ไม่มีข้อมูลยังไม่ทราบค่า โปรดตรวจสอบยอดอาหารก่อนบันทึก'];
 
 export function isLibraryMeal(food: Pick<ScannedFood, 'cacheMatch' | 'analysisProvider'>): boolean {
   return !!food.cacheMatch || food.analysisProvider === FOOD_LIBRARY_PROVIDER;
@@ -122,6 +134,20 @@ export function normalizePhotoViews(value: unknown): { views?: FoodPhotoViews } 
   return value === 'top' || value === 'top_side' ? { views: value } : {};
 }
 
+/** The answer of the run for the missing nutrients: all 40 rows, and how many batches are still missing. */
+export function normalizeCompletedNutrients(value: unknown): { micronutrients: MicronutrientProfile; missing: number } {
+  const raw = record(value);
+  if (raw.kind !== 'nutrients_completed' || typeof raw.missing !== 'number' || !Number.isInteger(raw.missing) || raw.missing < 0 || raw.missing > 6)
+    throw new Error('Invalid food analysis response.');
+  return { micronutrients: normalizeMicronutrients(record(raw.micronutrients))!, missing: raw.missing };
+}
+
+/** Takes over the nutrients and nothing else. The run is used up, and once nothing is missing, so is the warning about it. */
+export function withCompletedNutrients(food: ScannedFood, { micronutrients, missing }: ReturnType<typeof normalizeCompletedNutrients>): ScannedFood {
+  return { ...food, micronutrients, missingNutrients: undefined,
+    warnings: missing ? food.warnings : food.warnings.filter(warning => !MISSING_NUTRIENTS_WARNINGS.includes(warning)) };
+}
+
 /** Validates untrusted backend JSON. Missing nutrients remain unknown, including confidence. */
 export function normalizeFoodAnalysisResult(value: unknown): FoodAnalysisResult {
   const raw = record(value);
@@ -129,13 +155,15 @@ export function normalizeFoodAnalysisResult(value: unknown): FoodAnalysisResult 
     throw new Error('Invalid food analysis response.');
   const fat = analysisNumber(raw.fat);
   const cacheMatch = normalizeCacheMatch(raw.cacheMatch);
+  const missingNutrients = normalizeMissingNutrients(raw.missingNutrients);
   return { foodName: raw.foodName.trim().slice(0, 200), servingDescription: raw.servingDescription.trim().slice(0, 300),
     servingWeightGrams: analysisNumber(raw.servingWeightGrams, 10_000), calories: analysisNumber(raw.calories, 20_000),
     protein: analysisNumber(raw.protein), carbs: analysisNumber(raw.carbs), fat,
     ingredients: analysisTextList(raw.ingredients), overallConfidence: analysisNumber(raw.overallConfidence, 1),
     cookingFat: normalizeCookingFat(raw.cookingFat, fat), warnings: analysisTextList(raw.warnings),
     micronutrients: normalizeMicronutrients(raw.micronutrients), analysisProvider: optionalProvenance(raw.analysisProvider),
-    analysisModel: optionalProvenance(raw.analysisModel), ...normalizePhotoViews(raw.views), ...(cacheMatch ? { cacheMatch } : {}) };
+    analysisModel: optionalProvenance(raw.analysisModel), ...normalizePhotoViews(raw.views), ...(cacheMatch ? { cacheMatch } : {}),
+    ...(missingNutrients ? { missingNutrients } : {}) };
 }
 
 /** Pure conversion only. The transport is supplied later by the trusted backend integration. */
@@ -147,5 +175,6 @@ export function adaptFoodAnalysisResultToScannedFood(response: unknown, scanId: 
     confidence: result.overallConfidence ?? null, glycemicIndex: null, ingredients: result.ingredients,
     suggestedMealType: 'lunch', cookingFat: result.cookingFat ?? null, warnings: result.warnings ?? [],
     micronutrients: result.micronutrients, analysisProvider: result.analysisProvider, analysisModel: result.analysisModel,
-    ...normalizePhotoViews(result.views), ...(result.cacheMatch ? { cacheMatch: result.cacheMatch } : {}) };
+    ...normalizePhotoViews(result.views), ...(result.cacheMatch ? { cacheMatch: result.cacheMatch } : {}),
+    ...(result.missingNutrients ? { missingNutrients: result.missingNutrients } : {}) };
 }

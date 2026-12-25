@@ -25,6 +25,7 @@ export const CHANGELOG: readonly ChangelogEntry[] = [
     title: 'Fewer wasted food scans',
     highlights: [
       'Pick a dish again without a new photo when a step fails',
+      'Fill in missing nutrients once, free',
     ]
   },
   {

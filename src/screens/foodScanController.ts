@@ -1,7 +1,7 @@
 import { getLanguage, tr } from '../i18n/index.ts';
 import { store } from '../store/appState.ts';
 import { isVaultUnlocked } from '../services/privateStorage.ts';
-import { adaptFoodAnalysisResultToScannedFood, isLibraryMeal, normalizeFoodRecognitionChoices } from '../services/aiFoodAnalysisAdapter.ts';
+import { adaptFoodAnalysisResultToScannedFood, isLibraryMeal, normalizeCompletedNutrients, normalizeFoodRecognitionChoices, withCompletedNutrients } from '../services/aiFoodAnalysisAdapter.ts';
 import { getFoodAnalysisBackend, type FoodAnalysisBackend } from '../services/foodAnalysisBackend.ts';
 import { clearFoodAnalysisAccessCode, FoodAnalysisServiceError, setFoodAnalysisAccessCode } from '../services/streamlitFoodAnalysis.ts';
 import { prepareFoodPhoto } from '../services/foodPhotoService.ts';
@@ -10,7 +10,7 @@ import { getFatGauge } from '../services/phasicRecompService.ts';
 import { getTodayKey } from '../utils/dateUtils.ts';
 import { formatDisplayNumber } from '../utils/safeNumbers.ts';
 import { foodScanProgressLabel, normalizeFoodScanProgress } from '../utils/foodScanProgress.ts';
-import type { FoodScanItem, FoodScanReviewField, MealType } from '../types/index.ts';
+import type { FoodScanItem, FoodScanReviewField, MealType, ScannedFood } from '../types/index.ts';
 import { isDetailedMode } from '../utils/displayMode.ts';
 import { canChangeSidePhoto, createFoodScanItem, MAX_SCAN_PHOTOS, scanActivityDetail, scanActivityLabel, scanQueuePercent, waitUnlessAborted } from '../utils/foodScanQueue.ts';
 import { maxPortionGrams, portionBasis, portionStepGrams, readPortionGrams, rescaleReview, scaleLibraryMeal } from '../utils/libraryPortion.ts';
@@ -40,6 +40,7 @@ declare global {
     scanReviewPhoto: (id: string) => void;
     scanOpenQueue: () => void;
     scanRecheckPortion: () => void;
+    scanCompleteNutrients: () => void;
     scanChooseSidePhoto: (id: string, camera: boolean) => void;
     scanSelectSidePhoto: (id: string, input: HTMLInputElement) => void;
     scanRemoveSidePhoto: (id: string) => void;
@@ -71,9 +72,13 @@ let saving = false;
 let validatedReviewId: string | null = null;
 /** "Not this dish" reports by photo, waiting for the queue: the bridge carries one request at a time. */
 const rejectedMatches = new Map<string, string>();
-/** The server refuses image requests closer together than five seconds, and so it does two AI runs of the same choice. */
+/** Results whose missing nutrients wait for the queue in the same way, and the one the server works on. */
+const nutrientRuns = new Set<string>();
+let activeNutrientRun: string | null = null;
+/** The server refuses image requests closer together than five seconds, and so it does two AI runs of the same choice or
+ * for the same missing nutrients. */
 const IMAGE_SPACING_MS = 5500;
-/** When the AI last started on these choices. */
+/** When the AI last started on these choices or missing nutrients. */
 const lastRuns = new WeakMap<object, number>();
 const runDelay = (held: object) => IMAGE_SPACING_MS - (performance.now() - (lastRuns.get(held) ?? -Infinity));
 const PHOTO_ERROR_MESSAGES = new Set([
@@ -100,7 +105,14 @@ function returnToChoices(item: FoodScanItem): void {
   item.progress = { percent: 30, stage: 'meal', completedBatches: 0, totalBatches: 6 };
   item.error = 'Could not finish this dish. Pick it again: no new photo is needed.';
 }
+function endNutrientRun(item: FoodScanItem, error?: string): void {
+  nutrientRuns.delete(item.id);
+  item.completingNutrients = undefined; item.nutrientsError = error;
+}
 function discardResult(item: FoodScanItem): void {
+  // An answer that is still on its way has nothing to go to any more.
+  if (activeNutrientRun === item.id) request?.abort();
+  endNutrientRun(item);
   item.result = null; item.review = null; item.libraryMeal = undefined; item.portionInput = undefined; item.portionCorrections = undefined;
 }
 /** Ends an analysis that brought no result. A re-check gives the library's answer back, with the user's changes. */
@@ -128,7 +140,7 @@ function releaseSession(): void {
   validatedReviewId = null; foodScanActivityLayout.reset();
   generation++; request?.abort(); request = null;
   for (const item of sessionItems) { discardChoices(item); releaseItemPhoto(item); }
-  sessionItems = []; photos.clear(); sidePhotos.clear(); agreedSidePhotos.clear(); rechecks.clear(); rejectedMatches.clear(); consentedBackend = null;
+  sessionItems = []; photos.clear(); sidePhotos.clear(); agreedSidePhotos.clear(); rechecks.clear(); rejectedMatches.clear(); nutrientRuns.clear(); consentedBackend = null;
 }
 function clearSession(notify = true): void {
   releaseSession();
@@ -189,9 +201,10 @@ export function refreshFoodScanFeedback(): void {
 
 function syncReviewControls(): void {
   const form = document.getElementById('scan-review-form');
+  const completing = !!form && !!itemById(store.getState().foodScan.reviewItemId ?? '')?.completingNutrients;
   form?.setAttribute('aria-busy', String(saving));
   for (const control of form?.querySelectorAll<HTMLInputElement | HTMLButtonElement>('input,button') ?? [])
-    control.disabled = saving || blocked;
+    control.disabled = saving || blocked || (completing && control.id === 'scan-complete-nutrients');
   document.getElementById('scan-save-meal')?.setAttribute('aria-busy', String(saving));
 }
 
@@ -316,8 +329,55 @@ async function reportRejectedMatches(token: number): Promise<void> {
   }
 }
 
+function replaceResult(item: FoodScanItem, result: ScannedFood): void {
+  item.result = result;
+  if (store.getState().foodScan.reviewItemId === item.id) store.activateScanReview(item.id);
+}
+
+/** Asks for the nutrients that did not come with a result. The answer adds those and nothing else, so what the user
+ * typed in the meantime stays. */
+async function completeMissingNutrients(token: number): Promise<void> {
+  for (const id of nutrientRuns) {
+    nutrientRuns.delete(id);
+    const item = itemById(id), missing = item?.result?.missingNutrients;
+    if (!item || !missing) continue;
+    const controller = new AbortController(); request = controller; activeNutrientRun = id;
+    const outdated = () => token !== generation || !available() || item.result?.missingNutrients !== missing;
+    let error: string | undefined;
+    try {
+      const backend = canUpload();
+      if (!backend?.completeNutrients) throw new FoodAnalysisServiceError('consent_required');
+      await waitUnlessAborted(Math.max(750, runDelay(missing)), controller.signal);
+      lastRuns.set(missing, performance.now());
+      const answer = normalizeCompletedNutrients(await Promise.race([
+        backend.completeNutrients(missing.token, { language: getLanguage(), signal: controller.signal }),
+        waitUnlessAborted(240_000, controller.signal).then(() => { throw new Error('No answer.'); })]));
+      if (!outdated()) replaceResult(item, withCompletedNutrients(item.result!, answer));
+    } catch (failure) {
+      const code = failure instanceof FoodAnalysisServiceError ? failure.code : '';
+      error = code === 'consent_required' ? 'Confirm photo processing before analysis.' : 'That did not work. You can try again.';
+      if (code === 'selection_expired' && !outdated()) {
+        replaceResult(item, { ...item.result!, missingNutrients: undefined });
+        error = 'The free analysis of the missing part has expired.';
+      }
+    } finally {
+      controller.abort(); if (request === controller) request = null;
+      activeNutrientRun = null;
+    }
+    if (token !== generation || !available()) return;
+    if (item.status === 'review') endNutrientRun(item, error);
+    const reading = document.activeElement?.id === 'scan-missing-title';
+    updateQueue();
+    if (reading && !document.getElementById('scan-missing-title')) document.getElementById('scan-food-title')?.focus({ preventScroll: true });
+  }
+}
+
 async function runQueue(token: number): Promise<void> {
   while (available() && token === generation) {
+    if (nutrientRuns.size) {
+      await completeMissingNutrients(token);
+      if (!available() || token !== generation) return;
+    }
     if (rejectedMatches.size) {
       await reportRejectedMatches(token);
       if (!available() || token !== generation) return;
@@ -435,7 +495,7 @@ async function runQueue(token: number): Promise<void> {
 }
 
 function startQueue(): void {
-  if (!available() || worker || !store.getState().foodScan.items.some(item => item.status === 'queued')) return;
+  if (!available() || worker || !(nutrientRuns.size || store.getState().foodScan.items.some(item => item.status === 'queued'))) return;
   const token = generation;
   store.updateFoodScan({ running: true, started: true, error: null }, false);
   worker = runQueue(token).catch(() => {
@@ -459,6 +519,7 @@ function stopQueue(notify = true): void {
   generation++; request?.abort(); request = null;
   const scan = store.getState().foodScan;
   for (const item of scan.items) {
+    if (item.completingNutrients) endNutrientRun(item);
     if (item.status === 'analyzing') {
       if (item.choices) returnToChoices(item); else endWithoutResult(item, 'ready');
     } else if (item.status === 'queued') {
@@ -551,6 +612,11 @@ export function bindFoodScanHandlers(): void {
     stopQueue(false);
     for (const item of store.getState().foodScan.items) {
       if (item.status === 'needs_choice') { discardChoices(item); endWithoutResult(item, 'ready'); item.error = null; }
+      // The server no longer knows the results it gave under the old settings.
+      if (item.result?.missingNutrients) {
+        replaceResult(item, { ...item.result, missingNutrients: undefined });
+        endNutrientRun(item, 'The free analysis of the missing part has expired.');
+      }
     }
     consentedBackend = null; store.updateFoodScan({ consent: false }, false); updateQueue();
   });
@@ -641,6 +707,13 @@ export function bindFoodScanHandlers(): void {
   window.scanRecheckPortion = () => {
     const item = reviewedLibraryItem();
     if (item && isDetailedMode() && sidePhotos.has(item.id) && captureReview()) analyzeLibraryItemAgain(item, false);
+  };
+  window.scanCompleteNutrients = () => {
+    const item = isReview() ? itemById(store.getState().foodScan.reviewItemId ?? '') : undefined;
+    if (!item?.result?.missingNutrients || item.completingNutrients) return;
+    item.nutrientsError = undefined; item.completingNutrients = true; nutrientRuns.add(item.id);
+    startQueue(); updateQueue();
+    document.getElementById('scan-missing-title')?.focus({ preventScroll: true });
   };
   window.scanChooseSidePhoto = (id, camera) => {
     if (!isScanner() || store.getState().foodScan.running || store.getState().foodScan.status === 'preparing') return;

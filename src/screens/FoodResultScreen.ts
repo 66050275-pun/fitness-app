@@ -12,6 +12,7 @@ import { isLibraryMeal } from '../services/aiFoodAnalysisAdapter.ts';
 import { isDetailedMode } from '../utils/displayMode.ts';
 import { renderAnalysisDetails } from '../components/FoodScan/AnalysisDetails.ts';
 import { renderSideThumbnail } from '../components/FoodScan/SidePhoto.ts';
+import { renderMissingNutrients } from '../components/FoodScan/MissingNutrients.ts';
 import { renderFoodScanHeader } from '../components/FoodScan/FoodScanHeader.ts';
 import { renderScanReviewField as field, renderScanReviewErrorSummary } from '../components/FoodScan/FoodScanReviewForm.ts';
 
@@ -120,10 +121,11 @@ export function renderFoodResultScreen(): string {
         ${food.warnings.length ? `<p>${escapeHtml(food.warnings[0]!)}</p>` : ''}
         ${libraryActions}
       </section>` : ''}
+      ${renderMissingNutrients(item)}
       ${renderLibraryPortion(item)}
 
       <section class="phasic-tool-card flex flex-col gap-4">
-        <h2 class="font-heading font-bold text-base">${trHtml('Food and portion')}</h2>
+        <h2 id="scan-food-title" tabindex="-1" class="font-heading font-bold text-base">${trHtml('Food and portion')}</h2>
         ${field(review, 'name', 'Food name')}
         ${field(review, 'servingDescription', 'Serving description')}
         ${detailed ? `<p class="phasic-tool-muted text-sm">${trHtml('All nutrition values below describe this entire portion.')}</p>` : ''}

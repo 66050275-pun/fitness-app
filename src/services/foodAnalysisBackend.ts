@@ -37,9 +37,13 @@ export interface FoodAnalysisBackend {
   /** Public-facing photo processing/retention notice. Supply both supported languages. */
   photoProcessingNotice: Record<Language, string>;
   analyze(request: FoodAnalysisRequest): Promise<unknown>;
-  /** Resume detailed nutrition for one server-validated candidate without uploading the photo again. */
+  /** Resume detailed nutrition for one server-validated candidate without uploading the photo again. Can be repeated
+   * with the same token until a result came out, at least five seconds apart. */
   confirmSelection?(request: FoodSelectionRequest): Promise<unknown>;
   discardSelection?(selectionToken: string): void;
+  /** One more run for the nutrients a result came without, by the token in its missingNutrients. No photo is sent.
+   * Can be repeated until an answer came out, at least five seconds apart. */
+  completeNutrients?(token: string, options: Pick<FoodAnalysisRequest, 'language' | 'signal' | 'onProgress'>): Promise<unknown>;
   /** Present only while the server offers the shared food library. */
   library?: FoodLibraryBackend;
 }

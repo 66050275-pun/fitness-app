@@ -11443,5 +11443,11 @@
   "A box you already cooked comes first": { "en": "A box you already cooked comes first", "th": "กับข้าวที่ทำไว้แล้วขึ้นก่อน" },
   "Could not finish this dish. Pick it again: no new photo is needed.": { "en": "Could not finish this dish. Pick it again: no new photo is needed.", "th": "ทำจานนี้ไม่สำเร็จ เลือกอีกครั้งได้เลย ไม่ต้องส่งรูปใหม่" },
   "Fewer wasted food scans": { "en": "Fewer wasted food scans", "th": "สแกนอาหารเสียเปล่าน้อยลง" },
-  "Pick a dish again without a new photo when a step fails": { "en": "Pick a dish again without a new photo when a step fails", "th": "เลือกจานใหม่ได้โดยไม่ต้องส่งรูปซ้ำเมื่อขั้นตอนล้มเหลว" }
+  "Pick a dish again without a new photo when a step fails": { "en": "Pick a dish again without a new photo when a step fails", "th": "เลือกจานใหม่ได้โดยไม่ต้องส่งรูปซ้ำเมื่อขั้นตอนล้มเหลว" },
+  "Some nutrients are missing": { "en": "Some nutrients are missing", "th": "สารอาหารบางส่วนยังไม่ครบ" },
+  "Analyze the missing part (free, once)": { "en": "Analyze the missing part (free, once)", "th": "วิเคราะห์ส่วนที่ขาด (ฟรี 1 ครั้ง)" },
+  "Analyzing the missing part…": { "en": "Analyzing the missing part…", "th": "กำลังวิเคราะห์ส่วนที่ขาด…" },
+  "That did not work. You can try again.": { "en": "That did not work. You can try again.", "th": "ยังไม่สำเร็จ ลองอีกครั้งได้" },
+  "The free analysis of the missing part has expired.": { "en": "The free analysis of the missing part has expired.", "th": "หมดเวลาวิเคราะห์ส่วนที่ขาดฟรีแล้ว" },
+  "Fill in missing nutrients once, free": { "en": "Fill in missing nutrients once, free", "th": "เติมสารอาหารที่ขาดได้ฟรี 1 ครั้ง" }
 }
