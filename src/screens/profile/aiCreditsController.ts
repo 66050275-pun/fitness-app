@@ -170,7 +170,6 @@ function wordsFor(error: unknown, otherwise: CreditsNotice = DID_NOT_WORK): Cred
 function act<T>(request: () => Promise<T>, done: (answer: T) => void, { otherwise, late }: { otherwise?: CreditsNotice; late?: (answer: T) => CreditsNotice | null } = {}): void {
   if (state.busy || running || !isOpen) return;
   const here = visit;
-  unread = null;
   show({ busy: true, notice: null });
   const mine: Promise<void> = request().then(
     answer => ({ next: () => done(answer), words: late?.(answer) ?? null }),
@@ -230,11 +229,8 @@ const handlers: CreditsHandlers = {
       act(() => completeLink(code), answer => void load(words(answer), TITLE), { late: words });
       return;
     }
-    act(async () => {
-      try { await requestDeletion(code); return null; }
-      catch (error) { if (isCode(error, 'unavailable')) return DELETION_UNCERTAIN; throw error; }
-      // Either way load() finds out how it stands, and says so.
-    }, notice => void load(notice, TITLE), { late: notice => notice });
+    // Done, or without an answer: load() finds out how it stands, and says so.
+    act(() => requestDeletion(code).catch(error => { if (!isCode(error, 'unavailable')) throw error; }), () => void load(null, TITLE));
   },
   sendAgain() {
     const again: CreditsNotice = { text: 'If a new mail could be sent, it arrives in a minute. If none comes, use the last code.' };

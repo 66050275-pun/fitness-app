@@ -312,7 +312,8 @@ test('what happened while the screen was closed is said once, afterwards', async
   await start(); let give = waiting('/v1/account/delete'); credits().submitCode(submitted); await away(() => give({ status: 409, body: { code: 'open_hold' } })); shows('A scan is still running. Try again in a few minutes.', '12'); leave(); await visit(); hides('A scan is still running.');
   give = waiting('/v1/signout'); credits().signOut(true); await away(() => give({ status: 500, body: {} })); shows('No answer came. It is not certain that all devices are signed out. Try again.', '12');
   except('/v1/me', { body: { ...ME, account: { ...ACCOUNT, deleteAfter: '2027-01-01T09:00:00Z' } } }); leave(); await visit(); give = waiting('/v1/account/keep'); credits().keep(); await away(() => give({ body: { deletionStopped: true } })); shows('Your account will not be deleted.');
-  // Not after a lock, and not when something else was asked for since.
+  give = waiting('/v1/signout'); credits().signOut(true); await settle(); leave(); give({ status: 500, body: {} }); await settle(); emit('nutriai:lock-start'); emit('nutriai:lock-end'); service.answer = healthy; await visit(); hides('No answer came.');
+  // Not after a lock.
   give = waiting('/v1/signout'); credits().signOut(true); await settle(); emit('nutriai:lock-start'); emit('nutriai:lock-end'); await settle(); service.answer = healthy; leave(); await visit(); hides('No answer came.');
 });
 
