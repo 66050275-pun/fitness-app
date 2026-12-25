@@ -22,15 +22,20 @@ MISSING_NUTRIENTS_WARNING = {
 }
 
 
+def _usage_of(outcome: dict | None) -> dict[str, int] | None:
+    return outcome.get("usage") if outcome is not None else None
+
+
 async def analyze_food_in_batches(key: str, model: str, photo: bytes, language: str, base_url: str | None = None,
                                   on_progress: Callable[[dict], None] | None = None, dish_hint: str = "",
                                   outcome: dict | None = None, shared: bool = False,
                                   side_photo: bytes | None = None) -> dict:
+    """Recognizes the photo, and completes the meal when it is clear. `outcome` as in complete_food_in_batches."""
     if on_progress:
         on_progress({"percent": 15, "stage": "meal", "completedBatches": 0, "totalBatches": TOTAL_BATCHES})
     try:
         raw = await asyncio.wait_for(analyze_food_photo(key, model, photo, language, base_url, dish_hint, shared,
-                                                           side_photo), 45)
+                                                           side_photo, _usage_of(outcome)), 45)
     except asyncio.TimeoutError:
         raise AnalysisError("provider_timeout") from None
     if outcome is not None:
@@ -43,9 +48,10 @@ async def analyze_food_in_batches(key: str, model: str, photo: bytes, language: 
 
 
 async def run_nutrient_batches(key: str, model: str, meal: dict, indexes: list[int], language: str, base_url: str | None = None,
-                               on_progress: Callable[[dict], None] | None = None) -> tuple[dict, list[int]]:
+                               on_progress: Callable[[dict], None] | None = None,
+                               usage: dict[str, int] | None = None) -> tuple[dict, list[int]]:
     """Asks for these batches of NUTRIENT_BATCHES, one after the other. Returns what was found, and the indexes of the
-    batches that failed or were never tried. The meal is only read."""
+    batches that failed or were never tried. The meal is only read. `usage` (maxplus.new_usage) counts what it cost."""
     profile: dict = {category: [] for category in NUTRIENT_CATALOG}
     missing = list(indexes)
 
@@ -60,7 +66,7 @@ async def run_nutrient_batches(key: str, model: str, meal: dict, indexes: list[i
         for handled, index in enumerate(indexes, 1):
             category, definitions = NUTRIENT_BATCHES[index]
             try:
-                result = await asyncio.wait_for(analyze_nutrient_batch(key, model, meal, definitions, language, base_url), 25)
+                result = await asyncio.wait_for(analyze_nutrient_batch(key, model, meal, definitions, language, base_url, usage), 25)
                 profile[category].extend(validate_nutrient_batch(result, definitions))
                 missing.remove(index)
             except asyncio.TimeoutError:
@@ -86,7 +92,7 @@ async def complete_food_in_batches(key: str, model: str, primary: dict, language
     """A failed detailed batch leaves its values unknown; a failed primary meal aborts the scan. Changes `primary`.
 
     `outcome["allBatches"]` tells the caller whether every batch succeeded and `outcome["missing"]` which did not,
-    without changing the meal.
+    without changing the meal. A caller that puts new_usage() into `outcome["usage"]` finds there what the AI has cost.
     """
     meal: dict = primary
     handled = 0
@@ -97,7 +103,8 @@ async def complete_food_in_batches(key: str, model: str, primary: dict, language
         if on_progress is not None:
             on_progress(progress)
 
-    profile, missing = await run_nutrient_batches(key, model, meal, list(range(TOTAL_BATCHES)), language, base_url, report)
+    profile, missing = await run_nutrient_batches(key, model, meal, list(range(TOTAL_BATCHES)), language, base_url, report,
+                                                  _usage_of(outcome))
     report({"percent": 95, "stage": "combining", "completedBatches": handled, "totalBatches": TOTAL_BATCHES})
     meal["micronutrients"] = complete_micronutrients(profile)
     if outcome is not None:

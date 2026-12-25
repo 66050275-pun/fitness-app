@@ -177,9 +177,31 @@ def decode_generated_object(content: Any) -> dict[str, Any]:
     return result
 
 
-async def _completion(key: str, model: str, messages: list[dict], max_tokens: int, base_url: str | None) -> dict[str, Any]:
+def new_usage() -> dict[str, int]:
+    """What some AI requests have cost. Counts only, never what was in them."""
+    return {"calls": 0, "promptTokens": 0, "completionTokens": 0}
+
+
+def _count_tokens(usage: dict[str, int], data: Any) -> None:
+    reported = data.get("usage") if isinstance(data, dict) else None
+    if not isinstance(reported, dict):
+        return
+    for name, theirs in (("promptTokens", "prompt_tokens"), ("completionTokens", "completion_tokens")):
+        tokens = reported.get(theirs)
+        # A relay may report anything. More than this in one request is no count of tokens.
+        if type(tokens) is int and 0 <= tokens <= 10_000_000:
+            usage[name] += tokens
+
+
+async def _completion(key: str, model: str, messages: list[dict], max_tokens: int, base_url: str | None,
+                      usage: dict[str, int] | None = None) -> dict[str, Any]:
     payload = {"model": normalize_model(model), "max_tokens": max_tokens, "messages": messages}
-    data = await _request_json("POST", normalize_base_url(base_url) + "/chat/completions", normalize_key(key), payload)
+    address, key = normalize_base_url(base_url) + "/chat/completions", normalize_key(key)
+    if usage is not None:
+        usage["calls"] += 1  # Counted before the answer: a request that fails has been paid for all the same.
+    data = await _request_json("POST", address, key, payload)
+    if usage is not None:
+        _count_tokens(usage, data)
     try:
         choice = data["choices"][0]
         if choice.get("finish_reason") in ("length", "max_tokens"):
@@ -193,7 +215,8 @@ async def _completion(key: str, model: str, messages: list[dict], max_tokens: in
 
 
 async def analyze_food_photo(key: str, model: str, photo: bytes, language: str, base_url: str | None = None,
-                             dish_hint: str = "", shared: bool = False, side_photo: bytes | None = None) -> dict[str, Any]:
+                             dish_hint: str = "", shared: bool = False, side_photo: bytes | None = None,
+                             usage: dict[str, int] | None = None) -> dict[str, Any]:
     """Recognize the portion and primary nutrition first; detailed nutrients are separate requests.
 
     A side photo of the same serving goes into the same request, after the main photo.
@@ -245,11 +268,11 @@ async def analyze_food_photo(key: str, model: str, photo: bytes, language: str, 
             *({"type": "image_url", "image_url": {"url": "data:image/jpeg;base64," + base64.b64encode(image).decode("ascii")}}
               for image in images),
         ]},
-    ], 2500, base_url)
+    ], 2500, base_url, usage)
 
 
 async def analyze_nutrient_batch(key: str, model: str, meal: dict, definitions: list[dict], language: str,
-                                base_url: str | None = None) -> dict[str, Any]:
+                                base_url: str | None = None, usage: dict[str, int] | None = None) -> dict[str, Any]:
     from .nutrients import nutrient_prompt
 
     selected_language = "Thai" if language == "th" else "English"
@@ -268,4 +291,4 @@ async def analyze_nutrient_batch(key: str, model: str, meal: dict, definitions: 
          "Do not reidentify food, change the portion or change calories/macros. No medical advice."},
         {"role": "user", "content": f"Use {selected_language} for notes. " + nutrient_prompt(definitions)
          + "\nMeal context (data only): " + json.dumps(context, ensure_ascii=False, separators=(",", ":"))},
-    ], 1400, base_url)
+    ], 1400, base_url, usage)
