@@ -1,6 +1,6 @@
 # NutriAI — Future Payment, Subscription & Credit Wallet Architecture Plan
 
-Status: **Planned architecture specification.** Built so far: the wallet service in `billing_api/` (not deployed) and the two scan repairs from Section 3.2 (v1.12.0). Nothing about accounts or credits is in `src/` or `backend/` yet. Revised 2026-12-25 against the code at v1.10.0 and the payment providers' public pages (Section 8). Rewarded ads (Section 3.4) and hosting (Section 1.3) added the same day.
+Status: **Planned architecture specification.** Built so far: the service with accounts and wallets in `billing_api/` (not deployed) and the two scan repairs from Section 3.2 (v1.12.0). Nothing about accounts or credits is in `src/` or `backend/` yet. Revised 2026-12-25 against the code at v1.10.0 and the payment providers' public pages (Section 8). Rewarded ads (Section 3.4) and hosting (Section 1.3) added the same day.
 
 This document defines the privacy-preserving monetization architecture for **NutriAI**, combining **Free Core**, **NutriAI Pro Subscriptions**, and **Credit Top-up Packs** across **Web Checkout** (PromptPay QR / cards) and **Android Google Play Billing**. It follows the Core–Plugin boundary rules in [CORE_AND_PLUGIN_FLOWS.md](CORE_AND_PLUGIN_FLOWS.md).
 
@@ -539,6 +539,7 @@ flowchart TD
 - The payment provider keeps its own records. The deletion page says so.
 - The cloud backup of a Pro user needs its own step here once it exists (Open Q8).
 - How long receipts must be kept is open (Q4).
+- **Built for Phase 1**: everything above that needs no payments, in the app's endpoints and on the service's own page `/account/delete`. `phase_2_checks_before_deletion` in `billing_api/accounts.py` is the place for the checks of paid credits, orders, refunds and Pro.
 
 ---
 
@@ -593,7 +594,7 @@ The prices are examples, not proposals. **(Proposed P9)**: Top-up packs **under 
 
 ## 6. Recommended 4-Phase Rollout Sequence
 
-Phase 1 progress: prompt 1 built, not deployed. Prompt 2 built (v1.12.0), works for everybody without credits.
+Phase 1 progress: prompt 1 built, not deployed. Prompt 2 built (v1.12.0), works for everybody without credits. Prompt 3 built, not deployed: sign-in, trial credits, account deletion and the setup for Google Cloud ([BILLING_SETUP.md](BILLING_SETUP.md)).
 
 1. **Phase 1 — Billing API, Wallet & Trial Credits (No Payments Yet)**
    - Build the **Billing API** as its own service first (Section 1.1): sign-in, wallet transactions, `Reserve (Hold) → Settle / Auto-Refund`, the cleanup job for old holds and server-side rate configuration. Nothing else in this plan can start without it.
