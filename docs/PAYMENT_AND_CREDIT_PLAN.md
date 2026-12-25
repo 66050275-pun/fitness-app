@@ -593,6 +593,8 @@ The prices are examples, not proposals. **(Proposed P9)**: Top-up packs **under 
 
 ## 6. Recommended 4-Phase Rollout Sequence
 
+Phase 1 progress: prompt 1 built, not deployed.
+
 1. **Phase 1 — Billing API, Wallet & Trial Credits (No Payments Yet)**
    - Build the **Billing API** as its own service first (Section 1.1): sign-in, wallet transactions, `Reserve (Hold) → Settle / Auto-Refund`, the cleanup job for old holds and server-side rate configuration. Nothing else in this plan can start without it.
    - Add optional lightweight account linking (Google / Apple / Email) exclusively for AI features, together with **account deletion** (Section 4.4) and the corrected privacy text (Section 1.2) in the same release.
