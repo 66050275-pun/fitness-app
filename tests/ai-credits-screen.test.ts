@@ -248,6 +248,7 @@ test('a deletion without an answer: the app finds out how it stands', async () =
   const lose = async () => { service.answer = healthy; signIn(); (await billing.startGoogleLink('delete')).opened(); leave(); await visit(); };
   const over = { status: 401, body: { code: 'session_invalid' } }, two = (me: object | 'offline') => { service.answer = (asked: Asked) => (asked.path === '/v1/account/delete' ? 'offline' : asked.path === '/v1/me' ? me as never : healthy(asked)); };
   await lose(); two(over); await enter('123456'); shows('If you asked to delete your account, it will be deleted 7 days after that. Sign in before then only if you want to keep it.', 'New accounts get'); hides('Sign in to see your credits.');
+  leave(); await visit(); shows('If you asked to delete your account'); (await billing.startGoogleLink()).opened(); leave(); await visit(); service.answer = healthy; await enter('123456'); shows('12'); credits().signOut(false); await settle(); leave(); await visit(); hides('If you asked to delete your account');
   await lose(); two({ body: ME }); await enter('123456'); shows('No answer came, and your account is not being deleted so far. You can try again.', '12', 'Delete account'); assert.equal(billing.pendingLink(), null);
   await lose(); two('offline'); await enter('123456'); shows('No answer came, so it is not certain whether your account will be deleted.', 'Try again'); hides('12');
   // It is still not known after a lock. Then the code step is no answer either.

@@ -63,6 +63,8 @@ let visit = 0;
 let running: Promise<CreditsNotice | null> | null = null;
 /** The day of a deletion that this app has asked for, until the vault locks. */
 let closingOn: string | null = null;
+/** Nobody knows whether there is one: its answer got lost. */
+let mayBeClosing = false;
 /** For a second mail. Only as long as the screen is open. */
 let mailedTo = '';
 let focusNext: { id: string; stay?: boolean } | null = null;
@@ -110,7 +112,7 @@ async function load(notice: CreditsNotice | null = null, focus?: string): Promis
     else {
       const offer = await getPublic();
       const google = offer.providers.includes('google') ? await startGoogleLink() : null;
-      if (here === visit) show({ step: 'start', offer, google, notice }, field);
+      if (here === visit) show({ step: 'start', offer, google, notice: notice ?? (mayBeClosing ? MAY_BE_DELETED : null) }, field);
     }
   } catch (error) {
     if (here !== visit) return;
@@ -152,12 +154,12 @@ function wordsFor(error: unknown, otherwise: CreditsNotice = DID_NOT_WORK): Cred
   if (code === 'code_wrong') return { text: 'This code is not right. Tries left: {0}', value: left, bad: true, field: CODE };
   if (code === 'email_invalid') return NO_EMAIL;
   if (code === 'use_first_method') return { text: provider === 'google' ? 'This account was made with Google. Use that to sign in.' : 'This account was made with an email code. Use that to sign in.', bad: true };
-  if (code === 'signed_out' && deletionAsked) return MAY_BE_DELETED;
+  if (code === 'signed_out' && deletionAsked) { mayBeClosing = true; return MAY_BE_DELETED; }
   return code in START_AGAIN ? START_AGAIN[code]! : otherwise;
 }
 /**
- * One thing that the user has asked for. A second press before its answer does nothing. `late` is what to say about an answer to
- * somebody who has left the screen meanwhile and come back.
+ * One thing that the user has asked for. A second press before its answer does nothing. `late` runs with every answer and gives what
+ * to say to somebody who has left the screen meanwhile and come back.
  */
 function act<T>(request: () => Promise<T>, done: (answer: T) => void, { otherwise, late }: { otherwise?: CreditsNotice; late?: (answer: T) => CreditsNotice | null } = {}): void {
   if (state.busy || running || !isOpen) return;
@@ -216,7 +218,8 @@ const handlers: CreditsHandlers = {
     const code = (document.getElementById(CODE) as HTMLInputElement | null)?.value.replace(/\s/g, '') ?? '';
     if (!/^\d{6}$/.test(code)) { show({ notice: { text: 'Enter all 6 digits.', bad: true, field: CODE } }, CODE); return; }
     if (state.link?.purpose !== 'delete') {
-      act(() => completeLink(code), ({ deletionStopped }) => { closingOn = null; void load(deletionStopped ? KEPT : null, TITLE); }, { late: ({ deletionStopped }) => { closingOn = null; return deletionStopped ? KEPT : null; } });
+      act(() => completeLink(code), ({ deletionStopped }) => void load(deletionStopped ? KEPT : null, TITLE),
+        { late: ({ deletionStopped }) => { closingOn = null; mayBeClosing = false; return deletionStopped ? KEPT : null; } });
       return;
     }
     act(async () => {
@@ -291,7 +294,7 @@ export function refreshAICredits(): void {
   focusNext = null;
 }
 /** For a lock, and for "Delete all local data", which has emptied the vault. The service is not told. */
-export function forgetCredits(): void { stopBillingRequests(); forget(); running = null; closingOn = null; }
+export function forgetCredits(): void { stopBillingRequests(); forget(); running = null; closingOn = null; mayBeClosing = false; }
 
 export function bindAICreditsHandlers(redraw: () => void): void {
   draw = redraw;
