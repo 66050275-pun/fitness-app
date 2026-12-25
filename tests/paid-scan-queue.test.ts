@@ -142,8 +142,9 @@ test('a slow library is waited for, and until its answer a cancel is free', asyn
 
   window.scanDiscard(); used(uploads()[0]!.id, 0); await pass(6000); server.sent.length = 0;
   library('silence'); await addPhotos(); window.scanAnalyzePhoto(); await pass(4000);
+  assert.match(screens.pill(), /Cancel now and no credits are used\./); app.store.openScannerMode('food'); assert.match(screens.scanner(), /Cancel now and no credits are used\./);
   window.scanCancelAnalysis(); assert.equal(question(), null); await pass(20_000);
-  assert.deepEqual([uploads().length, statuses(), records.paidScans().length], [0, 'ready', 0]);
+  assert.deepEqual([uploads().length, statuses(), records.paidScans().length, notice()], [0, 'ready', 0, 'Canceled. No credits used.']);
 });
 
 test('all photos found: the countdown ends at once and costs nothing, not even a permission', async () => {
@@ -188,6 +189,21 @@ test('another screen of the app is no cancel, and the pill shows the countdown t
   const pill = screens.pill(); assert.match(pill, />2<\/span>/); assert.match(pill, /scanCancelCountdown\(\)" class="food-scan-activity-cancel" aria-label="Cancel \(no credits used\)"/);
   await pass(1900); assert.deepEqual([uploads().length, app.store.getState().currentScreen], [1, 'diary']);
   start(uploads()[0]!.id); assert.match(screens.pill(), /Your photo is with the AI\. If you cancel now, you lose 3 credits\. If something goes wrong on our side, we return them automatically\./);
+});
+
+test('the barcode tab and the review of another result do not hide the countdown', async () => {
+  library({ result: FOUND }); await addPhotos(2); window.scanAnalyzePhoto(); await pass(1000); assert.equal(screens.pill(), '');
+  app.store.openScannerMode('barcode'); assert.match(screens.pill(), /scanCancelCountdown/); window.scanReviewPhoto(items()[0]!.id); assert.match(screens.pill(), /scanCancelCountdown/);
+  await pass(3000); assert.equal(uploads().length, 1); assert.equal(screens.pill(), '');
+});
+
+test('without a food library, and without a fingerprint, the photo waits for the 3 seconds too', async () => {
+  for (const [more, embed] of [[{}, async () => FINGERPRINT], [LIBRARY, async () => { throw new Error('no model'); }]] as const) {
+    registerFoodEmbedder({ embed }); setUp(BILLING, more); await settle(); library(); await addPhotos(5); window.scanAnalyzePhoto(); await pass(2990); assert.equal(uploads().length, 0);
+    await pass(10); assert.deepEqual([uploads().length, 'billing' in uploads()[0]!.payload, 'clientVector' in uploads()[0]!.payload], [1, true, false]);
+    for (let i = 0; i < 5; i++) { reply(uploads()[i]!.id, { result: MEAL }); await pass(6000); }
+    assert.deepEqual([uploads().length, state().countdown, statuses()], [5, null, 'review,review,review,review,review']); assert.ok(uploads().every((upload, i, all) => !i || upload.at - all[i - 1]!.at >= 5500)); window.scanDiscard(); server.sent.length = 0; clock.now += 10_000;
+  }
 });
 
 test('one countdown for a press, a new one for the next press, and none for a pick or the free run', async () => {
@@ -504,6 +520,16 @@ test('what a cancel has cost is not the headline of another scan', async () => {
   window.scanAnalyzePhoto(); await pass(6000); const next = uploads()[1]!.id; used(id, 3); await settle();
   start(next); reply(next, { result: MEAL }); await pass(1000); assert.match(screens.pill(), /id="scan-activity-label" role="status">Results ready: 1</);
 });
-test('signing out in the countdown stops it', async () => {
-  library(); await addPhotos(); window.scanAnalyzePhoto(); await pass(1500); vault.privateStorage.removeItem('nutriai_billing_session'); await pass(12_000); assert.equal(uploads().length, 0);
+test('signing out in the countdown: nobody is charged', async () => {
+  for (const [mode, outcome] of [['optional', [1, false, 'analyzing', undefined]], ['required', [0, false, 'error', 'Link an account to scan with AI.']]] as const) for (const when of [0, 1500]) {
+    signIn(); setUp({ ...BILLING, mode }); library(); await addPhotos(); await settle(); window.scanAnalyzePhoto(); if (!when) except('/v1/scan-token', { status: 401, body: { code: 'signed_out' } });
+    await pass(when); if (when) vault.privateStorage.removeItem('nutriai_billing_session'); await pass(9000);
+    assert.deepEqual([uploads().length, 'billing' in (uploads()[0]?.payload ?? {}), items()[0]!.status, items()[0]!.error ?? undefined], outcome, `${mode} ${when}`); assert.deepEqual(records.paidScans(), []);
+    service.answer = healthy; window.scanDiscard(); server.sent.length = 0; clock.now += 10_000;
+  }
+});
+test('who leaves the scanner while the balance is asked for sees the countdown in the pill', async () => {
+  forgetPrice(); let answer!: (reply: { body: unknown }) => void; except('/v1/me', () => new Promise(resolve => { answer = resolve; }));
+  library(); await addPhotos(); window.scanAnalyzePhoto(); await settle(); app.store.setScreen('diary'); await settle(); service.answer = healthy; answer({ body: ME }); await settle();
+  assert.match(screens.pill(), /scanCancelCountdown/); await pass(3000); assert.deepEqual([uploads().length, app.store.getState().currentScreen], [1, 'diary']);
 });

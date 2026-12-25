@@ -109,6 +109,9 @@ export async function passToAI(item: FoodScanItem, { signal, canBeInLibrary, tur
   const libraryOnly = async () => { if (canBeInLibrary) await turn(); return { libraryOnly: true } as const; };
   let press = pressOf(item.id);
   if (!press) throw aborted();
+  // Who signs out while credits are optional scans as everybody did before.
+  const isFree = () => !paysWithCredits(), goFree = async () => { await countdownOver(item.id); if (signal.aborted) throw aborted(); await turn(); };
+  if (isFree()) return goFree();
   // The photos before this one may have used up the credits.
   const problem = press.problem ?? creditsProblem();
   if (problem) { givePressUp(press, problem); return libraryOnly(); }
@@ -124,10 +127,12 @@ export async function passToAI(item: FoodScanItem, { signal, canBeInLibrary, tur
     if (!(error instanceof BillingError)) throw error;
     press = pressOf(item.id);
     if (!press || signal.aborted) throw aborted();
+    if (isFree()) return goFree();
     givePressUp(press, problemOf(error));
   }
   if (signal.aborted) throw aborted();
   // The permission may be older than a sign-out.
+  if (isFree()) return;
   if (!press.problem && creditsProblem() === 'account') givePressUp(press, 'account');
   if (press.problem) return libraryOnly();
   if (price !== press.price) { priceChanged(); throw aborted(); }
@@ -182,13 +187,15 @@ export function settleFailure(item: FoodScanItem, isUnreadable = false): void {
 
 /** The cancels whose cost the server has not told yet, and what the others of the same moment have cost. */
 let open = 0, spent = 0, isUncertain = false;
+/** The photo of a press was stopped before it went out. */
+export function sayFree(): void { if (!open) say(NOTICES.free); }
 /** For a scan that has gone out, or was about to. The server says what it has cost. */
 export function cancelPaidScan(item: FoodScanItem): void {
   const { paid } = item;
   if (!paid) return;
   item.paid = undefined; forgetPaidScan(paid.jobId);
   const service = getFoodAnalysisBackend()?.paid;
-  if (!paid.isSent) { say(NOTICES.free); return; }
+  if (!paid.isSent) { sayFree(); return; }
   say(NOTICES.canceling);
   if (!open++) { spent = 0; isUncertain = false; }
   void (service ? service.cancel(paid.jobId) : Promise.resolve(null)).then(credits => {

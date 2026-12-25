@@ -21,7 +21,7 @@ import { showScanReviewErrors } from '../components/FoodScan/FoodScanReviewForm.
 import { portionTexts, simpleOilText } from '../components/FoodScan/LibraryPortion.ts';
 import { PICK_AGAIN } from '../components/FoodScan/FoodScanQueue.ts';
 import { askBeforeCancel, cancelPaidScan, closeQuestion, connectPaidScans, endPaidScan, fetchLostScan, giveUpPaidScan, isLibraryMiss, lostScanItems, meansFor, NOTICES, passToAI, refreshCredits, refuse,
-  refusedForCredits, say, settleFailure, stopCheck, type Means } from './paidScans.ts';
+  refusedForCredits, say, sayFree, settleFailure, stopCheck, type Means } from './paidScans.ts';
 import { countingDown, endPress, forgetPresses, leavePress, pressOf, startPress, type ScanPress } from './scanPresses.ts';
 
 declare global {
@@ -599,6 +599,7 @@ function startQueue(): void {
 /** `lost`: nobody has canceled anything, so a scan with credits goes on and its result is fetched. */
 function stopQueue(notify = true, lost = false): void {
   if (!available()) return;
+  if (!lost && store.getState().foodScan.items.some(item => pressOf(item.id) && !item.paid)) sayFree();
   closeQuestion(); stopCheck(); forgetPresses();
   generation++;
   const scan = store.getState().foodScan;
@@ -663,11 +664,12 @@ function cancelCountdown(notice: FoodScanNotice = NOTICES.free): void {
   if (pressed === 'scan-activity-stop') document.getElementById('scan-activity-open')?.focus({ preventScroll: true });
 }
 
-function analyzePhotos(): void {
-  if (!isScanner() || store.getState().foodScan.status === 'preparing') return;
+/** `again`: the press waited for the balance. The user may be on another screen by now, and that is no cancel. */
+function analyzePhotos(again = false): void {
+  if (!(again ? available() : isScanner()) || store.getState().foodScan.status === 'preparing') return;
   const ready = store.getState().foodScan.items.filter(item => item.status === 'ready' && photos.has(item.id));
   if (!canUpload(ready) || !ready.length) return;
-  const means = meansFor(analyzePhotos);
+  const means = meansFor(() => analyzePhotos(true));
   if (!means) return;
   for (const item of ready) { item.status = 'queued'; item.error = null; }
   store.updateFoodScan({ started: true, error: null }, false);
@@ -804,7 +806,7 @@ export function bindFoodScanHandlers(): void {
     store.updateFoodScan({ consent: accepted && !!consentedBackend, error: null });
   };
   window.scanAIServiceCode = value => { if (isScanner() && !store.getState().foodScan.running) setFoodAnalysisAccessCode(value); };
-  window.scanAnalyzePhoto = analyzePhotos;
+  window.scanAnalyzePhoto = () => analyzePhotos();
   const activeItem = () => itemById(store.getState().foodScan.activeItemId ?? '');
   window.scanCancelAnalysis = () => {
     const fromScannerButton = document.activeElement?.id === 'scan-stop-analysis';
@@ -844,11 +846,11 @@ export function bindFoodScanHandlers(): void {
     item.selectedCandidateId = candidateId; item.status = 'queued'; item.error = null;
     store.updateFoodScan({ started: true }, false); updateQueue(); startQueue(); focusQueueItem(id);
   };
-  const retryPhoto = (id: string, skipLibrary = false) => {
-    if (!isScanner()) return;
+  const retryPhoto = (id: string, skipLibrary = false, again = false) => {
+    if (!(again ? available() : isScanner())) return;
     const item = itemById(id);
     if (!item || !['error', 'needs_choice'].includes(item.status) || !photos.has(id) || item.paid?.isLost || !canUpload([item])) return;
-    const means = meansFor(() => retryPhoto(id, skipLibrary));
+    const means = meansFor(() => retryPhoto(id, skipLibrary, true));
     if (!means) return;
     if (skipLibrary) item.skipLibrary = true;
     endPaidScan(item);
@@ -925,6 +927,7 @@ export function bindFoodScanHandlers(): void {
   };
   const skipPhoto = (item: FoodScanItem) => {
     const { id } = item;
+    if (pressOf(id) && !item.paid) sayFree();
     leavePress(id);
     giveUpPaidScan(item);
     if (store.getState().foodScan.activeItemId === id) request?.abort();

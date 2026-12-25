@@ -2,16 +2,21 @@ import { tr, trHtml } from '../../i18n/index.ts';
 import { store } from '../../store/appState.ts';
 import { escapeHtml } from '../../utils/sanitize.ts';
 import { scanActivityDetail, scanActivityLabel, scanQueuePercent } from '../../utils/foodScanQueue.ts';
+import { paysWithCredits } from '../../services/scanCredits.ts';
 import { foodScanActivityLayout } from './FoodScanActivityLayout.ts';
-import type { FoodScanState } from '../../types/index.ts';
+import type { FoodScanItem, FoodScanState } from '../../types/index.ts';
+
+/** With credits, until the photo has left: a slow look into the food library, for example. */
+export function isFreeToCancel({ status, paid, choices }: FoodScanItem): boolean { return status === 'analyzing' && !paid && !choices && paysWithCredits(); }
 
 /** What the pill says. With credits it also has the countdown, what a cancel would cost, and what one has cost. */
 function pillTexts(scan: FoodScanState): { ring: string; label: string; detail: string } {
   const texts = { ring: `${scanQueuePercent(scan)}%`, label: scanActivityLabel(scan), detail: scanActivityDetail(scan) };
   // The label is read out, so it stays as it is while the number runs.
   if (scan.countdown) return { ring: String(scan.countdown.seconds), label: tr('Sending your photo to the AI'), detail: tr('Cancel now and no credits are used.') };
-  const { notice } = scan, atStake = scan.items.find(item => item.status === 'analyzing')?.paid?.atStake;
+  const { notice } = scan, active = scan.items.find(item => item.status === 'analyzing'), atStake = active?.paid?.atStake;
   if (scan.running) {
+    if (active && isFreeToCancel(active)) return { ...texts, detail: tr('Cancel now and no credits are used.') };
     if (atStake !== undefined) return { ...texts, detail: tr('Your photo is with the AI. If you cancel now, you lose {0} credits. If something goes wrong on our side, we return them automatically.', atStake) };
     return notice ? { ...texts, detail: tr(notice.text, notice.value) } : texts;
   }
@@ -24,10 +29,11 @@ function pillTexts(scan: FoodScanState): { ring: string; label: string; detail: 
 
 /** App-local background activity. Mounted outside transformed screen and below modal/vault layers. */
 export function renderFoodScanActivity(): string {
-  const { foodScan: scan, currentScreen } = store.getState();
+  const { foodScan: scan, currentScreen, scannerMode } = store.getState();
   const isOpen = scan.started && scan.items.some(item => item.status !== 'saved' && item.status !== 'skipped');
-  // While a result is reviewed the countdown for the other photos must still be seen, and stopped.
-  if (!(isOpen || scan.notice) || ['scanner', 'onboarding'].includes(currentScreen) || (currentScreen === 'foodResult' && !scan.countdown)) return '';
+  if (!(isOpen || scan.notice) || currentScreen === 'onboarding') return '';
+  // These show the queue themselves, or a result. A countdown must be seen everywhere, and stopped.
+  if (scan.countdown ? currentScreen === 'scanner' && scannerMode === 'food' : ['scanner', 'foodResult'].includes(currentScreen)) return '';
   const percent = scanQueuePercent(scan);
   const entering = !document.getElementById('food-scan-activity');
   const { ring, label, detail } = pillTexts(scan);

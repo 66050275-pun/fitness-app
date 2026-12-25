@@ -3,6 +3,7 @@ import { trHtml } from '../../i18n/index.ts';
 import { store } from '../../store/appState.ts';
 import { escapeHtml } from '../../utils/sanitize.ts';
 import { creditsProblem, CREDITS_PROBLEMS, paysWithCredits, scanPrice, type CreditsProblem } from '../../services/scanCredits.ts';
+import { isFreeToCancel } from './FoodScanActivity.ts';
 import type { FoodScanItem, FoodScanState } from '../../types/index.ts';
 
 function renderCreditsButton(problem: CreditsProblem | null, id: string): string {
@@ -44,8 +45,11 @@ export function renderScanNotice({ notice }: FoodScanState): string {
   return !paysWithCredits() && !notice ? '' : `<p id="scan-notice" class="phasic-tool-note text-sm empty:hidden" role="status">${notice ? trHtml(notice.text, notice.value) : ''}</p>`;
 }
 
-/** While a cancel of this photo would cost something. */
-export function renderAtStake({ status, paid }: FoodScanItem): string {
+/** What a cancel of this photo would cost. */
+export function renderAtStake(item: FoodScanItem): string {
+  const { status, paid } = item;
+  // During the countdown its panel says it.
+  if (isFreeToCancel(item) && !store.getState().foodScan.countdown) return `<p class="scan-help">${trHtml('Cancel now and no credits are used.')}</p>`;
   if (status !== 'analyzing' || paid?.atStake === undefined) return '';
   return `<p class="scan-help">${trHtml('Your photo is with the AI. If you cancel now, you lose {0} credits. If something goes wrong on our side, we return them automatically.', paid.atStake)}</p>`;
 }
