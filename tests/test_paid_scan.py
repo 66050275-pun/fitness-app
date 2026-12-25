@@ -571,7 +571,7 @@ def test_the_day_gets_its_scan_back_only_on_the_same_day():
     budget.release(day)
     assert (budget.count, budget.active) == (0, 0)
     day = budget.reserve(20)
-    budget.day, budget.count = "2026-12-26", 5
+    budget.day, budget.count = "another day", 5
     budget.release(day)
     assert (budget.count, budget.active) == (5, 0)
     budget.reserve(20)
