@@ -250,6 +250,36 @@ def test_a_scan_that_is_still_here_keeps_its_number(store, monkeypatch):
     assert not store.knows("job-1") and not store.enter(scan(1)) and not store.ask("job-1") and store.find("job-1", KEY) is one
 
 
+def test_a_scan_that_is_gone_is_not_filled_again(store):
+    """The user picks a dish, and meanwhile another tab says that it has the result."""
+    one = scan()
+    store.enter(one)
+    store.done(one, {"kind": "food_choices"}, choice="choice")
+    store.forget(one)
+    store.done(one, {"foodName": "Rice"}, unfinished="record")
+    assert store.read(one) == ("gone", None, None, None)
+
+
+def test_reading_a_scan_is_one_step(store):
+    one = scan()
+    store.enter(one)
+    with store._lock:
+        thread = threading.Thread(target=store.read, args=(one,), daemon=True)
+        thread.start()
+        thread.join(0.05)
+        assert thread.is_alive()
+    thread.join(5)
+
+
+def test_the_other_lists_have_limits_too(store):
+    for number in range(module.KNOWN_JOBS + 5):
+        store.ask(f"asked-{number}")
+    assert len(store._asked) == module.KNOWN_JOBS
+    for number in range(module.MOST + 5):  # None of them has ended.
+        assert store.enter(scan(number))
+    assert len(store._scans) == module.MOST
+
+
 def test_the_memory_of_used_job_numbers_has_a_limit(store):
     for number in range(module.KNOWN_JOBS + 5):
         one = scan(number)

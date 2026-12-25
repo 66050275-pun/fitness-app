@@ -328,6 +328,13 @@ def test_no_answer_about_a_lost_result(service, answer):
     assert service.client.lost(JOB) is None
 
 
+@pytest.mark.parametrize("answer", [httpx.Response(503), httpx.ReadTimeout("x"), httpx.Response(200, json={}), httpx.Response(200, json=[])])
+def test_no_answer_about_credits_that_came_back_before_is_not_zero(service, answer):
+    service.answers["lost"] = httpx.Response(200, json={"state": "released", "returned": 0})
+    service.answers["release"] = answer
+    assert service.client.lost(JOB) is None
+
+
 def test_usage_is_sent_once_and_trouble_changes_nothing(service):
     service.client.report_usage("free_run", EMPTY)
     assert service.calls == [], "nothing was used"

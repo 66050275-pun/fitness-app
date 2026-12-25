@@ -782,10 +782,10 @@ def test_a_second_scan_with_the_same_number_cannot_give_back_the_first_ones_cred
 @pytest.mark.parametrize("late", [0, 0.05])
 def test_a_question_about_a_scan_that_is_on_its_way_does_not_close_its_hold(phone, service, cook, late):
     """The page sends both in one message when the photo was not confirmed yet: it locks and unlocks right after the press."""
-    service.slow["lost"] = late
+    service.slow["lost"], cook.held = late, True
     phone.say(requests=[phone.request("job"), {"id": "question", "action": "resume_scan", "payload": {"jobId": "job", "resumeKey": KEY}}])
     assert phone.answer("question")["result"] == {"kind": "scan_running"}
-    settle_threads()
+    go_on(cook)
     assert service.names() == ["hold", "settle result"] and phone.resume("job")["foodName"] == "Pork basil rice"
 
 
@@ -829,6 +829,7 @@ def test_one_payment_gives_one_dish(phone, service, cook, together):
             settle_threads()
         else:
             wait_for(lambda: len(cook.requests) == 2)
+            assert tab is phone or tab.answer(picks[-1][1])  # While the first pick is still running
     assert phone.budget.active == (1 if together else 0)
     go_on(cook)
     answers = [tab.answer(pick) for tab, pick in picks]
@@ -855,6 +856,76 @@ def test_the_free_run_works_once_in_all_tabs(phone, service, cook):
     phone.session.unfinished[token] = kept
     kept.last_run -= 5
     assert phone.send("complete_nutrients", resultToken=token) == "selection_expired" and service.names().count("usage free_run") == 1
+
+
+def test_a_pick_that_is_stopped_at_the_last_moment_can_be_repeated(phone, service, cook, monkeypatch):
+    cook.recognition["overallConfidence"] = 0.3
+    job, _ = phone.scan()
+    check, stops = streamlit_transport.validate_food_result, []
+
+    def stop(result):
+        if not stops:
+            stops.append(next(iter(phone.session.jobs)))
+            phone.say(cancel=stops)
+        return check(result)
+    monkeypatch.setattr(streamlit_transport, "validate_food_result", stop)
+    phone.start("confirm_food", selectionToken=job, candidateId="option-1")
+    settle_threads()
+    assert stops and phone.kinds(stops[0]) == []
+    phone.session.choices[job].last_run -= 5
+    assert phone.send("confirm_food", selectionToken=job, candidateId="option-1")["foodName"] == "Pork basil rice"
+
+
+def test_a_free_run_that_is_stopped_at_the_last_moment_can_be_repeated(phone, service, cook, monkeypatch):
+    cook.failed_batches = {2}
+    _, result = phone.scan()
+    token = result["missingNutrients"]["token"]
+    fill, stops = streamlit_transport.complete_micronutrients, []
+
+    def stop(rows):
+        if not stops:
+            stops.append(next(iter(phone.session.jobs)))
+            phone.say(cancel=stops)
+        return fill(rows)
+    monkeypatch.setattr(streamlit_transport, "complete_micronutrients", stop)
+    phone.start("complete_nutrients", resultToken=token)
+    settle_threads()
+    assert stops and phone.kinds(stops[0]) == []
+    phone.session.unfinished[token].last_run -= 5
+    assert phone.send("complete_nutrients", resultToken=token)["missing"] == 0
+
+
+def test_a_free_run_that_found_only_some_is_used_too(phone, service, cook):
+    cook.failed_batches = {2, 3}
+    _, result = phone.scan()
+    token = result["missingNutrients"]["token"]
+    kept = phone.session.unfinished[token]
+    cook.failed_batches = {len(cook.requests)}
+    assert phone.send("complete_nutrients", resultToken=token)["missing"] == 1
+    phone.session.unfinished[token] = kept
+    for _ in range(2):
+        kept.last_run -= 5
+        assert phone.send("complete_nutrients", resultToken=token) == "selection_expired"
+    assert service.names().count("usage free_run") == 1
+
+
+def test_free_choices_do_not_wait_either(library_phone, store, service, cook):
+    store.put("near", 0.10)
+    job, result = library_phone.scan()
+    assert result["source"] == "library" and library_phone.scans._scans == {}
+    assert library_phone.resume(job) == {"kind": "scan_gone", "creditsReturned": 0}
+
+
+def test_a_result_that_goes_while_it_is_asked_for(phone, service, cook, monkeypatch):
+    job, _ = phone.scan()
+    find = phone.scans.find
+
+    def then_forget(*given):
+        scan = find(*given)
+        phone.scans.forget(scan)
+        return scan
+    monkeypatch.setattr(phone.scans, "find", then_forget)
+    assert phone.resume(job) == {"kind": "scan_gone", "creditsReturned": 0}
 
 
 def test_scans_without_a_valid_token_push_nobody_out(phone, service, cook):
@@ -923,6 +994,46 @@ def test_a_new_page_is_not_an_older_one(service, cook, first):
     for number, message in enumerate(({"type": first}, {"type": "control", "cancel": ["never-sent"]})):
         session.accept({"frame": "f", "nonce": f"n{number}", "ack": 0, **message}, settings, ScanBudget(), None, None, None, service.client, scans)
     assert [event["creditsUsed"] for event in session.snapshot()["events"]] == [0]
+
+
+def test_a_page_is_older_whatever_its_last_word_was(phone, service, cook):
+    """The bridge says "control" after every answer, so that is what a new session hears first. It carries the requests too."""
+    job, _ = phone.scan()
+    page, later = restarted(phone)
+    session = BrowserSession()
+
+    def say(**message):
+        say.count += 1
+        session.accept({"type": "control", "frame": phone.frame, "nonce": f"c{say.count}", "ack": 0, **message}, phone.settings, ScanBudget(), None, None, None, later.client, page.scans)
+    say.count = 0
+    say(requests=[phone.request(job)])
+    say(cancel=["another-job"])
+    settle_threads()
+    assert [(event["kind"], event.get("code")) for event in session.snapshot()["events"]] == [("error", "resume_first")]
+    assert later.calls == [] and len(cook.requests) == 7 and later.balance == 12
+
+
+@pytest.mark.parametrize("where", ["new session", "another tab"])
+def test_a_scan_can_be_canceled_right_after_resume_first(phone, service, cook, where):
+    job = working(phone, cook)
+    if where == "new session":
+        back = phone.reconnect(requests=[phone.request(job)])
+    else:
+        back = phone.new_tab()
+        back.say(requests=[phone.request(job)])
+    assert back.answer(job)["code"] == "resume_first"
+    back.say(cancel=[job])
+    assert back.events(job)[-1]["kind"] == "cancelled" and back.events(job)[-1]["creditsUsed"] == 3
+    settle_threads()
+    assert service.names() == ["hold", "settle user_cancel"] and len(cook.requests) == 1
+
+
+def test_after_a_reload_the_page_is_a_new_one(phone, service, cook):
+    back = phone.reconnect(cancel=["old"])
+    assert back.events("old") == []
+    back.boot("frame-secret-3")
+    back.say(cancel=["never-sent"])
+    assert back.events("never-sent")[-1]["creditsUsed"] == 0
 
 
 # --- The server has restarted ----------------------------------------------------------------------------------
@@ -1200,6 +1311,17 @@ ask('pick', 'confirm_food', { selectionToken: 'scan', candidateId: 'option-1' })
 console.log(JSON.stringify(seen));
 """ % answer)
     assert seen == [[], ["pick"]]
+
+
+def test_the_first_word_of_a_new_session_has_no_frame():
+    """A new session has not heard from the page yet, so its first snapshot has frame None."""
+    assert BrowserSession().snapshot()["frame"] is None
+    assert bridge(PAID + """
+ask('scan', 'analyze', { photo, billing }); render({ session: 'old', accepted: ['scan'] });
+render({ frame: null, session: 'new' }); render({ session: 'new' });
+ask('pick', 'confirm_food', { selectionToken: 'scan', candidateId: 'option-1' });
+console.log(JSON.stringify([waiting(), responses()]));
+""") == [["pick"], []]
 
 
 @pytest.mark.parametrize("what, session, accepted", [("billing", "new", []), ("billing", "old", ["scan"]), ("dishHint", "new", ["scan"])])
