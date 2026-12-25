@@ -596,7 +596,7 @@ The prices are examples, not proposals. **(Proposed P9)**: Top-up packs **under 
 
 ## 6. Recommended 4-Phase Rollout Sequence
 
-Phase 1 progress: prompt 1 built. Prompt 2 built (v1.12.0), works for everybody without credits. Prompt 3 built and set up on Google Cloud by the owner (2026-12-25), not connected to the app yet: sign-in, trial credits, account deletion and the setup for Google Cloud ([BILLING_SETUP.md](BILLING_SETUP.md)).
+Phase 1 progress: prompt 1 built. Prompt 2 built (v1.12.0), works for everybody without credits. Prompt 3 built and set up on Google Cloud by the owner (2026-12-25), not connected to the app yet: sign-in, trial credits, account deletion and the setup for Google Cloud ([BILLING_SETUP.md](BILLING_SETUP.md)). Prompt 4 built: the scan server can charge a scan and keep its result ([FOOD_SCAN_BACKEND.md](FOOD_SCAN_BACKEND.md#scans-that-use-credits)), but the switch stays locked until prompt 6.
 
 1. **Phase 1 — Billing API, Wallet & Trial Credits (No Payments Yet)**
    - Build the **Billing API** as its own service first (Section 1.1): sign-in, wallet transactions, `Reserve (Hold) → Settle / Auto-Refund`, the cleanup job for old holds and server-side rate configuration. Nothing else in this plan can start without it.

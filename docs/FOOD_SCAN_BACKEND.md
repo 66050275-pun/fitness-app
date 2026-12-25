@@ -180,6 +180,82 @@ The review then shows **Some nutrients are missing** with the button **Analyze t
 - The app runs it in the scan queue, between two photos, because the bridge carries one request at a time. If the meal is saved or skipped first, the app stops the run and drops its answer.
 - An unusable `missingNutrients` field is dropped and the meal is kept.
 
+## Scans that use credits
+
+**Locked for now.** `CLIENT_READY` in `backend/billing_settings.py` is `False`, so every `BILLING_MODE` counts as `"off"` and nothing below happens. The app has no countdown and no warning yet, and nobody may be charged without them ([plan](PAYMENT_AND_CREDIT_PLAN.md), D5). While credits are off, the public config, the notices, the page's security policy and every scan are as they were.
+
+| Secret | Value |
+| --- | --- |
+| `BILLING_MODE` | `"off"` (default); `"optional"`: who is signed in uses credits, everybody else scans as before; `"required"`: every AI scan needs credits. The food library and manual entry stay free in every mode |
+| `BILLING_API_URL` | The https origin of the billing service, without a path |
+| `BILLING_SERVICE_KEY` | At least 32 characters. Only the server has it |
+
+Anything missing or invalid switches credits off, with one line in the log that names the setting. When they are on, the public config has `billing: {mode, apiUrl, protocol: "credits-v1"}`, both photo notices get one more sentence, and the config version changes, so people agree again. `streamlit_app.py` adds the address to `connect-src` of the page. If the page's policy is not as expected, there are no credits in this run.
+
+### What a scan costs
+
+`ScanCharge` in `backend/billing.py` is the only place that decides it. Whatever comes first counts:
+
+| What came first | The billing service hears | Credits |
+| --- | --- | --- |
+| A result, also one with nutrients missing | settle `result` | full price |
+| Up to 3 choices, before any pick | settle `choices` | full price |
+| Something failed: the AI, the network, our code, an answer that cannot be used, or no food in the photo | release `system` | 0 |
+| The user canceled after the photo went to the AI | settle `user_cancel` | full price |
+| The scan ended before the photo went to the AI | release `not_started` | 0 |
+| A dish from the library, no free slot, no scan left for today, or a request that is not valid | nothing | 0 |
+
+A pick, its repeats and the free run for missing nutrients never hold credits. For a paid scan they report what the AI has cost with `POST /v1/usage`, without a job number, and trouble there changes nothing.
+
+### Order inside `analyze`
+
+```mermaid
+sequenceDiagram
+  participant Page as App and bridge
+  participant Scan as Scan server
+  participant Bill as Billing service
+  participant AI as Maxplus
+  Page->>Scan: analyze with billing {token, resumeKey}
+  Scan->>Scan: checks, food library (a match is free and ends here)
+  Scan->>Scan: prepare the photos, take one of 4 slots and one scan of the day
+  Scan->>Bill: hold (token, job number)
+  Bill-->>Scan: held, or a clear no (slot and scan of the day go back)
+  Scan->>Scan: one step under a lock: canceled, or started
+  Scan-->>Page: progress with credits {charged, started: true}
+  Scan->>AI: photo, then 6 nutrient requests
+  AI-->>Scan: answers, with their token usage
+  Scan-->>Page: result or choices
+  Scan->>Bill: settle or release, repeated until it answers
+```
+
+- The job number is the ID of the page's request. The token is read once, for the hold, and is not kept. It never goes to the AI provider, the library or a log.
+- `libraryOnly: true` stops after the library, with `{kind: "food_library_miss"}`. The app uses it when there are not enough credits, no account or no billing service.
+- `mode: "required"` without `billing` and without a library match gives the error `account_required`. A hold that fails gives `insufficient_credits`, `account_required` (the token was refused) or `billing_unavailable` (anything else, also no answer within 8 seconds).
+- The answer never waits for the billing service. `close()` repeats after 0.5, 1, 2, 4 … seconds, at most 60 apart, until 8 minutes after the hold. The service gives back a hold that nobody closed after 10 minutes.
+- A hold whose answer never came may still have worked, so it is released. One job number pays for one scan: the same request from a second tab is refused.
+
+### Cancel, and a page that is gone
+
+The bridge sends two lists. `cancel` means that the user pressed it, or that the app needs the item no longer. `gone` means that the page went away while the request was running (`pagehide`).
+
+- After `cancel` of a paid scan the page gets one event `{kind: "cancelled", creditsUsed}`, also when the scan had just finished or had never arrived. The server knows whether the cancel came in time, so the app shows this number and not its own guess. `cancel` with the number of a paid scan also throws its waiting result away.
+- After `gone`, or a new page in the same session, a paid scan whose photo is with the AI goes on, is charged as usual and keeps its slot of the 4. Every other job stops as before, and a hold is released.
+
+### Results that wait 20 minutes
+
+`PaidScanStore` in `backend/paid_scans.py` keeps the end of every paid scan in memory: the public result or the choices, what a pick or the free run needs, and the hash of the app's `resumeKey`. No photo, no token, no account. At most 200 scans, until 20 minutes after their end.
+
+| Request (beside a running scan, no consent fields) | Answer |
+| --- | --- |
+| `resume_scan {jobId, resumeKey}`, once a second | `{kind: "scan_running"}`; the result or the choices; `{kind: "scan_failed", code}`; or `{kind: "scan_gone", creditsReturned}`. A wrong key gets the same as an unknown job |
+| `scan_received {jobId}` | None. The app has shown the final result, so it is deleted here |
+
+- Choices and the free run move to the page that asked, and work there. After a pick its dish takes the place of the choices.
+- For a job this server never worked on, it asks the billing service once (`/lost`). Credits come back only if the server restarted since, which the service sees from `serverRun`, the random name of this memory.
+- `snapshot()` sends `session`, a random name of the browser session. The bridge passes it on with the config. When it changes while a paid scan is open, the app has to ask with `resume_scan`.
+
+Tests: `tests/test_billing_settings.py`, `tests/test_ai_usage.py`, `tests/test_billing.py`, `tests/test_paid_scan_store.py`, `tests/test_paid_scan.py`, with `tests/fake_billing.py` in place of the service.
+
 ## Accounting and persistence
 
 - Cooking fat is a subset of `fat`, not a second food log. In the example, saving unchanged logs **28 g fat once**, including the **10 g** cooking estimate.
@@ -207,6 +283,7 @@ The review then shows **Some nutrients are missing** with the button **Analyze t
 - `backend/food_scan_pipeline.py`: six sequential nutrient batches, or only the missing ones, bounded cancellation, partial-result handling and real stage progress.
 - `backend/food_analysis.py`: strict server response schema and included-fat validation.
 - `backend/streamlit_transport.py`: session jobs, cancellation, deduplication and bounded owner request budget.
+- `backend/billing_settings.py`, `backend/billing.py`, `backend/paid_scans.py`: [scans that use credits](#scans-that-use-credits), locked for now.
 - Food library files: see [its own code map](#library-code-map).
 
 ## Batched analysis and percentage progress
