@@ -116,7 +116,7 @@ def create_app(settings: Settings, store: WalletStore, clock: Callable[[], datet
 
     # Not /healthz: Cloud Run keeps some paths that end in z for itself.
     @app.get("/health")
-    def health() -> dict[str, Any]:
+    async def health() -> dict[str, Any]:
         return {"ok": True, "version": __version__}
 
     @backend.put("/holds/{job_id}")

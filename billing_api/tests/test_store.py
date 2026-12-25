@@ -3,12 +3,16 @@ from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 import random
+import time
 import uuid
 
+from google.api_core.exceptions import GoogleAPICallError, RetryError, ServiceUnavailable
+from google.auth.credentials import AnonymousCredentials
+from google.cloud import firestore
 import pytest
 
 from billing_api import wallet as rules
-from billing_api.store import HoldClosed, TooManyOpen, WalletStore
+from billing_api.store import HoldClosed, StoreBusy, TooManyOpen, WalletStore
 from billing_api.tests.conftest import START
 from billing_api.wallet import InsufficientCredits
 
@@ -350,3 +354,33 @@ def test_many_random_operations_add_up(store, client, clock):
         assert sum(entry["delta"] for entry in ledger.values()) == rules.in_buckets(wallet) == rules.balance(wallet, clock.now)
         assert store.ledger_sum(account) == rules.in_buckets(wallet)
         assert all(client.document("holds", job).get().get("state") == "open" for job in wallet["open"])
+
+
+def test_trouble_at_the_start_of_a_transaction_keeps_its_name(store, account, monkeypatch):
+    """The library tries to roll back what never began, and raises a ValueError about that instead."""
+    def begin(*_, **__):
+        raise ServiceUnavailable("down")
+
+    monkeypatch.setattr(firestore.Transaction, "_begin", begin)
+    with pytest.raises(ServiceUnavailable):
+        hold(store, account)
+
+
+def test_without_a_database_the_repeated_calls_fail_soon(monkeypatch):
+    monkeypatch.setenv("FIRESTORE_EMULATOR_HOST", "127.0.0.1:9")
+    lonely = WalletStore(firestore.Client(project="demo-nobody", credentials=AnonymousCredentials()), quick_seconds=0.5)
+    started = time.monotonic()
+    for call in (lambda: lonely.settle_hold("job-1", "result", USED, START), lambda: lonely.release_hold("job-1", "system", USED, START),
+                 lambda: lonely.refund_lost("job-1", "run-1", START), lambda: lonely.add_usage("free_run", USED, START)):
+        with pytest.raises((GoogleAPICallError, RetryError)):
+            call()
+    assert time.monotonic() - started < 10
+
+
+def test_a_wallet_that_is_stuck_does_not_keep_others_waiting_for_ever(client, account):
+    store = WalletStore(client, quick_seconds=0.2)
+    fund(store, account)
+    lock = store._locks[hash(account) % len(store._locks)]
+    with lock, pytest.raises(StoreBusy):
+        hold(store, account)
+    assert hold(store, account).state == "open"
