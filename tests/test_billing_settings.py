@@ -219,7 +219,7 @@ def test_credits_are_on_only_when_the_page_may_talk_to_the_service(allowed):
     app = app_functions(
         st=SimpleNamespace(session_state=SimpleNamespace(nutriai_food_transport=session), secrets={}), billing_address=allowed,
         load_settings=lambda _: OFF, load_food_cache_settings=lambda _: FoodCacheSettings(), load_off_library_settings=lambda _: OffLibrarySettings(),
-        load_billing_settings=lambda _: BILLING, with_billing=with_billing, BillingClient=BillingClient, scan_budget=lambda: None, paid_scans=scans,
+        load_billing_settings=lambda _: BILLING, with_billing=with_billing, BillingClient=BillingClient, SCAN_BUDGET=None, paid_scans=scans,
         workspace=lambda config, **_: seen.update(config=config),
         partial=partial, get_instance=lambda: SimpleNamespace(is_active_session=lambda name: name == "here"), get_script_run_ctx=lambda: SimpleNamespace(session_id="here"))
     app.render_workspace()

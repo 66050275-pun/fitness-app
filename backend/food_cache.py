@@ -23,6 +23,7 @@ from .food_analysis import validate_food_result
 from .food_cache_settings import FoodCacheSettings
 from .food_embedding import EMBEDDING_MODEL_ID, VIEWS, FoodEmbedder, cosine_distance
 from .maxplus import AnalysisError, normalize_model
+from .shared import OnePerProcess
 
 SCHEMA_VERSION = 2
 PROVIDER = "NutriAI food library"
@@ -446,3 +447,7 @@ def open_food_library(settings: FoodCacheSettings) -> FoodLibrary | None:
     except Exception as error:
         _warn_once("starting", type(error).__name__)
         return None
+
+
+# Its limits hold for everybody together. It holds no user data.
+shared_food_library = OnePerProcess(open_food_library)

@@ -18,15 +18,15 @@ from streamlit.runtime.scriptrunner import get_script_run_ctx
 
 from backend.billing import BillingClient
 from backend.billing_settings import BillingSettings, allow_address, load_billing_settings
-from backend.food_cache import FoodLibrary, open_food_library
-from backend.food_cache_settings import FoodCacheSettings, load_food_cache_settings
+from backend.food_cache import shared_food_library
+from backend.food_cache_settings import load_food_cache_settings
 from backend.food_embedding import EMBEDDING_MODEL_ID
-from backend.off_library import OffLibrary, open_off_library
+from backend.off_library import shared_off_library
 from backend.off_library_settings import OffLibrarySettings, load_off_library_settings
 from backend.off_search import OffSearch, open_off_search
 from backend.paid_scans import STORE as paid_scans
 from backend.settings import load_settings, with_billing, with_food_library, with_off_library
-from backend.streamlit_transport import BrowserSession, ScanBudget
+from backend.streamlit_transport import SCAN_BUDGET, BrowserSession
 
 
 ROOT = Path(__file__).resolve().parent
@@ -177,24 +177,8 @@ except (FileNotFoundError, RuntimeError, subprocess.CalledProcessError) as exc:
 workspace = components.declare_component("nutriai_food_bridge", path=str(ROOT / "streamlit_component"))
 
 
-@st.cache_resource(show_spinner=False)
-def scan_budget() -> ScanBudget:
-    # Shared owner quota counters only. Photos/results/credentials are never cached here.
-    return ScanBudget()
-
-
-@st.cache_resource(show_spinner=False, max_entries=1)
-def shared_food_library(cache_settings: FoodCacheSettings) -> FoodLibrary | None:
-    # One Firestore client and one recogniser for the whole process. It holds no user data.
-    return open_food_library(cache_settings)
-
-
-@st.cache_resource(show_spinner=False, max_entries=1)
-def off_product_library(off_settings: OffLibrarySettings) -> OffLibrary | None:
-    # One for the whole process, so its limits hold for every session together. It holds no user data.
-    return open_off_library(off_settings)
-
-
+# Any visitor's browser can empty st.cache_resource for everybody. Nothing that counts towards a limit may be in here:
+# see backend/shared.py.
 @st.cache_resource(show_spinner=False, max_entries=1)
 def off_product_search(off_settings: OffLibrarySettings) -> OffSearch:
     # One copy of the products in memory for the whole process. It holds no user data.
@@ -227,7 +211,7 @@ def render_workspace() -> None:
         # A page that is closed can seldom say so itself, and then its photo must not go to the AI any more.
         session.page_is_there = partial(get_instance().is_active_session, get_script_run_ctx().session_id)
     off_settings = load_off_library_settings(st.secrets)
-    off_library = off_product_library(off_settings) if off_settings.enabled else None
+    off_library = shared_off_library(off_settings) if off_settings.enabled else None
     off_search = None
     if off_library is not None:
         off_search = off_product_search(off_settings)
@@ -238,7 +222,7 @@ def render_workspace() -> None:
         key="nutriai-workspace",
         default=None,
     )
-    session.accept(value, settings, scan_budget(), library, off_library, off_search, billing, paid_scans if billing else None)
+    session.accept(value, settings, SCAN_BUDGET, library, off_library, off_search, billing, paid_scans if billing else None)
 
 
 render_workspace()

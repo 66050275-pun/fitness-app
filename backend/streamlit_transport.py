@@ -112,6 +112,11 @@ class ScanBudget:
                 self.count = max(0, self.count - 1)
 
 
+# One for the process. Not in st.cache_resource: any visitor's browser can empty that for everybody, and the count of the day
+# would start at zero again.
+SCAN_BUDGET = ScanBudget()
+
+
 @dataclass
 class Job:
     frame: str

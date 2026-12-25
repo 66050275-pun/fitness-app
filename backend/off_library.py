@@ -25,6 +25,7 @@ from zoneinfo import ZoneInfo
 import httpx
 
 from .off_library_settings import OffLibrarySettings
+from .shared import OnePerProcess
 
 # 2 added packageSize and servingSize.
 SCHEMA_VERSION = 2
@@ -452,3 +453,7 @@ def open_off_library(settings: OffLibrarySettings) -> OffLibrary | None:
     except Exception as error:
         _warn_once("starting", type(error).__name__)
         return None
+
+
+# Its limits hold for everybody together. It holds no user data.
+shared_off_library = OnePerProcess(open_off_library)
