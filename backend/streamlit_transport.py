@@ -22,15 +22,17 @@ import uuid
 from zoneinfo import ZoneInfo
 from typing import Any
 
+from .billing import BillingClient, ScanCharge
 from .food_analysis import validate_food_result
 from .food_cache import PROVIDER, FoodLibrary, LibraryDish, PhotoViews, WriteBackDraft, distinct_dishes
 from .food_embedding import EMBEDDING_MODEL_ID, centre_is_most_of, clean_vector
-from .maxplus import MAX_IMAGE_BYTES, AnalysisError, prepare_server_photo
+from .maxplus import MAX_IMAGE_BYTES, AnalysisError, new_usage, prepare_server_photo
 from .food_scan_pipeline import (MISSING_NUTRIENTS_WARNING, TOTAL_BATCHES, analyze_food_in_batches, complete_food_in_batches,
                                  run_nutrient_batches)
 from .nutrients import complete_micronutrients
 from .off_library import OffLibrary, read_barcodes
 from .off_search import OffSearch, read_query
+from .paid_scans import RESUME_KEY, PaidScan, PaidScanStore, read_paid_request
 from .settings import AnalysisSettings
 
 ID = re.compile(r"[a-zA-Z0-9-]{1,80}")
@@ -41,6 +43,10 @@ MAX_COUNTED_DISHES = 512
 PHOTO_SLOT_SECONDS = 1
 OFF_PRODUCTS_SPACING_SECONDS = 5
 OFF_SEARCH_SPACING_SECONDS = 1
+RESUME_SPACING_SECONDS = 1
+# How often one session may make us ask the billing service about a result that this server does not have.
+MAX_LOST_SCANS = 10
+MAX_PAID_SCANS = 32
 # The page waits for the confirmation of its latest requests only.
 CONFIRMED_REQUESTS = 64
 SIDE_MISMATCH_WARNING = {
@@ -78,9 +84,14 @@ class ScanBudget:
         self.count = 0
         self.active = 0
 
-    def reserve(self, limit: int, count_scan: bool = True) -> None:
+    @staticmethod
+    def today() -> str:
+        return datetime.now(ZoneInfo("Asia/Bangkok")).date().isoformat()
+
+    def reserve(self, limit: int, count_scan: bool = True) -> str:
+        """Returns the day that the scan was counted for, as release() may need it."""
         with self.lock:
-            day = datetime.now(ZoneInfo("Asia/Bangkok")).date().isoformat()
+            day = self.today()
             if day != self.day:
                 self.day, self.count = day, 0
             if count_scan and self.count >= limit:
@@ -90,10 +101,14 @@ class ScanBudget:
             if count_scan:
                 self.count += 1
             self.active += 1
+            return day
 
-    def release(self):
+    def release(self, uncount: str | None = None) -> None:
+        """`uncount` is what reserve() gave for a scan that never reached the AI: it does not count for its day."""
         with self.lock:
             self.active = max(0, self.active - 1)
+            if uncount is not None and uncount == self.day:
+                self.count = max(0, self.count - 1)
 
 
 @dataclass
@@ -102,6 +117,12 @@ class Job:
     cancelled: bool = False
     loop: Any = None
     task: Any = None
+    # Set for a scan that uses credits.
+    paid: PaidScan | None = None
+
+    def ends_with_its_page(self) -> bool:
+        """A paid scan whose photo is with the AI goes on without a page (plan, D8). Everything else stops."""
+        return self.paid is None or not self.paid.charge.started
 
     def cancel(self):
         self.cancelled = True
@@ -126,6 +147,8 @@ class PendingChoice:
     from_both_sides: bool = False
     side_mismatch: bool = False
     last_run: float = -math.inf
+    # The scan that paid for them, if one did.
+    paid: PaidScan | None = None
 
 
 @dataclass
@@ -138,6 +161,7 @@ class UnfinishedMeal:
     missing: list[int]
     language: str
     last_run: float = -math.inf
+    paid: PaidScan | None = None
 
 
 @dataclass
@@ -176,6 +200,12 @@ class BrowserSession:
         self.rejects_counted: set[str] = set()
         self.last_off_products = -math.inf
         self.last_off_search = -math.inf
+        # A page that sees another name here has lost its session, and with it the answer to what it had sent.
+        self.name = str(uuid.uuid4())
+        # Paid scans of this page: those it has sent, and those whose key it has shown.
+        self.paid: dict[str, PaidScan] = {}
+        self.last_resume = -math.inf
+        self.lost_scans = 0
 
     def _prune_expired(self):
         now = time.monotonic()
@@ -194,18 +224,21 @@ class BrowserSession:
             self.choices[token] = choice
             return True
 
-    def _hold_unfinished(self, job: Job, config_version: str, meal: dict, missing: list[int], language: str) -> dict:
-        """Keeps the meal for the run that may follow. Returns what the app needs to ask for it."""
+    def _hold_unfinished(self, job: Job, config_version: str, meal: dict, missing: list[int], language: str,
+                         paid: PaidScan | None = None) -> tuple[dict, UnfinishedMeal]:
+        """Keeps the meal for the run that may follow. Returns what the app needs to ask for it, and what is kept."""
         meal = deepcopy(meal)
         # The next run sees the meal as the first one did, without the note that some of it failed.
         meal["warnings"] = [warning for warning in meal["warnings"] if warning != MISSING_NUTRIENTS_WARNING[language]]
         token = str(uuid.uuid4())
+        kept = UnfinishedMeal(job.frame, config_version, time.monotonic(), meal, missing, language, paid=paid)
         with self.lock:
             self._prune_expired()
-            if len(self.unfinished) >= 5:
-                del self.unfinished[min(self.unfinished, key=lambda held: self.unfinished[held].created_at)]
-            self.unfinished[token] = UnfinishedMeal(job.frame, config_version, time.monotonic(), meal, missing, language)
-        return {"token": token, "batches": len(missing)}
+            if job.frame == self.frame:  # Not for a page that is away.
+                if len(self.unfinished) >= 5:
+                    del self.unfinished[min(self.unfinished, key=lambda held: self.unfinished[held].created_at)]
+                self.unfinished[token] = kept
+        return {"token": token, "batches": len(missing)}, kept
 
     def _admit_lookup(self, now: float) -> bool:
         while self.lookups and now - self.lookups[0] > 3600:
@@ -303,8 +336,79 @@ class BrowserSession:
         else:
             self._emit(request_id, frame, kind="result", result=found)
 
+    def _own(self, scan: PaidScan) -> None:
+        while len(self.paid) >= MAX_PAID_SCANS:
+            del self.paid[next(iter(self.paid))]
+        self.paid[scan.job_id] = scan
+
+    def _cancel_paid(self, request_id: str, frame: str, was_known: bool, scans: PaidScanStore) -> None:
+        """The user has pressed cancel. Only the server knows whether that came in time, so it says what the scan has cost."""
+        scan = self.paid.pop(request_id, None)
+        if scan is not None:
+            scan.charge.note_user_cancel()
+            scan.stop()
+            scans.forget(scan)
+            self._emit(request_id, frame, kind="cancelled", creditsUsed=scan.charge.credits_used)
+        elif not was_known and not scans.knows(request_id):
+            # It never got here, and now it never will.
+            self._emit(request_id, frame, kind="cancelled", creditsUsed=0)
+
+    def _resume_scan(self, request_id: str, frame: str, payload: Any, config_version: str, billing: BillingClient,
+                     scans: PaidScanStore) -> None:
+        """What became of a paid scan whose page was away. A wrong key and an unknown job get the same answer."""
+        if (not isinstance(payload, dict) or set(payload) != {"jobId", "resumeKey"} or not isinstance(payload["jobId"], str)
+                or not ID.fullmatch(payload["jobId"]) or not isinstance(payload["resumeKey"], str) or not RESUME_KEY.fullmatch(payload["resumeKey"])):
+            self._emit(request_id, frame, kind="error", code="request_invalid")
+            return
+        now = time.monotonic()
+        if now - self.last_resume < RESUME_SPACING_SECONDS:
+            self._emit(request_id, frame, kind="error", code="session_rate_limit")
+            return
+        self.last_resume = now
+        job_id = payload["jobId"]
+        scan = scans.find(job_id, payload["resumeKey"])
+        if scan is not None:
+            self._own(scan)
+            if scan.state == "failed":
+                result = {"kind": "scan_failed", "code": scan.code}
+            elif scan.state == "running":
+                result = {"kind": "scan_running"}
+            else:
+                result = scan.payload
+                # The pick, or the free run, moves to this page. The page before can no longer use it.
+                for held, kept, token in ((self.choices, scan.choice, job_id),
+                                          (self.unfinished, scan.unfinished, (result.get("missingNutrients") or {}).get("token"))):
+                    if kept is not None:
+                        kept.frame, kept.config_version = frame, config_version
+                        held[token] = kept
+            self._emit(request_id, frame, kind="result", result=result)
+            return
+        # This server has worked on the job, so its result was received, is too old, or belongs to another key.
+        returned = 0 if scans.knows(job_id) else scans.returned(job_id)
+        if returned is not None:
+            self._emit(request_id, frame, kind="result", result={"kind": "scan_gone", "creditsReturned": returned})
+            return
+        if self.lost_scans >= MAX_LOST_SCANS:
+            self._emit(request_id, frame, kind="error", code="session_rate_limit")
+            return
+        self.lost_scans += 1
+
+        def ask() -> None:
+            returned = billing.lost(job_id)
+            if returned is None:
+                self._emit(request_id, frame, kind="error", code="billing_unavailable")
+                return
+            scans.note_returned(job_id, returned)
+            self._emit(request_id, frame, kind="result", result={"kind": "scan_gone", "creditsReturned": returned})
+
+        try:
+            threading.Thread(target=ask, name="nutriai-lost-scan", daemon=True).start()
+        except RuntimeError:
+            self._emit(request_id, frame, kind="error", code="billing_unavailable")
+
     def _submit(self, message: dict, settings: AnalysisSettings, budget: ScanBudget, library: FoodLibrary | None,
-                off_library: OffLibrary | None, off_search: OffSearch | None):
+                off_library: OffLibrary | None, off_search: OffSearch | None, billing: BillingClient | None,
+                scans: PaidScanStore | None):
         request_id = message.get("id")
         if not isinstance(request_id, str) or not ID.fullmatch(request_id):
             return
@@ -322,6 +426,17 @@ class BrowserSession:
                 return
             if off_search is not None and message.get("action") == "search_products":
                 self._search_products(request_id, frame, message.get("payload"), off_search)
+                return
+            # Neither do these. They are unknown input while credits are off.
+            if billing is not None and message.get("action") == "resume_scan":
+                self._resume_scan(request_id, frame, message.get("payload"), settings.public_config()["version"], billing, scans)
+                return
+            if billing is not None and message.get("action") == "scan_received":
+                # The app has shown it, so nothing has to wait here any more. Only for a page that has the scan.
+                received = message.get("payload")
+                job_id = received.get("jobId") if isinstance(received, dict) else None
+                if isinstance(job_id, str) and job_id in self.paid:
+                    scans.forget(self.paid[job_id])
                 return
             if len(self.jobs) >= 1:
                 self._emit(request_id, frame, kind="error", code="service_busy")
@@ -344,15 +459,30 @@ class BrowserSession:
                 self.attempts.append(now)
             job = Job(frame)
             self.jobs[request_id] = job
+            paid_token = None
+            if billing is not None and message.get("action") == "analyze" and isinstance(message.get("payload"), dict) and "billing" in message["payload"]:
+                # Taken out here, so that the token goes nowhere with the rest. What is no such request is refused below.
+                paid_request = read_paid_request(message["payload"]["billing"])
+                if paid_request is not None:
+                    message["payload"].pop("billing")
+                    paid_token, resume_key = paid_request
+                    job.paid = PaidScan(request_id, resume_key, ScanCharge(billing, request_id), job.cancel)
+                    self._own(job.paid)
+                    del resume_key
+                del paid_request
 
         reserved = False
+        # Set for a scan with credits: the day it was counted for.
+        counted_on: str | None = None
+        # What a run without credits has cost, when it belongs to a paid scan: its kind and its usage.
+        free_run: tuple[str, dict] | None = None
 
         def settle():
             """Give back the owner budget slot and this session's job slot. Safe to call twice."""
             nonlocal reserved
             if reserved:
                 reserved = False
-                budget.release()
+                budget.release(counted_on if job.paid is not None and not job.paid.charge.started else None)
             with self.lock:
                 if self.jobs.get(request_id) is job:
                     self.jobs.pop(request_id, None)
@@ -363,9 +493,15 @@ class BrowserSession:
                 settle()
             self._emit(request_id, job.frame, **payload)
 
+        def fail(code: str) -> None:
+            if job.paid is not None:
+                job.paid.charge.note_failure()
+                scans.failed(job.paid, code)
+
         async def execute() -> Callable[[], None] | None:
             """Runs the request. What it returns is library bookkeeping for after the answer."""
-            nonlocal reserved
+            nonlocal reserved, counted_on, free_run, paid_token
+            paid = job.paid
             job.loop, job.task = asyncio.get_running_loop(), asyncio.current_task()
             try:
                 if job.cancelled:
@@ -378,6 +514,8 @@ class BrowserSession:
                 if library is not None:
                     fields["analyze"] |= {"clientVector", "embeddingModel", "skipCache"}
                     fields |= {"lookup_food": {"vector", "embeddingModel"}, "reject_cache_match": {"cacheToken"}}
+                if billing is not None:
+                    fields["analyze"] |= {"libraryOnly"}
                 if not isinstance(action, str) or action not in fields:
                     raise AnalysisError("request_invalid")
                 body = message.get("payload")
@@ -444,10 +582,13 @@ class BrowserSession:
                             or unfinished.config_version != body["configVersion"]):
                         raise AnalysisError("selection_expired")
                     start_run(unfinished)
+                    usage = new_usage()
+                    if unfinished.paid is not None:
+                        free_run = ("free_run", usage)
                     known = unfinished.meal["micronutrients"]
                     profile, missing = await run_nutrient_batches(settings.api_key, settings.model, unfinished.meal,
                                                                   unfinished.missing, unfinished.language, settings.base_url,
-                                                                  on_progress)
+                                                                  on_progress, usage)
                     if len(missing) == len(unfinished.missing):
                         raise AnalysisError("provider_error")
                     found = {row["key"]: row for rows in profile.values() for row in rows}
@@ -459,6 +600,8 @@ class BrowserSession:
                             finish(kind="result", result={"kind": "nutrients_completed", "micronutrients": completed,
                                                           "missing": len(missing)})
                             self.unfinished.pop(token, None)
+                            if scans is not None and unfinished.paid is not None:
+                                scans.used_up(unfinished.paid, completed)
                     return
                 hint = body.get("dishHint", "")
                 if not isinstance(hint, str) or len(hint) > 160:
@@ -499,7 +642,8 @@ class BrowserSession:
                 uses_library = library is not None and action == "analyze" and not hint.strip()
                 server_vector = client_vector = None
                 skipped = body.get("skipCache", False)
-                if type(skipped) is not bool:
+                library_only = body.get("libraryOnly", False)
+                if type(skipped) is not bool or type(library_only) is not bool:
                     raise AnalysisError("request_invalid")
                 if uses_library:
                     # An unusable phone vector is a model problem, so it counts as none instead of ending the scan.
@@ -521,11 +665,19 @@ class BrowserSession:
                         if found:
                             finish(kind="result", result=found)
                             return record
+                if library_only:
+                    finish(kind="result", result={"kind": "food_library_miss"})
+                    return
+                if action == "analyze" and paid is None and billing is not None and settings.billing_mode == "required":
+                    raise AnalysisError("account_required")
                 if action == "confirm_food":
+                    is_first_run = choice.last_run == -math.inf
                     start_run(choice)
                 else:
-                    budget.reserve(settings.daily_limit)
-                    reserved = True
+                    # With credits everything that can go wrong here comes first, and a slot only right before the hold.
+                    if paid is None:
+                        budget.reserve(settings.daily_limit)
+                        reserved = True
                     if photo is None:
                         photo = prepare_server_photo(body.get("photo"))
                 side_photo = None
@@ -536,6 +688,14 @@ class BrowserSession:
                         raise AnalysisError("request_invalid") from None
                 if job.cancelled:
                     return
+                if paid is not None:
+                    counted_on = budget.reserve(settings.daily_limit)
+                    reserved = True
+                    if not scans.enter(paid):
+                        raise AnalysisError("request_invalid")
+                    token, paid_token = paid_token, None
+                    await paid.charge.hold(token)
+                    del token
                 # A dish at the edge of a wide photo is not in its fingerprint, so saving it would name the wrong dish.
                 savable = uses_library and centre_is_most_of(photo)
                 if savable:
@@ -545,8 +705,17 @@ class BrowserSession:
                     draft = WriteBackDraft(body["language"], server_vector, client_vector, skipped, turned_down=turned_down)
                     views = library.make_views(base64.b64decode(body["photo"]), server_vector)
 
-                outcome: dict = {}
+                outcome: dict = {"usage": paid.charge.usage if paid is not None else new_usage()}
+                if paid is not None:
+                    # One step: a cancel comes either before it and is free, or after it and costs the full price.
+                    with self.lock:
+                        if job.cancelled or not paid.charge.mark_started():
+                            return
+                        self._emit(request_id, job.frame, kind="progress", progress={**last_progress, "percent": 15, "stage": "meal"},
+                                   credits={"charged": paid.charge.price, "started": True})
                 if action == "confirm_food":
+                    if choice.paid is not None:
+                        free_run = ("choice_run" if is_first_run else "choice_retry", outcome["usage"])
                     # The choice stays until its result is out, so this works on a copy: a second try starts from the same meal.
                     result = await complete_food_in_batches(settings.api_key, settings.model, deepcopy(selected),
                                                            body["language"], settings.base_url, on_progress, outcome)
@@ -559,10 +728,16 @@ class BrowserSession:
                                                           shared=savable, side_photo=side_photo)
                     side_mismatch = outcome["sideMismatch"]
                 if result.get("kind") == "food_choices":
-                    if self._hold_choice(request_id, job, PendingChoice(job.frame, body["configVersion"], time.monotonic(),
-                                                                        result["candidates"], draft, views, from_both_sides,
-                                                                        side_mismatch)):
-                        finish(kind="result", result=_public_choices(request_id, result["question"], result["candidates"]))
+                    pending = PendingChoice(job.frame, body["configVersion"], time.monotonic(), result["candidates"], draft, views,
+                                            from_both_sides, side_mismatch, paid=paid)
+                    shown = _public_choices(request_id, result["question"], result["candidates"])
+                    with self.lock:
+                        if paid is not None:
+                            if job.cancelled or not paid.charge.note_result("choices"):
+                                return
+                            scans.done(paid, shown, choice=pending)
+                        if self._hold_choice(request_id, job, pending):
+                            finish(kind="result", result=shown)
                     return
                 validated = validate_food_result(result)
                 validated["analysisProvider"] = "Maxplus"
@@ -576,11 +751,17 @@ class BrowserSession:
                 on_progress({**last_progress, "percent": 100, "stage": "complete"})
                 # One step: a stop comes either before the result, and the choice is kept, or after it.
                 with self.lock:
-                    if job.cancelled:
+                    if job.cancelled or (paid is not None and not paid.charge.note_result("result")):
                         return
+                    payer = choice.paid if action == "confirm_food" else paid
+                    unfinished = None
                     if outcome["missing"]:
-                        shown = {**shown, "missingNutrients": self._hold_unfinished(job, body["configVersion"], validated,
-                                                                                     outcome["missing"], body["language"])}
+                        offer, unfinished = self._hold_unfinished(job, body["configVersion"], validated, outcome["missing"],
+                                                                  body["language"], payer)
+                        shown = {**shown, "missingNutrients": offer}
+                    if payer is not None and scans is not None:
+                        # Also for a page that is away. A picked dish takes the place of the choices.
+                        scans.done(payer, shown, unfinished=unfinished)
                     finish(kind="result", result=shown)
                     if action == "confirm_food":
                         self.choices.pop(body["selectionToken"], None)
@@ -590,26 +771,39 @@ class BrowserSession:
             except asyncio.CancelledError:
                 pass
             except AnalysisError as error:
+                fail(error.code)
                 if not job.cancelled:
                     finish(kind="error", code=error.code, retryAfter=error.retry_after)
             except Exception:
+                fail("service_error")
                 if not job.cancelled:
                     finish(kind="error", code="service_error")
             finally:
                 # Drop the payload reference (photo/access code) as soon as processing ends.
                 message.clear()
+                paid_token = None
+                if paid is not None:
+                    # Nothing is left of a scan that was stopped before the AI got its photo.
+                    scans.failed(paid, "service_error")
                 settle()
+                job.loop = job.task = None
 
         def run():
             record = asyncio.run(execute())
-            # The answer is out and both slots are free, so a slow library delays nobody.
+            # The answer is out and both slots are free, so a slow billing service or library delays nobody.
+            told = job.paid is None or job.paid.charge.close(keep_trying=False)
             if record is not None:
                 record()
+            if not told:
+                job.paid.charge.close()
+            if free_run is not None and billing is not None:
+                billing.report_usage(*free_run)
 
         threading.Thread(target=run, name="nutriai-food-analysis", daemon=True).start()
 
     def accept(self, message: Any, settings: AnalysisSettings, budget: ScanBudget, library: FoodLibrary | None = None,
-               off_library: OffLibrary | None = None, off_search: OffSearch | None = None):
+               off_library: OffLibrary | None = None, off_search: OffSearch | None = None,
+               billing: BillingClient | None = None, scans: PaidScanStore | None = None):
         if not isinstance(message, dict) or message.get("nonce") == self.last_nonce:
             return
         # The settings carry the library's notice. Without it on screen the library stays unused.
@@ -619,6 +813,9 @@ class BrowserSession:
             off_library = None
         if not settings.off_library or not settings.off_copy_date:
             off_search = None
+        # Nobody is charged without having seen the notice about credits.
+        if not settings.billing_mode or billing is None or scans is None:
+            billing = scans = None
         nonce, frame = message.get("nonce"), message.get("frame")
         if not isinstance(nonce, str) or not ID.fullmatch(nonce) or not isinstance(frame, str) or not ID.fullmatch(frame):
             return
@@ -633,8 +830,10 @@ class BrowserSession:
                     # the last one it has seen, so counting goes on from there.
                     self.sequence = max(self.sequence, acknowledged)
                 for job in self.jobs.values():
-                    job.cancel()
+                    if job.ends_with_its_page():
+                        job.cancel()
                 self.jobs.clear()
+                self.paid.clear()
                 self.seen.clear()
                 self.seen_order.clear()
                 self.events.clear()
@@ -650,24 +849,30 @@ class BrowserSession:
             if acknowledged <= self.sequence:
                 while self.events and self.events[0]["seq"] <= acknowledged:
                     self.events.popleft()
-            cancels = message.get("cancel", [])
-            if isinstance(cancels, list):
-                for request_id in cancels[:16]:
+            # "cancel": the user has pressed it, or the app needs this no longer. "gone": the page went away meanwhile.
+            for reason in ("cancel", "gone"):
+                ids = message.get(reason, [])
+                for request_id in ids[:16] if isinstance(ids, list) else ():
                     if isinstance(request_id, str) and ID.fullmatch(request_id):
-                        self.choices.pop(request_id, None)
-                        self.unfinished.pop(request_id, None)
-                        if request_id in self.jobs:
-                            self.jobs[request_id].cancel()
+                        was_known = request_id in self.seen
+                        for held in (self.choices, self.unfinished):
+                            was_known = held.pop(request_id, None) is not None or was_known
+                        job = self.jobs.get(request_id)
+                        if job is not None and (reason == "cancel" or job.ends_with_its_page()):
+                            job.cancel()
                         # Again when it is known already, so that the page gets it confirmed.
                         self._remember(request_id)
+                        if reason == "cancel" and scans is not None:
+                            self._cancel_paid(request_id, frame, was_known, scans)
         requests = message.get("requests", [])
         if isinstance(requests, list):
             for request in requests[:4]:
                 if isinstance(request, dict):
                     # Own a copy: clearing a job cannot mutate Streamlit's widget state or another request.
-                    self._submit({**request, "payload": dict(request["payload"]) if isinstance(request.get("payload"), dict) else None}, settings, budget, library, off_library, off_search)
+                    self._submit({**request, "payload": dict(request["payload"]) if isinstance(request.get("payload"), dict) else None}, settings, budget, library, off_library, off_search, billing, scans)
 
     def snapshot(self):
         with self.lock:
             self._prune_expired()
-            return {"frame": self.frame, "events": list(self.events), "accepted": list(self.seen_order)[-CONFIRMED_REQUESTS:]}
+            return {"frame": self.frame, "session": self.name, "events": list(self.events),
+                    "accepted": list(self.seen_order)[-CONFIRMED_REQUESTS:]}

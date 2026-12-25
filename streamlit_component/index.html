@@ -14,19 +14,26 @@
   const channel = 'nutriai-food-analysis-v1';
   const frame = crypto.randomUUID();
   const outgoing = new Map();
+  // "cancelled": the user pressed it. "gone": the page went away while the request was running. A paid scan goes on then.
   const cancelled = new Set();
+  const gone = new Set();
   const pending = new Set();
-  let search = null;
-  let appWindow = null, appOrigin = null, parentOrigin = null, config = null, ack = 0;
+  let search = null, resume = null;
+  let appWindow = null, appOrigin = null, parentOrigin = null, config = null, session = null, ack = 0;
 
   function send(type) {
     window.parent.postMessage({isStreamlitMessage:true,type:'streamlit:setComponentValue',dataType:'json',value:{
-      type,frame,nonce:crypto.randomUUID(),ack,requests:[...outgoing.values()],cancel:[...cancelled]
+      type,frame,nonce:crypto.randomUUID(),ack,requests:[...outgoing.values()],cancel:[...cancelled],gone:[...gone]
     }}, '*');
   }
   function tellApp(message) {
     if (appWindow && appOrigin) appWindow.postMessage({channel,frame,...message}, appOrigin);
   }
+  const tellConfig = () => tellApp({type:'config',config,...(session ? {session} : {})});
+  const has = (value, ...names) => !!value && typeof value === 'object' && !Array.isArray(value)
+    && Object.keys(value).length === names.length && names.every(name => typeof value[name] === 'string');
+  const isId = value => /^[a-zA-Z0-9-]{1,80}$/.test(value);
+  const isResumeKey = value => /^[A-Za-z0-9_-]{22,128}$/.test(value);
   window.addEventListener('message', event => {
     const data = event.data;
     if (!data || typeof data !== 'object') return;
@@ -34,18 +41,25 @@
       parentOrigin = event.origin;
       const args = data.args || {};
       config = args.config || null;
+      session = typeof args.session === 'string' ? args.session : null;
       if (args.frame !== frame) return;
-      tellApp({type:'config',config});
+      tellConfig();
       let changed = false;
       for (const id of args.accepted || []) {
         if (outgoing.delete(id)) changed = true;
         if (cancelled.delete(id)) changed = true;
+        if (gone.delete(id)) changed = true;
       }
       for (const result of args.events || []) {
         if (!Number.isSafeInteger(result.seq) || result.seq <= ack) continue;
         ack = result.seq; changed = true;
         if (result.id === search) {
           search = null; tellApp({type:'response',...result});
+        } else if (result.id === resume) {
+          resume = null; tellApp({type:'response',...result});
+        } else if (result.kind === 'cancelled') {
+          // What the scan has cost. The request itself is over here since the user pressed cancel.
+          pending.delete(result.id); tellApp({type:'response',...result});
         } else if (result.kind === 'progress') {
           if (pending.has(result.id)) tellApp({type:'response',...result});
         } else if (pending.delete(result.id)) tellApp({type:'response',...result});
@@ -59,7 +73,7 @@
       // Bind this session to that sibling window, without moving the app or its vault origin.
       if (appWindow && appWindow !== event.source) return;
       try { if (event.source?.parent !== window.parent) return; } catch (_) { return; }
-      appWindow = event.source; appOrigin = event.origin; tellApp({type:'config',config}); return;
+      appWindow = event.source; appOrigin = event.origin; tellConfig(); return;
     }
     if (event.source !== appWindow || event.origin !== appOrigin) return;
     if (data.frame !== frame || typeof data.id !== 'string' || !/^[a-zA-Z0-9-]{1,80}$/.test(data.id)) return;
@@ -84,12 +98,31 @@
       search = data.id;
       outgoing.set(data.id,{id:data.id,action:data.action,payload:{query}}); send('requests'); return;
     }
+    if (data.type === 'request' && data.action === 'resume_scan') {
+      // Works next to a scan like the search, and only the newest question counts.
+      if (!has(data.payload, 'jobId', 'resumeKey') || !isId(data.payload.jobId) || !isResumeKey(data.payload.resumeKey)) {
+        tellApp({type:'response',id:data.id,kind:'error',code:'request_invalid'}); return;
+      }
+      if (resume) outgoing.delete(resume);
+      resume = data.id;
+      outgoing.set(data.id,{id:data.id,action:data.action,payload:data.payload}); send('requests'); return;
+    }
+    if (data.type === 'request' && data.action === 'scan_received') {
+      // Nobody waits for an answer.
+      if (has(data.payload, 'jobId') && isId(data.payload.jobId)) {
+        outgoing.set(data.id,{id:data.id,action:data.action,payload:data.payload}); send('requests');
+      }
+      return;
+    }
     if (data.type !== 'request' || !['analyze','confirm_food','complete_nutrients','lookup_food','reject_cache_match'].includes(data.action) || pending.has(data.id)) return;
     if (pending.size >= 1) { tellApp({type:'response',id:data.id,kind:'error',code:'service_busy'}); return; }
     const payload = data.payload;
     if (!payload || typeof payload !== 'object' || Array.isArray(payload)
       || (data.action === 'analyze' && (typeof payload.photo !== 'string' || payload.photo.length > 5592408
-        || ('sidePhoto' in payload && (typeof payload.sidePhoto !== 'string' || payload.sidePhoto.length > 5592408))))
+        || ('sidePhoto' in payload && (typeof payload.sidePhoto !== 'string' || payload.sidePhoto.length > 5592408))
+        || ('billing' in payload && (!has(payload.billing, 'token', 'resumeKey') || !isResumeKey(payload.billing.resumeKey)
+          || !/^[A-Za-z0-9._~+/=-]{1,2048}$/.test(payload.billing.token)))
+        || ('libraryOnly' in payload && typeof payload.libraryOnly !== 'boolean')))
       || (data.action === 'confirm_food' && (typeof payload.selectionToken !== 'string'
         || !/^[a-zA-Z0-9-]{1,80}$/.test(payload.selectionToken) || !/^option-[1-3]$/.test(payload.candidateId)))
       || (data.action === 'complete_nutrients' && (typeof payload.resultToken !== 'string'
@@ -103,8 +136,8 @@
     pending.add(data.id); outgoing.set(data.id,{id:data.id,action:data.action,payload}); send('requests');
   });
   window.addEventListener('pagehide', () => {
-    for (const id of pending) cancelled.add(id);
-    outgoing.clear(); pending.clear(); search = null; send('control');
+    for (const id of pending) gone.add(id);
+    outgoing.clear(); pending.clear(); search = resume = null; send('control');
   });
   window.parent.postMessage({isStreamlitMessage:true,type:'streamlit:setFrameHeight',height:0}, '*');
   window.parent.postMessage({isStreamlitMessage:true,type:'streamlit:componentReady',apiVersion:1}, '*');

@@ -93,25 +93,25 @@ class PaidScanStore:
             self._scans[scan.job_id] = scan
             return True
 
-    def done(self, job_id: str, payload: dict, choice: Any = None, unfinished: Any = None) -> None:
+    # A scan that is not in here (any more) stays out: the user has canceled it or has its result, or it is the second one
+    # with the same job number.
+
+    def done(self, scan: PaidScan, payload: dict, choice: Any = None, unfinished: Any = None) -> None:
         with self._lock:
-            scan = self._scans.get(job_id)
-            if scan is not None:
+            if self._scans.get(scan.job_id) is scan:
                 scan.state, scan.payload, scan.choice, scan.unfinished = "done", payload, choice, unfinished
                 self._end(scan)
 
-    def failed(self, job_id: str, code: str) -> None:
+    def failed(self, scan: PaidScan, code: str) -> None:
         with self._lock:
-            scan = self._scans.get(job_id)
-            if scan is not None and scan.state == "running":
+            if self._scans.get(scan.job_id) is scan and scan.state == "running":
                 scan.state, scan.code = "failed", code
                 self._end(scan)
 
-    def used_up(self, job_id: str, micronutrients: dict) -> None:
+    def used_up(self, scan: PaidScan, micronutrients: dict) -> None:
         """The free run for missing nutrients is over, also for the kept result."""
         with self._lock:
-            scan = self._scans.get(job_id)
-            if scan is not None and scan.payload is not None:
+            if self._scans.get(scan.job_id) is scan and scan.payload is not None:
                 scan.payload = {**{name: value for name, value in scan.payload.items() if name != "missingNutrients"}, "micronutrients": micronutrients}
                 scan.unfinished = None
 
@@ -125,9 +125,10 @@ class PaidScanStore:
         with self._lock:
             return job_id in self._known
 
-    def forget(self, job_id: str) -> None:
+    def forget(self, scan: PaidScan) -> None:
         with self._lock:
-            self._scans.pop(job_id, None)
+            if self._scans.get(scan.job_id) is scan:
+                del self._scans[scan.job_id]
 
     def returned(self, job_id: str) -> int | None:
         """What the billing service has said about a job that was lost, so that it is asked once."""

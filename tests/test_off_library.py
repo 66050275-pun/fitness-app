@@ -649,10 +649,10 @@ def test_a_browsers_word_is_never_stored_and_the_food_library_never_touched(prov
 BRIDGE = """
 const { readFileSync } = require('node:fs');
 const script = /<script>([\\s\\S]*)<\\/script>/.exec(readFileSync(process.argv[1], 'utf8'))[1];
-let listen; const toServer = [], toApp = [];
+let listen, leave; const toServer = [], toApp = [];
 const parent = { postMessage: message => { if (message.type === 'streamlit:setComponentValue') toServer.push(message.value); } };
 const app = { parent, postMessage: message => toApp.push(message) };
-require('node:vm').runInNewContext(script, { crypto, window: { parent, addEventListener(type, listener) { if (type === 'message') listen = listener; } } });
+require('node:vm').runInNewContext(script, { crypto, window: { parent, addEventListener(type, listener) { if (type === 'message') listen = listener; if (type === 'pagehide') leave = listener; } } });
 const frame = toServer[0].frame, origin = 'https://app.example', channel = 'nutriai-food-analysis-v1';
 const render = args => listen({ source: parent, origin, data: { type: 'streamlit:render', args: { frame, config: null, accepted: [], events: [], ...args } } });
 const say = message => listen({ source: app, origin, data: { channel, frame, ...message } });

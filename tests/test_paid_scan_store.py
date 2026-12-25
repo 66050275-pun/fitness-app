@@ -68,9 +68,9 @@ def test_something_else(value):
 def test_a_scan_from_its_start_to_its_result(store):
     one = scan()
     assert store.enter(one) and store.find("job-1", KEY) is one and one.state == "running"
-    store.done("job-1", {"foodName": "Rice"})
+    store.done(one, {"foodName": "Rice"})
     assert (one.state, one.payload) == ("done", {"foodName": "Rice"})
-    store.forget("job-1")
+    store.forget(one)
     assert store.find("job-1", KEY) is None and store.knows("job-1")
 
 
@@ -89,37 +89,46 @@ def test_the_key_is_not_kept(store):
 
 def test_a_job_number_is_used_once(store):
     """One hold pays for one scan, also when two pages send the same request."""
-    assert store.enter(scan()) and not store.enter(scan(key=OTHER_KEY))
-    store.forget("job-1")
+    first, second = scan(), scan(key=OTHER_KEY)
+    assert store.enter(first) and not store.enter(second)
+    # The second one has no say about the first.
+    store.failed(second, "request_invalid")
+    store.done(second, {"foodName": "Other"})
+    store.used_up(second, {})
+    store.forget(second)
+    assert store.find("job-1", KEY) is first and (first.state, first.payload) == ("running", None)
+    store.forget(first)
     assert not store.enter(scan())
 
 
 def test_a_scan_that_failed(store):
     one = scan()
     store.enter(one)
-    store.failed("job-1", "provider_timeout")
+    store.failed(one, "provider_timeout")
     assert (one.state, one.code, one.payload) == ("failed", "provider_timeout", None)
     # The end comes once. The other one is the end of a job that nobody waits for any more.
-    store.failed("job-1", "service_error")
+    store.failed(one, "service_error")
     assert one.code == "provider_timeout"
 
 
 def test_a_scan_that_nobody_wants_any_more_stays_gone(store):
-    store.enter(scan())
-    store.forget("job-1")
-    store.done("job-1", {"foodName": "Rice"})
-    store.failed("job-1", "service_error")
-    store.used_up("job-1", {})
+    one = scan()
+    store.enter(one)
+    store.forget(one)
+    store.done(one, {"foodName": "Rice"})
+    store.failed(one, "service_error")
+    store.used_up(one, {})
     assert store.find("job-1", KEY) is None
 
 
 def test_twenty_minutes_after_its_end(store, clock):
-    store.enter(scan(1))
-    store.enter(scan(2))
+    one, two = scan(1), scan(2)
+    store.enter(one)
+    store.enter(two)
     clock.now += 3000  # No limit while it runs
     assert store.find("job-1", KEY)
-    store.done("job-1", {})
-    store.failed("job-2", "service_error")
+    store.done(one, {})
+    store.failed(two, "service_error")
     clock.now += 1200
     assert store.find("job-1", KEY) and store.find("job-2", KEY)
     clock.now += 1
@@ -130,9 +139,9 @@ def test_a_later_result_starts_the_time_anew(store, clock):
     """The dish that the user picked takes the place of the choices."""
     one = scan()
     store.enter(one)
-    store.done("job-1", {"kind": "food_choices"}, choice="choice")
+    store.done(one, {"kind": "food_choices"}, choice="choice")
     clock.now += 1000
-    store.done("job-1", {"foodName": "Rice"}, unfinished="record")
+    store.done(one, {"foodName": "Rice"}, unfinished="record")
     assert (one.payload, one.choice, one.unfinished) == ({"foodName": "Rice"}, None, "record")
     clock.now += 1000
     assert store.find("job-1", KEY) is one
@@ -141,24 +150,26 @@ def test_a_later_result_starts_the_time_anew(store, clock):
 def test_the_free_run_is_used_up_in_the_kept_result_too(store):
     one = scan()
     store.enter(one)
-    store.done("job-1", {"foodName": "Rice", "micronutrients": {"old": 1}, "missingNutrients": {"token": "t"}}, unfinished="record")
-    store.used_up("job-1", {"new": 2})
+    store.done(one, {"foodName": "Rice", "micronutrients": {"old": 1}, "missingNutrients": {"token": "t"}}, unfinished="record")
+    store.used_up(one, {"new": 2})
     assert one.payload == {"foodName": "Rice", "micronutrients": {"new": 2}} and one.unfinished is None
 
 
 def test_two_hundred_scans(store):
     for number in range(200):
-        store.enter(scan(number))
+        one = scan(number)
+        store.enter(one)
         if number:
-            store.done(f"job-{number}", {})
+            store.done(one, {})
     assert store.enter(scan(200)) and store.find("job-1", KEY) is None, "the one that ended first goes"
     assert store.find("job-0", KEY) and store.find("job-2", KEY), "a running one stays"
 
 
 def test_the_memory_of_used_job_numbers_has_a_limit(store):
     for number in range(module.KNOWN_JOBS + 5):
-        store.enter(scan(number))
-        store.forget(f"job-{number}")
+        one = scan(number)
+        store.enter(one)
+        store.forget(one)
     assert not store.knows("job-0") and store.knows("job-10") and len(store._known) == module.KNOWN_JOBS
 
 
@@ -189,14 +200,15 @@ def test_the_work_can_be_stopped_and_is_not_kept(store):
 def test_results_go_also_when_nobody_comes_back(monkeypatch):
     monkeypatch.setattr(module, "WAIT_SECONDS", 0.05)
     store = PaidScanStore()
-    store.enter(scan())
-    store.done("job-1", {"foodName": "Rice"})
+    one, two = scan(), scan(2)
+    store.enter(one)
+    store.done(one, {"foodName": "Rice"})
     deadline = time.monotonic() + 5
     while store._scans:
         assert time.monotonic() < deadline
         time.sleep(0.01)
-    store.enter(scan(2))
-    store.failed("job-2", "x")
+    store.enter(two)
+    store.failed(two, "x")
     while store._scans:
         assert time.monotonic() < deadline
         time.sleep(0.01)
