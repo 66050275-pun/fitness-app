@@ -13,7 +13,7 @@ import { formatDisplayNumber } from '../utils/safeNumbers.ts';
 import { foodScanProgressLabel, normalizeFoodScanProgress } from '../utils/foodScanProgress.ts';
 import type { FoodScanItem, FoodScanNotice, FoodScanReviewField, MealType, ScannedFood } from '../types/index.ts';
 import { isDetailedMode } from '../utils/displayMode.ts';
-import { canChangeSidePhoto, countScanPhotos, createFoodScanItem, MAX_SCAN_PHOTOS, scanActivityDetail, scanActivityLabel, scanQueuePercent, waitUnlessAborted } from '../utils/foodScanQueue.ts';
+import { canChangeSidePhoto, countScanPhotos, createFoodScanItem, creditsAtStake, MAX_SCAN_PHOTOS, scanActivityDetail, scanActivityLabel, scanQueuePercent, waitUnlessAborted } from '../utils/foodScanQueue.ts';
 import { maxPortionGrams, portionBasis, portionStepGrams, readPortionGrams, rescaleReview, scaleLibraryMeal } from '../utils/libraryPortion.ts';
 import { refreshFoodScanActivity } from '../components/FoodScan/FoodScanActivity.ts';
 import { foodScanActivityLayout } from '../components/FoodScan/FoodScanActivityLayout.ts';
@@ -22,7 +22,7 @@ import { portionTexts, simpleOilText } from '../components/FoodScan/LibraryPorti
 import { PICK_AGAIN } from '../components/FoodScan/FoodScanQueue.ts';
 import { askBeforeCancel, cancelPaidScan, closeQuestion, connectPaidScans, endPaidScan, fetchLostScan, giveUpPaidScan, isLibraryMiss, lostScanItems, meansFor, NOTICES, passToAI, refreshCredits, refuse,
   refusedForCredits, say, sayFree, settleFailure, stopCheck, type Means } from './paidScans.ts';
-import { countingDown, endPress, forgetPresses, leavePress, pressOf, startPress, type ScanPress } from './scanPresses.ts';
+import { countingDown, endPress, forgetPresses, leavePress, photosOf, pressOf, startPress, type ScanPress } from './scanPresses.ts';
 
 declare global {
   interface Window {
@@ -146,6 +146,8 @@ function endWithoutResult(item: FoodScanItem, status: 'ready' | 'error'): void {
   if (item.isResumed && status === 'ready') { item.status = 'skipped'; item.progress = null; return; }
   const answer = rechecks.get(item.id);
   rechecks.delete(item.id);
+  // Another scan was asked for, and the choices have not been given up for it yet.
+  if (item.choices) { returnToChoices(item); item.error = null; return; }
   if (!answer) { item.status = status; item.progress = null; return; }
   Object.assign(item, answer);
   item.skipLibrary = undefined; item.status = 'review';
@@ -547,7 +549,7 @@ async function runQueue(token: number): Promise<void> {
         paid.isLost = true; paid.wasFetchedForPick = confirming; item.status = 'queued'; continue;
       }
       if (refusedForCredits(item, code)) continue;
-      if (confirming && code !== 'selection_expired' && item.status === 'analyzing')
+      if (confirming && (code !== 'selection_expired' || paid) && item.status === 'analyzing')
         returnToChoices(item, serviceProblem ? (error as Error).message : undefined);
       else if (item.status === 'analyzing') {
         if (confirming) { discardChoices(item); endPaidScan(item); }
@@ -653,10 +655,11 @@ function stopPress(press: ScanPress | null | undefined, notice: FoodScanNotice):
   for (const id of endPress(press, 'stopped')) {
     const item = itemById(id);
     if (!item || !['queued', 'analyzing'].includes(item.status)) continue;
-    if (id === activeItemId) { request?.abort(); endPaidScan(item); }
+    if (id === activeItemId) { request?.abort(); if (!item.choices) endPaidScan(item); }
     endWithoutResult(item, 'ready');
   }
-  say(notice); updateQueue();
+  if (notice === NOTICES.free) sayFree(); else say(notice);
+  updateQueue();
 }
 /** Cancels in the 3 seconds. Other work of the queue goes on. */
 function cancelCountdown(notice: FoodScanNotice = NOTICES.free): void {
@@ -666,12 +669,12 @@ function cancelCountdown(notice: FoodScanNotice = NOTICES.free): void {
   if (pressed === 'scan-activity-stop') document.getElementById('scan-activity-open')?.focus({ preventScroll: true });
 }
 
-/** `again`: the press waited for the balance. The user may be on another screen by now, and that is no cancel. */
-function analyzePhotos(again = false): void {
+/** `again`: the photos of a press that waited for the balance. The user may be on another screen by now, and that is no cancel. */
+function analyzePhotos(again?: string[]): void {
   if (!(again ? available() : isScanner()) || store.getState().foodScan.status === 'preparing') return;
-  const ready = store.getState().foodScan.items.filter(item => item.status === 'ready' && photos.has(item.id));
+  const ready = store.getState().foodScan.items.filter(item => item.status === 'ready' && photos.has(item.id) && (!again || again.includes(item.id)));
   if (!canUpload(ready) || !ready.length) return;
-  const means = meansFor(() => analyzePhotos(true));
+  const means = meansFor(() => analyzePhotos(ready.map(item => item.id)));
   if (!means) return;
   for (const item of ready) { item.status = 'queued'; item.error = null; }
   store.updateFoodScan({ started: true, error: null }, false);
@@ -757,7 +760,7 @@ function openReview(id: string): void {
 }
 
 export function bindFoodScanHandlers(): void {
-  connectPaidScans({ isOpen: available, redraw: () => updateQueue(), end: endWithoutResult, take: takeAnswer });
+  connectPaidScans({ isOpen: available, redraw: () => updateQueue(), end: endWithoutResult, take: takeAnswer, replace: item => { endPaidScan(item); discardChoices(item); } });
   document.addEventListener('nutriai:lock-start', () => { clearSession(false, true); blocked = true; forgetScanCredits(); syncReviewControls(); });
   document.addEventListener('nutriai:lock-end', () => { blocked = false; if (isVaultUnlocked()) store.updateFoodScan({}); });
   window.addEventListener('pagehide', () => { if (available()) clearSession(false, true); else releaseSession(true); });
@@ -818,7 +821,7 @@ export function bindFoodScanHandlers(): void {
     });
   };
   window.scanCancelCountdown = () => cancelCountdown();
-  window.scanCloseNotice = () => { say(null); updateQueue(); document.getElementById('scan-queue-title')?.focus({ preventScroll: true }); };
+  window.scanCloseNotice = () => { say(null); updateQueue(); (document.getElementById('scan-queue-title') ?? document.getElementById('scan-activity-open'))?.focus({ preventScroll: true }); };
   window.scanOpenCredits = () => { if (available()) { store.setScreen('profile'); window.openProfileSubpage('ai_credits'); } };
   window.scanFetchResult = id => {
     const item = itemById(id);
@@ -853,8 +856,9 @@ export function bindFoodScanHandlers(): void {
     const means = meansFor(() => retryPhoto(id, skipLibrary, true));
     if (!means) return;
     if (skipLibrary) item.skipLibrary = true;
-    endPaidScan(item);
-    discardChoices(item); item.status = 'queued'; item.error = null; item.progress = null;
+    // With credits the choices stay until the photo goes out: a cancel gives them back.
+    if (!means.pays) { endPaidScan(item); discardChoices(item); }
+    item.status = 'queued'; item.error = null; item.progress = null;
     pressScan([id], means);
     store.updateFoodScan({ started: true }, false); updateQueue(); startQueue(); focusAfterPress(id);
   };
@@ -927,7 +931,9 @@ export function bindFoodScanHandlers(): void {
   };
   const skipPhoto = (item: FoodScanItem) => {
     const { id } = item;
-    if (pressOf(id) && !item.paid) sayFree();
+    const press = pressOf(id);
+    // Not while the others of it go on, or another photo is with the AI: it would read as if they were canceled too.
+    if (press && !item.paid && photosOf(press).length === 1 && !store.getState().foodScan.items.some(other => creditsAtStake(other) > 0)) sayFree();
     leavePress(id);
     giveUpPaidScan(item);
     if (store.getState().foodScan.activeItemId === id) request?.abort();

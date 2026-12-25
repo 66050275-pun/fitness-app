@@ -265,7 +265,7 @@ The bridge sends two lists. `cancel` means that the user pressed it, or that the
 
 ### What the app does
 
-`paysWithCredits()` in `src/services/scanCredits.ts` is the one question: credits are on, and somebody is signed in or the mode is `"required"`. If not, there is no price, no countdown and no other message to the server than before.
+`paysWithCredits()` in `src/services/scanCredits.ts` is the one question: credits are on, and somebody is signed in or the mode is `"required"`. If not, there is no price, no countdown and no other message to the server than before, with one exception in `"optional"`: when the server's `session` changes during a pick or the free run, the app stops waiting at once, because the bridge has given up on that request too.
 
 - **A press** is one action that sends photos toward the AI: Analyze, Retry, None of these, Not this dish, Re-check portion. All its photos share one countdown of 3 seconds (`src/screens/scanPresses.ts`). A press during a running countdown takes the waiting photos along and starts again at 3, so one Cancel is true for all of them. A press has a feature name, so that a photo of a menu can use the same gate later. Picking a dish and the free run for missing nutrients have no countdown.
 - **During the countdown** the library lookup already runs. A photo goes out only when the time is over **and** its own lookup had no match. A lookup without an answer is no miss: the photo then goes up without its fingerprint, so that the server looks in the library again before the AI. If every photo is found, the countdown ends at once. Hidden, offline, locked or closed: nothing is sent, and it never starts again by itself. Another screen of the app is no cancel: the pill shows the same number and the same Cancel.
@@ -274,7 +274,8 @@ The bridge sends two lists. `cancel` means that the user pressed it, or that the
 - **A cancel** asks first from the moment the photo has left the phone, because it can cost the full price. The server's news that the AI has started arrives up to a second later, and in that time a cancel would cost credits without a question. The app then shows what the server says in `cancelled`, which can also be 0, or points to the AI credits screen when nothing comes within 10 seconds. A photo that waits is removed without a question.
 - **A lock, a reload, a new session, a changed config and the 240-second limit** are lost connections and no cancels. The app asks `resume_scan` every 3 seconds, before any other photo of the queue, because the server does one scan at a time. After a reload the result is a new item without a photo, and the pill says "Your last scan is ready". After 5 questions without an answer the item offers **Get the result** instead, and the record stays. Giving up such a scan sends `cancel`, not `scan_received`: it may still run, or its photo may still wait in the bridge.
 - **The records** are in the vault under `nutriai_paid_scan`, at most 10, each for 25 minutes, and in no backup. There can be several, because a result counts as delivered (`scan_received`) only when the user has opened its review, and for choices only with the final dish.
-- **The balance** is read when the scanner opens and after every scan that went out.
+- **Another scan of a photo with choices** (Retry, None of these) keeps the choices until the new photo really goes out. A free cancel, too few credits or a silent service give them back.
+- **The balance** is read when the scanner opens, before a press while it is not known or too low, and after every scan that went out, every cancel and every result that was fetched.
 
 Tests of the app's part: `tests/scan-countdown.test.ts`, `tests/paid-scan-records.test.ts`, `tests/paid-scan-queue.test.ts`.
 

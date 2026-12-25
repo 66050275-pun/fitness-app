@@ -22,6 +22,8 @@ export interface PaidScanQueue {
   end(item: FoodScanItem, status: 'ready' | 'error'): void;
   /** Puts a result or choices into the item. Throws when they cannot be used. */
   take(item: FoodScanItem, answer: unknown): void;
+  /** Another scan takes the place of the choices it had. */
+  replace(item: FoodScanItem): void;
 }
 
 export const NOTICES = {
@@ -75,7 +77,7 @@ export function meansFor(again: () => void): Means | null {
   return null;
 }
 /** The press that waits for the answer is off. */
-export function stopCheck(): void { checks++; if (store.getState().foodScan.checkingCredits) store.updateFoodScan({ checkingCredits: false }, false); }
+export function stopCheck(): void { checks++; if (queue.isOpen() && store.getState().foodScan.checkingCredits) store.updateFoodScan({ checkingCredits: false }, false); }
 
 let reading = 0;
 /** The balance after a scan, on the scanner and on the screen of the credits. `isBack`: the user comes to the scanner, perhaps from signing in. */
@@ -114,6 +116,8 @@ interface Upload {
 /** Waits for the countdown and gives what the server needs for a scan with credits. */
 export async function passToAI(item: FoodScanItem, { signal, canBeInLibrary, turn, sent, priceChanged }: Upload): Promise<UploadPass> {
   const libraryOnly = async () => { if (canBeInLibrary) await turn(); return { libraryOnly: true } as const; };
+  // Credits of the scan before this one may be on their way back.
+  if (paysWithCredits() && isHoldingCredits() && !hasEnoughCredits()) { await readScanCredits(); if (signal.aborted) throw aborted(); }
   let press = pressOf(item.id);
   if (!press) throw aborted();
   // Who signs out while credits are optional scans as everybody did before.
@@ -145,7 +149,7 @@ export async function passToAI(item: FoodScanItem, { signal, canBeInLibrary, tur
 
   const { jobId, resumeKey } = ticket;
   const paid: NonNullable<FoodScanItem['paid']> = { jobId, price, isSent: false };
-  item.paid = paid;
+  queue.replace(item); item.paid = paid;
   try { await keepPaidScan({ jobId, resumeKey, startedAt: Date.now(), price }); }
   catch { if (item.paid === paid) item.paid = undefined; throw signal.aborted ? aborted() : new FoodAnalysisServiceError('scan_not_saved'); }
   if (signal.aborted || item.paid !== paid) { forgetPaidScan(jobId); throw aborted(); }
@@ -185,6 +189,8 @@ export function refusedForCredits(item: FoodScanItem, code: string): boolean {
 }
 /** What the scan has cost, after an error that the server or the way to it had. `isUnreadable`: there was a result, but the app cannot use it. */
 export function settleFailure(item: FoodScanItem, isUnreadable = false): void {
+  // With choices it never went out, and what is paid for are the choices.
+  if (item.choices) { item.creditsNote = UNUSED; return; }
   item.creditsNote = isUnreadable && item.paid?.isSent ? SEE_CREDITS : item.paid?.isCharged ? RETURNED : UNUSED;
   endPaidScan(item);
 }
@@ -194,7 +200,7 @@ export function settleFailure(item: FoodScanItem, isUnreadable = false): void {
 /** The cancels whose cost the server has not told yet, and what the others of the same moment have cost. */
 let open = 0, spent = 0, isUncertain = false;
 /** The photo of a press was stopped before it went out. */
-export function sayFree(): void { if (!open) say(NOTICES.free); }
+export function sayFree(): void { say(open ? NOTICES.canceling : NOTICES.free); }
 /** For a scan that has gone out, or was about to. The server says what it has cost. */
 export function cancelPaidScan(item: FoodScanItem): void {
   const { paid } = item;
@@ -216,10 +222,12 @@ let question: { items: FoodScanItem[]; modal: ProfileConfirmModalState } | null 
 /** A cancel that costs credits needs a second look, so the user is asked first. In all other cases `go` runs at once. */
 export function askBeforeCancel(all: (FoodScanItem | undefined)[], go: () => void): void {
   const items = all.filter((item): item is FoodScanItem => !!item && creditsAtStake(item) > 0);
-  const credits = items.reduce((sum, item) => sum + creditsAtStake(item), 0);
+  const cost = () => all.reduce((sum, item) => sum + (item ? creditsAtStake(item) : 0), 0), credits = cost();
   if (!credits) { go(); return; }
   const modal: ProfileConfirmModalState = { title: tr('Cancel this scan?'), message: tr('The AI has already started. You will lose {0} credits and get no result.', credits),
-    cancelLabel: tr('Keep scanning'), confirmLabel: tr('Cancel and lose {0} credits', credits), onConfirm: () => { closeQuestion(); go(); } };
+    cancelLabel: tr('Keep scanning'), confirmLabel: tr('Cancel and lose {0} credits', credits),
+    // Another photo may have gone out while the question was open.
+    onConfirm: () => { closeQuestion(); if (cost() > credits) askBeforeCancel(all, go); else go(); } };
   question = { items, modal };
   store.openProfileConfirmModal(modal);
 }

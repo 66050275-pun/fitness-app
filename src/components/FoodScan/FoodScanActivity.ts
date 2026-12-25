@@ -7,7 +7,9 @@ import { foodScanActivityLayout } from './FoodScanActivityLayout.ts';
 import type { FoodScanItem, FoodScanState } from '../../types/index.ts';
 
 /** With credits, until the photo has left: a slow look into the food library, for example. */
-export function isFreeToCancel({ status, paid, choices }: FoodScanItem): boolean { return status === 'analyzing' && !paid?.isSent && !choices && paysWithCredits(); }
+export function isFreeToCancel({ status, paid, choices, selectedCandidateId }: FoodScanItem): boolean {
+  return status === 'analyzing' && (choices ? !selectedCandidateId : !paid?.isSent) && paysWithCredits();
+}
 
 /** What the pill says. With credits it also has the countdown, what a cancel would cost, and what one has cost. */
 function pillTexts(scan: FoodScanState): { ring: string; label: string; detail: string } {
@@ -38,7 +40,7 @@ export function renderFoodScanActivity(): string {
   const entering = !document.getElementById('food-scan-activity');
   const { ring, label, detail } = pillTexts(scan);
   const button = scan.countdown ? { action: 'scanCancelCountdown', name: 'Cancel (no credits used)' } : scan.running ? { action: 'scanCancelAnalysis', name: 'Stop food analysis' }
-    : isOpen ? null : { action: 'scanCloseNotice', name: 'Close' };
+    : isOpen && !scan.notice ? null : { action: 'scanCloseNotice', name: 'Close' };
   return `<aside id="food-scan-activity" class="food-scan-activity ${entering ? 'food-scan-activity-enter' : ''}" aria-label="${trHtml('Food analysis activity')}">
     <button id="scan-activity-open" type="button" class="food-scan-activity-open" onclick="window.scanOpenQueue()" aria-label="${trHtml('Open food analysis queue')}" aria-describedby="scan-activity-label scan-activity-detail scan-activity-progress">
       ${isOpen ? `<span class="food-scan-activity-ring" style="--scan-progress:${percent}%" aria-hidden="true">

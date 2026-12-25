@@ -157,12 +157,15 @@ async function checkBalance(): Promise<void> {
 
 /** A scan has ended while this screen is open. The numbers change where they are: the user may be reading, or about to press something. */
 async function updateNumbers(): Promise<void> {
-  const here = visit, isStillThere = () => here === visit && !state.busy && state.step === 'account' && state.history.is === 'ready';
+  const here = visit, isStillThere = () => here === visit && !state.busy && state.step === 'account';
   try {
-    const overview = await getAccount(), page = await getHistory();
+    const overview = await getAccount();
     if (!isStillThere()) return;
+    show({ overview });
+    const page = await getHistory();
+    if (!isStillThere() || state.history.is !== 'ready') return;
     const last = page.lines.at(-1)?.at ?? '', older = state.history.lines.filter(line => line.at < last);
-    show({ overview, history: { lines: [...page.lines, ...older], next: older.length ? state.history.next : page.next, is: 'ready' } });
+    show({ history: { lines: [...page.lines, ...older], next: older.length ? state.history.next : page.next, is: 'ready' } });
   } catch { /* It is looked at again when the user comes back. */ }
 }
 
