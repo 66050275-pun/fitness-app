@@ -19,6 +19,15 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    version: '1.12.0',
+    date: '2026-12-25',
+    build: 220,
+    title: 'Fewer wasted food scans',
+    highlights: [
+      'Pick a dish again without a new photo when a step fails',
+    ]
+  },
+  {
     version: '1.11.0',
     date: '2026-12-25',
     build: 210,

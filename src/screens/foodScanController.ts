@@ -71,8 +71,11 @@ let saving = false;
 let validatedReviewId: string | null = null;
 /** "Not this dish" reports by photo, waiting for the queue: the bridge carries one request at a time. */
 const rejectedMatches = new Map<string, string>();
-/** The server refuses image requests closer together than five seconds. */
+/** The server refuses image requests closer together than five seconds, and so it does two AI runs of the same choice. */
 const IMAGE_SPACING_MS = 5500;
+/** When the AI last started on these choices. */
+const lastRuns = new WeakMap<object, number>();
+const runDelay = (held: object) => IMAGE_SPACING_MS - (performance.now() - (lastRuns.get(held) ?? -Infinity));
 const PHOTO_ERROR_MESSAGES = new Set([
   'Choose a JPEG, PNG or WebP photo.', 'Choose a photo smaller than 12 MB.',
   'This photo could not be opened. Try another image.', 'This photo is too large to process. Choose a smaller image.'
@@ -90,6 +93,12 @@ function reviewError(message: string): void { setText('scan-review-error', messa
 function discardChoices(item: FoodScanItem): void {
   if (item.choices) (consentedBackend ?? getFoodAnalysisBackend())?.discardSelection?.(item.choices.selectionToken);
   item.choices = null; item.selectedCandidateId = null;
+}
+/** A pick that brought no result can be repeated: the server keeps the choices until their result is out. */
+function returnToChoices(item: FoodScanItem): void {
+  item.status = 'needs_choice'; item.selectedCandidateId = null;
+  item.progress = { percent: 30, stage: 'meal', completedBatches: 0, totalBatches: 6 };
+  item.error = 'Could not finish this dish. Pick it again: no new photo is needed.';
 }
 function discardResult(item: FoodScanItem): void {
   item.result = null; item.review = null; item.libraryMeal = undefined; item.portionInput = undefined; item.portionCorrections = undefined;
@@ -346,7 +355,7 @@ async function runQueue(token: number): Promise<void> {
     } : undefined;
     try {
       // Cancellation delivery through Streamlit also needs time to clear the previous server job.
-      await waitUnlessAborted(Math.max(750, confirming || beforePhotoUpload ? 0 : imageDelay()), controller.signal);
+      await waitUnlessAborted(Math.max(750, confirming ? runDelay(item.choices!) : beforePhotoUpload ? 0 : imageDelay()), controller.signal);
       if (token !== generation || !available() || item.status !== 'analyzing') return;
       startTimer();
       const onProgress = (value: unknown) => {
@@ -358,6 +367,7 @@ async function runQueue(token: number): Promise<void> {
       let operation: Promise<unknown>;
       if (confirming) {
         if (!backend.confirmSelection) throw new FoodAnalysisServiceError('selection_expired');
+        if (item.choices!.source !== 'library') lastRuns.set(item.choices!, performance.now());
         operation = backend.confirmSelection({ selectionToken: item.choices!.selectionToken, candidateId: item.selectedCandidateId!,
           language: getLanguage(), signal: controller.signal, onProgress });
       } else {
@@ -392,7 +402,9 @@ async function runQueue(token: number): Promise<void> {
     } catch (error) {
       if (token !== generation || !available()) return;
       // Skipping one photo cancels only its job; the remaining queue continues.
-      if (itemById(item.id)?.status !== 'skipped') {
+      const expired = error instanceof FoodAnalysisServiceError && error.code === 'selection_expired';
+      if (confirming && !expired && item.status === 'analyzing') returnToChoices(item);
+      else if (itemById(item.id)?.status !== 'skipped') {
         if (confirming) discardChoices(item);
         endWithoutResult(item, 'error');
         item.error = timedOut ? 'Analysis took too long. Retry or enter the meal manually.'
@@ -409,6 +421,8 @@ async function runQueue(token: number): Promise<void> {
         for (const pending of store.getState().foodScan.items) if (pending.status === 'queued') {
           if (pending.selectedCandidateId) pending.status = 'needs_choice'; else endWithoutResult(pending, 'ready');
         }
+        // The line at the choices only says to pick again, which would not solve this.
+        if (item.status === 'needs_choice') store.updateFoodScan({ error: error.message }, false);
         break;
       }
     } finally {
@@ -427,7 +441,8 @@ function startQueue(): void {
   worker = runQueue(token).catch(() => {
     if (!available() || token !== generation) return;
     for (const item of store.getState().foodScan.items) if (item.status === 'queued' || item.status === 'analyzing') {
-      discardChoices(item); endWithoutResult(item, 'error');
+      if (item.choices) { returnToChoices(item); continue; }
+      endWithoutResult(item, 'error');
       item.error = 'Food analysis failed. Retry or enter the meal manually.';
     }
   }).finally(() => {
@@ -445,7 +460,7 @@ function stopQueue(notify = true): void {
   const scan = store.getState().foodScan;
   for (const item of scan.items) {
     if (item.status === 'analyzing') {
-      discardChoices(item); endWithoutResult(item, 'ready');
+      if (item.choices) returnToChoices(item); else endWithoutResult(item, 'ready');
     } else if (item.status === 'queued') {
       item.selectedCandidateId = null;
       if (item.choices) item.status = 'needs_choice'; else endWithoutResult(item, 'ready');
@@ -535,7 +550,7 @@ export function bindFoodScanHandlers(): void {
     if (!available()) return;
     stopQueue(false);
     for (const item of store.getState().foodScan.items) {
-      if (item.status === 'needs_choice') { discardChoices(item); endWithoutResult(item, 'ready'); }
+      if (item.status === 'needs_choice') { discardChoices(item); endWithoutResult(item, 'ready'); item.error = null; }
     }
     consentedBackend = null; store.updateFoodScan({ consent: false }, false); updateQueue();
   });
@@ -577,9 +592,12 @@ export function bindFoodScanHandlers(): void {
   window.scanChooseFood = (id, candidateId) => {
     if (!isScanner()) return;
     const item = itemById(id);
-    if (!item || item.status !== 'needs_choice' || !item.choices?.candidates.some(candidate => candidate.id === candidateId) || !canUpload()) return;
+    const picked = item?.choices?.candidates.find(candidate => candidate.id === candidateId);
+    if (!item || item.status !== 'needs_choice' || !item.choices || !picked || !canUpload()) return;
+    // The name of an earlier pick makes room for this one. A clue in the user's own words stays.
+    const ownHint = item.dishHint && !item.choices.candidates.some(candidate => candidate.name.slice(0, 160) === item.dishHint);
     // A library name is not something the user told us: as a hint it would skip the library and steer the AI.
-    if (!item.dishHint && item.choices.source !== 'library') item.dishHint = item.choices.candidates.find(candidate => candidate.id === candidateId)!.name.slice(0, 160);
+    if (!ownHint && item.choices.source !== 'library') item.dishHint = picked.name.slice(0, 160);
     item.selectedCandidateId = candidateId; item.status = 'queued'; item.error = null;
     store.updateFoodScan({ started: true }, false); updateQueue(); startQueue(); focusQueueItem(id);
   };

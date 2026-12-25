@@ -11440,5 +11440,8 @@
   "Fill my day ideas on Home": { "en": "Fill my day ideas on Home", "th": "ไอเดียเติมให้พอดีบนหน้าแรก" },
   "Shows foods you already eat that fit what is left of today's targets.": { "en": "Shows foods you already eat that fit what is left of today's targets.", "th": "แสดงอาหารที่คุณกินอยู่แล้วซึ่งพอดีกับเป้าที่เหลือของวันนี้" },
   "See foods you already eat that fit what is left of today": { "en": "See foods you already eat that fit what is left of today", "th": "ดูอาหารที่คุณกินอยู่แล้วซึ่งพอดีกับที่เหลือของวันนี้" },
-  "A box you already cooked comes first": { "en": "A box you already cooked comes first", "th": "กับข้าวที่ทำไว้แล้วขึ้นก่อน" }
+  "A box you already cooked comes first": { "en": "A box you already cooked comes first", "th": "กับข้าวที่ทำไว้แล้วขึ้นก่อน" },
+  "Could not finish this dish. Pick it again: no new photo is needed.": { "en": "Could not finish this dish. Pick it again: no new photo is needed.", "th": "ทำจานนี้ไม่สำเร็จ เลือกอีกครั้งได้เลย ไม่ต้องส่งรูปใหม่" },
+  "Fewer wasted food scans": { "en": "Fewer wasted food scans", "th": "สแกนอาหารเสียเปล่าน้อยลง" },
+  "Pick a dish again without a new photo when a step fails": { "en": "Pick a dish again without a new photo when a step fails", "th": "เลือกจานใหม่ได้โดยไม่ต้องส่งรูปซ้ำเมื่อขั้นตอนล้มเหลว" }
 }

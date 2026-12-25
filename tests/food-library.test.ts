@@ -1019,7 +1019,7 @@ test('a re-check that fails or is stopped gives the library result back with the
   assert.equal(items()[0]!.error, null);
   assertStillThere(id);
 
-  // An answer that cannot be used is a failure too, and so is a choice the AI does not finish.
+  // An answer that cannot be used is a failure too.
   bridge.answer = () => ({ result: { nonsense: true } });
   window.scanRecheckPortion();
   await until(() => !app.store.getState().foodScan.running, 'the answer is refused');
@@ -1029,6 +1029,11 @@ test('a re-check that fails or is stopped gives the library result back with the
   await until(() => items()[0]!.status === 'needs_choice', 'the AI asks');
   window.scanChooseFood(id, 'option-1');
   await until(() => !app.store.getState().foodScan.running && items()[0]!.status !== 'queued', 'the choice fails');
+  // The dish can be picked again. The library result comes back once the choices have expired.
+  assert.deepEqual([items()[0]!.status, items()[0]!.choices!.candidates.length], ['needs_choice', 2]);
+  bridge.answer = () => ({ error: 'selection_expired' });
+  window.scanChooseFood(id, 'option-1');
+  await until(() => !app.store.getState().foodScan.running && items()[0]!.status !== 'queued', 'the choice has expired');
   assertStillThere(id);
   assert.ok(!actions().includes('reject_cache_match'));
 
