@@ -17,6 +17,8 @@ export interface PaidScanRecord {
   startedAt: number;
   /** What the user was told that it costs. */
   price: number;
+  /** The AI has started, so credits were taken. */
+  isCharged?: true;
 }
 
 function read(): PaidScanRecord[] {
@@ -38,6 +40,9 @@ export async function keepPaidScan(record: PaidScanRecord): Promise<void> {
   write([...read(), record]);
   try { await flushPrivateStorage(); }
   catch (error) { if (isVaultUnlocked()) forgetPaidScan(record.jobId); throw error; }
+}
+export function markPaidScanCharged(jobId: string): void {
+  if (findPaidScan(jobId)) write(read().map(record => record.jobId === jobId ? { ...record, isCharged: true } : record));
 }
 export function forgetPaidScan(jobId: string): void {
   if (isVaultUnlocked() && privateStorage.getItem(KEY) !== null) write(read().filter(record => record.jobId !== jobId));

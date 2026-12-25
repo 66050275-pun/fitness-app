@@ -25,13 +25,14 @@ let generation = 0;
 export function paysWithCredits(): boolean { return isBillingAvailable() && (hasBillingSession() || getBillingConfig()!.mode === 'required'); }
 /** What the user is told before they press. Null while nobody knows. */
 export function scanPrice(): number | null { return hasBillingSession() ? known?.price ?? null : null; }
-/** What was last known. `null` with a price: there is enough. */
+/** What was last known. Null also while nobody knows. */
 export function creditsProblem(): CreditsProblem | null {
   if (!hasBillingSession()) return 'account';
   if (failed) return 'service';
   return known && known.balance < known.price && !known.held ? 'no_credits' : null;
 }
 export function hasEnoughCredits(): boolean { return !!known && hasBillingSession() && known.balance >= known.price; }
+export function isHoldingCredits(): boolean { return !!known?.held; }
 export function forgetScanCredits(): void { generation++; known = null; failed = false; }
 
 const pause = (ms: number) => new Promise<void>(resolve => { window.setTimeout(resolve, ms); });

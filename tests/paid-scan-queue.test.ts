@@ -1,0 +1,414 @@
+/** Scans with credits, from the press to the result: the countdown, cancel, and a result that comes back after a lost connection. */
+import test, { after, before, beforeEach } from 'node:test';
+import assert from 'node:assert/strict';
+import { API, BILLING, ME, PIN, TOKEN, announce, bridgeWindow, elements, emit, except, healthy, service, settle, toApp, type Asked } from './support/billing.ts';
+import nutrientCatalog from '../src/data/foodAnalysisNutrients.json' with { type: 'json' };
+import type { FoodScanItem } from '../src/types/index.ts';
+
+// ------------------------------------------------- a clock, a page, and the scan server
+
+const clock = { now: 1_000_000, id: 0, timers: new Map<number, { at: number; run: () => void }>() };
+const born = Date.now() - clock.now;
+class FakeElement { id = ''; value = ''; textContent = ''; files: File[] = []; style = { width: '', setProperty() {} }; classList = { toggle() {}, add() {}, remove() {} };
+  setAttribute() {} querySelector() { return null; } querySelectorAll() { return []; } replaceChildren() {} scrollIntoView() {} focus() { Object.assign(document, { activeElement: this }); } }
+Object.assign(globalThis, { Worker: class {}, caches: {}, HTMLInputElement: FakeElement, HTMLElement: FakeElement, createImageBitmap: async () => ({ width: 800, height: 600, close() {} }),
+  setTimeout: (run: () => void, ms = 0) => { clock.timers.set(++clock.id, { at: clock.now + ms, run }); return clock.id; }, clearTimeout: (id: number) => { clock.timers.delete(id); } });
+performance.now = () => clock.now; Date.now = () => born + clock.now;
+Object.assign(document, { documentElement: Object.assign(document.documentElement, { style: { setProperty() {}, removeProperty() {} }, classList: { toggle() {}, add() {}, remove() {}, contains: () => false } }),
+  createElement: () => ({ getContext: () => ({ fillRect() {}, drawImage() {} }), toBlob: (done: (blob: Blob) => void) => done(new Blob(['jpeg-bytes'], { type: 'image/jpeg' })) }) });
+const mount = (id: string) => { const element = Object.assign(new FakeElement(), { id }); elements.set(id, element as never); return element; };
+
+/** Lets everything happen that happens within this time. */
+async function pass(ms: number) {
+  const end = clock.now + ms;
+  for (;;) {
+    await settle(6);
+    const next = [...clock.timers].sort((a, b) => a[1].at - b[1].at)[0];
+    if (!next || next[1].at > end) break;
+    clock.timers.delete(next[0]); clock.now = Math.max(clock.now, next[1].at); next[1].run();
+  }
+  clock.now = end; await settle(6);
+}
+
+interface Sent { id: string; action: string; at: number; payload: Record<string, unknown> & { billing?: { token: string; resumeKey: string }; jobId?: string; libraryOnly?: boolean } }
+type Reply = { result: unknown } | { error: string } | 'silence';
+const server = { sent: [] as Sent[], cancelled: [] as string[], answer: (_request: Sent): Reply => 'silence' };
+const reply = (id: string, answer: Reply) => { if (answer !== 'silence') toApp({ type: 'response', id, ...('error' in answer ? { kind: 'error', code: answer.error } : { kind: 'result', result: structuredClone(answer.result) }) }); };
+bridgeWindow.postMessage = message => {
+  if (message.type === 'cancel') server.cancelled.push(String(message.id));
+  if (message.type !== 'request') return;
+  const request = { id: String(message.id), action: String(message.action), payload: message.payload as Sent['payload'], at: clock.now };
+  server.sent.push(request); reply(request.id, server.answer(request));
+};
+/** The photo is with the AI. */
+const start = (id: string, charged = 3) => toApp({ type: 'response', id, kind: 'progress', credits: { charged, started: true }, progress: { percent: 15, stage: 'meal', completedBatches: 0, totalBatches: 6 } });
+const used = (id: string, creditsUsed: number) => toApp({ type: 'response', id, kind: 'cancelled', creditsUsed });
+
+const profile = Object.fromEntries(Object.entries(nutrientCatalog).map(([category, items]) => [category, items.map((item, index) => ({ ...item, source: 'ai_estimate', note: null, amount: index + 1, confidence: 0.5 }))]));
+const MEAL = { foodName: 'Pad kra pao', servingDescription: 'One plate', servingWeightGrams: 350, calories: 612, protein: 31, carbs: 63, fat: 28, overallConfidence: 0.8, ingredients: ['Pork'], warnings: [],
+  analysisProvider: 'Maxplus', analysisModel: 'vision-1', cookingFat: { estimatedGrams: 14, rangeMinGrams: 10, rangeMaxGrams: 18, confidence: null, sources: [], assumptions: [] }, micronutrients: profile };
+const FOUND = { ...MEAL, analysisProvider: 'NutriAI food library', overallConfidence: null, cacheMatch: { token: 'match-1' } };
+const MISS = { kind: 'food_library_miss' };
+const choices = (selectionToken: string, more = {}) => ({ kind: 'food_choices', selectionToken, question: 'Which one?', candidates: [1, 2].map(n => ({ id: `option-${n}`, name: `Dish ${n}`, description: 'One plate', confidence: 0.4, reason: 'Basil' })), ...more });
+
+const vault = await import('../src/services/privateStorage.ts');
+const app = await import('../src/store/appState.ts');
+const { registerFoodEmbedder, FOOD_EMBEDDING_MODEL_ID } = await import('../src/services/foodEmbedding.ts');
+const { setLanguage } = await import('../src/i18n/index.ts');
+const records = await import('../src/services/paidScanRecords.ts');
+const scan = await import('../src/screens/foodScanController.ts');
+const screens = { scanner: (await import('../src/screens/ScannerScreen.ts')).renderScannerScreen, pill: (await import('../src/components/FoodScan/FoodScanActivity.ts')).renderFoodScanActivity,
+  result: (await import('../src/screens/FoodResultScreen.ts')).renderFoodResultScreen };
+const LIBRARY = { foodLibrary: { enabled: true, embeddingModel: FOOD_EMBEDDING_MODEL_ID } };
+const FINGERPRINT = [1, ...Array<number>(383).fill(0)];
+let version = 0;
+const setUp = (billing: unknown = BILLING, more: object = LIBRARY, session?: string) => announce(billing, { version: (++version).toString(16).padStart(24, '0'), ...more }, session);
+const signIn = () => vault.privateStorage.setItem('nutriai_billing_session', JSON.stringify({ api: API, token: TOKEN }));
+const wallet = (total: number, held = 0) => except('/v1/me', { body: { ...ME, wallet: { ...ME.wallet, other: total, total, held } } });
+
+setLanguage('en');
+let draws = 0;
+before(async () => {
+  await vault.createPrivateVault(PIN);
+  vault.privateStorage.setItem('nutriai_app_data_v2', JSON.stringify({ schemaVersion: 9, onboardingState: { status: 'completed', currentStep: 6 } }));
+  Object.assign(window, { openProfileSubpage: (page: string) => app.store.setProfileSubpage(page as 'ai_credits'), closeProfileConfirmModal: () => app.store.closeProfileConfirmModal() });
+  scan.bindFoodScanHandlers(); open();
+});
+after(() => { scan.deactivateFoodScanner(); if (app.store?.getState()) app.disposeStore(); });
+/** As main.ts does it after every unlock. */
+function open() { app.initializeStore(); scan.activateFoodScanner(); app.store.subscribe(() => { draws++; scan.syncFoodScanLifecycle(); }); scan.syncFoodScanLifecycle(); }
+async function lock() { emit('nutriai:lock-start'); await vault.lockPrivateStorage(); scan.deactivateFoodScanner(); app.disposeStore(); emit('nutriai:lock-end'); }
+async function unlock() { await vault.unlockPrivateVault(PIN); open(); }
+
+beforeEach(async () => {
+  app.store.setScreen('dashboard'); server.answer = () => 'silence'; service.answer = healthy;
+  window.scanDiscard(); question()?.onConfirm(); await pass(60_000);
+  elements.clear(); clock.timers.clear(); clock.now += 60_000;
+  Object.assign(document, { hidden: false, activeElement: null }); vault.privateStorage.removeItem('nutriai_paid_scan'); signIn();
+  registerFoodEmbedder({ embed: async () => FINGERPRINT });
+  setUp(); app.store.updateFoodScan({ notice: null }); await settle();
+  server.sent.length = server.cancelled.length = service.asked.length = 0;
+});
+
+const state = () => app.store.getState().foodScan;
+const items = (): FoodScanItem[] => state().items;
+const sent = (action: string) => server.sent.filter(request => request.action === action);
+const uploads = () => sent('analyze');
+const tokens = () => service.asked.filter(asked => asked.path === '/v1/scan-token');
+const notice = () => state().notice?.text.replace('{0}', String(state().notice?.value));
+const question = () => app.store.getState().profileConfirmModal;
+const statuses = () => items().map(item => item.status).join();
+async function addPhotos(count = 1) {
+  app.store.openScannerMode('food'); await settle();
+  const total = items().length + count, input = new FakeElement();
+  input.files = Array.from({ length: count }, (_, i) => new File(['x'], `${i}.jpg`, { type: 'image/jpeg' }));
+  window.scanSelectPhoto(input as unknown as HTMLInputElement); await pass(0);
+  assert.equal(items().length, total);
+  window.scanConsent(true);
+}
+/** The library's answers one after the other. The AI is silent until a test says something. */
+const library = (...answers: Reply[]) => { server.answer = request => request.action === 'lookup_food' ? answers.shift() ?? { result: MISS } : 'silence'; };
+/** One photo that is with the AI. Gives its job number. */
+async function scanning(photos = 1) {
+  library(); await addPhotos(photos); window.scanAnalyzePhoto(); await pass(3000);
+  const { id } = uploads()[0]!;
+  start(id); await settle();
+  return id;
+}
+
+// ------------------------------------------------- the countdown
+
+test('nothing leaves before the 3 seconds are over, then exactly one photo', async () => {
+  library(); await addPhotos();
+  assert.match(screens.scanner(), /Uses 3 credits\. You can cancel for free within 3 seconds after you press Scan\./);
+  window.scanAnalyzePhoto(); await pass(2900);
+  assert.deepEqual([sent('lookup_food').length, uploads().length, state().countdown?.seconds, app.store.getState().currentScreen, tokens().length], [1, 0, 1, 'scanner', 1]);
+  assert.deepEqual(records.paidScans(), []);
+  const html = screens.scanner();
+  assert.match(html, /Sending your photo to the AI in 3 seconds\. Cancel now and no credits are used\. After it is sent, canceling does not return them\./);
+  assert.match(html, /Cancel \(no credits used\)/); assert.doesNotMatch(html, /scan-analyze-photos|scan-stop-analysis/);
+  await pass(100);
+  const [upload] = uploads(), [record] = records.paidScans();
+  assert.deepEqual([uploads().length, state().countdown, app.store.getState().currentScreen], [1, null, 'dashboard']);
+  assert.deepEqual(upload!.payload.billing, { token: 'aaa.bbb.ccc', resumeKey: record!.resumeKey }); assert.deepEqual([record!.jobId, record!.price, tokens()[0]!.body], [upload!.id, 3, { jobId: upload!.id }]);
+  assert.equal('libraryOnly' in upload!.payload, false);
+});
+
+test('a slow library is waited for, and until its answer a cancel is free', async () => {
+  library('silence'); await addPhotos(); window.scanAnalyzePhoto(); await pass(5000);
+  assert.deepEqual([uploads().length, app.store.getState().currentScreen], [0, 'dashboard']);
+  reply(sent('lookup_food')[0]!.id, { result: MISS }); await pass(0);
+  assert.equal(uploads().length, 1);
+
+  window.scanDiscard(); used(uploads()[0]!.id, 0); await pass(6000); server.sent.length = 0;
+  library('silence'); await addPhotos(); window.scanAnalyzePhoto(); await pass(4000);
+  window.scanCancelAnalysis(); assert.equal(question(), null); await pass(20_000);
+  assert.deepEqual([uploads().length, statuses(), records.paidScans().length], [0, 'ready', 0]);
+});
+
+test('all photos found: the countdown ends at once and costs nothing, not even a permission', async () => {
+  library({ result: FOUND }, { result: FOUND }); await addPhotos(2); window.scanAnalyzePhoto(); await pass(2500);
+  assert.deepEqual([statuses(), state().countdown, app.store.getState().currentScreen, state().running], ['review,review', null, 'scanner', false]); await pass(5000);
+  assert.deepEqual([uploads().length, tokens().length, app.store.getState().currentScreen], [0, 0, 'scanner']);
+});
+
+test('one of three found: the countdown goes on, and two photos are sent', async () => {
+  library({ result: FOUND }); await addPhotos(3);
+  assert.match(screens.scanner(), /Up to 9 credits for 3 photos\. Photos found in the food library are free\..*You can cancel for free within 3 seconds/s);
+  window.scanAnalyzePhoto(); await pass(1000);
+  assert.deepEqual([items()[0]!.status, state().countdown?.items.length], ['review', 2]); await pass(2500);
+  assert.equal(uploads().length, 1); start(uploads()[0]!.id); reply(uploads()[0]!.id, { result: MEAL }); await pass(6000);
+  assert.deepEqual([uploads().length, new Set(tokens().map(asked => (asked.body as { jobId: string }).jobId)).size], [2, 2]);
+  reply(uploads()[1]!.id, { result: MEAL }); await pass(1000); assert.equal(statuses(), 'review,review,review');
+});
+
+test('a cancel in the countdown is free, and the photos are ready again', async () => {
+  library(); await addPhotos(2); mount('scan-countdown-cancel'); const again = mount('scan-analyze-photos'); window.scanAnalyzePhoto(); await pass(2900);
+  assert.equal(document.activeElement?.id, 'scan-countdown-cancel');
+  window.scanCancelCountdown(); await pass(20_000);
+  assert.deepEqual([uploads().length, statuses(), notice(), state().countdown, state().running, document.activeElement], [0, 'ready,ready', 'Canceled. No credits used.', null, false, again]);
+  assert.match(screens.scanner(), /role="status">Canceled\. No credits used\./); assert.deepEqual(records.paidScans(), []);
+  window.scanAnalyzePhoto(); assert.equal(notice(), undefined); await pass(3000); assert.equal(uploads().length, 1);
+});
+
+test('an app that is hidden, offline or locked sends nothing, and does not start again by itself', async () => {
+  for (const [stop, words] of [[() => { Object.assign(document, { hidden: true }); emit('visibilitychange'); }, /not in front\. Press Scan again/], [() => emit('offline'), /no internet connection/]] as const) {
+    library(); await addPhotos(2); window.scanAnalyzePhoto(); await pass(1500); stop(); await settle();
+    assert.deepEqual([statuses(), state().countdown], ['ready,ready', null]); assert.match(notice()!, words);
+    Object.assign(document, { hidden: false }); emit('visibilitychange'); emit('online'); await pass(20_000);
+    assert.deepEqual([uploads().length, statuses()], [0, 'ready,ready']); window.scanDiscard();
+  }
+  library(); await addPhotos(2); window.scanAnalyzePhoto(); await pass(1500); await lock(); await pass(20_000); await unlock(); await pass(20_000);
+  assert.deepEqual([uploads().length, items().length], [0, 0]);
+  await addPhotos(); window.scanAnalyzePhoto(); await pass(1500); emit('pagehide'); await pass(20_000); assert.deepEqual([uploads().length, items().length], [0, 0]);
+});
+
+test('another screen of the app is no cancel, and the pill shows the countdown there', async () => {
+  library(); await addPhotos(); window.scanAnalyzePhoto(); app.store.setScreen('diary'); await pass(1100);
+  const pill = screens.pill(); assert.match(pill, />2<\/span>/); assert.match(pill, /scanCancelCountdown\(\)" class="food-scan-activity-cancel" aria-label="Cancel \(no credits used\)"/);
+  await pass(1900); assert.deepEqual([uploads().length, app.store.getState().currentScreen], [1, 'diary']);
+  start(uploads()[0]!.id); assert.match(screens.pill(), /Your photo is with the AI\. If you cancel now, you lose 3 credits\. If something goes wrong on our side, we return them automatically\./);
+});
+
+test('one countdown for a press, a new one for the next press, and none for a pick or the free run', async () => {
+  library(); await addPhotos(2); window.scanAnalyzePhoto(); await pass(3000);
+  const first = uploads()[0]!.id; start(first); reply(first, { error: 'provider_timeout' }); await pass(6000);
+  assert.equal(items()[0]!.status, 'error'); assert.equal(state().countdown, null);
+  const second = uploads()[1]!.id; start(second); reply(second, { result: choices(second) }); await pass(1000); app.store.openScannerMode('food');
+  assert.match(screens.scanner(), /Maxplus took too long\. Retry or enter nutrition manually\. Your credits were returned\./);
+  server.answer = request => request.action === 'confirm_food' ? { result: { ...MEAL, micronutrients: profile, missingNutrients: { token: 'free-run', batches: 1 } } } : 'silence';
+  window.scanChooseFood(items()[1]!.id, 'option-1'); assert.equal(state().countdown ?? null, null); await pass(6000);
+  assert.deepEqual([sent('confirm_food').length, 'billing' in sent('confirm_food')[0]!.payload, items()[1]!.status], [1, false, 'review']);
+  library(); app.store.openScannerMode('food'); window.scanRetryPhoto(items()[0]!.id); await pass(2900); assert.deepEqual([state().countdown?.seconds, uploads().length, app.store.getState().currentScreen], [1, 2, 'scanner']);
+  await pass(3000); assert.equal(uploads().length, 3); assert.equal(app.store.getState().currentScreen, 'scanner');
+  reply(uploads()[2]!.id, { result: MEAL }); await pass(1000);
+  window.scanReviewPhoto(items()[1]!.id); window.scanCompleteNutrients(); await pass(6000); assert.deepEqual([sent('complete_nutrients').length, state().countdown ?? null], [1, null]);
+});
+
+test('a press during a countdown starts it anew for both, so one Cancel is true for all', async () => {
+  library(); await addPhotos(2); window.scanAnalyzePhoto(); await pass(3000); reply(uploads()[0]!.id, { error: 'photo_invalid' }); await pass(6000); reply(uploads()[1]!.id, { error: 'photo_invalid' }); await pass(6000);
+  assert.equal(statuses(), 'error,error'); server.sent.length = 0; app.store.openScannerMode('food');
+  window.scanRetryPhoto(items()[0]!.id); await pass(2000); window.scanRetryPhoto(items()[1]!.id); await pass(0);
+  assert.deepEqual([state().countdown?.seconds, state().countdown?.items.length], [3, 2]); await pass(2900); assert.equal(uploads().length, 0);
+  window.scanCancelCountdown(); await pass(10_000); assert.deepEqual([uploads().length, statuses()], [0, 'ready,ready']);
+});
+
+test('"Not this dish" and the portion check have their own countdown', async () => {
+  app.store.updateUserPreferences({ detailedMode: true });
+  library({ result: FOUND }); await addPhotos(); window.scanAnalyzePhoto(); await pass(1000); const [item] = items(); window.scanReviewPhoto(item!.id);
+  assert.match(screens.result(), /Not this dish.*Uses 3 credits\./s); window.scanRejectLibraryMeal(); await pass(2900);
+  assert.deepEqual([uploads().length, state().countdown?.seconds], [0, 1]); window.scanCancelCountdown(); await settle(); assert.equal(statuses(), 'ready');
+  window.scanAnalyzePhoto(); await pass(3000); assert.equal(uploads().length, 1); reply(uploads()[0]!.id, { result: MEAL }); await pass(1000); window.scanDiscard(); await pass(6000); server.sent.length = 0;
+
+  library({ result: FOUND }); await addPhotos(); window.scanAnalyzePhoto(); await pass(1000); const { id } = items()[0]!; app.store.openScannerMode('food'); await settle();
+  const input = new FakeElement(); input.files = [new File(['x'], 'side.jpg', { type: 'image/jpeg' })]; window.scanSelectSidePhoto(id, input as unknown as HTMLInputElement); await pass(0);
+  window.scanReviewPhoto(id); window.scanRecheckPortion(); await pass(1000); assert.equal(state().countdown?.seconds, 2); window.scanCancelCountdown(); await settle();
+  assert.deepEqual([items()[0]!.status, items()[0]!.result?.name, uploads().length], ['review', 'Pad kra pao', 0]);
+});
+
+// ------------------------------------------------- without credits, or without enough of them
+
+/** What went to the bridge, without the random numbers. */
+const messages = () => server.sent.map(({ action, payload }) => ({ action, payload: { ...payload, configVersion: 'v' } }));
+async function plainScan() {
+  library(); await addPhotos(2); const html = screens.scanner(); window.scanAnalyzePhoto();
+  assert.deepEqual([app.store.getState().currentScreen, state().countdown ?? null], ['dashboard', null]); await pass(2000);
+  reply(uploads()[0]!.id, { result: choices('choice-1') }); await pass(8000); reply(uploads()[1]!.id, { result: MEAL }); await pass(1000);
+  app.store.openScannerMode('food'); window.scanChooseFood(items()[0]!.id, 'option-1'); await pass(6000); window.scanDiscard();
+  return { html: html.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, 'id'), messages: messages(), cancelled: server.cancelled.length };
+}
+test('with credits off, or signed out while they are optional, a scan is as it always was', async () => {
+  vault.privateStorage.removeItem('nutriai_billing_session'); setUp(undefined); await settle(); const off = await plainScan();
+  assert.equal(off.messages.length, 5); assert.equal(off.messages.some(message => 'billing' in message.payload || 'libraryOnly' in message.payload), false); assert.doesNotMatch(off.html, /credit/i);
+  server.sent.length = server.cancelled.length = 0; clock.now += 60_000; setUp(); await settle();
+  assert.deepEqual(await plainScan(), off); assert.deepEqual([service.asked, records.paidScans()], [[], []]);
+});
+
+test('too few credits, no account, or a silent service: only a look into the library, and the reason', async () => {
+  const cases = [
+    { prepare: () => wallet(2), words: 'Not enough credits for an AI scan. You can still enter it yourself, free.', way: true },
+    { prepare: () => { vault.privateStorage.removeItem('nutriai_billing_session'); setUp({ ...BILLING, mode: 'required' }); }, words: 'Link an account to scan with AI.', way: true },
+    { prepare: () => { service.answer = () => 'offline'; }, words: 'The credit system does not answer, so nothing was sent to the AI and no credits were used.', way: false },
+  ];
+  for (const { prepare, words, way } of cases) for (const phoneCan of [true, false]) {
+    registerFoodEmbedder({ embed: async () => { if (!phoneCan) throw new Error('no model'); return FINGERPRINT; } });
+    signIn(); setUp(); prepare(); await settle();
+    server.answer = () => ({ result: MISS }); await addPhotos(2); await settle(); items()[1]!.dishHint = 'Papaya salad';
+    window.scanAnalyzePhoto(); await settle(); assert.equal(state().countdown ?? null, null, words); await pass(12_000);
+    assert.deepEqual([statuses(), app.store.getState().currentScreen, state().running], ['error,error', 'scanner', false], words);
+    assert.deepEqual(uploads().map(({ payload }) => [payload.libraryOnly, payload.billing, payload.dishHint]), phoneCan ? [] : [[true, undefined, ''], [true, undefined, '']]);
+    assert.equal(sent('lookup_food').length, phoneCan ? 2 : 0); assert.deepEqual(items().map(item => item.error), [words, words]);
+    const html = screens.scanner(); assert.ok(html.includes(`role="alert">${words}</p>`), html); assert.equal(html.includes('scanOpenCredits()'), way); assert.match(html, /Enter manually/);
+    assert.equal(tokens().length, 0); assert.deepEqual(records.paidScans(), []);
+    service.answer = healthy; window.scanDiscard(); server.sent.length = 0; clock.now += 10_000;
+  }
+  wallet(2); setUp(); await addPhotos(); server.answer = () => ({ result: FOUND }); window.scanAnalyzePhoto(); await pass(2000); assert.equal(statuses(), 'review', 'the library is free');
+});
+
+test('who presses before the balance is there waits a moment, and presses once', async () => {
+  let answer!: (reply: { body: unknown }) => void; except('/v1/me', () => new Promise(resolve => { answer = resolve; }));
+  library(); await addPhotos(); window.scanAnalyzePhoto(); await settle(); window.scanAnalyzePhoto(); await settle();
+  assert.deepEqual([state().checkingCredits, statuses(), server.sent.length], [true, 'ready', 0]); assert.match(screens.scanner(), /Checking your credits…/);
+  service.answer = healthy; answer({ body: ME }); await pass(0); assert.deepEqual([state().checkingCredits, state().countdown?.seconds], [false, 3]); await pass(3000); assert.equal(uploads().length, 1);
+});
+
+test('credits that are used up in the middle: the rest is only looked up', async () => {
+  const id = await scanning(3); wallet(1); reply(id, { result: MEAL }); await pass(8000);
+  assert.deepEqual([statuses(), uploads().length, tokens().length], ['review,error,error', 1, 1]); assert.match(items()[2]!.error!, /Not enough credits/); assert.equal(sent('lookup_food').length, 3);
+});
+
+test('the server refuses because of the credits: nothing was used, and the rest is only looked up', async () => {
+  for (const [code, words] of [['insufficient_credits', /Not enough credits/], ['account_required', /Link an account/], ['billing_unavailable', /does not answer/]] as const) {
+    library(); await addPhotos(2); window.scanAnalyzePhoto(); await pass(3000); reply(uploads()[0]!.id, { error: code }); await pass(10_000);
+    assert.deepEqual([statuses(), uploads().length], ['error,error', 1], code); for (const item of items()) assert.match(item.error!, words);
+    assert.deepEqual(records.paidScans(), []); window.scanDiscard(); server.sent.length = 0; clock.now += 10_000;
+  }
+});
+
+test('a permission that is refused ends the countdown at once, and another price stops the press', async () => {
+  except('/v1/scan-token', { status: 402, body: { code: 'insufficient_credits', balance: 1 } }); library(); await addPhotos(); window.scanAnalyzePhoto(); await pass(1000);
+  assert.deepEqual([state().countdown, statuses(), uploads().length], [null, 'error', 0]); assert.match(items()[0]!.error!, /Not enough credits/); window.scanDiscard();
+  except('/v1/scan-token', { body: { token: 'aaa.bbb.ccc', price: 5, expiresAt: '2026-12-25T09:05:00Z' } }); await addPhotos(2); window.scanAnalyzePhoto(); await pass(20_000);
+  assert.deepEqual([uploads().length, statuses(), notice()], [0, 'ready,ready', 'The price has changed. Check it before you press Scan again.']); assert.deepEqual(records.paidScans(), []);
+});
+
+test('a photo that waits long for its turn gets a new permission', async () => {
+  const id = await scanning(2); await pass(200_000); reply(id, { result: MEAL }); await pass(8000);
+  assert.equal(uploads().length, 2); assert.ok(uploads()[1]!.at - clock.now < 5 * 60_000); assert.notEqual(uploads()[1]!.id, id); assert.equal((tokens().at(-1)!.body as { jobId: string }).jobId, uploads()[1]!.id);
+});
+
+test('what cannot be saved is not sent', async () => {
+  const { IDBObjectStore } = await import('fake-indexeddb'), { put } = IDBObjectStore.prototype;
+  library(); await addPhotos(); window.scanAnalyzePhoto(); await pass(1000); IDBObjectStore.prototype.put = () => { throw new DOMException('full', 'QuotaExceededError'); };
+  try { await pass(5000); } finally { IDBObjectStore.prototype.put = put; }
+  assert.deepEqual([uploads().length, statuses()], [0, 'error']); assert.match(items()[0]!.error!, /Nothing can be saved on this device right now, so nothing was sent to the AI/); await vault.retryPrivateStorage();
+});
+
+// ------------------------------------------------- cancel
+
+test('the question comes only while the AI works on that photo, and "Keep scanning" changes nothing', async () => {
+  const id = await scanning(3); const [first, second] = items();
+  window.scanSkipPhoto(second!.id); assert.deepEqual([question(), second!.status], [null, 'skipped'], 'a photo that waits is free');
+  for (const cancel of [() => window.scanCancelAnalysis(), () => window.scanSkipPhoto(first!.id), () => window.scanDiscard()]) {
+    cancel(); const asked = question()!;
+    assert.deepEqual([asked.title, asked.message, asked.cancelLabel, asked.confirmLabel], ['Cancel this scan?', 'The AI has already started. You will lose 3 credits and get no result.', 'Keep scanning', 'Cancel and lose 3 credits']);
+    app.store.closeProfileConfirmModal(); await settle(); assert.deepEqual([server.cancelled.includes(id), first!.status], [false, 'analyzing']);
+  }
+  window.scanCancelAnalysis(); question()!.onConfirm(); await settle();
+  assert.deepEqual([question(), server.cancelled.filter(item => item === id).length, notice(), statuses()], [null, 1, 'Canceling…', 'ready,skipped,ready']); assert.deepEqual(records.paidScans(), []);
+  used(id, 3); await settle(); assert.equal(notice(), 'Canceled. 3 credits used.'); app.store.setScreen('dashboard'); await settle();
+});
+
+test('the server says what a cancel has cost, also when it is less, or when it says nothing', async () => {
+  for (const [answer, words] of [[0, 'Canceled. No credits used.'], [null, 'Canceled. See AI credits for what was used.']] as const) {
+    const id = await scanning(); window.scanSkipPhoto(items()[0]!.id); question()!.onConfirm(); await settle();
+    if (answer === null) { await pass(9000); assert.equal(notice(), 'Canceling…'); await pass(2000); } else used(id, answer);
+    await settle(); assert.deepEqual([notice(), items().length], [words, 0]); assert.match(screens.scanner(), new RegExp(words)); server.sent.length = 0; clock.now += 10_000; service.answer = healthy;
+  }
+  // On its way, but not with the AI yet: no question, and the server is asked all the same.
+  library(); await addPhotos(); window.scanAnalyzePhoto(); await pass(3000); const { id } = uploads()[0]!; window.scanCancelAnalysis(); assert.equal(question(), null); await settle(); used(id, 3); await settle(); assert.equal(notice(), 'Canceled. 3 credits used.');
+  assert.match(screens.pill(), /Canceled\. 3 credits used\./);
+});
+
+test('a result during the question closes it and wins', async () => {
+  const id = await scanning(); window.scanCancelAnalysis(); const asked = question()!; reply(id, { result: MEAL }); await pass(1000);
+  assert.deepEqual([question(), statuses(), server.cancelled], [null, 'review', []]); asked.onConfirm(); await settle(); assert.deepEqual([statuses(), server.cancelled], ['review', []]);
+});
+
+test('an error of the system says that the credits are back, and the balance is read again after every scan', async () => {
+  const id = await scanning(); service.asked.length = 0; reply(id, { error: 'provider_unavailable' }); await pass(1000);
+  assert.ok(service.asked.some(asked => asked.path === '/v1/me')); app.store.openScannerMode('food'); assert.match(screens.scanner(), /Maxplus is unavailable\. Retry later or enter nutrition manually\. Your credits were returned\./); assert.deepEqual(records.paidScans(), []);
+  library(); window.scanRetryPhoto(items()[0]!.id); await pass(6000); reply(uploads()[1]!.id, { error: 'service_busy' }); await pass(1000); assert.match(screens.scanner(), /The AI service is busy\. Wait before trying again\. No credits were used\./);
+});
+
+// ------------------------------------------------- after a lost connection
+
+/** Answers every question about a lost scan with the next of these. */
+const resumes = (...answers: Reply[]) => { server.answer = request => request.action === 'resume_scan' ? answers.shift() ?? 'silence' : request.action === 'lookup_food' ? { result: MISS } : 'silence'; };
+const RUNNING: Reply = { result: { kind: 'scan_running' } };
+
+test('a lock in the middle is no cancel, and the result is there after the unlock, without a second charge', async () => {
+  const id = await scanning(2); const { resumeKey } = records.findPaidScan(id)!; await lock();
+  assert.deepEqual(server.cancelled, []); resumes(RUNNING, RUNNING, { result: MEAL }); await unlock(); await settle();
+  assert.deepEqual([items().length, items()[0]!.photoUrl, sent('resume_scan')[0]!.payload], [1, null, { jobId: id, resumeKey }]); assert.match(screens.pill(), /Getting your result back…/);
+  await pass(3000); assert.equal(sent('resume_scan').length, 2); await pass(3000);
+  assert.equal(statuses(), 'review'); assert.match(screens.pill(), /Your last scan is ready/); assert.equal(sent('scan_received').length, 0); assert.equal(records.paidScans().length, 1);
+  window.scanReviewPhoto(items()[0]!.id); assert.deepEqual([app.store.getState().currentScreen, sent('scan_received')[0]!.payload, records.paidScans()], ['foodResult', { jobId: id }, []]); assert.match(screens.result(), /Pad kra pao/); assert.equal(uploads().length, 1);
+});
+
+test('choices come back too, and count as delivered only with the dish', async () => {
+  const id = await scanning(); emit('pagehide'); await settle(); assert.deepEqual([server.cancelled, items().length], [[], 0]);
+  resumes({ result: choices(id) }); app.store.setScreen('dashboard'); app.store.openScannerMode('food'); await pass(1000); const [item] = items();
+  assert.deepEqual([item!.status, records.paidScans().length], ['needs_choice', 1]); const html = screens.scanner(); assert.match(html, /Your last scan/); assert.match(html, /Agree to photo analysis above/); assert.match(html, /None of these\? Enter nutrition manually\./); assert.doesNotMatch(html, /scanRetryPhoto|scan-hint-/);
+  window.scanConsent(true); server.answer = request => request.action === 'confirm_food' ? { result: MEAL } : 'silence'; window.scanChooseFood(item!.id, 'option-2'); await pass(6000);
+  assert.deepEqual([statuses(), records.paidScans().length, server.cancelled.includes(id)], ['review', 1, false]); window.scanReviewPhoto(item!.id); assert.deepEqual(records.paidScans(), []);
+});
+
+test('a new session of the server, new settings and no answer for 4 minutes are lost connections, not cancels', async () => {
+  const cases: [string, (id: string) => void | Promise<void>][] = [
+    ['session', () => { setUp(BILLING, { ...LIBRARY, version: 'f'.repeat(24) }, 'session-2'); }],
+    ['timeout', () => pass(240_000)],
+    ['resume first', id => reply(id, { error: 'resume_first' })],
+    ['settings', () => setUp()],
+  ];
+  for (const [name, lose] of cases) {
+    if (name === 'session') { setUp(BILLING, { ...LIBRARY, version: 'f'.repeat(24) }, 'session-1'); await settle(); }
+    const id = await scanning(); resumes(RUNNING, { result: MEAL }); await lose(id); await pass(4000);
+    assert.deepEqual([statuses(), items().length, server.cancelled, uploads().length, sent('resume_scan').length], ['review', 1, [], 1, 2], name); assert.ok(items()[0]!.photoUrl, name);
+    window.scanDiscard(); server.sent.length = server.cancelled.length = 0; clock.now += 10_000;
+  }
+});
+
+test('a pick that the new session does not know is made again after the choices are back', async () => {
+  const id = await scanning(); reply(id, { result: choices(id) }); await pass(1000); app.store.openScannerMode('food');
+  let picks = 0; server.answer = request => request.action === 'confirm_food' ? picks++ ? { result: MEAL } : { error: 'selection_expired' } : request.action === 'resume_scan' ? { result: choices(id) } : 'silence';
+  window.scanChooseFood(items()[0]!.id, 'option-2'); await pass(15_000);
+  assert.deepEqual([picks, statuses(), sent('confirm_food').map(({ payload }) => payload.candidateId), server.cancelled], [2, 'review', ['option-2', 'option-2'], []]);
+});
+
+test('new settings bring paid choices back instead of throwing them away', async () => {
+  const id = await scanning(); reply(id, { result: choices(id) }); await pass(1000); resumes({ result: choices(id) }); setUp(); await pass(1000);
+  assert.deepEqual([statuses(), server.cancelled, sent('resume_scan').length], ['needs_choice', [], 1]);
+});
+
+test('a lost scan that failed, or that nobody knows', async () => {
+  for (const [answer, charged, words] of [[{ kind: 'scan_failed', code: 'provider_timeout' }, true, /Maxplus took too long\. .*Your credits were returned\./], [{ kind: 'scan_failed', code: 'provider_timeout' }, false, /Maxplus took too long\. .*No credits were used\./],
+    [{ kind: 'scan_gone', creditsReturned: 3 }, true, /The result of this scan is no longer there\. Your credits were returned\./], [{ kind: 'scan_gone', creditsReturned: 0 }, true, /no longer there\. See AI credits for what was used\./]] as const) {
+    library(); await addPhotos(); window.scanAnalyzePhoto(); await pass(3000); if (charged) start(uploads()[0]!.id); await lock(); resumes({ result: answer }); await unlock(); await pass(1000); app.store.openScannerMode('food');
+    assert.equal(statuses(), 'error'); assert.match(screens.scanner(), words); assert.match(screens.scanner(), /Enter manually/); assert.doesNotMatch(screens.scanner(), /scanRetryPhoto/); assert.deepEqual(records.paidScans(), []);
+    window.scanDiscard(); server.sent.length = 0; clock.now += 10_000;
+  }
+});
+
+test('no answer about a lost scan: the user can ask again, and scan other photos', async () => {
+  const id = await scanning(); await lock(); resumes({ error: 'billing_unavailable' }, { error: 'session_rate_limit' }, { error: 'billing_unavailable' }, { error: 'billing_unavailable' }, { error: 'billing_unavailable' }); await unlock(); await pass(15_000); app.store.openScannerMode('food');
+  assert.deepEqual([statuses(), state().running, records.paidScans().length, sent('resume_scan').length], ['error', false, 1, 5]); assert.match(screens.scanner(), /could not be fetched yet\. It waits for 20 minutes\. Try again\..*scanFetchResult/s);
+  resumes({ result: MEAL }); window.scanFetchResult(items()[0]!.id); await pass(1000); assert.deepEqual([statuses(), sent('resume_scan').at(-1)!.payload.jobId], ['review', id]);
+});
+
+test('a cancel while the result is fetched asks first, and a record too old is not asked about', async () => {
+  const id = await scanning(); await lock(); resumes(RUNNING, RUNNING); await unlock(); await pass(1000);
+  window.scanCancelAnalysis(); question()!.onConfirm(); await settle(); assert.deepEqual([server.cancelled, records.paidScans(), items().length], [[id], [], 0]); used(id, 3); await settle(); assert.equal(notice(), 'Canceled. 3 credits used.'); assert.match(screens.pill(), /Canceled\. 3 credits used\..*scanCloseNotice/s);
+  window.scanCloseNotice(); assert.equal(screens.pill(), '');
+  server.sent.length = 0; clock.now += 10_000; await scanning(); await lock(); clock.now += 26 * 60_000; await unlock(); await pass(5000); assert.deepEqual([items().length, sent('resume_scan').length], [0, 0]);
+});

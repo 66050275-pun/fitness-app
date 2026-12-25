@@ -18,12 +18,16 @@ export function createFoodScanItem(photoUrl: string | null): FoodScanItem {
     choices: null, selectedCandidateId: null, result: null, review: null };
 }
 
+/** A scan from before a lock has no photo any more, so it takes no place. */
+export function countScanPhotos(items: readonly FoodScanItem[]): number { return items.filter(item => !item.isResumed).length; }
+
 /** Before an analysis, and on a library result, where a side photo is the reason to ask the AI about the portion. */
 export function canChangeSidePhoto(item: FoodScanItem): boolean {
   return !!item.photoUrl && (item.status === 'ready' || item.status === 'error' || (item.status === 'review' && !!item.libraryMeal));
 }
 
 export function scanItemStatus(item: FoodScanItem): string {
+  if (item.paid?.isLost && (item.status === 'queued' || item.status === 'analyzing')) return tr('Getting your result back…');
   const labels: Record<FoodScanItem['status'], string> = {
     ready: 'Ready to analyze', queued: 'Waiting in queue', analyzing: 'Analyzing food',
     needs_choice: 'Choose the food', review: 'Ready to review', error: 'Needs attention', saved: 'Logged', skipped: 'Skipped'
@@ -44,7 +48,7 @@ export function scanQueuePercent(scan: FoodScanState): number {
 export function scanActivityLabel(scan: FoodScanState): string {
   const choices = scan.items.filter(item => item.status === 'needs_choice').length;
   if (choices) return tr('Choose food for {0} photo(s)', choices);
-  if (scan.running) return tr('Analyzing your food');
+  if (scan.running) return tr(scan.items.some(item => item.id === scan.activeItemId && item.paid?.isLost) ? 'Getting your result back…' : 'Analyzing your food');
   const ready = scan.items.filter(item => item.status === 'review').length;
   if (ready) return tr('{0} result(s) ready to review', ready);
   if (scan.items.some(item => item.status === 'error')) return tr('A photo needs attention');

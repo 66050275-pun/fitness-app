@@ -13,6 +13,7 @@ import { isDetailedMode } from '../utils/displayMode.ts';
 import { renderAnalysisDetails } from '../components/FoodScan/AnalysisDetails.ts';
 import { renderSideThumbnail } from '../components/FoodScan/SidePhoto.ts';
 import { renderMissingNutrients } from '../components/FoodScan/MissingNutrients.ts';
+import { renderPriceHint } from '../components/FoodScan/ScanCredits.ts';
 import { renderFoodScanHeader } from '../components/FoodScan/FoodScanHeader.ts';
 import { renderScanReviewField as field, renderScanReviewErrorSummary } from '../components/FoodScan/FoodScanReviewForm.ts';
 
@@ -59,7 +60,7 @@ export function renderFoodResultScreen(): string {
   const libraryActions = fromLibrary && state.foodScan.photoUrl ? `<button type="button" id="scan-reject-library" class="ui-secondary-button" ${detailed ? 'aria-describedby="scan-reject-help"' : ''} onclick="window.scanRejectLibraryMeal()">${trHtml('Not this dish')}</button>
         ${detailed ? `<p id="scan-reject-help" class="scan-help">${trHtml(bothPhotos ? 'Sends both photos to the AI.' : 'Sends this photo for a new AI analysis.')}</p>` : ''}
         ${bothPhotos ? `<button type="button" id="scan-recheck-portion" class="ui-secondary-button" aria-describedby="scan-recheck-help" onclick="window.scanRecheckPortion()">${trHtml('Re-check portion with both photos')}</button>
-        <p id="scan-recheck-help" class="scan-help">${trHtml('Sends both photos to the AI.')}</p>` : ''}` : '';
+        <p id="scan-recheck-help" class="scan-help">${trHtml('Sends both photos to the AI.')}</p>` : ''}${renderPriceHint()}` : '';
   const oilPresets = special && cookingKnown ? `<div class="food-scan-modes grid grid-cols-3 gap-2" role="group" aria-label="${trHtml('Adjust cooking-fat estimate')}">
             <button type="button" onclick="window.scanCookingPreset('less')">${trHtml('Less oil')}</button>
             <button type="button" onclick="window.scanCookingPreset('regular')">${trHtml('Original estimate')}</button>

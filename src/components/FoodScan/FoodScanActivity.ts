@@ -3,27 +3,47 @@ import { store } from '../../store/appState.ts';
 import { escapeHtml } from '../../utils/sanitize.ts';
 import { scanActivityDetail, scanActivityLabel, scanQueuePercent } from '../../utils/foodScanQueue.ts';
 import { foodScanActivityLayout } from './FoodScanActivityLayout.ts';
+import type { FoodScanState } from '../../types/index.ts';
+
+/** What the pill says. With credits it also has the countdown, what a cancel would cost, and what one has cost. */
+function pillTexts(scan: FoodScanState): { ring: string; label: string; detail: string } {
+  const texts = { ring: `${scanQueuePercent(scan)}%`, label: scanActivityLabel(scan), detail: scanActivityDetail(scan) };
+  // The label is read out, so it stays as it is while the number runs.
+  if (scan.countdown) return { ring: String(scan.countdown.seconds), label: tr('Sending your photo to the AI'), detail: tr('Cancel now and no credits are used.') };
+  const { notice } = scan, atStake = scan.items.find(item => item.status === 'analyzing')?.paid?.atStake;
+  if (scan.running) {
+    if (atStake !== undefined) return { ...texts, detail: tr('Your photo is with the AI. If you cancel now, you lose {0} credits. If something goes wrong on our side, we return them automatically.', atStake) };
+    return notice ? { ...texts, detail: tr(notice.text, notice.value) } : texts;
+  }
+  if (notice) return { ...texts, label: tr(notice.text, notice.value), detail: scan.items.length ? texts.detail : '' };
+  if (scan.items.some(item => item.isResumed && item.paid && (item.status === 'review' || item.status === 'needs_choice'))) return { ...texts, label: tr('Your last scan is ready') };
+  return texts;
+}
 
 /** App-local background activity. Mounted outside transformed screen and below modal/vault layers. */
 export function renderFoodScanActivity(): string {
   const { foodScan: scan, currentScreen } = store.getState();
-  if (!scan.started || !scan.items.some(item => item.status !== 'saved' && item.status !== 'skipped')
-    || ['scanner', 'foodResult', 'onboarding'].includes(currentScreen)) return '';
+  const isOpen = scan.started && scan.items.some(item => item.status !== 'saved' && item.status !== 'skipped');
+  // While a result is reviewed the countdown for the other photos must still be seen, and stopped.
+  if (!(isOpen || scan.notice) || ['scanner', 'onboarding'].includes(currentScreen) || (currentScreen === 'foodResult' && !scan.countdown)) return '';
   const percent = scanQueuePercent(scan);
   const entering = !document.getElementById('food-scan-activity');
+  const { ring, label, detail } = pillTexts(scan);
+  const button = scan.countdown ? { action: 'scanCancelCountdown', name: 'Cancel (no credits used)' } : scan.running ? { action: 'scanCancelAnalysis', name: 'Stop food analysis' }
+    : isOpen ? null : { action: 'scanCloseNotice', name: 'Close' };
   return `<aside id="food-scan-activity" class="food-scan-activity ${entering ? 'food-scan-activity-enter' : ''}" aria-label="${trHtml('Food analysis activity')}">
     <button id="scan-activity-open" type="button" class="food-scan-activity-open" onclick="window.scanOpenQueue()" aria-label="${trHtml('Open food analysis queue')}" aria-describedby="scan-activity-label scan-activity-detail scan-activity-progress">
-      <span class="food-scan-activity-ring" style="--scan-progress:${percent}%" aria-hidden="true">
-        <span id="scan-activity-percent" class="tabular-nums">${percent}%</span>
-      </span>
+      ${isOpen ? `<span class="food-scan-activity-ring" style="--scan-progress:${percent}%" aria-hidden="true">
+        <span id="scan-activity-percent" class="tabular-nums">${ring}</span>
+      </span>` : ''}
       <span class="min-w-0 flex-1 text-left">
-        <span class="block font-heading font-bold text-sm leading-snug" id="scan-activity-label" role="status">${escapeHtml(scanActivityLabel(scan))}</span>
-        <span class="block text-xs text-ui-muted" id="scan-activity-detail">${escapeHtml(scanActivityDetail(scan))}</span>
+        <span class="block font-heading font-bold text-sm leading-snug" id="scan-activity-label" role="status">${escapeHtml(label)}</span>
+        <span class="block text-xs text-ui-muted" id="scan-activity-detail">${escapeHtml(detail)}</span>
         <span class="sr-only" id="scan-activity-progress">${trHtml('Workflow progress: {0}%. Open the queue for individual results.', percent)}</span>
       </span>
       <span class="material-symbols-outlined shrink-0" aria-hidden="true">chevron_right</span>
     </button>
-    ${scan.running ? `<button id="scan-activity-stop" type="button" onclick="window.scanCancelAnalysis()" class="food-scan-activity-cancel" aria-label="${trHtml('Stop food analysis')}">
+    ${button ? `<button id="scan-activity-stop" type="button" onclick="window.${button.action}()" class="food-scan-activity-cancel" aria-label="${trHtml(button.name)}">
       <span class="material-symbols-outlined" aria-hidden="true">close</span></button>` : ''}
   </aside>`;
 }
@@ -33,16 +53,17 @@ export function refreshFoodScanActivity(): void {
   foodScanActivityLayout.sync();
   const scan = store.getState().foodScan;
   const percent = scanQueuePercent(scan);
+  const texts = pillTexts(scan);
   const activity = document.getElementById('food-scan-activity');
   if (activity) activity.inert = document.documentElement.classList.contains('ui-dialog-open');
   const ring = document.querySelector<HTMLElement>('.food-scan-activity-ring');
   ring?.style.setProperty('--scan-progress', `${percent}%`);
   const label = document.getElementById('scan-activity-label');
-  if (label && label.textContent !== scanActivityLabel(scan)) label.textContent = scanActivityLabel(scan);
+  if (label && label.textContent !== texts.label) label.textContent = texts.label;
   const number = document.getElementById('scan-activity-percent');
-  if (number) number.textContent = `${percent}%`;
+  if (number) number.textContent = texts.ring;
   const accessibleProgress = document.getElementById('scan-activity-progress');
   if (accessibleProgress) accessibleProgress.textContent = tr('Workflow progress: {0}%. Open the queue for individual results.', percent);
   const detail = document.getElementById('scan-activity-detail');
-  if (detail) detail.textContent = scanActivityDetail(scan);
+  if (detail) detail.textContent = texts.detail;
 }

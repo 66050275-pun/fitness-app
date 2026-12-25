@@ -309,5 +309,8 @@ export function bindAICreditsHandlers(redraw: () => void): void {
   // user is back and presses the button.
   document.addEventListener('nutriai:lock-end', () => { if (isOpen && isVaultUnlocked()) show({ ...EMPTY_CREDITS, step: 'unavailable' }); });
   document.addEventListener('nutriai:billing-change', () => { if (isOpen && isBillingAvailable()) void load(); });
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && isOpen && state.step === 'account' && !state.busy) void checkBalance(); });
+  const lookAgain = () => { if (!document.hidden && isOpen && state.step === 'account' && !state.busy) void checkBalance(); };
+  document.addEventListener('visibilitychange', lookAgain);
+  // A scan has ended while this screen is open.
+  document.addEventListener('nutriai:credits-used', lookAgain);
 }

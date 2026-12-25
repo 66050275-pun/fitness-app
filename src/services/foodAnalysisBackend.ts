@@ -33,8 +33,9 @@ export interface FoodAnalysisRequest {
   skipLibrary?: boolean;
   /** The user's setting. False leaves the photo's fingerprint to the server. */
   recogniseOnDevice?: boolean;
-  /** Awaited right before the photo is sent, so only real image requests are spaced out. Used with the library on, and with credits. */
-  beforePhotoUpload?: () => Promise<UploadPass>;
+  /** Awaited right before the photo is sent, so only real image requests are spaced out. Used with the library on, and with credits.
+   * `canBeInLibrary`: the server can still find the photo there, because the phone could not ask with a fingerprint. */
+  beforePhotoUpload?: (canBeInLibrary: boolean) => Promise<UploadPass>;
   /** Look in the food library and nowhere else. No match gives {kind: 'food_library_miss'}. A photo leaves the phone only when
    * the phone cannot make its fingerprint. */
   libraryOnly?: boolean;

@@ -3,22 +3,26 @@ import { store } from '../store/appState.ts';
 import { isVaultUnlocked } from '../services/privateStorage.ts';
 import { adaptFoodAnalysisResultToScannedFood, isLibraryMeal, normalizeCompletedNutrients, normalizeFoodRecognitionChoices, withCompletedNutrients } from '../services/aiFoodAnalysisAdapter.ts';
 import { getFoodAnalysisBackend, type FoodAnalysisBackend } from '../services/foodAnalysisBackend.ts';
-import { clearFoodAnalysisAccessCode, FoodAnalysisServiceError, setFoodAnalysisAccessCode } from '../services/streamlitFoodAnalysis.ts';
+import { clearFoodAnalysisAccessCode, FoodAnalysisServiceError, SCAN_LOST, ScanLostError, setFoodAnalysisAccessCode } from '../services/streamlitFoodAnalysis.ts';
+import { forgetScanCredits, paysWithCredits, scanPrice } from '../services/scanCredits.ts';
 import { prepareFoodPhoto } from '../services/foodPhotoService.ts';
 import { changeCookingFat, createManualScannedFood, createScanReview, inputNumber, readReviewNumber, resolveCookingFatDraft, reviewedNutrition, SCAN_REVIEW_FIELDS, validateScanReview } from '../services/foodScanService.ts';
 import { getFatGauge } from '../services/phasicRecompService.ts';
 import { getTodayKey } from '../utils/dateUtils.ts';
 import { formatDisplayNumber } from '../utils/safeNumbers.ts';
 import { foodScanProgressLabel, normalizeFoodScanProgress } from '../utils/foodScanProgress.ts';
-import type { FoodScanItem, FoodScanReviewField, MealType, ScannedFood } from '../types/index.ts';
+import type { FoodScanItem, FoodScanNotice, FoodScanReviewField, MealType, ScannedFood } from '../types/index.ts';
 import { isDetailedMode } from '../utils/displayMode.ts';
-import { canChangeSidePhoto, createFoodScanItem, MAX_SCAN_PHOTOS, scanActivityDetail, scanActivityLabel, scanQueuePercent, waitUnlessAborted } from '../utils/foodScanQueue.ts';
+import { canChangeSidePhoto, countScanPhotos, createFoodScanItem, MAX_SCAN_PHOTOS, scanActivityDetail, scanActivityLabel, scanQueuePercent, waitUnlessAborted } from '../utils/foodScanQueue.ts';
 import { maxPortionGrams, portionBasis, portionStepGrams, readPortionGrams, rescaleReview, scaleLibraryMeal } from '../utils/libraryPortion.ts';
 import { refreshFoodScanActivity } from '../components/FoodScan/FoodScanActivity.ts';
 import { foodScanActivityLayout } from '../components/FoodScan/FoodScanActivityLayout.ts';
 import { showScanReviewErrors } from '../components/FoodScan/FoodScanReviewForm.ts';
 import { portionTexts, simpleOilText } from '../components/FoodScan/LibraryPortion.ts';
 import { PICK_AGAIN } from '../components/FoodScan/FoodScanQueue.ts';
+import { askBeforeCancel, cancelPaidScan, closeQuestion, connectPaidScans, endPaidScan, fetchLostScan, isLibraryMiss, lostScanItems, meansFor, NOTICES, passToAI, refreshCredits, refuse,
+  refusedForCredits, say, settleFailure, stopCheck, type Means } from './paidScans.ts';
+import { countingDown, endPress, forgetPresses, leavePress, pressOf, startPress, type ScanPress } from './scanPresses.ts';
 
 declare global {
   interface Window {
@@ -51,6 +55,10 @@ declare global {
     scanReviewMeal: (type: MealType) => void;
     scanSaveReviewedMeal: () => void;
     scanOpenPendingReview: () => void;
+    scanCancelCountdown: () => void;
+    scanFetchResult: (id: string) => void;
+    scanOpenCredits: () => void;
+    scanCloseNotice: () => void;
   }
 }
 
@@ -102,8 +110,9 @@ function isReview(): boolean {
 }
 function setText(id: string, value: string): void { const element = document.getElementById(id); if (element && element.textContent !== value) element.textContent = value; }
 function reviewError(message: string): void { setText('scan-review-error', message ? tr(message) : ''); }
-function discardChoices(item: FoodScanItem): void {
-  if (item.choices) (consentedBackend ?? getFoodAnalysisBackend())?.discardSelection?.(item.choices.selectionToken);
+/** `tell`: the server forgets them too. */
+function discardChoices(item: FoodScanItem, tell = true): void {
+  if (item.choices && tell) (consentedBackend ?? getFoodAnalysisBackend())?.discardSelection?.(item.choices.selectionToken);
   item.choices = null; item.selectedCandidateId = null;
 }
 /** A pick that brought no result can be repeated: the server keeps the choices until their result is out. A `reason`
@@ -130,6 +139,9 @@ function discardResult(item: FoodScanItem): void {
 }
 /** Ends an analysis that brought no result. A re-check gives the library's answer back, with the user's changes. */
 function endWithoutResult(item: FoodScanItem, status: 'ready' | 'error'): void {
+  item.creditsProblem = item.creditsNote = undefined;
+  // Without its photo there is nothing to scan again.
+  if (item.isResumed && status === 'ready') { item.status = 'skipped'; item.progress = null; return; }
   const answer = rechecks.get(item.id);
   rechecks.delete(item.id);
   if (!answer) { item.status = status; item.progress = null; return; }
@@ -149,18 +161,22 @@ function releaseItemPhoto(item: FoodScanItem): void {
   if (item.photoUrl) URL.revokeObjectURL(item.photoUrl);
   item.photoUrl = null;
 }
-function releaseSession(): void {
+/** `lost`: the page goes away or locks. Nobody has canceled a scan with credits then, and its result can be fetched later. */
+function releaseSession(lost = false): void {
   validatedReviewId = null; foodScanActivityLayout.reset();
-  generation++; request?.abort(); request = null;
-  for (const item of sessionItems) { discardChoices(item); discardMissingNutrients(item); releaseItemPhoto(item); }
+  closeQuestion(); stopCheck(); forgetPresses();
+  generation++;
+  if (!lost) for (const item of sessionItems) if (item.status === 'analyzing' && !item.choices) cancelPaidScan(item); else endPaidScan(item);
+  request?.abort(lost ? SCAN_LOST : undefined); request = null;
+  for (const item of sessionItems) { if (!item.paid) { discardChoices(item); discardMissingNutrients(item); } releaseItemPhoto(item); }
   sessionItems = []; photos.clear(); sidePhotos.clear(); agreedSidePhotos.clear(); rechecks.clear(); rejectedMatches.clear(); nutrientRuns.clear(); consentedBackend = null;
 }
-function clearSession(notify = true): void {
-  releaseSession();
+function clearSession(notify = true, lost = false): void {
+  releaseSession(lost);
   if (!isVaultUnlocked()) return;
   store.setScannedFood(null, false);
-  store.updateFoodScan({ photoUrl: null, status: 'idle', consent: false, error: null, review: null, progress: null,
-    items: [], activeItemId: null, reviewItemId: null, started: false, running: false }, notify);
+  store.updateFoodScan({ photoUrl: null, status: 'idle', consent: false, error: null, review: null, progress: null, countdown: null,
+    items: [], activeItemId: null, reviewItemId: null, started: false, running: false, ...(lost ? { notice: null } : {}) }, notify);
 }
 
 function captureReview(): boolean {
@@ -386,6 +402,49 @@ async function completeMissingNutrients(token: number): Promise<void> {
   }
 }
 
+/** What came back goes into the item. Throws when the app cannot use it. */
+function takeAnswer(item: FoodScanItem, answer: unknown, confirming = false): void {
+  const choices = normalizeFoodRecognitionChoices(answer);
+  if (choices) {
+    if (confirming || !getFoodAnalysisBackend()?.confirmSelection) throw new Error('Invalid food analysis response.');
+    item.choices = choices; item.selectedCandidateId = null; item.status = 'needs_choice';
+    item.progress = { percent: 30, stage: 'meal', completedBatches: 0, totalBatches: 6 };
+  } else {
+    const food = adaptFoodAnalysisResultToScannedFood(answer, item.id);
+    rechecks.delete(item.id);
+    discardChoices(item, !item.paid); discardResult(item); item.result = food; item.review = createScanReview(food);
+    if (isLibraryMeal(food)) item.libraryMeal = food;
+    item.status = 'review'; item.progress = { percent: 100, stage: 'complete',
+      completedBatches: item.progress?.completedBatches ?? 0, totalBatches: 6 };
+  }
+  item.creditsProblem = item.creditsNote = undefined;
+  // It was in the library after all, so nothing was paid for and nothing waits at the server.
+  if (item.paid && (item.libraryMeal || choices?.source === 'library')) endPaidScan(item);
+}
+
+/** Asks for the answer of a scan with credits that did not come by itself. */
+async function fetchResult(item: FoodScanItem, token: number): Promise<void> {
+  const controller = new AbortController(); request = controller;
+  const picked = item.selectedCandidateId;
+  item.choices = null; item.selectedCandidateId = null;
+  store.updateFoodScan({ activeItemId: item.id, running: true }, false);
+  /** The pick that brought us here is made again, with the choices of this page. */
+  const pickAgain = () => {
+    if (item.status !== 'needs_choice' || !item.choices?.candidates.some(candidate => candidate.id === picked)) return;
+    item.selectedCandidateId = picked; item.status = 'queued';
+  };
+  try { await fetchLostScan(item, controller.signal); }
+  catch (error) { if (!controller.signal.aborted) throw error; }
+  finally {
+    controller.abort(); if (request === controller) request = null;
+    if (available() && token === generation) {
+      closeQuestion(item);
+      pickAgain();
+      store.updateFoodScan({ activeItemId: null }, false); updateQueue(); void refreshCredits();
+    }
+  }
+}
+
 async function runQueue(token: number): Promise<void> {
   while (available() && token === generation) {
     if (nutrientRuns.size) {
@@ -396,12 +455,15 @@ async function runQueue(token: number): Promise<void> {
       await reportRejectedMatches(token);
       if (!available() || token !== generation) return;
     }
-    const item = store.getState().foodScan.items.find(entry => entry.status === 'queued');
+    const waiting = store.getState().foodScan.items.filter(entry => entry.status === 'queued');
+    // The server does one scan at a time, so a lost one comes first. It sends nothing, so it needs no consent.
+    const item = waiting.find(entry => entry.paid?.isLost) ?? waiting[0];
     if (!item) break;
+    if (item.paid?.isLost) { await fetchResult(item, token); continue; }
     const backend = canUpload();
     if (!backend) {
       for (const pending of store.getState().foodScan.items) if (pending.status === 'queued') {
-        pending.selectedCandidateId = null;
+        pending.selectedCandidateId = null; leavePress(pending.id);
         if (pending.choices) pending.status = 'needs_choice'; else endWithoutResult(pending, 'ready');
       }
       break;
@@ -410,9 +472,11 @@ async function runQueue(token: number): Promise<void> {
     let timedOut = false;
     let timer = 0;
     let abortListener: (() => void) | null = null;
+    let wasSent = false;
     const confirming = !!item.choices && !!item.selectedCandidateId;
+    const press = confirming ? undefined : pressOf(item.id);
     const checksLibrary = !!backend.library && !item.skipLibrary && !item.dishHint.trim();
-    item.status = 'analyzing'; item.error = null;
+    item.status = 'analyzing'; item.error = null; item.creditsProblem = item.creditsNote = undefined;
     item.progress = confirming
       ? { percent: 30, stage: item.choices?.source === 'library' ? 'matching' : 'nutrients', completedBatches: 0, totalBatches: 6 }
       : { percent: 10, stage: checksLibrary ? 'preparing' : 'meal', completedBatches: 0, totalBatches: 6 };
@@ -420,13 +484,15 @@ async function runQueue(token: number): Promise<void> {
     const imageDelay = () => IMAGE_SPACING_MS - (performance.now() - lastImageAttempt);
     const startTimer = () => {
       window.clearTimeout(timer);
-      timer = window.setTimeout(() => { timedOut = true; controller.abort(); }, 240_000);
+      timer = window.setTimeout(() => { timedOut = true; controller.abort(item.paid?.isSent ? SCAN_LOST : undefined); }, 240_000);
     };
-    // With the library on, only a photo that is really uploaded waits its turn; a match needs no image request.
-    const beforePhotoUpload = backend.library ? async () => {
+    const turn = async () => {
       await waitUnlessAborted(imageDelay(), controller.signal);
       lastImageAttempt = performance.now(); startTimer();
-    } : undefined;
+    };
+    // With the library on, only a photo that is really uploaded waits its turn; a match needs no image request.
+    const beforePhotoUpload = press ? (canBeInLibrary: boolean) => passToAI(item, { signal: controller.signal, canBeInLibrary, turn,
+      sent: () => { wasSent = true; lastImageAttempt = performance.now(); }, priceChanged: () => stopPress(pressOf(item.id), NOTICES.price) }) : backend.library ? turn : undefined;
     try {
       // Cancellation delivery through Streamlit also needs time to clear the previous server job.
       await waitUnlessAborted(Math.max(750, confirming ? runDelay(item.choices!) : beforePhotoUpload ? 0 : imageDelay()), controller.signal);
@@ -452,7 +518,8 @@ async function runQueue(token: number): Promise<void> {
         if (!beforePhotoUpload) lastImageAttempt = performance.now();
         operation = backend.analyze({ photo, ...(sidePhoto ? { sidePhoto, maySendSidePhoto } : {}), dishHint: item.dishHint, language: getLanguage(), signal: controller.signal, onProgress,
           ...(beforePhotoUpload ? { beforePhotoUpload, skipLibrary: item.skipLibrary === true,
-            recogniseOnDevice: store.getState().userPreferences.onDeviceFoodRecognition !== false } : {}) });
+            recogniseOnDevice: store.getState().userPreferences.onDeviceFoodRecognition !== false } : {}),
+          ...(press?.problem ? { libraryOnly: true } : {}) });
       }
       const aborted = new Promise<never>((_, reject) => {
         abortListener = () => reject(new DOMException('Aborted', 'AbortError'));
@@ -460,29 +527,24 @@ async function runQueue(token: number): Promise<void> {
       });
       const result = await Promise.race([operation, aborted]);
       if (token !== generation || !available() || controller.signal.aborted || item.status !== 'analyzing') continue;
-      const choices = normalizeFoodRecognitionChoices(result);
-      if (choices) {
-        if (confirming || !backend.confirmSelection) throw new Error('Invalid food analysis response.');
-        item.choices = choices; item.selectedCandidateId = null; item.status = 'needs_choice';
-        item.progress = { percent: 30, stage: 'meal', completedBatches: 0, totalBatches: 6 };
-      } else {
-        const food = adaptFoodAnalysisResultToScannedFood(result, item.id);
-        rechecks.delete(item.id);
-        discardChoices(item); discardResult(item); item.result = food; item.review = createScanReview(food);
-        if (isLibraryMeal(food)) item.libraryMeal = food;
-        item.status = 'review'; item.progress = { percent: 100, stage: 'complete',
-          completedBatches: item.progress?.completedBatches ?? 0, totalBatches: 6 };
-      }
+      if (press && isLibraryMiss(result)) refuse(item, press.problem ?? 'service'); else takeAnswer(item, result, confirming);
     } catch (error) {
       if (token !== generation || !available()) return;
       // Skipping one photo cancels only its job; the remaining queue continues.
       const code = error instanceof FoodAnalysisServiceError ? error.code : '';
       const serviceProblem = SERVICE_PROBLEMS.includes(code);
+      const paid = item.status === 'analyzing' && item.paid?.isSent ? item.paid : null;
+      // The answer did not come, but the scan goes on or is finished. A new session of the server does not know the choices either.
+      if (paid && (confirming ? code === 'selection_expired' && !paid.wasFetchedForPick : timedOut || error instanceof ScanLostError || code === 'resume_first')) {
+        paid.isLost = true; paid.wasFetchedForPick = confirming; item.status = 'queued'; continue;
+      }
+      if (refusedForCredits(item, code)) continue;
       if (confirming && code !== 'selection_expired' && item.status === 'analyzing')
         returnToChoices(item, serviceProblem ? (error as Error).message : undefined);
-      else if (itemById(item.id)?.status !== 'skipped') {
-        if (confirming) discardChoices(item);
+      else if (item.status === 'analyzing') {
+        if (confirming) { discardChoices(item); endPaidScan(item); }
         endWithoutResult(item, 'error');
+        if (press) settleFailure(item, error instanceof Error && error.message === 'Invalid food analysis response.');
         item.error = timedOut ? 'Analysis took too long. Retry or enter the meal manually.'
           : error instanceof FoodAnalysisServiceError ? error.message
             : error instanceof Error && error.message === 'Invalid food analysis response.'
@@ -491,7 +553,8 @@ async function runQueue(token: number): Promise<void> {
       }
       // Wait for an explicit user retry.
       if (serviceProblem) {
-        for (const pending of store.getState().foodScan.items) if (pending.status === 'queued') {
+        for (const pending of store.getState().foodScan.items) if (pending.status === 'queued' && !pending.paid?.isLost) {
+          leavePress(pending.id);
           if (pending.selectedCandidateId) pending.status = 'needs_choice'; else endWithoutResult(pending, 'ready');
         }
         break;
@@ -500,7 +563,14 @@ async function runQueue(token: number): Promise<void> {
       window.clearTimeout(timer);
       if (abortListener) controller.signal.removeEventListener('abort', abortListener);
       if (request === controller) request = null;
-      if (available() && token === generation) { store.updateFoodScan({ activeItemId: null }, false); updateQueue(); }
+      if (available() && token === generation) {
+        // An answer without choices to pick from ends the countdown, when it was the last photo of its press.
+        leavePress(item.id);
+        if (item.paid) item.paid.atStake = undefined;
+        closeQuestion(item);
+        if (wasSent) void refreshCredits();
+        store.updateFoodScan({ activeItemId: null }, false); updateQueue();
+      }
     }
   }
 }
@@ -525,38 +595,102 @@ function startQueue(): void {
   });
 }
 
-function stopQueue(notify = true): void {
+/** `lost`: nobody has canceled anything, so a scan with credits goes on and its result is fetched. */
+function stopQueue(notify = true, lost = false): void {
   if (!available()) return;
-  generation++; request?.abort(); request = null;
+  closeQuestion(); stopCheck(); forgetPresses();
+  generation++;
   const scan = store.getState().foodScan;
+  for (const item of scan.items) if (item.status === 'analyzing' && item.paid && !item.choices) {
+    if (!lost) cancelPaidScan(item);
+    else if (!item.paid.isSent) endPaidScan(item);
+    else { item.paid.isLost = true; item.paid.atStake = undefined; item.status = 'queued'; }
+  }
+  request?.abort(lost ? SCAN_LOST : undefined); request = null;
   for (const item of scan.items) {
     if (item.completingNutrients) endNutrientRun(item);
     if (item.status === 'analyzing') {
       if (item.choices) returnToChoices(item); else endWithoutResult(item, 'ready');
-    } else if (item.status === 'queued') {
+    } else if (item.status === 'queued' && !item.paid?.isLost) {
       item.selectedCandidateId = null;
       if (item.choices) item.status = 'needs_choice'; else endWithoutResult(item, 'ready');
     }
   }
-  store.updateFoodScan({ running: false, activeItemId: null, progress: null, error: null, status: scan.items.length ? 'ready' : 'idle' }, false);
+  store.updateFoodScan({ running: false, activeItemId: null, progress: null, error: null, countdown: null, status: scan.items.length ? 'ready' : 'idle' }, false);
   updateQueue(notify);
+}
+
+/** With credits the photos of a press wait for its countdown, and the user stays here to see it. Without credits there are no presses. */
+function pressScan(ids: string[], { pays, problem }: Means, goHome = false): void {
+  if (!pays) return;
+  say(null);
+  startPress(ids, { feature: 'food_scan', price: scanPrice() ?? 0, problem, goHome, onOver: countdownEnded });
+}
+function countdownEnded(press: ScanPress): void {
+  store.updateFoodScan({ countdown: null }, false);
+  if (press.goHome && isScanner()) { store.setScreen('dashboard'); return; }
+  const hadFocus = document.activeElement?.id === COUNTDOWN_CANCEL;
+  updateQueue();
+  if (hadFocus) focusQueueItem(store.getState().foodScan.activeItemId ?? '');
+}
+const COUNTDOWN_CANCEL = 'scan-countdown-cancel';
+/** The button that was pressed makes room for the countdown, and its Cancel is what the user may need now. */
+function focusAfterPress(id: string): void {
+  const cancel = isScanner() && countingDown() ? document.getElementById(COUNTDOWN_CANCEL) : null;
+  if (!cancel) { focusQueueItem(id); return; }
+  cancel.focus({ preventScroll: true });
+  document.getElementById('scan-countdown')?.scrollIntoView({ block: 'center', behavior: 'instant' });
+}
+/** Nothing of this press has gone out for the photos that it still has, and nothing will. */
+function stopPress(press: ScanPress | null | undefined, notice: FoodScanNotice): void {
+  if (!press || !available()) return;
+  const { activeItemId } = store.getState().foodScan;
+  for (const id of endPress(press, 'stopped')) {
+    const item = itemById(id);
+    if (!item || !['queued', 'analyzing'].includes(item.status)) continue;
+    if (id === activeItemId) { request?.abort(); endPaidScan(item); }
+    endWithoutResult(item, 'ready');
+  }
+  say(notice); updateQueue();
+}
+/** Cancels in the 3 seconds. Other work of the queue goes on. */
+function cancelCountdown(notice: FoodScanNotice = NOTICES.free): void {
+  const press = countingDown(), pressed = document.activeElement?.id;
+  if (!press) return;
+  stopPress(press, notice);
+  if (pressed === COUNTDOWN_CANCEL) (document.getElementById('scan-analyze-photos') ?? document.getElementById('scan-queue-title'))?.focus({ preventScroll: true });
+  if (pressed === 'scan-activity-stop') document.getElementById('scan-activity-open')?.focus({ preventScroll: true });
 }
 
 function analyzePhotos(): void {
   if (!isScanner() || store.getState().foodScan.status === 'preparing') return;
   const ready = store.getState().foodScan.items.filter(item => item.status === 'ready' && photos.has(item.id));
   if (!canUpload(ready) || !ready.length) return;
+  const means = meansFor(analyzePhotos);
+  if (!means) return;
   for (const item of ready) { item.status = 'queued'; item.error = null; }
   store.updateFoodScan({ started: true, error: null }, false);
-  store.setScreen('dashboard'); startQueue();
+  if (means.pays) { pressScan(ready.map(item => item.id), means, true); updateQueue(); } else store.setScreen('dashboard');
+  startQueue();
+  if (means.pays) focusAfterPress(ready[0]!.id);
+}
+
+/** Scans from before a lock or a reload: they are paid for, so their results come back. */
+function fetchLostScans(): void {
+  if (!available()) return;
+  const scan = store.getState().foodScan, lost = lostScanItems(scan.items);
+  if (!lost.length) return;
+  scan.items.push(...lost); sessionItems = scan.items;
+  store.updateFoodScan({ started: true }, false); updateQueue(); startQueue();
 }
 
 async function selectPhotos(files: File[]): Promise<void> {
   if (!isScanner() || store.getState().foodScan.running || store.getState().foodScan.status === 'preparing') return;
   const scan = store.getState().foodScan;
-  const slots = MAX_SCAN_PHOTOS - scan.items.length;
+  const slots = MAX_SCAN_PHOTOS - countScanPhotos(scan.items);
   if (files.length > slots) { store.updateFoodScan({ error: 'Choose up to 5 photos per scan. Clear this queue to start another.' }); return; }
   const token = generation;
+  say(null);
   store.updateFoodScan({ status: 'preparing', error: null, consent: false }); consentedBackend = null;
   try {
     for (const file of files) {
@@ -611,17 +745,30 @@ async function selectSidePhoto(id: string, file: File): Promise<void> {
 function openReview(id: string): void {
   if (!available()) return;
   if (isReview() && !captureReview()) return;
-  if (store.activateScanReview(id)) store.setScreen('foodResult');
+  if (!store.activateScanReview(id)) return;
+  store.setScreen('foodResult');
+  const item = itemById(id);
+  if (item) endPaidScan(item);
 }
 
 export function bindFoodScanHandlers(): void {
-  document.addEventListener('nutriai:lock-start', () => { clearSession(false); blocked = true; syncReviewControls(); });
+  connectPaidScans({ isOpen: available, redraw: () => updateQueue(), end: endWithoutResult, take: takeAnswer });
+  document.addEventListener('nutriai:lock-start', () => { clearSession(false, true); blocked = true; forgetScanCredits(); syncReviewControls(); });
   document.addEventListener('nutriai:lock-end', () => { blocked = false; if (isVaultUnlocked()) store.updateFoodScan({}); });
-  window.addEventListener('pagehide', () => { if (available()) clearSession(false); else releaseSession(); });
+  window.addEventListener('pagehide', () => { if (available()) clearSession(false, true); else releaseSession(true); });
+  // Nobody would see the seconds, and a photo that cannot be sent needs no countdown. It never starts again by itself.
+  document.addEventListener('visibilitychange', () => { if (document.hidden) cancelCountdown(NOTICES.hidden); });
+  window.addEventListener('offline', () => cancelCountdown(NOTICES.offline));
+  document.addEventListener('nutriai:billing-change', () => { forgetScanCredits(); isOnScanner = false; if (available()) store.updateFoodScan({}); });
   document.addEventListener('nutriai:food-backend-change', () => {
     if (!available()) return;
-    stopQueue(false);
+    stopQueue(false, true);
     for (const item of store.getState().foodScan.items) {
+      // The choices and the free run of a paid scan belong to the old settings. The server gives them again for the new ones.
+      if (item.paid?.isSent && (item.status === 'needs_choice' || (item.status === 'error' && item.paid.isLost) || (item.status === 'review' && item.result?.missingNutrients))) {
+        item.result = null; item.review = null; item.nutrientsError = undefined;
+        discardChoices(item, false); item.paid.isLost = true; item.status = 'queued'; item.error = null;
+      }
       if (item.status === 'needs_choice') { discardChoices(item); endWithoutResult(item, 'ready'); item.error = null; }
       // The server refuses the results it gave under the old settings.
       if (item.result?.missingNutrients) {
@@ -631,6 +778,7 @@ export function bindFoodScanHandlers(): void {
       }
     }
     consentedBackend = null; store.updateFoodScan({ consent: false }, false); updateQueue();
+    fetchLostScans(); startQueue();
   });
   window.scanChoosePhoto = camera => {
     if (!isScanner() || store.getState().foodScan.running || store.getState().foodScan.status === 'preparing') return;
@@ -656,17 +804,32 @@ export function bindFoodScanHandlers(): void {
   };
   window.scanAIServiceCode = value => { if (isScanner() && !store.getState().foodScan.running) setFoodAnalysisAccessCode(value); };
   window.scanAnalyzePhoto = analyzePhotos;
+  const activeItem = () => itemById(store.getState().foodScan.activeItemId ?? '');
   window.scanCancelAnalysis = () => {
     const fromScannerButton = document.activeElement?.id === 'scan-stop-analysis';
-    stopQueue();
-    if (fromScannerButton) document.getElementById('scan-queue-title')?.focus({ preventScroll: true });
+    askBeforeCancel(activeItem(), () => {
+      stopQueue();
+      // A scan that was lost before is still to be fetched.
+      startQueue();
+      if (fromScannerButton) document.getElementById('scan-queue-title')?.focus({ preventScroll: true });
+    });
   };
-  window.scanDiscard = () => {
+  window.scanCancelCountdown = () => cancelCountdown();
+  window.scanCloseNotice = () => { say(null); updateQueue(); };
+  window.scanOpenCredits = () => { if (available()) { store.setScreen('profile'); window.openProfileSubpage('ai_credits'); } };
+  window.scanFetchResult = id => {
+    const item = itemById(id);
+    if (!isScanner() || item?.status !== 'error' || !item.paid?.isLost) return;
+    item.status = 'queued'; item.error = null; item.progress = null;
+    store.updateFoodScan({ started: true }, false); updateQueue(); startQueue(); focusQueueItem(id);
+  };
+  window.scanDiscard = () => askBeforeCancel(activeItem(), () => {
     if (!available()) return;
+    say(null);
     clearSession();
     if (store.getState().currentScreen === 'foodResult') store.openScannerMode('food');
     else document.getElementById('scan-choose-photos')?.focus({ preventScroll: true });
-  };
+  });
   window.scanOpenQueue = () => { if (available()) store.openScannerMode('food'); };
   window.scanChooseFood = (id, candidateId) => {
     if (!isScanner()) return;
@@ -683,15 +846,19 @@ export function bindFoodScanHandlers(): void {
   const retryPhoto = (id: string, skipLibrary = false) => {
     if (!isScanner()) return;
     const item = itemById(id);
-    if (!item || !['error', 'needs_choice'].includes(item.status) || !photos.has(id) || !canUpload([item])) return;
+    if (!item || !['error', 'needs_choice'].includes(item.status) || !photos.has(id) || item.paid?.isLost || !canUpload([item])) return;
+    const means = meansFor(() => retryPhoto(id, skipLibrary));
+    if (!means) return;
     if (skipLibrary) item.skipLibrary = true;
+    endPaidScan(item);
     discardChoices(item); item.status = 'queued'; item.error = null; item.progress = null;
-    store.updateFoodScan({ started: true }, false); updateQueue(); startQueue(); focusQueueItem(id);
+    pressScan([id], means);
+    store.updateFoodScan({ started: true }, false); updateQueue(); startQueue(); focusAfterPress(id);
   };
   window.scanRetryPhoto = id => retryPhoto(id);
   window.scanAnalyzeWithAI = id => retryPhoto(id, true);
   /** Sends the photo of a library result to the AI. Only a wrong dish is reported to the library. */
-  const analyzeLibraryItemAgain = (item: FoodScanItem, wrongDish: boolean) => {
+  const analyzeLibraryItemAgain = (item: FoodScanItem, wrongDish: boolean, means: Means) => {
     // In detailed mode the pressed button says that it sends both photos.
     if (isDetailedMode() && sidePhotos.has(item.id)) agreedSidePhotos.add(item.id);
     if (wrongDish && item.libraryMeal?.cacheMatch) rejectedMatches.set(item.id, item.libraryMeal.cacheMatch.token);
@@ -706,20 +873,22 @@ export function bindFoodScanHandlers(): void {
     store.setScannedFood(null, false); store.updateFoodScan({ photoUrl: null, reviewItemId: null }, false);
     store.openScannerMode('food');
     // Without a current consent the photo waits in the queue, next to the consent box.
-    if (canUpload()) { item.status = 'queued'; store.updateFoodScan({ started: true, error: null }, false); }
-    updateQueue(); startQueue(); focusQueueItem(item.id);
+    if (canUpload()) { item.status = 'queued'; pressScan([item.id], means); store.updateFoodScan({ started: true, error: null }, false); }
+    updateQueue(); startQueue(); focusAfterPress(item.id);
   };
   const reviewedLibraryItem = () => {
     const item = isReview() ? itemById(store.getState().foodScan.reviewItemId ?? '') : undefined;
     return item?.libraryMeal && item.status === 'review' && photos.has(item.id) ? item : null;
   };
   window.scanRejectLibraryMeal = () => {
-    const item = reviewedLibraryItem();
-    if (item) analyzeLibraryItemAgain(item, true);
+    const item = reviewedLibraryItem(), means = item && meansFor(window.scanRejectLibraryMeal);
+    if (item && means) analyzeLibraryItemAgain(item, true, means);
   };
   window.scanRecheckPortion = () => {
     const item = reviewedLibraryItem();
-    if (item && isDetailedMode() && sidePhotos.has(item.id) && captureReview()) analyzeLibraryItemAgain(item, false);
+    if (!item || !isDetailedMode() || !sidePhotos.has(item.id) || !captureReview()) return;
+    const means = meansFor(window.scanRecheckPortion);
+    if (means) analyzeLibraryItemAgain(item, false, means);
   };
   window.scanCompleteNutrients = () => {
     const item = isReview() ? itemById(store.getState().foodScan.reviewItemId ?? '') : undefined;
@@ -746,6 +915,12 @@ export function bindFoodScanHandlers(): void {
   window.scanSkipPhoto = id => {
     if (!available()) return;
     const item = itemById(id); if (!item || item.status === 'saved' || item.status === 'skipped') return;
+    askBeforeCancel(item, () => skipPhoto(item));
+  };
+  const skipPhoto = (item: FoodScanItem) => {
+    const { id } = item;
+    leavePress(id);
+    if (item.status === 'analyzing' && !item.choices) cancelPaidScan(item); else endPaidScan(item);
     if (store.getState().foodScan.activeItemId === id) request?.abort();
     discardChoices(item); releaseItemPhoto(item); item.status = 'skipped'; item.progress = null; discardResult(item);
     if (store.getState().foodScan.reviewItemId === id) {
@@ -762,10 +937,10 @@ export function bindFoodScanHandlers(): void {
     let item = id ? itemById(id) : scan.items.find(entry => ['ready', 'error', 'needs_choice'].includes(entry.status));
     if (item && !['ready', 'error', 'needs_choice'].includes(item.status)) return;
     if (!item) {
-      if (scan.items.length >= MAX_SCAN_PHOTOS) { store.updateFoodScan({ error: 'Choose up to 5 photos per scan. Clear this queue to start another.' }); return; }
+      if (countScanPhotos(scan.items) >= MAX_SCAN_PHOTOS) { store.updateFoodScan({ error: 'Choose up to 5 photos per scan. Clear this queue to start another.' }); return; }
       item = createFoodScanItem(null); scan.items.push(item); sessionItems = scan.items;
     }
-    rechecks.delete(item.id);
+    rechecks.delete(item.id); endPaidScan(item);
     discardChoices(item); discardResult(item); item.result = createManualScannedFood(); item.result.scanId = item.id; item.result.name = item.dishHint;
     item.review = createScanReview(item.result); item.status = 'review'; item.error = null;
     updateQueue(false); openReview(item.id);
@@ -836,12 +1011,22 @@ export function bindFoodScanHandlers(): void {
   };
 }
 
-export function activateFoodScanner(): void { blocked = false; saving = false; }
-export function deactivateFoodScanner(): void { blocked = true; saving = false; releaseSession(); clearFoodAnalysisAccessCode(); }
+export function activateFoodScanner(): void { blocked = false; saving = false; fetchLostScans(); }
+export function deactivateFoodScanner(): void { blocked = true; saving = false; releaseSession(true); forgetScanCredits(); clearFoodAnalysisAccessCode(); }
 
+let isOnScanner = false;
+/** With credits: the price is there when the user comes to the scanner, and what was said there is done with when they leave. */
+function noticeScanner(now: boolean): void {
+  const before = isOnScanner;
+  isOnScanner = now;
+  if (before && !now && !store.getState().foodScan.countdown) say(null);
+  // Not at once: the app is drawing right now.
+  if (now && !before && paysWithCredits()) queueMicrotask(() => { fetchLostScans(); void refreshCredits(); });
+}
 /** Navigation preserves the in-memory queue. Lock/discard/pagehide is the privacy boundary. */
 export function syncFoodScanLifecycle(): void {
   if (!available()) return;
   const scan = store.getState().foodScan;
+  noticeScanner(isScanner());
   if (scan.items.length && scan.items.every(item => item.status === 'saved' || item.status === 'skipped')) clearSession(false);
 }

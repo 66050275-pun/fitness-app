@@ -14,7 +14,8 @@ export const emit = (type: string, event: unknown = {}) => { for (const listener
 /** What a screen looks up by id: only what a test puts here. */
 export const elements = new Map<string, Record<string, unknown>>();
 const classList = { add() {}, remove() {}, toggle() {} };
-const bridgeWindow = { postMessage() {} };
+/** The frame between the app and the scan server. A test can listen to it. */
+export const bridgeWindow = { postMessage(_message: Record<string, unknown>) {} };
 const parent = { location: { href: 'https://app.example/' }, document: { querySelector: () => ({ contentWindow: bridgeWindow, src: 'https://bridge.example/' }) } };
 export const plain = new Map<string, string>();
 /** Where the page was scrolled to. */
@@ -32,9 +33,10 @@ const bridge = await import('../../src/services/streamlitFoodAnalysis.ts');
 bridge.initializeStreamlitFoodAnalysis();
 export const CONFIG = { ready: true, provider: 'Maxplus', model: 'vision-1', accessCodeRequired: false, notice: { en: 'a', th: 'b' }, version: 'a'.repeat(24) };
 export const BILLING = { mode: 'optional', apiUrl: API, protocol: 'credits-v1' };
+export const toApp = (message: object) => emit('message', { source: bridgeWindow, origin: 'https://bridge.example', data: { channel: 'nutriai-food-analysis-v1', frame: 'frame-1', ...message } });
 /** The scan server's public settings, as the bridge passes them on. */
-export const announce = (billing?: unknown, more: object = {}) => emit('message', { source: bridgeWindow, origin: 'https://bridge.example',
-  data: { channel: 'nutriai-food-analysis-v1', frame: 'frame-1', type: 'config', config: { ...CONFIG, ...more, ...(billing === undefined ? {} : { billing }) } } });
+export const announce = (billing?: unknown, more: object = {}, session?: string) => toApp({ type: 'config', ...(session ? { session } : {}),
+  config: { ...CONFIG, ...more, ...(billing === undefined ? {} : { billing }) } });
 // Without an answer the app asks for a minute, and Node waits for that.
 announce();
 
@@ -82,12 +84,14 @@ export const healthy = (asked: Asked): Reply => {
 export const except = (path: string, reply: Reply | ((asked: Asked) => Reply)) => {
   service.answer = asked => (asked.path.split('?')[0] === path ? (typeof reply === 'function' ? reply(asked) : reply) : healthy(asked));
 };
-// Hashing runs on a thread of its own, so with a busy computer it can take longer than any number of turns.
-let hashing = 0;
-const digest = crypto.subtle.digest.bind(crypto.subtle);
-crypto.subtle.digest = async (...given) => { hashing++; try { return await digest(...given); } finally { hashing--; } };
+// Hashing and encryption run on threads of their own, so with a busy computer they can take longer than any number of turns.
+let working = 0;
+for (const name of ['digest', 'encrypt', 'decrypt'] as const) {
+  const work = (crypto.subtle[name] as (...given: unknown[]) => Promise<ArrayBuffer>).bind(crypto.subtle);
+  Object.assign(crypto.subtle, { [name]: async (...given: unknown[]) => { working++; try { return await work(...given); } finally { working--; } } });
+}
 /** Until everything that can go on by itself has done so. */
-export const settle = async (turns = 12) => { for (let quiet = 0; quiet < turns; quiet = hashing ? 0 : quiet + 1) await new Promise(resolve => setImmediate(resolve)); };
+export const settle = async (turns = 12) => { for (let quiet = 0; quiet < turns; quiet = working ? 0 : quiet + 1) await new Promise(resolve => setImmediate(resolve)); };
 export const removeVault = async (name: string) => new Promise<void>((resolve, reject) => {
   const request = indexedDB.deleteDatabase(name); request.onsuccess = () => resolve(); request.onerror = () => reject(request.error);
 });

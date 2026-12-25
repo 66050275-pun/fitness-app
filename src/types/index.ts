@@ -673,7 +673,32 @@ export interface FoodScanItem {
   completingNutrients?: boolean;
   /** Why that run brought nothing. Shown next to its button. */
   nutrientsError?: string;
+  /** Only while scans use credits: from the moment before the photo goes out until the user has seen the result. */
+  paid?: PaidScanJob;
+  /** Why the AI cannot be asked about this photo. */
+  creditsProblem?: 'no_credits' | 'account' | 'service';
+  /** What a failed scan means for the credits: a key of messages.json, shown after the error. */
+  creditsNote?: string;
+  /** A scan from before a lock or a reload. Its photo is gone. */
+  isResumed?: boolean;
 }
+
+export interface PaidScanJob {
+  jobId: string;
+  /** What the user was told that it costs. */
+  price: number;
+  /** The photo has left the phone. Before that nothing can have cost anything. */
+  isSent: boolean;
+  /** The AI works on it now, and a cancel costs so many credits. */
+  atStake?: number;
+  /** Its answer will not come by itself any more, so the app asks for it. */
+  isLost?: boolean;
+  /** That was already done for a pick, once. */
+  wasFetchedForPick?: boolean;
+}
+
+/** A key of messages.json and its number. */
+export interface FoodScanNotice { text: string; value?: number }
 
 /**
  * Numbers the user typed over the library's, converted to the library's own serving. Later portions start from these,
@@ -694,6 +719,12 @@ export interface FoodScanState {
   reviewItemId: string | null;
   started: boolean;
   running: boolean;
+  /** Only while scans use credits: the seconds before these photos go to the AI. */
+  countdown?: { seconds: number; items: string[] } | null;
+  /** The app asks whether there are enough credits. The countdown comes after that. */
+  checkingCredits?: boolean;
+  /** What became of the last cancel, for example. */
+  notice?: FoodScanNotice | null;
 }
 
 export interface ScanMealAnalysis {

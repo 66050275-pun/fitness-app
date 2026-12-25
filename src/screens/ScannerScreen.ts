@@ -5,7 +5,9 @@ import { getFoodAnalysisAccessCode, isFoodAnalysisAccessCodeRequired } from '../
 import { escapeHtml } from '../utils/sanitize.ts';
 import { renderFoodScanQueue } from '../components/FoodScan/FoodScanQueue.ts';
 import { renderFoodScanHeader } from '../components/FoodScan/FoodScanHeader.ts';
-import { MAX_SCAN_PHOTOS } from '../utils/foodScanQueue.ts';
+import { countScanPhotos, MAX_SCAN_PHOTOS } from '../utils/foodScanQueue.ts';
+import { renderCountdown, renderScanNotice, renderScanPrice } from '../components/FoodScan/ScanCredits.ts';
+import { paysWithCredits } from '../services/scanCredits.ts';
 import { isDetailedMode } from '../utils/displayMode.ts';
 
 export function renderScannerScreen(): string {
@@ -18,8 +20,8 @@ export function renderScannerScreen(): string {
   const disabled = busy ? 'disabled' : '';
   const readyCount = scan.items.filter(item => item.status === 'ready' && item.photoUrl).length;
   // Retry and the food choices need the consent box too, and adding a photo clears it.
-  const needsConsent = !!backend && !scan.consent && scan.items.some(item => item.photoUrl && ['error', 'needs_choice'].includes(item.status));
-  const canAdd = !busy && scan.items.length < MAX_SCAN_PHOTOS;
+  const needsConsent = !!backend && !scan.consent && scan.items.some(item => (item.photoUrl || item.isResumed) && ['error', 'needs_choice'].includes(item.status));
+  const canAdd = !busy && countScanPhotos(scan.items) < MAX_SCAN_PHOTOS;
 
   return `<div class="food-scan-screen food-scan-layout nutrition-screen min-h-screen flex flex-col">
     ${renderFoodScanHeader('Scan Food', trHtml('Review your meal before logging it.'))}
@@ -52,7 +54,8 @@ export function renderScannerScreen(): string {
         <h2 id="scan-analysis-title" class="font-heading font-bold">${trHtml(backend ? 'AI food analysis' : 'AI analysis is awaiting backend setup.')}</h2>
         ${backend && !detailed ? '' : `<p>${backend ? trHtml(backend.library ? 'NutriAI checks its food library first. Only photos that need AI go to {0}.' : 'Your photos will be processed by {0}.', backend.label)
           : trHtml('You can prepare a photo and enter nutrition yourself. AI results will become available when the service is connected.')}</p>`}
-        <p>${trHtml('Analysis continues while you use this app. Keep it open and unlocked; closing or locking clears unfinished scans.')}</p>
+        <p>${trHtml(paysWithCredits() ? 'Analysis continues while you use this app. If you lock or close it, a result you paid for can be fetched for 20 minutes. Photos that wait are cleared.'
+          : 'Analysis continues while you use this app. Keep it open and unlocked; closing or locking clears unfinished scans.')}</p>
         <details class="scan-privacy"><summary class="font-heading font-bold">${trHtml('Photo privacy')}</summary>
           <p>${trHtml('Photos and unfinished results stay in memory until you clear this queue, close or lock the app. When you log a meal, its photo is kept encrypted on this device only.')}</p>
           ${backend ? `<p class="mt-2">${escapeHtml(backend.photoProcessingNotice[getLanguage()])}</p>` : ''}</details>
@@ -64,11 +67,14 @@ export function renderScannerScreen(): string {
             <span>${trHtml('I agree to send these food photos for analysis.')}</span></label>` : ''}
       </section>
       <p id="scan-queue-error" class="phasic-tool-error text-sm empty:hidden" role="alert">${scan.error ? trHtml(scan.error) : ''}</p>
-      ${readyCount ? `<button type="button" class="ui-primary-button flex items-center justify-center gap-2" id="scan-analyze-photos" onclick="window.scanAnalyzePhoto()" aria-describedby="scan-analysis-explanation" ${busy || !backend || !scan.consent ? 'disabled' : ''}>
+      ${renderScanNotice(scan)}
+      ${scan.countdown ? renderCountdown(scan) : readyCount ? `<button type="button" class="ui-primary-button flex items-center justify-center gap-2" id="scan-analyze-photos" onclick="window.scanAnalyzePhoto()" aria-describedby="scan-analysis-explanation" ${busy || scan.checkingCredits || !backend || !scan.consent ? 'disabled' : ''}>
         <span class="material-symbols-outlined" aria-hidden="true">auto_awesome</span>${trHtml('Analyze {0} photo(s)', readyCount)}</button>` : ''}
-      ${readyCount || needsConsent ? `<p id="scan-analysis-explanation" class="scan-help">${trHtml(!backend ? 'AI analysis is awaiting backend setup.' : !scan.consent ? 'Agree to photo analysis above to enable AI scanning.' : 'Analysis opens Home; tap the activity card to return to this queue.')}</p>` : ''}
+      ${scan.checkingCredits ? `<p id="scan-checking-credits" class="scan-help" role="status">${trHtml('Checking your credits…')}</p>` : ''}
+      ${readyCount && !scan.countdown ? renderScanPrice(readyCount) : ''}
+      ${(readyCount && !scan.countdown) || needsConsent ? `<p id="scan-analysis-explanation" class="scan-help">${trHtml(!backend ? 'AI analysis is awaiting backend setup.' : !scan.consent ? 'Agree to photo analysis above to enable AI scanning.' : 'Analysis opens Home; tap the activity card to return to this queue.')}</p>` : ''}
       ${scan.started ? `<button type="button" class="phasic-tool-secondary ui-secondary-button" onclick="window.navigateApp('dashboard')">${trHtml('Continue on Home')}</button>` : ''}
-      ${scan.running ? `<button id="scan-stop-analysis" type="button" class="phasic-tool-secondary ui-secondary-button" onclick="window.scanCancelAnalysis()">${trHtml('Stop food analysis')}</button>` : ''}
+      ${scan.running && !(scan.countdown && scan.countdown.items.includes(scan.activeItemId ?? '')) ? `<button id="scan-stop-analysis" type="button" class="phasic-tool-secondary ui-secondary-button" onclick="window.scanCancelAnalysis()">${trHtml('Stop food analysis')}</button>` : ''}
       ${renderFoodScanQueue()}
       <button type="button" class="phasic-tool-secondary ui-secondary-button" onclick="window.scanManualReview()" ${scan.status === 'preparing' ? 'disabled' : ''}>${trHtml('Enter nutrition manually')}</button>
       ${scan.items.length ? `<button type="button" class="phasic-tool-secondary ui-secondary-button scan-clear" id="scan-clear-queue" onclick="window.scanDiscard()">${trHtml('Clear photos and unfinished results')}</button>` : ''}

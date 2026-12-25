@@ -1,0 +1,48 @@
+/** What scanning says about credits: the price before a press, the countdown after it, and why the AI cannot be asked. All of it is empty while scans cost nothing. */
+import { trHtml } from '../../i18n/index.ts';
+import { escapeHtml } from '../../utils/sanitize.ts';
+import { creditsProblem, CREDITS_PROBLEMS, paysWithCredits, scanPrice, type CreditsProblem } from '../../services/scanCredits.ts';
+import type { FoodScanItem, FoodScanState } from '../../types/index.ts';
+
+function renderCreditsButton(problem: CreditsProblem | null, id: string): string {
+  // When the service does not answer, its screen has nothing to say either.
+  return problem === 'account' || problem === 'no_credits'
+    ? `<button type="button" id="${id}" class="ui-text-button" onclick="window.scanOpenCredits()">${trHtml('Open AI credits')}</button>` : '';
+}
+
+/** Next to the Scan button. */
+export function renderScanPrice(photos: number): string {
+  if (!paysWithCredits()) return '';
+  const problem = creditsProblem(), price = scanPrice();
+  if (problem) return `<div class="flex flex-col items-start"><p id="scan-price" class="scan-help">${trHtml(CREDITS_PROBLEMS[problem])}</p>${renderCreditsButton(problem, 'scan-price-credits')}</div>`;
+  if (price === null) return '';
+  return `<div id="scan-price" class="scan-help">${photos > 1
+    ? `<p>${trHtml('Up to {0} credits for {1} photos. Photos found in the food library are free.', price * photos, photos)}</p><p>${trHtml('You can cancel for free within 3 seconds after you press Scan.')}</p>`
+    : `<p>${trHtml('Uses {0} credits. You can cancel for free within 3 seconds after you press Scan.', price)}</p>`}</div>`;
+}
+/** Under the other buttons that send one photo to the AI. */
+export function renderPriceHint(): string {
+  const price = paysWithCredits() && !creditsProblem() ? scanPrice() : null;
+  return price === null ? '' : `<p class="scan-help">${trHtml('Uses {0} credits.', price)}</p>`;
+}
+
+/** In place of the Scan button. The number changes in the page itself; what it means is said once. */
+export function renderCountdown({ countdown }: FoodScanState): string {
+  return countdown ? `<section id="scan-countdown" class="phasic-tool-note scan-countdown" aria-label="${trHtml('Countdown before the AI')}">
+    <span id="scan-countdown-number" class="scan-countdown-number ui-number" aria-hidden="true">${countdown.seconds}</span>
+    <p id="scan-countdown-text" role="status">${trHtml('Sending your photo to the AI in 3 seconds. Cancel now and no credits are used. After it is sent, canceling does not return them.')}</p>
+    <button type="button" id="scan-countdown-cancel" class="ui-secondary-button phasic-tool-secondary" aria-describedby="scan-countdown-text" onclick="window.scanCancelCountdown()">${trHtml('Cancel (no credits used)')}</button>
+  </section>` : '';
+}
+export function renderScanNotice({ notice }: FoodScanState): string {
+  return !paysWithCredits() && !notice ? '' : `<p id="scan-notice" class="phasic-tool-note text-sm empty:hidden" role="status">${notice ? trHtml(notice.text, notice.value) : ''}</p>`;
+}
+
+/** While a cancel of this photo would cost something. */
+export function renderAtStake({ status, paid }: FoodScanItem): string {
+  if (status !== 'analyzing' || paid?.atStake === undefined) return '';
+  return `<p class="scan-help">${trHtml('Your photo is with the AI. If you cancel now, you lose {0} credits. If something goes wrong on our side, we return them automatically.', paid.atStake)}</p>`;
+}
+/** After the error of a photo. */
+export function renderCreditsNote({ creditsNote }: FoodScanItem): string { return creditsNote ? ` ${trHtml(creditsNote)}` : ''; }
+export function renderCreditsWay({ id, creditsProblem: problem }: FoodScanItem): string { return renderCreditsButton(problem ?? null, `scan-credits-${escapeHtml(id)}`); }

@@ -89,6 +89,8 @@ const ERROR_KEYS: Readonly<Record<string, string>> = {
   insufficient_credits: 'Not enough credits for an AI scan. You can still enter it yourself, free.',
   account_required: 'Link an account to scan with AI.',
   billing_unavailable: 'The credit system does not answer, so nothing was sent to the AI and no credits were used.',
+  // From the app itself: without a record a lost connection could cost the credits and the result.
+  scan_not_saved: 'Nothing can be saved on this device right now, so nothing was sent to the AI and no credits were used.',
 };
 
 export class FoodAnalysisServiceError extends Error {
@@ -280,7 +282,7 @@ async function encodePhoto(photo: Blob, signal: AbortSignal): Promise<string> {
 async function uploadPhoto({ photo, sidePhoto, maySendSidePhoto, language, signal, onProgress, dishHint, beforePhotoUpload, libraryOnly }: FoodAnalysisRequest,
   libraryFields: Record<string, unknown>, selectedConfig: PublicConfig, selectedFrame: string, libraryIsOpen: boolean): Promise<unknown> {
   if (libraryOnly && !libraryIsOpen) return { kind: 'food_library_miss' };
-  const pass = await beforePhotoUpload?.();
+  const pass = await beforePhotoUpload?.(libraryIsOpen);
   const paid = pass && 'jobId' in pass ? pass : undefined, onlyLooks = libraryOnly || (pass && 'libraryOnly' in pass);
   if (onlyLooks && !libraryIsOpen) return { kind: 'food_library_miss' };
   const encoded = await encodePhoto(photo, signal);

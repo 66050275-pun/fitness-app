@@ -70,3 +70,6 @@
 .analysis-details > div { display: flex; flex-direction: column; gap: 16px; padding: 4px 16px 16px; }
 .food-scan-layout .nutrition-error-summary { scroll-margin-top: calc(var(--vault-bar-height) + 120px); }
 @media (max-width: 350px) { .analysis-details .grid-cols-2 { grid-template-columns: minmax(0,1fr); } }
+.scan-countdown { display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; }
+.scan-countdown-number { font: 800 56px/1.1 var(--ui-font-heading); color: var(--ui-primary); }
+.scan-countdown > button { width: 100%; }
