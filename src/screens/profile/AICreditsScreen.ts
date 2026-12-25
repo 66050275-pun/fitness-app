@@ -19,22 +19,27 @@ const heading = (key: string, id = '') => `<h2 class="ui-section-title"${id ? ` 
 /** `action` is one of ours, never a text from outside. */
 const button = (id: string, label: string, action: string, busy: boolean, look = 'ui-secondary-button w-full') =>
   `<button type="button" id="${id}" class="${look}" onclick="window.aiCredits.${action}" ${busy ? 'disabled' : ''}>${label}</button>`;
-/** A real link, because Safari opens a new tab only for the click itself. */
-const link = (id: string, href: string, label: string, look: string, onclick = '') =>
-  `<a id="${id}" href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer" class="${look}"${onclick ? ` onclick="window.aiCredits.${onclick}"` : ''}>${label}<span class="material-symbols-outlined" aria-hidden="true">open_in_new</span></a>`;
+const ELSEWHERE = '<span class="material-symbols-outlined" aria-hidden="true">open_in_new</span>';
+const link = (id: string, href: string, label: string, look: string, more = '') =>
+  `<a id="${id}" href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer" class="${look}" ${more}>${label}${ELSEWHERE}</a>`;
+/** A real link, because Safari opens a new tab only for the click itself. While something else runs it leads nowhere: the page behind
+ * it would show a code that the app has no secret for. The middle button of a mouse opens it too. */
+const googleLink = (id: string, href: string, label: string, look: string, busy: boolean) => busy
+  ? `<a id="${id}" role="link" aria-disabled="true" class="${look} opacity-50">${label}${ELSEWHERE}</a>`
+  : link(id, href, label, look, 'onclick="window.aiCredits.openedGoogle()" onauxclick="event.button === 1 && window.aiCredits.openedGoogle()"');
 const MAIN_LINK = 'ui-primary-button flex items-center justify-center gap-2';
 
 function renderNotice(notice: CreditsNotice | null): string {
   if (!notice) return '';
-  return `<div id="credits-notice" role="${notice.bad ? 'alert' : 'status'}" class="rounded-2xl p-4 border flex items-start gap-3 text-sm font-semibold leading-relaxed ${notice.bad
+  return `<div id="credits-notice" tabindex="-1" role="${notice.bad ? 'alert' : 'status'}" class="rounded-2xl p-4 border flex items-start gap-3 text-sm font-semibold leading-relaxed ${notice.bad
     ? 'border-error/30 bg-error/10 text-[color:var(--ui-error)]' : 'border-primary/30 bg-primary/10 text-ui-text'}"><span class="material-symbols-outlined text-[20px]" aria-hidden="true">${notice.bad ? 'error' : 'info'}</span><span class="min-w-0 break-words">${trHtml(notice.text, notice.value)}</span></div>`;
 }
 /** One field with its button. The draft stays when the app draws the screen again. */
-function renderForm(id: string, action: string, field: { id: string; label: string; attributes: string }, submit: string, busy: boolean, look = 'ui-primary-button'): string {
+function renderForm(id: string, action: string, field: { id: 'credits-code' | 'credits-email'; label: string; attributes: string }, submit: string, busy: boolean, look = 'ui-primary-button'): string {
   return `<form id="${id}" class="flex flex-col gap-3" data-preserve-draft novalidate onsubmit="window.aiCredits.${action}(event)">
     <label class="text-sm font-semibold text-ui-text" for="${field.id}">${trHtml(field.label)}</label>
-    <input id="${field.id}" class="ui-field w-full px-4" ${field.attributes} ${creditsState().notice?.bad ? 'aria-invalid="true" aria-describedby="credits-notice"' : ''}>
-    <button type="submit" class="${look}" ${busy ? 'disabled' : ''}>${trHtml(submit)}</button></form>`;
+    <input id="${field.id}" class="ui-field w-full px-4" ${field.attributes} ${creditsState().notice?.field === field.id ? 'aria-invalid="true" aria-describedby="credits-notice"' : ''}>
+    <button type="submit" id="${id}-submit" class="${look}" ${busy ? 'disabled' : ''}>${trHtml(submit)}</button></form>`;
 }
 
 function renderStart({ offer, google, busy }: CreditsState): string {
@@ -43,7 +48,7 @@ function renderStart({ offer, google, busy }: CreditsState): string {
   return card(
     text('Scanning with AI uses credits. The food library, manual entry and everything offline stay free and need no account.'),
     offer.trialCredits > 0 ? `<p class="text-sm font-semibold text-ui-text">${trHtml('New accounts get {0} trial credits.', number(offer.trialCredits))}</p>` : '',
-    google ? link('credits-google', google.href, trHtml('Sign in with Google'), MAIN_LINK, 'openedGoogle()') : '',
+    google ? googleLink('credits-google', google.href, trHtml('Sign in with Google'), MAIN_LINK, busy) : '',
     byMail ? renderForm('credits-email-form', 'sendEmail', { id: 'credits-email', label: google ? 'Or get a code by email' : 'Get a code by email', attributes: 'type="email" inputmode="email" autocomplete="email" maxlength="254"' }, 'Send the code', busy, google ? 'ui-secondary-button w-full' : 'ui-primary-button') : '',
     google || byMail ? '' : text('Signing in is not possible right now. Try again later.'),
   ) + card(heading('What the server keeps'), renderKept());
@@ -57,12 +62,13 @@ function renderCode({ link: waiting, google, busy }: CreditsState): string {
   const isDelete = waiting?.purpose === 'delete';
   return card(
     heading(isDelete ? 'Delete the account' : 'Sign in'),
-    text(waiting?.provider === 'google' ? 'Sign in on the page that opened. It shows a code. Type it here.' : 'If a mail could be sent, it arrives in a minute. Look in the spam folder too.'),
-    renderForm('credits-code-form', 'submitCode', { id: 'credits-code', label: 'Enter the 6-digit code', attributes: 'type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]*" style="letter-spacing:.3em"' },
+    waiting?.provider === 'google' ? text('Sign in on the page that opened. It shows a code. Type it here.')
+      : text('If a mail could be sent, it arrives in a minute. Look in the spam folder too.') + text('At most 3 mails an hour go to one address.'),
+    renderForm('credits-code-form', 'submitCode', { id: 'credits-code', label: 'Enter the 6-digit code', attributes: 'type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="12" style="letter-spacing:.3em"' },
       isDelete ? 'Delete my account' : 'Continue', busy, isDelete ? 'ui-secondary-button is-danger w-full' : 'ui-primary-button'),
     // aiCreditsController.ts fills in the time and shows the button, so that the screen is not drawn again every second.
     `<p id="credits-time-left" class="${TEXT}"></p>`,
-    google ? link('credits-reopen', google.href, trHtml('Open the page again'), 'ui-secondary-button w-full', 'openedGoogle()')
+    google ? googleLink('credits-reopen', google.href, trHtml('Open the page again'), 'ui-secondary-button w-full', busy)
       : `<button type="button" id="credits-resend" class="ui-secondary-button w-full" onclick="window.aiCredits.sendAgain()" hidden ${busy ? 'disabled' : ''}>${trHtml('Send a new code')}</button>`,
     button('credits-start-over', trHtml('Cancel'), 'startOver()', busy, 'ui-text-button self-center'),
   );
@@ -83,11 +89,12 @@ function renderHistory({ history: { lines, next, is }, busy }: CreditsState): st
     return `<li class="flex items-start justify-between gap-3 py-3 border-b border-outline-variant/20 last:border-b-0"><span class="min-w-0 break-words text-sm font-semibold text-ui-text">${escapeHtml(label)}<span class="block text-xs font-normal text-ui-muted mt-0.5">${escapeHtml(moment(line.at))}</span></span>${change ? `<span class="shrink-0 text-sm font-bold text-ui-text">${escapeHtml(change)}</span>` : ''}</li>`;
   }).join('');
   return card(
-    heading('History'),
+    heading('History', 'credits-history-title'),
     rows ? `<ul class="flex flex-col">${rows}</ul>` : is === 'ready' ? text('Nothing here yet.') : '',
     is === 'loading' ? `<p class="${TEXT}" role="status">${trHtml('Loading…')}</p>` : '',
     is === 'failed' ? `<p class="text-sm font-semibold text-[color:var(--ui-error)]" role="alert">${trHtml('The history cannot be loaded right now.')}</p>` : '',
-    is === 'failed' || (is === 'ready' && next) ? button('credits-more', trHtml(is === 'failed' ? 'Try loading credits again' : 'Show older entries'), 'moreHistory()', busy) : '',
+    // It stays while older lines load, so that it keeps the focus.
+    is === 'failed' || next ? button('credits-more', trHtml(is === 'failed' ? 'Try loading credits again' : 'Show older entries'), 'moreHistory()', busy) : '',
   );
 }
 const renderClosing = (deleteAfter: string, busy: boolean) => card(
@@ -99,8 +106,7 @@ function renderAccount(state: CreditsState): string {
   const { account, wallet, price } = state.overview, { busy } = state;
   return (account.deleteAfter ? renderClosing(account.deleteAfter, busy) : '') + card(
     heading('Balance'),
-    `<p class="flex items-baseline gap-2 text-ui-text"><span id="credits-balance" class="font-heading font-extrabold text-4xl leading-tight">${number(wallet.total)}</span><span class="text-sm font-semibold text-ui-muted">${trHtml('credits')}</span></p>`,
-    wallet.other > 0 ? text('Trial credits: {0}', number(wallet.other)) : '',
+    `<p class="flex flex-wrap items-baseline gap-x-2 text-ui-text"><span id="credits-balance" class="min-w-0 break-words font-heading font-extrabold text-4xl leading-tight">${number(wallet.total)}</span><span class="text-sm font-semibold text-ui-muted">${trHtml('credits')}</span></p>`,
     wallet.held > 0 ? text('{0} more credits are set aside for a scan that is running.', number(wallet.held)) : '',
     wallet.nextExpiry ? `<p class="text-sm font-semibold text-ui-text">${trHtml('{0} credits expire on {1}', number(wallet.nextExpiry.credits), day(wallet.nextExpiry.at))}</p>` : '',
     text('One AI photo scan uses {0} credits.', number(price)),
@@ -123,7 +129,7 @@ function renderDelete({ overview, offer, google, busy }: CreditsState): string {
     text('All devices are signed out right away. You have 7 days to change your mind: sign in again to keep the account.'),
     text('This deletes only the account for AI credits. It does not touch the diary and body data on this device. To delete those, use Data & Privacy.'),
     text(google || byMail ? 'Sign in again first, so that nobody else can delete it.' : 'Signing in is not possible right now. Try again later.'),
-    google ? link('credits-google', google.href, trHtml('Sign in with Google'), MAIN_LINK, 'openedGoogle()') : '',
+    google ? googleLink('credits-google', google.href, trHtml('Sign in with Google'), MAIN_LINK, busy) : '',
     byMail ? button('credits-mail-me', trHtml('Send a code to {0}', account.email), 'mailMe()', busy, google ? 'ui-secondary-button w-full' : 'ui-primary-button') : '',
     button('credits-start-over', trHtml('Cancel'), 'retry()', busy, 'ui-text-button self-center'),
   );

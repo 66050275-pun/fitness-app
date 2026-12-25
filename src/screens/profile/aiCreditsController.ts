@@ -2,15 +2,16 @@
  * What happens on the screen about credits (AICreditsScreen.ts draws it): signing in, the balance, signing out, deleting the account.
  * Nothing is asked before the screen is open, and what it knows is forgotten when it closes or the vault locks.
  */
-import { BillingError, LINK_LIFETIME_MS, completeLink, dropLink, getAccount, getHistory, getPublic, hasBillingSession, keepAccount, pendingLink, reopenGoogleLink,
-  requestDeletion, signOut, startEmailLink, startGoogleLink, stopBillingRequests,
+import { BillingError, LINK_LIFETIME_MS, completeLink, dropLink, getAccount, getHistory, getPublic, hasBillingSession, hasLinkJustEnded, isDeletionUncertain, keepAccount, pendingLink,
+  reopenGoogleLink, requestDeletion, setLinkAside, signOut, startEmailLink, startGoogleLink, stopBillingRequests,
   type BillingErrorCode, type BillingOverview, type BillingPublic, type GoogleLink, type HistoryLine, type LinkPurpose, type PendingLink } from '../../services/billingClient.ts';
 import { isVaultUnlocked } from '../../services/privateStorage.ts';
 import { isBillingAvailable } from '../../services/streamlitFoodAnalysis.ts';
 import { tr } from '../../i18n/index.ts';
 
-/** A key of messages.json with its values, and whether it went wrong. */
-export interface CreditsNotice { text: string; value?: number; bad?: boolean }
+const TITLE = 'credits-title', NOTICE = 'credits-notice', CODE = 'credits-code', EMAIL = 'credits-email', DELETE_TITLE = 'credits-delete-title', MORE = 'credits-more', HISTORY_TITLE = 'credits-history-title';
+/** A key of messages.json with its value, whether something went wrong, and the field that has to be changed. */
+export interface CreditsNotice { text: string; value?: number; bad?: boolean; field?: typeof CODE | typeof EMAIL }
 export interface CreditsState {
   step: 'loading' | 'unavailable' | 'start' | 'code' | 'account' | 'delete' | 'closing';
   busy: boolean;
@@ -18,27 +19,34 @@ export interface CreditsState {
   offer: BillingPublic | null;
   google: GoogleLink | null;
   link: PendingLink | null;
+  /** The last mail may never have been asked for, so another one can be sent at once. */
+  mailUncertain: boolean;
   overview: BillingOverview | null;
   history: { lines: HistoryLine[]; next: string | null; is: 'loading' | 'ready' | 'failed' };
   /** After a deletion was asked for. */
   deleteAfter: string | null;
 }
-export const EMPTY_CREDITS: Readonly<CreditsState> = Object.freeze({ step: 'loading', busy: false, notice: null, offer: null, google: null, link: null, overview: null,
+export const EMPTY_CREDITS: Readonly<CreditsState> = Object.freeze({ step: 'loading', busy: false, notice: null, offer: null, google: null, link: null, mailUncertain: false, overview: null,
   history: Object.freeze({ lines: [], next: null, is: 'loading' }) as CreditsState['history'], deleteAfter: null });
 
 export const CANNOT_LOAD = 'Credits cannot be loaded right now. The rest of the app works as usual.';
+const DID_NOT_WORK: CreditsNotice = { text: 'That did not work. You can try again.', bad: true };
 const SIGNED_OUT: CreditsNotice = { text: 'You are signed out. Sign in to see your credits.' };
+/** Signing in would stop the deletion, so whoever wants it has to know. */
+const MAY_BE_DELETED: CreditsNotice = { text: 'You are signed out on all devices. If you asked to delete your account, it will be deleted 7 days after that. Sign in before then only if you want to keep it.' };
+const DELETION_UNCERTAIN: CreditsNotice = { text: 'No answer came, so it is not certain whether your account will be deleted.', bad: true };
+const NOT_DELETED: CreditsNotice = { text: 'No answer came, and your account is not being deleted so far. You can try again.', bad: true };
 const CODE_OVER: CreditsNotice = { text: 'This code no longer works. Start again.', bad: true };
-const NO_EMAIL: CreditsNotice = { text: 'This is not an email address.', bad: true };
+const NO_EMAIL: CreditsNotice = { text: 'This is not an email address.', bad: true, field: EMAIL };
 const KEPT: CreditsNotice = { text: 'Your account will not be deleted.' };
-/** After these the sign-in on its way is used up, so the screen starts again and says why. */
+/** After these the sign-in on its way is used up, or the session: the screen starts again and says why. */
 const START_AGAIN: Partial<Record<BillingErrorCode, CreditsNotice | null>> = {
   link_expired: CODE_OVER, too_many_tries: CODE_OVER, signed_out: SIGNED_OUT, provider_off: null,
+  use_first_method: null,
   other_account: { text: 'That sign-in belongs to another account. Nothing was deleted.', bad: true },
   open_hold: { text: 'A scan is still running. Try again in a few minutes.', bad: true },
 };
 const RESEND_AFTER_MS = 60_000;
-const TITLE = 'credits-title', CODE = 'credits-code', EMAIL = 'credits-email';
 
 interface CreditsHandlers {
   openedGoogle(): void; sendEmail(event: Event): void; mailMe(): void; submitCode(event: Event): void; sendAgain(): void; startOver(): void;
@@ -50,9 +58,14 @@ let state: CreditsState = EMPTY_CREDITS;
 let isOpen = false;
 /** Goes up when the screen starts afresh, so that a late answer is not taken for a new one. */
 let visit = 0;
+/** What the user has asked for and the service has not answered yet. It goes on when the screen is left, and gives what to say to
+ * whoever comes back before its end. */
+let running: Promise<CreditsNotice | null> | null = null;
+/** The day of a deletion that this app has asked for, until the vault locks. */
+let closingOn: string | null = null;
 /** For a second mail. Only as long as the screen is open. */
 let mailedTo = '';
-let focusNext: string | null = null;
+let focusNext: { id: string; stay?: boolean } | null = null;
 let clock: ReturnType<typeof setInterval> | null = null;
 let draw = () => {};
 
@@ -60,85 +73,133 @@ export function creditsState(): Readonly<CreditsState> { return state; }
 
 function show(change: Partial<CreditsState>, focus?: string): void {
   state = { ...state, ...change };
-  if (focus) focusNext = focus;
+  if (focus) focusNext = { id: focus };
   if (state.step === 'code') clock ??= setInterval(tick, 1000); else stopClock();
   draw();
 }
 function stopClock(): void { if (clock !== null) clearInterval(clock); clock = null; }
 function forget(): void { visit++; state = EMPTY_CREDITS; mailedTo = ''; focusNext = null; stopClock(); }
+const isCode = (error: unknown, code: BillingErrorCode): error is BillingError => error instanceof BillingError && error.code === code;
 
 /** Begins with whatever there is: a sign-in that waits for its code, an account, or neither. */
 async function load(notice: CreditsNotice | null = null, focus?: string): Promise<void> {
   const here = ++visit;
-  show({ ...EMPTY_CREDITS, notice }, focus);
+  // The title is there at once, a field only later.
+  const field = focus === TITLE ? undefined : focus;
+  show({ ...EMPTY_CREDITS, notice }, focus && TITLE);
+  let isUncertain = false;
   try {
+    if (running) {
+      notice = await running ?? notice;
+      if (here !== visit) return;
+      show({ notice });
+    }
+    if (hasLinkJustEnded()) notice ??= CODE_OVER;
+    isUncertain = isDeletionUncertain();
     const link = pendingLink();
-    if (link && (link.purpose === 'sign_in' || hasBillingSession())) {
+    if (link && !isUncertain && (link.purpose === 'sign_in' || hasBillingSession())) {
       const google = await reopenGoogleLink();
-      if (here === visit) show({ step: 'code', link, google });
+      if (here === visit) show({ step: 'code', link, google, notice }, field);
     } else if (hasBillingSession()) {
       const overview = await getAccount();
       if (here !== visit) return;
-      show({ step: 'account', overview });
+      if (isUncertain) dropLink();
+      show({ step: 'account', overview, notice: isUncertain ? NOT_DELETED : notice }, field);
       await loadHistory();
-    } else {
+    } else if (closingOn) show({ step: 'closing', deleteAfter: closingOn, notice });
+    else {
       const offer = await getPublic();
       const google = offer.providers.includes('google') ? await startGoogleLink() : null;
-      if (here === visit) show({ step: 'start', offer, google });
+      if (here === visit) show({ step: 'start', offer, google, notice }, field);
     }
   } catch (error) {
     if (here !== visit) return;
     // The session is forgotten by now, so this comes here once.
-    if (error instanceof BillingError && error.code === 'signed_out') await load(SIGNED_OUT, TITLE);
-    else show({ step: 'unavailable' });
+    if (isCode(error, 'signed_out')) await load(wordsFor(error), TITLE);
+    else show({ step: 'unavailable', notice: isUncertain ? DELETION_UNCERTAIN : notice });
   }
 }
 async function loadHistory(): Promise<void> {
-  const here = visit, { lines, next } = state.history;
+  const here = visit, { lines, next } = state.history, hadFocus = document.activeElement?.id === MORE;
   show({ history: { lines, next, is: 'loading' } });
   try {
     const page = await getHistory(next ?? undefined);
-    if (here === visit) show({ history: { lines: [...lines, ...page.lines], next: page.next, is: 'ready' } });
+    if (here !== visit) return;
+    // The button is gone with the last page. The older lines are where it was, so the page stays there.
+    if (hadFocus && !page.next) focusNext = { id: HISTORY_TITLE, stay: true };
+    show({ history: { lines: [...lines, ...page.lines], next: page.next, is: 'ready' } });
   } catch (error) {
     if (here !== visit) return;
-    if (error instanceof BillingError && error.code === 'signed_out') await load(SIGNED_OUT, TITLE);
+    if (isCode(error, 'signed_out')) await load(wordsFor(error), TITLE);
     else show({ history: { lines, next, is: 'failed' } });
   }
 }
+/** The user comes back to a balance that may have changed since. */
+async function checkBalance(): Promise<void> {
+  const here = visit, before = JSON.stringify(state.overview);
+  try {
+    const overview = await getAccount();
+    if (here === visit && !state.busy && JSON.stringify(overview) !== before) await load(null, TITLE);
+  } catch (error) {
+    if (here !== visit || state.busy) return;
+    if (isCode(error, 'signed_out')) await load(wordsFor(error), TITLE);
+    else show({ ...EMPTY_CREDITS, step: 'unavailable' }, TITLE);
+  }
+}
 
-/** One request that the user has asked for. A second press before its answer does nothing. */
-async function act<T>(request: () => Promise<T>, done: (answer: T) => void, otherwise?: CreditsNotice): Promise<void> {
-  if (state.busy || !isOpen) return;
+function wordsFor(error: unknown, otherwise: CreditsNotice = DID_NOT_WORK): CreditsNotice | null {
+  const { code, left, provider, deletionAsked } = error instanceof BillingError ? error : new BillingError('unavailable');
+  if (code === 'code_wrong') return { text: 'This code is not right. Tries left: {0}', value: left, bad: true, field: CODE };
+  if (code === 'email_invalid') return NO_EMAIL;
+  if (code === 'use_first_method') return { text: provider === 'google' ? 'This account was made with Google. Use that to sign in.' : 'This account was made with an email code. Use that to sign in.', bad: true };
+  if (code === 'signed_out' && deletionAsked) return MAY_BE_DELETED;
+  return code in START_AGAIN ? START_AGAIN[code]! : otherwise;
+}
+/**
+ * One thing that the user has asked for. A second press before its answer does nothing. `late` is what to say about an answer to
+ * somebody who has left the screen meanwhile and come back.
+ */
+function act<T>(request: () => Promise<T>, done: (answer: T) => void, { otherwise, late }: { otherwise?: CreditsNotice; late?: (answer: T) => CreditsNotice | null } = {}): void {
+  if (state.busy || running || !isOpen) return;
   const here = visit;
   show({ busy: true, notice: null });
-  let next: () => void;
-  try { const answer = await request(); next = () => done(answer); }
-  catch (error) { next = () => trouble(error, otherwise); }
-  if (here !== visit) return;
-  state = { ...state, busy: false };
-  next();
+  const mine: Promise<CreditsNotice | null> = request().then(
+    answer => ({ next: () => done(answer), words: late?.(answer) ?? null }),
+    error => ({ next: () => trouble(error, otherwise), words: wordsFor(error, otherwise) }),
+  ).then(({ next, words }) => {
+    if (running === mine) running = null;
+    if (here !== visit) return words;
+    state = { ...state, busy: false };
+    next();
+    return null;
+  });
+  running = mine;
 }
-function trouble(error: unknown, otherwise: CreditsNotice = { text: CANNOT_LOAD, bad: true }): void {
-  const { code, left, provider } = error instanceof BillingError ? error : new BillingError('unavailable');
-  if (code === 'code_wrong') {
-    const field = document.getElementById(CODE) as HTMLInputElement | null;
-    if (field) field.value = '';
-    show({ notice: { text: 'This code is not right. Tries left: {0}', value: left, bad: true } }, CODE);
-  } else if (code === 'email_invalid') show({ notice: NO_EMAIL }, EMAIL);
-  else if (code === 'use_first_method')
-    void load({ text: provider === 'google' ? 'This account was made with Google. Use that to sign in.' : 'This account was made with an email code. Use that to sign in.', bad: true }, TITLE);
-  else if (code in START_AGAIN) void load(START_AGAIN[code], TITLE);
-  else show({ notice: otherwise });
+function trouble(error: unknown, otherwise?: CreditsNotice): void {
+  const notice = wordsFor(error, otherwise), code = error instanceof BillingError ? error.code : 'unavailable';
+  if (code in START_AGAIN) { void load(notice, TITLE); return; }
+  const wrong = notice?.field === CODE ? document.getElementById(CODE) as HTMLInputElement | null : null;
+  if (wrong) wrong.value = '';
+  show({ notice }, notice?.field ?? NOTICE);
 }
 
-function mail(address: string, purpose: LinkPurpose, notice: CreditsNotice | null = null): void {
-  void act(() => startEmailLink(address, purpose), () => { mailedTo = address; show({ step: 'code', link: pendingLink(), google: null, notice }, CODE); });
+function mail(address: () => Promise<string> | string, purpose: LinkPurpose, notice: CreditsNotice | null = null): void {
+  act(async () => {
+    const to = await address();
+    try { await startEmailLink(to, purpose); return { to, isCertain: true }; }
+    // The mail may have been sent. Then its code needs a field.
+    catch (error) { if (isCode(error, 'unavailable')) return { to, isCertain: false }; throw error; }
+  }, ({ to, isCertain }) => {
+    mailedTo = to;
+    show({ step: 'code', link: pendingLink(), google: null, mailUncertain: !isCertain,
+      notice: isCertain ? notice : { text: 'No answer came. If a mail arrives, type its code here. If not, send a new code.', bad: true } }, CODE);
+  });
 }
 
 const handlers: CreditsHandlers = {
   /** In the click on the link to Google. The link has to stay until the browser has followed it, so the screen changes after that. */
   openedGoogle() {
-    if (!state.google || state.busy) return;
+    if (!state.google) return;
     const here = visit;
     state.google.opened();
     setTimeout(() => { if (here === visit) show({ step: 'code', link: pendingLink(), notice: null }, CODE); });
@@ -146,54 +207,68 @@ const handlers: CreditsHandlers = {
   sendEmail(event) {
     event.preventDefault();
     const address = (document.getElementById(EMAIL) as HTMLInputElement | null)?.value.trim() ?? '';
-    if (/^[^\s@]+@[^\s@]+$/.test(address)) mail(address, 'sign_in');
+    if (/^[^\s@]+@[^\s@]+$/.test(address)) mail(() => address, 'sign_in');
     else show({ notice: NO_EMAIL }, EMAIL);
   },
-  mailMe() { if (state.overview) mail(state.overview.account.email, 'delete'); },
+  mailMe() { const address = state.overview?.account.email; if (address) mail(() => address, 'delete'); },
   submitCode(event) {
     event.preventDefault();
     const code = (document.getElementById(CODE) as HTMLInputElement | null)?.value.replace(/\s/g, '') ?? '';
-    if (!/^\d{6}$/.test(code)) { show({ notice: { text: 'Enter all 6 digits.', bad: true } }, CODE); return; }
-    if (state.link?.purpose === 'delete') void act(() => requestDeletion(code), deleteAfter => { visit++; show({ ...EMPTY_CREDITS, step: 'closing', deleteAfter }, TITLE); });
-    else void act(() => completeLink(code), ({ deletionStopped }) => void load(deletionStopped ? KEPT : null, TITLE));
+    if (!/^\d{6}$/.test(code)) { show({ notice: { text: 'Enter all 6 digits.', bad: true, field: CODE } }, CODE); return; }
+    if (state.link?.purpose !== 'delete') {
+      act(() => completeLink(code), ({ deletionStopped }) => { closingOn = null; void load(deletionStopped ? KEPT : null, TITLE); }, { late: ({ deletionStopped }) => { closingOn = null; return deletionStopped ? KEPT : null; } });
+      return;
+    }
+    act(async () => {
+      try { closingOn = await requestDeletion(code); return null; }
+      catch (error) { if (isCode(error, 'unavailable')) return DELETION_UNCERTAIN; throw error; }
+      // Either way load() finds out how it stands, and says so.
+    }, notice => void load(notice, TITLE), { late: notice => notice });
   },
   sendAgain() {
+    const again: CreditsNotice = { text: 'If a new mail could be sent, it arrives in a minute. If none comes, use the last code.' };
     if (!state.link) return;
+    if (mailedTo) { const address = mailedTo; mail(() => address, state.link.purpose, again); }
     // After a lock the address is forgotten.
-    if (mailedTo) mail(mailedTo, state.link.purpose, { text: 'If a new mail could be sent, it arrives in a minute. If none comes, use the last code.' });
-    else handlers.startOver();
+    else if (state.link.purpose === 'delete') mail(async () => (await getAccount()).account.email, 'delete', again);
+    else if (!state.busy) { setLinkAside(); void load({ text: 'Type your email again to get a new code.' }, EMAIL); }
   },
-  startOver() { if (state.busy) return; dropLink(); void load(null, TITLE); },
+  startOver() { if (state.busy) return; setLinkAside(); void load(null, TITLE); },
   retry() { void load(null, TITLE); },
   moreHistory() { if (state.step === 'account' && state.history.is !== 'loading') void loadHistory(); },
   signOut(everywhere) {
-    if (everywhere) void act(() => signOut(true), () => void load({ text: 'You are signed out on all devices.' }, TITLE), { text: 'That did not work. You are still signed in.', bad: true });
-    else if (!state.busy) { void signOut(false); void load(null, TITLE); }
+    if (everywhere) act(() => signOut(true), () => void load({ text: 'You are signed out on all devices.' }, TITLE),
+      { otherwise: { text: 'No answer came. It is not certain that all devices are signed out. Try again.', bad: true }, late: () => ({ text: 'You are signed out on all devices.' }) });
+    else if (!state.busy) { void signOut(false); void load({ text: 'You are signed out on this device.' }, TITLE); }
   },
+  /** Asks again what is there to lose. That also finds out whether this session is still good for deleting anything. */
   askDelete() {
-    const ways = state.overview?.account.providers;
-    if (!ways) return;
-    void act(async () => {
-      const offer = await getPublic();
-      return { offer: { ...offer, providers: offer.providers.filter(way => ways.includes(way)) }, google: offer.providers.includes('google') && ways.includes('google') ? await startGoogleLink('delete') : null };
-    }, found => show({ step: 'delete', ...found }, 'credits-delete-title'));
+    if (!state.overview) return;
+    act(async () => {
+      try {
+        const overview = await getAccount(), offer = await getPublic(), ways = overview.account.providers;
+        return { overview, offer: { ...offer, providers: offer.providers.filter(way => ways.includes(way)) },
+          google: offer.providers.includes('google') && ways.includes('google') ? await startGoogleLink('delete') : null };
+      } catch (error) { if (isCode(error, 'unavailable')) return null; throw error; }
+    }, found => { if (found) show({ step: 'delete', ...found }, DELETE_TITLE); else show({ ...EMPTY_CREDITS, step: 'unavailable' }, TITLE); });
   },
   /** A deletion ends every session. So "Keep my account" is mostly a new sign-in, which stops the deletion by itself. */
   keep() {
-    if (state.overview) void act(keepAccount, () => void load(KEPT, TITLE));
-    else void load({ text: 'Sign in to keep your account.' }, TITLE);
+    if (state.overview) { act(keepAccount, () => void load(KEPT, TITLE), { late: () => KEPT }); return; }
+    closingOn = null;
+    void load({ text: 'Sign in to keep your account.' }, TITLE);
   },
 };
 
 function tick(): void {
-  const { link } = state;
+  const { link, mailUncertain } = state;
   if (!link) return;
   const left = link.expiresAt - Date.now();
-  if (left <= 0 && !state.busy) { dropLink(); void load(CODE_OVER); return; }
+  if (left <= 0 && !state.busy) { dropLink(); void load(CODE_OVER, TITLE); return; }
   const seconds = Math.max(0, Math.ceil(left / 1000));
   const label = document.getElementById('credits-time-left'), again = document.getElementById('credits-resend');
-  if (label) label.textContent = tr('Time left: {0}', `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`);
-  if (again) again.hidden = left > LINK_LIFETIME_MS - RESEND_AFTER_MS;
+  if (label) label.textContent = link.isExact ? tr('Time left: {0}', `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`) : tr('A code works for 10 minutes.');
+  if (again) again.hidden = !mailUncertain && left > LINK_LIFETIME_MS.email - RESEND_AFTER_MS;
 }
 
 /** Call with every drawing of the app: whether this screen is the one on show. */
@@ -209,19 +284,22 @@ export function syncAICredits(open: boolean): void {
 export function refreshAICredits(): void {
   if (!isOpen) return;
   if (state.step === 'code') tick();
-  const target = focusNext && document.getElementById(focusNext);
-  focusNext = null;
+  const target = focusNext && document.getElementById(focusNext.id);
   // A new step begins at its top, also when the button for it was far down.
-  if (target) { window.scrollTo({ top: 0, behavior: 'instant' }); target.focus({ preventScroll: true }); }
+  if (target && !focusNext!.stay) window.scrollTo({ top: 0, behavior: 'instant' });
+  target?.focus({ preventScroll: true });
+  focusNext = null;
 }
-/** For "Delete all local data", which has emptied the vault. The service is not told. */
-export function forgetCredits(): void { stopBillingRequests(); forget(); }
+/** For a lock, and for "Delete all local data", which has emptied the vault. The service is not told. */
+export function forgetCredits(): void { stopBillingRequests(); forget(); running = null; closingOn = null; }
 
 export function bindAICreditsHandlers(redraw: () => void): void {
   draw = redraw;
   window.aiCredits = handlers;
   document.addEventListener('nutriai:lock-start', forgetCredits);
-  // The vault could not be locked, and the user went back to the app.
-  document.addEventListener('nutriai:lock-end', () => { if (isOpen && isVaultUnlocked()) void load(); });
+  // The vault could not be locked. The lock screen is still in front and tries again every second, so nothing is asked before the
+  // user is back and presses the button.
+  document.addEventListener('nutriai:lock-end', () => { if (isOpen && isVaultUnlocked()) show({ ...EMPTY_CREDITS, step: 'unavailable' }); });
   document.addEventListener('nutriai:billing-change', () => { if (isOpen && isBillingAvailable()) void load(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && isOpen && state.step === 'account' && !state.busy) void checkBalance(); });
 }

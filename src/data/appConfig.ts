@@ -114,7 +114,7 @@ export const PRIVACY_POLICY_DOC: LegalDocument = {
     },
     {
       get title() { return tr("2. Zero Telemetry & Tracking"); },
-      get content() { return tr("We do not employ third-party behavioral trackers, advertising pixels, or telemetry SDKs, and the app makes no analytics requests. Only if you link an account for AI credits, the app talks to our credits service about that account: signing in, your email, your balance, and a random job number for each scan. It sends no health data there. Hosting services handle page requests and network metadata. Public source code does not publish the browser vault. This does not protect against a compromised device, malicious browser extension, or malicious future app update while unlocked."); }
+      get content() { return tr("We do not employ third-party behavioral trackers, advertising pixels, or telemetry SDKs, and the app makes no analytics requests. Only if you open AI credits or link an account there, the app talks to our credits service: about signing in, your email, your balance, and a random job number for each scan. It sends no health data there. Hosting services handle page requests and network metadata. Public source code does not publish the browser vault. This does not protect against a compromised device, malicious browser extension, or malicious future app update while unlocked."); }
     },
     {
       get title() { return tr("3. User Rights & Data Deletion"); },

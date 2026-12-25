@@ -1904,9 +1904,9 @@
     "en": "2. Zero Telemetry & Tracking",
     "th": "2. ไม่มีการติดตามพฤติกรรม"
   },
-  "We do not employ third-party behavioral trackers, advertising pixels, or telemetry SDKs, and the app makes no analytics requests. Only if you link an account for AI credits, the app talks to our credits service about that account: signing in, your email, your balance, and a random job number for each scan. It sends no health data there. Hosting services handle page requests and network metadata. Public source code does not publish the browser vault. This does not protect against a compromised device, malicious browser extension, or malicious future app update while unlocked.": {
-    "en": "We do not employ third-party behavioral trackers, advertising pixels, or telemetry SDKs, and the app makes no analytics requests. Only if you link an account for AI credits, the app talks to our credits service about that account: signing in, your email, your balance, and a random job number for each scan. It sends no health data there. Hosting services handle page requests and network metadata. Public source code does not publish the browser vault. This does not protect against a compromised device, malicious browser extension, or malicious future app update while unlocked.",
-    "th": "เราไม่ใช้ตัวติดตามพฤติกรรม พิกเซลโฆษณา หรือชุดเครื่องมือส่งข้อมูลการใช้งาน และแอปไม่ส่งคำขอวิเคราะห์การใช้งาน เฉพาะเมื่อคุณเชื่อมบัญชีสำหรับเครดิต AI แอปจะติดต่อบริการเครดิตของเราเรื่องบัญชีนั้น ได้แก่ การเข้าสู่ระบบ อีเมล ยอดเครดิต และเลขงานแบบสุ่มของแต่ละสแกน โดยไม่ส่งข้อมูลสุขภาพไปที่นั่น ผู้ให้บริการโฮสต์จัดการคำขอหน้าเว็บและข้อมูลเครือข่าย ซอร์สโค้ดสาธารณะไม่เผยแพร่คลังข้อมูลเบราว์เซอร์ การเข้ารหัสไม่ป้องกันอุปกรณ์ที่ถูกเจาะ ส่วนขยายเบราว์เซอร์ที่เป็นอันตราย หรือการอัปเดตแอปที่เป็นอันตรายขณะปลดล็อก"
+  "We do not employ third-party behavioral trackers, advertising pixels, or telemetry SDKs, and the app makes no analytics requests. Only if you open AI credits or link an account there, the app talks to our credits service: about signing in, your email, your balance, and a random job number for each scan. It sends no health data there. Hosting services handle page requests and network metadata. Public source code does not publish the browser vault. This does not protect against a compromised device, malicious browser extension, or malicious future app update while unlocked.": {
+    "en": "We do not employ third-party behavioral trackers, advertising pixels, or telemetry SDKs, and the app makes no analytics requests. Only if you open AI credits or link an account there, the app talks to our credits service: about signing in, your email, your balance, and a random job number for each scan. It sends no health data there. Hosting services handle page requests and network metadata. Public source code does not publish the browser vault. This does not protect against a compromised device, malicious browser extension, or malicious future app update while unlocked.",
+    "th": "เราไม่ใช้ตัวติดตามพฤติกรรม พิกเซลโฆษณา หรือชุดเครื่องมือส่งข้อมูลการใช้งาน และแอปไม่ส่งคำขอวิเคราะห์การใช้งาน เฉพาะเมื่อคุณเปิดหน้าเครดิต AI หรือเชื่อมบัญชีที่นั่น แอปจะติดต่อบริการเครดิตของเราเรื่องการเข้าสู่ระบบ อีเมล ยอดเครดิต และเลขงานแบบสุ่มของแต่ละสแกน โดยไม่ส่งข้อมูลสุขภาพไปที่นั่น ผู้ให้บริการโฮสต์จัดการคำขอหน้าเว็บและข้อมูลเครือข่าย ซอร์สโค้ดสาธารณะไม่เผยแพร่คลังข้อมูลเบราว์เซอร์ การเข้ารหัสไม่ป้องกันอุปกรณ์ที่ถูกเจาะ ส่วนขยายเบราว์เซอร์ที่เป็นอันตราย หรือการอัปเดตแอปที่เป็นอันตรายขณะปลดล็อก"
   },
   "3. User Rights & Data Deletion": {
     "en": "3. User Rights & Data Deletion",
@@ -11475,12 +11475,10 @@
   "This account was made with an email code. Use that to sign in.": { "en": "This account was made with an email code. Use that to sign in.", "th": "บัญชีนี้สร้างด้วยรหัสทางอีเมล ใช้วิธีนั้นเข้าสู่ระบบ" },
   "You are signed out. Sign in to see your credits.": { "en": "You are signed out. Sign in to see your credits.", "th": "คุณออกจากระบบแล้ว เข้าสู่ระบบเพื่อดูเครดิต" },
   "You are signed out on all devices.": { "en": "You are signed out on all devices.", "th": "ออกจากระบบทุกเครื่องแล้ว" },
-  "That did not work. You are still signed in.": { "en": "That did not work. You are still signed in.", "th": "ยังไม่สำเร็จ คุณยังเข้าสู่ระบบอยู่" },
   "Credits cannot be loaded right now. The rest of the app works as usual.": { "en": "Credits cannot be loaded right now. The rest of the app works as usual.", "th": "ตอนนี้โหลดเครดิตไม่ได้ ส่วนอื่นของแอปใช้ได้ตามปกติ" },
   "Try loading credits again": { "en": "Try again", "th": "ลองใหม่" },
   "Balance": { "en": "Balance", "th": "ยอดคงเหลือ" },
   "credits": { "en": "credits", "th": "เครดิต" },
-  "Trial credits: {0}": { "en": "Trial credits: {0}", "th": "เครดิตทดลองใช้: {0}" },
   "{0} more credits are set aside for a scan that is running.": { "en": "{0} more credits are set aside for a scan that is running.", "th": "กันไว้อีก {0} เครดิตสำหรับสแกนที่กำลังทำอยู่" },
   "{0} credits expire on {1}": { "en": "{0} credits expire on {1}", "th": "{0} เครดิตหมดอายุวันที่ {1}" },
   "One AI photo scan uses {0} credits.": { "en": "One AI photo scan uses {0} credits.", "th": "สแกนด้วย AI 1 รูปใช้ {0} เครดิต" },
@@ -11520,5 +11518,14 @@
   "Your account for AI credits is not deleted. You can delete it in Profile, under AI credits.": { "en": "Your account for AI credits is not deleted. You can delete it in Profile, under AI credits.", "th": "บัญชีสำหรับเครดิต AI ไม่ถูกลบ ถ้าจะลบ ให้ไปที่โปรไฟล์ แล้วเปิดเครดิต AI" },
   "An account is optional and only for AI credits.": { "en": "An account is optional and only for AI credits.", "th": "บัญชีเป็นทางเลือก ใช้กับเครดิต AI เท่านั้น" },
   "Clearer privacy text": { "en": "Clearer privacy text", "th": "ข้อความความเป็นส่วนตัวชัดขึ้น" },
-  "Clearer privacy text about what stays on your device": { "en": "Clearer privacy text about what stays on your device", "th": "ข้อความความเป็นส่วนตัวชัดขึ้นว่าอะไรอยู่ในเครื่องคุณ" }
+  "Clearer privacy text about what stays on your device": { "en": "Clearer privacy text about what stays on your device", "th": "ข้อความความเป็นส่วนตัวชัดขึ้นว่าอะไรอยู่ในเครื่องคุณ" },
+  "You are signed out on this device.": { "en": "You are signed out on this device.", "th": "ออกจากระบบในเครื่องนี้แล้ว" },
+  "No answer came. It is not certain that all devices are signed out. Try again.": { "en": "No answer came. It is not certain that all devices are signed out. Try again.", "th": "ไม่มีคำตอบกลับมา ยังไม่แน่ว่าทุกเครื่องออกจากระบบแล้ว ลองอีกครั้ง" },
+  "No answer came. If a mail arrives, type its code here. If not, send a new code.": { "en": "No answer came. If a mail arrives, type its code here. If not, send a new code.", "th": "ไม่มีคำตอบกลับมา ถ้ามีอีเมลมา ให้นำรหัสมาใส่ที่นี่ ถ้าไม่มี ให้กดส่งรหัสใหม่" },
+  "Type your email again to get a new code.": { "en": "Type your email again to get a new code.", "th": "ใส่อีเมลอีกครั้งเพื่อรับรหัสใหม่" },
+  "At most 3 mails an hour go to one address.": { "en": "At most 3 mails an hour go to one address.", "th": "แต่ละอีเมลรับรหัสได้ไม่เกิน 3 ฉบับต่อชั่วโมง" },
+  "A code works for 10 minutes.": { "en": "A code works for 10 minutes.", "th": "รหัสใช้ได้ 10 นาที" },
+  "You are signed out on all devices. If you asked to delete your account, it will be deleted 7 days after that. Sign in before then only if you want to keep it.": { "en": "You are signed out on all devices. If you asked to delete your account, it will be deleted 7 days after that. Sign in before then only if you want to keep it.", "th": "ออกจากระบบทุกเครื่องแล้ว ถ้าคุณขอลบบัญชีไว้ บัญชีจะถูกลบเมื่อครบ 7 วันหลังจากที่ขอ เข้าสู่ระบบก่อนถึงวันนั้นเฉพาะเมื่ออยากเก็บบัญชีไว้" },
+  "No answer came, so it is not certain whether your account will be deleted.": { "en": "No answer came, so it is not certain whether your account will be deleted.", "th": "ไม่มีคำตอบกลับมา จึงยังไม่แน่ว่าบัญชีจะถูกลบหรือไม่" },
+  "No answer came, and your account is not being deleted so far. You can try again.": { "en": "No answer came, and your account is not being deleted so far. You can try again.", "th": "ไม่มีคำตอบกลับมา และตอนนี้บัญชียังไม่ถูกตั้งให้ลบ ลองอีกครั้งได้" }
 }

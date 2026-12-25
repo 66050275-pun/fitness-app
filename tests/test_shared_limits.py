@@ -44,6 +44,10 @@ def test_the_libraries_keep_their_limits(module, shared, opener, settings):
     share = getattr(module, shared)
     assert isinstance(share, OnePerProcess) and share.make is getattr(module, opener)
     assert share(settings) is None, "a library that is off"
+    # Streamlit reads the Secrets twice a second: the settings are equal every time, and never the same object.
+    made, again = [], type(settings)()
+    share = OnePerProcess(lambda given: made.append(given) or [given])
+    assert again is not settings and share(settings) is share(again) and len(made) == 1
 
 
 def test_one_for_everybody_until_the_settings_change():

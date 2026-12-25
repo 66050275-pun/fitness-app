@@ -131,7 +131,7 @@ flowchart LR
   billing -.->|"Hold credits before an AI call, settle after"| vision
 ```
 
-Billing is specified in [PAYMENT_AND_CREDIT_PLAN.md](PAYMENT_AND_CREDIT_PLAN.md). The owner has decided the main points: a separate Billing API on Google Cloud Run with its own Firestore database, Stripe for web payments, and a 3-second countdown with a free Cancel before a photo goes to the AI. None of it has code yet.
+Billing is specified in [PAYMENT_AND_CREDIT_PLAN.md](PAYMENT_AND_CREDIT_PLAN.md). The owner has decided the main points: a separate Billing API on Google Cloud Run with its own Firestore database, Stripe for web payments, and a 3-second countdown with a free Cancel before a photo goes to the AI. The service, the scan server's part and the account screen are built, and no user sees them yet. The countdown and everything about payments have no code. What is built when: Section 6 of the plan.
 
 ### 0.3 Where Everything Runs
 
@@ -588,7 +588,7 @@ flowchart TD
 | 13 | **Special Program Custom Tool Hooks** | D (Extension) | `registerSpecialProgramToolCallbacks` (`src/services/specialProgramToolCallbacks.ts`) | Callbacks take zero personal-data arguments and clear synchronously on vault lock | Hook ready + 6 built-in tools |
 | 14 | **Zero-Knowledge Encrypted Cloud Sync** | D (Extension) | `src/services/privateStorage.ts` (backup envelope) | Uploads `AES-256-GCM` ciphertext encrypted on-device; server cannot decrypt | Manual encrypted `.json` export/restore only (includes meal photo thumbnails, full photos on request) |
 | 15 | **Thai Product Copy (Open Food Facts)** | C (Data) | `src/services/packagedProductSearch.ts` + `backend/off_search.py`, `backend/off_library.py`, `scripts/off_import.py` | While typing, only the search text goes to the NutriAI server, which does not store or log it. After an online search only the found barcodes go (max 15). Pictures load from Open Food Facts. Firestore holds public product data, never who searched | Implemented: saving found products since v1.10.0, search while typing since v1.11.0. Both are off until Streamlit has the service account and `OFF_USER_AGENT`, and either the food library (row 7) is on or `OFF_LIBRARY_ENABLED = true`. The search also needs the two GitHub secrets and a first import |
-| 16 | **Billing API: Pro Subscription & Credit Wallet** | D (Extension) | Own service on Google Cloud Run; see [PAYMENT_AND_CREDIT_PLAN.md](PAYMENT_AND_CREDIT_PLAN.md) | Plan: optional account for billing only; the billing server never receives the PIN, vault key, meal photos or health records | Planned (main decisions made; the service with accounts and wallets is built in `billing_api/`, on Google Cloud since 2026-12-25, and not connected to the app yet) |
+| 16 | **Billing API: Pro Subscription & Credit Wallet** | D (Extension) | Own service on Google Cloud Run; see [PAYMENT_AND_CREDIT_PLAN.md](PAYMENT_AND_CREDIT_PLAN.md) | Plan: optional account for billing only; the billing server never receives the PIN, vault key, meal photos or health records | Planned (main decisions made; the service with accounts and wallets is built in `billing_api/` and on Google Cloud since 2026-12-25; the scan server's part and the account screen are built and stay hidden while the switch in `backend/billing_settings.py` is locked) |
 
 ---
 

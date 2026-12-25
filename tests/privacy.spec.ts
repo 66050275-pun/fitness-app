@@ -184,9 +184,11 @@ test('with credits switched on, requests go only to the announced address, and n
   await expect(app.locator('#credits-time-left')).toContainText(/Time left: (10:00|9:5\d)/);
   await app.locator('#vault-lock').click();
   await enterPin(app, pin);
+  await expect(app.locator('#vault-lock')).toBeVisible();
   await call('navigateApp', 'profile');
   await app.locator('#profile-row-ai-credits').click();
-  await app.locator('#credits-code').fill('123456');
+  // As somebody pastes it from a mail.
+  await app.locator('#credits-code').focus(); await app.locator('#credits-code').evaluate(field => document.execCommand('insertText', false, ' 123 456 ') && field);
   await app.locator('#credits-code').press('Enter');
   await expect(app.locator('#credits-balance')).toHaveText('15');
   await expect(app.locator('#credits-title')).toBeFocused();
@@ -207,5 +209,11 @@ test('with credits switched on, requests go only to the announced address, and n
   await app.locator('#profile-row-ai-credits').click();
   await expect(app.locator('#credits-google')).toBeVisible();
   expect(asked.slice(before)).toEqual(['GET /v1/public']);
+  // The owner switches credits off while the screen is open.
+  await page.frames().find(frame => frame.url().endsWith('/bridge-fixture.html'))!.evaluate(() => {
+    (parent.document.getElementById('preview') as HTMLIFrameElement).contentWindow!.postMessage({ channel: 'nutriai-food-analysis-v1', frame: 'frame-1', type: 'config', config: { ready: true, provider: 'Maxplus', model: 'vision-1',
+      accessCodeRequired: false, notice: { en: 'Notice', th: 'Notice' }, version: 'b'.repeat(24) } }, '*');
+  });
+  await expect(app.locator('#profile-row-data-privacy')).toBeVisible(); await expect(app.locator('#profile-row-ai-credits')).toHaveCount(0);
   expect(new Set(external.map(address => new URL(address).origin))).toEqual(new Set([billingAddress]));
 });

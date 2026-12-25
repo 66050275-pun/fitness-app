@@ -1,6 +1,6 @@
 # NutriAI — Future Payment, Subscription & Credit Wallet Architecture Plan
 
-Status: **Planned architecture specification.** Built so far: the service with accounts and wallets in `billing_api/` (on Google Cloud since 2026-12-25, not connected to the app) and the two scan repairs from Section 3.2 (v1.12.0). Nothing about accounts or credits is in `src/` or `backend/` yet. Revised 2026-12-25 against the code at v1.10.0 and the payment providers' public pages (Section 8). Rewarded ads (Section 3.4) and hosting (Section 1.3) added the same day.
+Status: **Planned architecture specification.** Built so far: the service with accounts and wallets in `billing_api/` (on Google Cloud since 2026-12-25), the two scan repairs from Section 3.2 (v1.12.0), the scan server's part in `backend/`, and the account and credits screen in `src/` (v1.12.1). No user sees any of the credits yet: the switch in `backend/billing_settings.py` is locked until the 3-second countdown exists (Section 6). Revised 2026-12-25 against the code at v1.10.0 and the payment providers' public pages (Section 8). Rewarded ads (Section 3.4) and hosting (Section 1.3) added the same day.
 
 This document defines the privacy-preserving monetization architecture for **NutriAI**, combining **Free Core**, **NutriAI Pro Subscriptions**, and **Credit Top-up Packs** across **Web Checkout** (PromptPay QR / cards) and **Android Google Play Billing**. It follows the Core–Plugin boundary rules in [CORE_AND_PLUGIN_FLOWS.md](CORE_AND_PLUGIN_FLOWS.md).
 
