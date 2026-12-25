@@ -286,8 +286,8 @@ export function rememberOffProducts(barcodes: readonly string[]): void {
   post({ type: 'request', id: crypto.randomUUID(), action: 'remember_off_products', payload: { barcodes: valid } });
 }
 
-function discardSelection(selectionToken: string): void {
-  if (/^[a-zA-Z0-9-]{1,80}$/.test(selectionToken)) post({ type: 'cancel', id: selectionToken });
+function discardSelection(token: string): void {
+  if (/^[a-zA-Z0-9-]{1,80}$/.test(token)) post({ type: 'cancel', id: token });
 }
 
 /** The small Streamlit wrapper handshakes and forwards only this RPC; ordinary catalog requests remain untouched. */

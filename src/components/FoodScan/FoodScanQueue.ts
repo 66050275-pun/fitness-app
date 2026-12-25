@@ -8,6 +8,9 @@ import { renderLibraryBadge } from './LibraryPortion.ts';
 import { renderSidePhotoControls } from './SidePhoto.ts';
 import type { FoodScanItem } from '../../types/index.ts';
 
+/** Under choices that are still there after a pick failed or was stopped. */
+export const PICK_AGAIN = 'Could not finish this dish. Pick it again: no new photo is needed.';
+
 function renderItem(item: FoodScanItem, index: number, canSelect: boolean, detailed: boolean, busy: boolean): string {
   const id = item.id;
   const finished = item.status === 'saved' || item.status === 'skipped';
@@ -56,7 +59,7 @@ function renderItem(item: FoodScanItem, index: number, canSelect: boolean, detai
     </div>` : ''}
     ${item.status === 'review' && item.result ? `<p class="font-heading font-bold">${escapeHtml(item.review?.name || item.result.name || '')}</p>
       <button type="button" id="scan-review-photo-${id}" class="ui-primary-button" onclick="window.scanReviewPhoto('${id}')">${trHtml('Review and log this meal')}</button>` : ''}
-    ${item.error ? `<p class="phasic-tool-error text-sm" role="alert">${trHtml(item.error)}</p>` : ''}
+    ${item.error ? `<p class="phasic-tool-error text-sm" role="alert">${item.status === 'needs_choice' && item.error !== PICK_AGAIN ? `${trHtml(item.error)} ` : ''}${trHtml(item.status === 'needs_choice' ? PICK_AGAIN : item.error)}</p>` : ''}
     ${item.error && item.status === 'review' ? `<p class="scan-help">${trHtml('The library result and your changes are still here.')}</p>` : ''}
     ${item.status === 'error' || item.status === 'needs_choice' ? `<div class="${libraryChoices ? 'grid' : 'scan-primary-actions'}">
       ${libraryChoices ? '' : `<button type="button" class="phasic-tool-secondary ui-secondary-button text-sm" id="scan-retry-${id}" onclick="window.scanRetryPhoto('${id}')" ${canSelect ? '' : 'disabled'}>${trHtml('Retry this photo')}</button>`}

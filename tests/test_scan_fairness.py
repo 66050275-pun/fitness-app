@@ -5,6 +5,7 @@ import asyncio
 import copy
 import json
 import math
+import threading
 import time
 
 import pytest
@@ -15,12 +16,12 @@ from test_off_library import bridge
 
 from backend import food_scan_pipeline, streamlit_transport
 from backend.food_cache import FoodLibrary
-from backend.food_scan_pipeline import complete_food_in_batches, run_nutrient_batches
+from backend.food_scan_pipeline import MISSING_NUTRIENTS_WARNING, complete_food_in_batches, run_nutrient_batches
 from backend.maxplus import AnalysisError
 from backend.nutrients import NUTRIENT_BATCHES, NUTRIENT_CATALOG
 from backend.settings import load_settings, with_food_library
 
-TOKEN_SECONDS = streamlit_transport.SESSION_ITEM_SECONDS
+TOKEN_SECONDS = 20 * 60
 RESULT_FIELDS = ("foodName", "servingDescription", "servingWeightGrams", "calories", "protein", "carbs", "fat", "cookingFat",
                  "ingredients", "warnings")
 
@@ -104,6 +105,12 @@ def pick(phone, token, option=1):
 
 def complete(phone, token):
     return phone.send("complete_nutrients", resultToken=token)
+
+
+def change_settings(phone):
+    """The owner chose another model, so the configuration has a new version."""
+    changed = load_settings({**SECRETS, "MAXPLUS_MODEL": "another-model"})
+    phone.settings = with_food_library(changed, EMBEDDING_MODEL_ID) if phone.settings is ON else changed
 
 
 def cancel(phone, *ids):
@@ -206,6 +213,7 @@ def test_a_stop_in_the_last_moment_keeps_what_was_not_sent(phone, kitchen, monke
 
 
 def test_the_choice_ends_twenty_minutes_after_it_was_made(phone, kitchen):
+    assert streamlit_transport.SESSION_ITEM_SECONDS == TOKEN_SECONDS
     token = choices(phone, kitchen)
     phone.session.choices[token].created_at -= TOKEN_SECONDS - 60
     kitchen.trouble = {1: RuntimeError("broken")}
@@ -214,6 +222,19 @@ def test_the_choice_ends_twenty_minutes_after_it_was_made(phone, kitchen):
     phone.session.choices[token].created_at -= 61
     requests = len(kitchen.requests)
     assert pick(phone, token) == "selection_expired" and len(kitchen.requests) == requests
+
+
+def test_a_kept_choice_belongs_to_one_page_and_one_configuration(phone, kitchen):
+    kitchen.trouble = {1: RuntimeError("broken")}
+    token = choices(phone, kitchen)
+    assert pick(phone, token) == "service_error"
+    rested(phone).session.choices[token].frame = "another-frame"
+    assert pick(phone, token) == "selection_expired"
+    phone.boot("frame-secret-2")
+    assert phone.session.choices == {}
+    token = choices(phone, kitchen)
+    change_settings(phone)
+    assert pick(phone, token) == "selection_expired" and len(kitchen.batches) == 1
 
 
 def test_two_runs_of_a_choice_are_five_seconds_apart(phone, kitchen):
@@ -230,7 +251,7 @@ def test_two_runs_of_a_choice_are_five_seconds_apart(phone, kitchen):
 def test_a_pick_that_found_no_free_slot_is_not_a_run(phone, kitchen):
     token = choices(phone, kitchen)
     phone.budget.active = 4
-    assert pick(phone, token) == "service_busy" and kitchen.batches == []
+    assert pick(phone, token) == "service_busy" and kitchen.batches == [] and phone.budget.active == 4
     phone.budget.active = 0
     assert pick(phone, token)["foodName"] == "Basil pork"
 
@@ -278,9 +299,38 @@ def test_only_the_missing_batches_are_asked_again_and_without_a_photo(phone, kit
 
 def test_a_picked_dish_gets_the_run_as_well(phone, kitchen):
     kitchen.failed_batches = {6}
-    result = pick(phone, choices(phone, kitchen))
+    token = choices(phone, kitchen)
+    result = pick(phone, token)
     assert result["missingNutrients"]["batches"] == 1
+    # The result is out, so the pick is used up, whatever is missing.
+    assert pick(rested(phone), token) == "selection_expired"
     assert complete(phone, result["missingNutrients"]["token"])["missing"] == 0 and kitchen.batches[-1] == 5
+
+
+def test_the_meal_says_that_something_is_missing_and_keeps_its_limit_of_warnings(phone, kitchen):
+    kitchen.recognition["warnings"] = [f"Note {number}" for number in range(30)]
+    kitchen.failed_batches = {2}
+    warnings = phone.analyze()["warnings"]
+    assert len(warnings) == 30 and warnings[-1] == MISSING_NUTRIENTS_WARNING["en"]
+
+
+def test_the_run_speaks_the_language_of_the_meal(phone, kitchen):
+    kitchen.failed_batches = {2}
+    result = phone.analyze(language="th")
+    assert result["warnings"][-1] == MISSING_NUTRIENTS_WARNING["th"]
+    # The user has changed the language of the app in the meantime.
+    assert phone.send("complete_nutrients", resultToken=result["missingNutrients"]["token"], language="en")["missing"] == 0
+    assert kitchen.contexts[-1] == kitchen.contexts[0]
+    assert kitchen.requests[-1]["messages"][1]["content"].startswith("Use Thai for notes.")
+
+
+def test_a_note_about_the_side_photo_is_not_part_of_the_meal(phone, kitchen):
+    kitchen.recognition["sideMismatch"] = True
+    kitchen.failed_batches = {2}
+    result = phone.analyze(sidePhoto=photo())
+    assert "different dish" in result["warnings"][0]
+    complete(phone, result["missingNutrients"]["token"])
+    assert kitchen.contexts[-1] == kitchen.contexts[0]
 
 
 def test_a_batch_that_was_never_tried_is_missing_too(phone, kitchen):
@@ -327,6 +377,26 @@ def test_a_stop_in_the_last_moment_keeps_the_run(phone, kitchen, monkeypatch):
     assert answers(phone, request_id) == [] and token in phone.session.unfinished
 
 
+def test_a_stop_cannot_come_between_the_answer_and_the_end_of_its_token(phone, kitchen, monkeypatch):
+    """Otherwise the page drops the answer, and what the user paid for is used up all the same."""
+    kitchen.failed_batches = {2}
+    token = choices(phone, kitchen)
+    emit, waited = phone.session._emit, []
+
+    def stop_right_then(request_id, frame, **payload):
+        if payload["kind"] == "result":
+            stop = threading.Thread(target=cancel, args=(phone, request_id))
+            stop.start()
+            stop.join(0.05)
+            waited.append(stop.is_alive())
+        emit(request_id, frame, **payload)
+
+    monkeypatch.setattr(phone.session, "_emit", stop_right_then)
+    result = pick(phone, token)
+    assert complete(phone, result["missingNutrients"]["token"])["missing"] == 0
+    assert waited == [True, True]
+
+
 def test_two_runs_for_a_result_are_five_seconds_apart(phone, kitchen):
     kitchen.failed_batches = {2, 7}
     token = phone.analyze()["missingNutrients"]["token"]
@@ -340,13 +410,12 @@ def test_the_token_belongs_to_one_page_and_one_configuration(phone, kitchen):
     kitchen.failed_batches = {2, 8, 14}
     token = phone.analyze()["missingNutrients"]["token"]
     phone.boot("frame-secret-2")
-    assert complete(phone, token) == "selection_expired"
+    assert phone.session.unfinished == {} and complete(phone, token) == "selection_expired"
     token = phone.analyze()["missingNutrients"]["token"]
     phone.session.unfinished[token].frame = "frame-secret-1"
     assert complete(phone, token) == "selection_expired"
     token = phone.analyze()["missingNutrients"]["token"]
-    changed = load_settings({**SECRETS, "MAXPLUS_MODEL": "another-model"})
-    phone.settings = with_food_library(changed, EMBEDDING_MODEL_ID) if phone.settings is ON else changed
+    change_settings(phone)
     assert complete(phone, token) == "selection_expired"
 
 
@@ -358,6 +427,14 @@ def test_the_token_ends_after_twenty_minutes_and_a_session_keeps_five(phone, kit
     phone.session.unfinished[tokens[1]].created_at -= TOKEN_SECONDS + 1
     assert complete(phone, tokens[1]) == "selection_expired"
     assert complete(phone, tokens[2])["missing"] == 0
+
+
+def test_the_server_forgets_the_meal_when_the_app_does(phone, kitchen):
+    """Saved, skipped, cleared or locked: the app sends a cancel for the token, as it does for choices."""
+    kitchen.failed_batches = {2}
+    token = phone.analyze()["missingNutrients"]["token"]
+    cancel(phone, token)
+    assert phone.session.unfinished == {} and complete(phone, token) == "selection_expired"
 
 
 def test_the_run_has_the_same_checks_as_a_pick(phone, kitchen):
@@ -384,6 +461,17 @@ def test_the_run_needs_the_access_code(kitchen):
     token = phone.analyze(**code)["missingNutrients"]["token"]
     assert complete(phone, token) == "access_denied"
     assert phone.send("complete_nutrients", resultToken=token, **code)["missing"] == 0
+
+
+def test_a_run_sends_one_answer_and_gives_everything_back(phone, kitchen):
+    kitchen.failed_batches = {2, 5}
+    token, count = phone.analyze()["missingNutrients"]["token"], phone.budget.count
+    request_id = phone.start("complete_nutrients", resultToken=token)
+    settle_threads()
+    events = [event for event in phone.session.snapshot()["events"] if event["id"] == request_id]
+    assert [event["progress"]["completedBatches"] if event["kind"] == "progress" else event["kind"] for event in events] == [
+        0, 1, 2, "result"]
+    assert (count, phone.budget.count, phone.budget.active, phone.session.jobs) == (1, 1, 0, {})
 
 
 def test_neither_repair_counts_as_a_scan(phone, kitchen):
@@ -448,6 +536,12 @@ def test_the_batches_report_what_is_missing(kitchen):
         (30, 0, 2, "nutrients"), (60, 1, 2, "nutrients"), (90, 2, 2, "nutrients")]
 
 
+def test_a_batch_that_takes_too_long_ends_the_run(kitchen):
+    kitchen.trouble = {2: asyncio.TimeoutError()}
+    _, missing, seen = run_all(kitchen, [0, 1, 2])
+    assert missing == [1, 2] and kitchen.batches == [0, 1] and seen[-1]["completedBatches"] == 2
+
+
 def test_a_full_run_reports_the_same_progress_as_before(kitchen):
     seen, outcome = [], {}
     result = asyncio.run(complete_food_in_batches("offline-test-key", "vision-model", meal(), "en", None, seen.append, outcome))
@@ -456,6 +550,11 @@ def test_a_full_run_reports_the_same_progress_as_before(kitchen):
         (80, "nutrients", 5), (90, "nutrients", 6), (95, "combining", 6)]
     assert {item["totalBatches"] for item in seen} == {6} and outcome == {"allBatches": True, "missing": []}
     assert result["warnings"] == ["Oil is approximate."]
+    # A run that ended early says how far it came.
+    seen.clear()
+    kitchen.trouble = {8: AnalysisError("provider_timeout")}
+    asyncio.run(complete_food_in_batches("offline-test-key", "vision-model", meal(), "en", None, seen.append, outcome))
+    assert (seen[-1]["stage"], seen[-1]["completedBatches"]) == ("combining", 2) and outcome["missing"] == [1, 2, 3, 4, 5]
 
 
 def test_the_limits_per_batch_and_in_total_stay(kitchen, monkeypatch):

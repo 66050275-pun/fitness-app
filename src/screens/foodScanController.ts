@@ -18,6 +18,7 @@ import { refreshFoodScanActivity } from '../components/FoodScan/FoodScanActivity
 import { foodScanActivityLayout } from '../components/FoodScan/FoodScanActivityLayout.ts';
 import { showScanReviewErrors } from '../components/FoodScan/FoodScanReviewForm.ts';
 import { portionTexts, simpleOilText } from '../components/FoodScan/LibraryPortion.ts';
+import { PICK_AGAIN } from '../components/FoodScan/FoodScanQueue.ts';
 
 declare global {
   interface Window {
@@ -81,6 +82,12 @@ const IMAGE_SPACING_MS = 5500;
 /** When the AI last started on these choices or missing nutrients. */
 const lastRuns = new WeakMap<object, number>();
 const runDelay = (held: object) => IMAGE_SPACING_MS - (performance.now() - (lastRuns.get(held) ?? -Infinity));
+/** An owner-key or service problem: it affects the whole queue. */
+const SERVICE_PROBLEMS: readonly string[] = [
+  'service_not_configured', 'configuration_invalid', 'key_invalid', 'key_rejected', 'billing_required', 'model_required',
+  'access_denied', 'consent_required', 'session_rate_limit', 'daily_limit_reached', 'provider_rate_limit', 'service_busy', 'provider_unavailable'
+];
+const NEEDS_CONSENT = 'Confirm photo processing before analysis.';
 const PHOTO_ERROR_MESSAGES = new Set([
   'Choose a JPEG, PNG or WebP photo.', 'Choose a photo smaller than 12 MB.',
   'This photo could not be opened. Try another image.', 'This photo is too large to process. Choose a smaller image.'
@@ -99,11 +106,17 @@ function discardChoices(item: FoodScanItem): void {
   if (item.choices) (consentedBackend ?? getFoodAnalysisBackend())?.discardSelection?.(item.choices.selectionToken);
   item.choices = null; item.selectedCandidateId = null;
 }
-/** A pick that brought no result can be repeated: the server keeps the choices until their result is out. */
-function returnToChoices(item: FoodScanItem): void {
+/** A pick that brought no result can be repeated: the server keeps the choices until their result is out. A `reason`
+ * is something that another pick would not solve. */
+function returnToChoices(item: FoodScanItem, reason = PICK_AGAIN): void {
   item.status = 'needs_choice'; item.selectedCandidateId = null;
   item.progress = { percent: 30, stage: 'meal', completedBatches: 0, totalBatches: 6 };
-  item.error = 'Could not finish this dish. Pick it again: no new photo is needed.';
+  item.error = reason;
+}
+/** The server forgets the meal it keeps for the free run, like choices nobody will pick from. */
+function discardMissingNutrients(item: FoodScanItem): void {
+  const missing = item.result?.missingNutrients;
+  if (missing) (consentedBackend ?? getFoodAnalysisBackend())?.discardSelection?.(missing.token);
 }
 function endNutrientRun(item: FoodScanItem, error?: string): void {
   nutrientRuns.delete(item.id);
@@ -112,7 +125,7 @@ function endNutrientRun(item: FoodScanItem, error?: string): void {
 function discardResult(item: FoodScanItem): void {
   // An answer that is still on its way has nothing to go to any more.
   if (activeNutrientRun === item.id) request?.abort();
-  endNutrientRun(item);
+  discardMissingNutrients(item); endNutrientRun(item);
   item.result = null; item.review = null; item.libraryMeal = undefined; item.portionInput = undefined; item.portionCorrections = undefined;
 }
 /** Ends an analysis that brought no result. A re-check gives the library's answer back, with the user's changes. */
@@ -139,7 +152,7 @@ function releaseItemPhoto(item: FoodScanItem): void {
 function releaseSession(): void {
   validatedReviewId = null; foodScanActivityLayout.reset();
   generation++; request?.abort(); request = null;
-  for (const item of sessionItems) { discardChoices(item); releaseItemPhoto(item); }
+  for (const item of sessionItems) { discardChoices(item); discardMissingNutrients(item); releaseItemPhoto(item); }
   sessionItems = []; photos.clear(); sidePhotos.clear(); agreedSidePhotos.clear(); rechecks.clear(); rejectedMatches.clear(); nutrientRuns.clear(); consentedBackend = null;
 }
 function clearSession(notify = true): void {
@@ -307,7 +320,7 @@ function canUpload(items: FoodScanItem[] = []): FoodAnalysisBackend | null {
   if (!backend) { store.updateFoodScan({ error: 'AI analysis is awaiting backend setup.' }); return null; }
   const unseenSide = isDetailedMode() && items.some(item => sidePhotos.has(item.id) && !agreedSidePhotos.has(item.id));
   if (!store.getState().foodScan.consent || consentedBackend !== backend || unseenSide) {
-    store.updateFoodScan({ consent: false, error: 'Confirm photo processing before analysis.' }); return null;
+    store.updateFoodScan({ consent: false, error: NEEDS_CONSENT }); return null;
   }
   return backend;
 }
@@ -345,6 +358,7 @@ async function completeMissingNutrients(token: number): Promise<void> {
     const outdated = () => token !== generation || !available() || item.result?.missingNutrients !== missing;
     let error: string | undefined;
     try {
+      updateQueue();
       const backend = canUpload();
       if (!backend?.completeNutrients) throw new FoodAnalysisServiceError('consent_required');
       await waitUnlessAborted(Math.max(750, runDelay(missing)), controller.signal);
@@ -355,7 +369,7 @@ async function completeMissingNutrients(token: number): Promise<void> {
       if (!outdated()) replaceResult(item, withCompletedNutrients(item.result!, answer));
     } catch (failure) {
       const code = failure instanceof FoodAnalysisServiceError ? failure.code : '';
-      error = code === 'consent_required' ? 'Confirm photo processing before analysis.' : 'That did not work. You can try again.';
+      error = code === 'consent_required' ? NEEDS_CONSENT : 'That did not work. You can try again.';
       if (code === 'selection_expired' && !outdated()) {
         replaceResult(item, { ...item.result!, missingNutrients: undefined });
         error = 'The free analysis of the missing part has expired.';
@@ -462,8 +476,10 @@ async function runQueue(token: number): Promise<void> {
     } catch (error) {
       if (token !== generation || !available()) return;
       // Skipping one photo cancels only its job; the remaining queue continues.
-      const expired = error instanceof FoodAnalysisServiceError && error.code === 'selection_expired';
-      if (confirming && !expired && item.status === 'analyzing') returnToChoices(item);
+      const code = error instanceof FoodAnalysisServiceError ? error.code : '';
+      const serviceProblem = SERVICE_PROBLEMS.includes(code);
+      if (confirming && code !== 'selection_expired' && item.status === 'analyzing')
+        returnToChoices(item, serviceProblem ? (error as Error).message : undefined);
       else if (itemById(item.id)?.status !== 'skipped') {
         if (confirming) discardChoices(item);
         endWithoutResult(item, 'error');
@@ -473,16 +489,11 @@ async function runQueue(token: number): Promise<void> {
               ? 'The analysis returned incomplete or invalid data. Retry or enter the meal manually.'
               : 'Food analysis failed. Retry or enter the meal manually.';
       }
-      // An owner-key/service problem affects the whole queue. Wait for an explicit user retry.
-      if (error instanceof FoodAnalysisServiceError && [
-        'service_not_configured', 'configuration_invalid', 'key_invalid', 'key_rejected', 'billing_required', 'model_required',
-        'access_denied', 'consent_required', 'session_rate_limit', 'daily_limit_reached', 'provider_rate_limit', 'service_busy', 'provider_unavailable'
-      ].includes(error.code)) {
+      // Wait for an explicit user retry.
+      if (serviceProblem) {
         for (const pending of store.getState().foodScan.items) if (pending.status === 'queued') {
           if (pending.selectedCandidateId) pending.status = 'needs_choice'; else endWithoutResult(pending, 'ready');
         }
-        // The line at the choices only says to pick again, which would not solve this.
-        if (item.status === 'needs_choice') store.updateFoodScan({ error: error.message }, false);
         break;
       }
     } finally {
@@ -612,8 +623,9 @@ export function bindFoodScanHandlers(): void {
     stopQueue(false);
     for (const item of store.getState().foodScan.items) {
       if (item.status === 'needs_choice') { discardChoices(item); endWithoutResult(item, 'ready'); item.error = null; }
-      // The server no longer knows the results it gave under the old settings.
+      // The server refuses the results it gave under the old settings.
       if (item.result?.missingNutrients) {
+        discardMissingNutrients(item);
         replaceResult(item, { ...item.result, missingNutrients: undefined });
         endNutrientRun(item, 'The free analysis of the missing part has expired.');
       }
@@ -637,6 +649,7 @@ export function bindFoodScanHandlers(): void {
   window.scanConsent = accepted => {
     if (!isScanner() || store.getState().foodScan.running) return;
     consentedBackend = accepted ? getFoodAnalysisBackend() : null;
+    if (consentedBackend) for (const item of store.getState().foodScan.items) if (item.nutrientsError === NEEDS_CONSENT) item.nutrientsError = undefined;
     agreedSidePhotos.clear();
     if (accepted && isDetailedMode()) for (const id of sidePhotos.keys()) agreedSidePhotos.add(id);
     store.updateFoodScan({ consent: accepted && !!consentedBackend, error: null });
@@ -661,9 +674,9 @@ export function bindFoodScanHandlers(): void {
     const picked = item?.choices?.candidates.find(candidate => candidate.id === candidateId);
     if (!item || item.status !== 'needs_choice' || !item.choices || !picked || !canUpload()) return;
     // The name of an earlier pick makes room for this one. A clue in the user's own words stays.
-    const ownHint = item.dishHint && !item.choices.candidates.some(candidate => candidate.name.slice(0, 160) === item.dishHint);
+    const ownHint = item.dishHint && item.dishHint !== item.hintFromPick;
     // A library name is not something the user told us: as a hint it would skip the library and steer the AI.
-    if (!ownHint && item.choices.source !== 'library') item.dishHint = picked.name.slice(0, 160);
+    if (!ownHint && item.choices.source !== 'library') item.dishHint = item.hintFromPick = picked.name.slice(0, 160);
     item.selectedCandidateId = candidateId; item.status = 'queued'; item.error = null;
     store.updateFoodScan({ started: true }, false); updateQueue(); startQueue(); focusQueueItem(id);
   };
@@ -712,7 +725,8 @@ export function bindFoodScanHandlers(): void {
     const item = isReview() ? itemById(store.getState().foodScan.reviewItemId ?? '') : undefined;
     if (!item?.result?.missingNutrients || item.completingNutrients) return;
     item.nutrientsError = undefined; item.completingNutrients = true; nutrientRuns.add(item.id);
-    startQueue(); updateQueue();
+    // It may have to wait for a photo first.
+    updateQueue(); startQueue();
     document.getElementById('scan-missing-title')?.focus({ preventScroll: true });
   };
   window.scanChooseSidePhoto = (id, camera) => {

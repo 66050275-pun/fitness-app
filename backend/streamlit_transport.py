@@ -655,6 +655,7 @@ class BrowserSession:
                 for request_id in cancels[:16]:
                     if isinstance(request_id, str) and ID.fullmatch(request_id):
                         self.choices.pop(request_id, None)
+                        self.unfinished.pop(request_id, None)
                         if request_id in self.jobs:
                             self.jobs[request_id].cancel()
                         # Again when it is known already, so that the page gets it confirmed.

@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { indexedDB } from 'fake-indexeddb';
 import './support/app-modules.ts';
 import nutrientCatalog from '../src/data/foodAnalysisNutrients.json' with { type: 'json' };
-import { adaptFoodAnalysisResultToScannedFood, normalizeCompletedNutrients, normalizeFoodAnalysisResult } from '../src/services/aiFoodAnalysisAdapter.ts';
+import { adaptFoodAnalysisResultToScannedFood, normalizeCompletedNutrients, normalizeFoodAnalysisResult, withCompletedNutrients } from '../src/services/aiFoodAnalysisAdapter.ts';
 import { setLanguage } from '../src/i18n/index.ts';
 import type { FoodScanItem, MicronutrientProfile, ScannedFood } from '../src/types/index.ts';
 
@@ -52,7 +52,7 @@ test('a bad missingNutrients field does not break the meal', () => {
 test('the answer of the free run is checked before it is used', () => {
   const answer = normalizeCompletedNutrients({ ...COMPLETED, missing: 2, calories: 5, foodName: 'Something else' });
   assert.deepEqual([Object.keys(answer), known(answer.micronutrients), answer.missing], [['micronutrients', 'missing'], 40, 2]);
-  for (const bad of [null, 'x', {}, AI_MEAL, { ...COMPLETED, kind: 'food_choices' }, { ...COMPLETED, missing: 7 }, { ...COMPLETED, missing: '0' }, { ...COMPLETED, missing: 0.5 },
+  for (const bad of [null, 'x', {}, AI_MEAL, { ...COMPLETED, kind: 'food_choices' }, { ...COMPLETED, missing: 7 }, { ...COMPLETED, missing: -1 }, { ...COMPLETED, missing: '0' }, { ...COMPLETED, missing: 0.5 },
     { kind: 'nutrients_completed', missing: 0 }, { ...COMPLETED, micronutrients: null }, { ...COMPLETED, micronutrients: { vitamins: 'x' } },
     { ...COMPLETED, micronutrients: { vitamins: [{ key: 'vitamin_c', name: 'Vitamin C', unit: 'mg', amount: -1 }] } }])
     assert.throws(() => normalizeCompletedNutrients(bad), /Invalid food analysis response/, JSON.stringify(bad)?.slice(0, 80));
@@ -200,10 +200,10 @@ test('a failed confirmation keeps the choices, and the same photo is not sent ag
     bridge.cancelled.length = 0;
     window.scanChooseFood(item.id, 'option-1');
     await until(() => sent('confirm_food').length === 1 && item.status !== 'analyzing' && !state().foodScan.running, 'the first pick ends');
-    assert.deepEqual([item.status, item.choices, item.selectedCandidateId, item.error, item.progress?.percent], ['needs_choice', choices, null, PICK_AGAIN, 30], JSON.stringify(failure));
+    assert.deepEqual([item.status, item.choices, item.selectedCandidateId, item.progress?.percent], ['needs_choice', choices, null, 30], JSON.stringify(failure));
     assert.equal(bridge.cancelled.includes('choice-1'), false, 'the server keeps the choice');
     const html = screens.queue();
-    assert.match(html, /role="alert">Could not finish this dish\. Pick it again: no new photo is needed\.</);
+    assert.match(html, /role="alert">[^<]*Could not finish this dish\. Pick it again: no new photo is needed\.</);
     assert.match(html, /scan-choice-[^"]+-option-1[\s\S]*scan-choice-[^"]+-option-2/);
 
     window.scanChooseFood(item.id, 'option-2');
@@ -266,13 +266,47 @@ test('a problem with the service is still named, and the photos behind it wait',
   items()[1]!.status = 'queued';
   window.scanChooseFood(item.id, 'option-1');
   await until(() => sent('confirm_food').length === 1 && !state().foodScan.running, 'the pick is refused');
-  assert.deepEqual([item.status, item.error, items()[1]!.status], ['needs_choice', PICK_AGAIN, 'ready']);
-  assert.match(screens.scanner(), /id="scan-queue-error"[^>]*>The AI access code is incorrect\. Check it and try again\.</);
-  // The next try starts without the old message.
-  bridge.answer = () => ({ result: AI_MEAL });
+  assert.deepEqual([item.status, items()[1]!.status], ['needs_choice', 'ready']);
+  const named = /role="alert">The AI access code is incorrect\. Check it and try again\. Could not finish this dish\. Pick it again: no new photo is needed\.</;
+  assert.match(screens.queue(), named);
+  assert.equal(state().foodScan.error, null, 'and only at its photo');
+  // The next try starts without the old message, and so does another way to go on.
+  bridge.answer = () => 'silence';
   window.scanChooseFood(item.id, 'option-1');
-  await until(() => item.status === 'review', 'the second pick brings the meal');
-  assert.equal(state().foodScan.error, null);
+  assert.doesNotMatch(screens.queue(), /access code|Could not finish/);
+  window.scanCancelAnalysis(); await ticks();
+  window.scanManualReview(item.id);
+  assert.doesNotMatch(screens.queue(), /access code|Could not finish/);
+});
+
+test('skipping a photo during its confirmation skips it for good', async () => {
+  const item = await choose(() => 'silence');
+  window.scanChooseFood(item.id, 'option-1');
+  await until(() => actions().includes('confirm_food'), 'the pick is sent');
+  window.scanSkipPhoto(item.id); await ticks();
+  assert.deepEqual([item.status, item.choices, item.error], ['skipped', null, null]);
+  assert.ok(bridge.cancelled.includes('choice-1'));
+});
+
+test('a pick that waits behind another photo shows no old error', async () => {
+  const item = await choose(() => ({ error: 'service_error' }));
+  window.scanChooseFood(item.id, 'option-1');
+  await until(() => item.error === PICK_AGAIN && !state().foodScan.running, 'the pick fails');
+  await addPhotos(1);
+  bridge.answer = () => 'silence';
+  window.scanAnalyzePhoto();
+  await until(() => items()[1]!.status === 'analyzing', 'the other photo is on its way');
+  app.store.openScannerMode('food');
+  window.scanChooseFood(item.id, 'option-1');
+  assert.deepEqual([item.status, item.error], ['queued', null]);
+});
+
+test('a crash of the queue itself keeps the choices, too', async () => {
+  const item = await choose(() => 'silence');
+  let crashes = 1;
+  const stop = app.store.subscribe(() => { if (item.status === 'analyzing' && crashes--> 0) throw new Error('drawing failed'); });
+  try { window.scanChooseFood(item.id, 'option-1'); await ticks(); } finally { stop(); }
+  assert.deepEqual([item.status, item.choices?.selectionToken, state().foodScan.running], ['needs_choice', 'choice-1', false]);
 });
 
 test('the clue follows the last pick, and a clue of the user stays', async () => {
@@ -282,6 +316,15 @@ test('the clue follows the last pick, and a clue of the user stays', async () =>
     assert.equal(item.dishHint, name);
     await until(() => item.status === 'needs_choice' && !state().foodScan.running, 'the pick fails');
   }
+  // Also when a new scan of the photo offers other dishes.
+  const long = 'x'.repeat(190);
+  bridge.answer = ({ action }) => action === 'analyze' ? { result: { ...CHOICES, candidates: [{ ...CHOICES.candidates[0], name: long }] } } : { error: 'service_error' };
+  window.scanRetryPhoto(item.id);
+  await until(() => item.status === 'needs_choice' && !state().foodScan.running, 'new choices arrive');
+  assert.equal(sent('analyze').at(-1)!.payload.dishHint, 'Khao pad');
+  window.scanChooseFood(item.id, 'option-1');
+  assert.equal(item.dishHint, long.slice(0, 160));
+  await until(() => item.status === 'needs_choice' && !state().foodScan.running, 'the pick fails');
   window.scanDishHint(item.id, 'my own words');
   window.scanChooseFood(item.id, 'option-1');
   assert.equal(item.dishHint, 'my own words');
@@ -320,6 +363,9 @@ test('the review offers the run only when nutrients are missing', async () => {
     assert.match(screens.result(), SECTION);
     assert.match(button(), /class="ui-secondary-button"[^>]*>Analyze the missing part \(free, once\)$/);
     assert.doesNotMatch(button(), /disabled/);
+    assert.match(button(), /onclick="window\.scanCompleteNutrients\(\)"/);
+    // Where the focus goes after the press, and after the answer.
+    for (const id of ['scan-missing-title', 'scan-food-title']) assert.match(screens.result(), new RegExp(`<h2 id="${id}" tabindex="-1"`));
     window.scanDiscard();
   }
   setLanguage('th');
@@ -336,10 +382,14 @@ test('the run adds nutrients and changes no typed value', async () => {
   window.scanReviewMeal('dinner');
   const before = { meal: macros(item.result!), review: { ...item.review! } };
   bridge.answer = () => 'silence';
-  window.scanCompleteNutrients();
-  assert.match(button(), /disabled[^>]*>Analyzing the missing part…$/);
+  const pressed = clock.now;
+  let drawn = '';
+  const stop = app.store.subscribe(() => { drawn = button(); });
+  window.scanCompleteNutrients(); stop();
+  assert.match(drawn, /disabled[^>]*>Analyzing the missing part…$/);
   await until(() => bridge.sent.length === 1, 'the run is sent');
   const request = bridge.sent[0]!;
+  assert.equal(request.at - pressed, 750, 'the server needs a moment to end the job before');
   assert.deepEqual([request.action, request.payload], ['complete_nutrients', { resultToken: TOKEN, language: 'en', consent: true,
     configVersion: version.toString(16).padStart(24, '0'), accessCode: '' }]);
   // Typing goes on while the AI works. A second press sends nothing.
@@ -366,7 +416,11 @@ test('the notice of the server is the one the app knows', () => {
   const adapter = readFileSync(new URL('../src/services/aiFoodAnalysisAdapter.ts', import.meta.url), 'utf8');
   const notices = [...python.match(/MISSING_NUTRIENTS_WARNING = \{([\s\S]*?)\n\}/)![1]!.matchAll(/: "(.+)",/g)].map(match => match[1]!);
   assert.deepEqual([notices.length, notices[0]], [2, MISSING_NOTICE]);
-  for (const notice of notices) assert.ok(adapter.includes(`'${notice}'`), notice);
+  for (const notice of notices) {
+    assert.ok(adapter.includes(`'${notice}'`), notice);
+    const meal = adaptFoodAnalysisResultToScannedFood({ ...PARTIAL_MEAL, warnings: ['Hidden oil', notice] });
+    assert.deepEqual(withCompletedNutrients(meal, normalizeCompletedNutrients(COMPLETED)).warnings, ['Hidden oil']);
+  }
 });
 
 test('a run that finds only a part is used up, and the notice stays', async () => {
@@ -386,6 +440,7 @@ test('after a failure the button stays and works again', async () => {
     bridge.answer = () => failure;
     window.scanCompleteNutrients();
     await until(() => !state().foodScan.running && bridge.sent.length === 1, 'the run ends');
+    if (failure === 'silence') assert.ok(clock.now - bridge.sent[0]!.at > 165_000, 'the server may take that long');
     assert.deepEqual(item.result, before, JSON.stringify(failure));
     assert.match(screens.result(), /role="alert">That did not work\. You can try again\.</);
     assert.match(button(), /Analyze the missing part/); assert.doesNotMatch(button(), /disabled/);
@@ -409,12 +464,15 @@ test('a run that expired says so instead of offering another try', async () => {
   assert.match(screens.result(), expired);
   assert.equal(button(), '');
   assert.equal(known(item.result!.micronutrients), 32);
-  // The server forgets its results when the settings change.
+  window.scanCancelAnalysis();
+  assert.match(screens.result(), expired);
+  // The server refuses its results when the settings change, for every meal in the queue.
   window.scanDiscard();
-  await review();
+  const first = await review(), second = await review();
   configure();
   assert.match(screens.result(), expired);
   assert.equal(button(), '');
+  assert.deepEqual([first.result!.missingNutrients, second.result!.missingNutrients], [undefined, undefined]);
 });
 
 test('a late answer after saving or skipping changes nothing', async () => {
@@ -433,7 +491,7 @@ test('a late answer after saving or skipping changes nothing', async () => {
     await until(() => !state().foodScan.running, 'the queue is free again');
     assert.deepEqual(state().meals, saved);
     assert.deepEqual([item.result, item.review, item.status, item.nutrientsError], [null, null, finish === 'save' ? 'saved' : 'skipped', undefined]);
-    assert.deepEqual(bridge.cancelled, [run.id], 'the server stops, too');
+    assert.deepEqual(bridge.cancelled, [run.id, TOKEN], 'the server stops, too, and forgets the meal');
     bridge.cancelled.length = 0;
     if (finish === 'save') {
       assert.equal(known(saved.find(meal => meal.scanAnalysis?.scanId === item.id)!.micronutrients), 32);
@@ -473,6 +531,85 @@ test('a photo added while the run works waits for it', async () => {
   assert.deepEqual([actions(), bridge.refused, known(item.result!.micronutrients)], [['complete_nutrients', 'analyze'], 0, 40]);
 });
 
+test('photos behind a run that fails are analyzed all the same', async () => {
+  const item = await review();
+  await addPhotos(1);
+  bridge.answer = ({ action }) => action === 'analyze' ? { result: AI_MEAL } : 'silence';
+  window.scanReviewPhoto(item.id); window.scanCompleteNutrients();
+  await until(() => bridge.sent.length === 1, 'the run is sent');
+  app.store.openScannerMode('food'); window.scanAnalyzePhoto();
+  reply(bridge.sent[0]!.id, { error: 'billing_required' });
+  await until(() => !state().foodScan.running, 'everything is done');
+  assert.deepEqual([actions(), items()[1]!.status, item.nutrientsError], [['complete_nutrients', 'analyze'], 'review', TRY_AGAIN]);
+});
+
+test('a finished run has nothing to do with the photo after it', async () => {
+  const item = await review();
+  await addPhotos(1);
+  bridge.answer = ({ action }) => action === 'complete_nutrients' ? { result: COMPLETED } : 'silence';
+  window.scanReviewPhoto(item.id); window.scanCompleteNutrients();
+  app.store.openScannerMode('food'); window.scanAnalyzePhoto();
+  await until(() => bridge.sent.length === 2, 'the photo follows the run');
+  window.scanReviewPhoto(item.id); window.scanSaveReviewedMeal(); await ticks();
+  assert.deepEqual([item.status, bridge.cancelled, items()[1]!.status], ['saved', [], 'analyzing']);
+});
+
+test('the answer for one meal leaves another meal alone', async () => {
+  const first = await review(), second = await review(AI_MEAL);
+  bridge.answer = () => 'silence';
+  window.scanReviewPhoto(first.id); window.scanCompleteNutrients();
+  await until(() => bridge.sent.length === 1, 'the run is sent');
+  window.scanReviewPhoto(second.id); window.scanReviewInput('calories', '650');
+  reply(bridge.sent[0]!.id, { result: COMPLETED });
+  await until(() => !state().foodScan.running, 'the run ends');
+  assert.deepEqual([state().foodScan.reviewItemId, state().foodScan.review, state().lastScannedFood], [second.id, second.review, second.result]);
+  assert.equal(second.review!.calories, '650');
+  assert.equal(known(first.result!.micronutrients), 40);
+});
+
+test('saving another meal does not stop the run', async () => {
+  const first = await review(), second = await review(AI_MEAL);
+  bridge.answer = () => 'silence';
+  window.scanReviewPhoto(first.id); window.scanCompleteNutrients();
+  await until(() => bridge.sent.length === 1, 'the run is sent');
+  window.scanReviewPhoto(second.id); window.scanSaveReviewedMeal(); await ticks();
+  assert.deepEqual([second.status, bridge.cancelled, first.completingNutrients], ['saved', [], true]);
+  reply(bridge.sent[0]!.id, { result: COMPLETED });
+  await until(() => !state().foodScan.running, 'the run ends');
+  assert.equal(known(first.result!.micronutrients), 40);
+});
+
+test('two meals can wait for their runs behind one photo', async () => {
+  const first = await review(), second = await review({ ...PARTIAL_MEAL, missingNutrients: { token: 'second-meal', batches: 1 } });
+  bridge.answer = () => 'silence';
+  await addPhotos(1); window.scanAnalyzePhoto();
+  await until(() => bridge.sent.length === 1, 'a photo is on its way');
+  for (const item of [first, second]) { window.scanReviewPhoto(item.id); window.scanCompleteNutrients(); }
+  bridge.answer = () => ({ result: COMPLETED });
+  reply(bridge.sent[0]!.id, { result: AI_MEAL });
+  await until(() => !state().foodScan.running, 'everything is done');
+  assert.deepEqual(sent('complete_nutrients').map(request => request.payload.resultToken), [TOKEN, 'second-meal']);
+  for (const item of [first, second]) assert.deepEqual([known(item.result!.micronutrients), item.completingNutrients], [40, undefined]);
+});
+
+test('a run that waits is shown as running once it starts, also after the photo before it was refused', async () => {
+  const item = await review();
+  bridge.answer = () => 'silence';
+  await addPhotos(1); window.scanAnalyzePhoto();
+  await until(() => bridge.sent.length === 1, 'a photo is on its way');
+  window.scanReviewPhoto(item.id); window.scanCompleteNutrients();
+  app.store.openScannerMode('food');
+  let drawn = '';
+  const stop = app.store.subscribe(() => { drawn = screens.scanner(); });
+  try {
+    reply(bridge.sent[0]!.id, { error: 'access_denied' });
+    await until(() => actions().includes('complete_nutrients'), 'the run follows');
+    assert.match(drawn, /id="scan-stop-analysis"/);
+    assert.match(drawn, /id="scan-choose-photos"[^>]*disabled/);
+    assert.match(drawn, /role="alert">The AI access code is incorrect\./);
+  } finally { stop(); }
+});
+
 test('stopping the queue gives the button back', async () => {
   const item = await review();
   bridge.answer = () => 'silence';
@@ -481,10 +618,27 @@ test('stopping the queue gives the button back', async () => {
   window.scanCancelAnalysis(); await ticks();
   assert.deepEqual([bridge.cancelled, item.completingNutrients, item.status, state().foodScan.running], [[bridge.sent[0]!.id], undefined, 'review', false]);
   assert.match(button(), /Analyze the missing part/); assert.doesNotMatch(button(), /disabled/);
+  assert.equal(item.nutrientsError, undefined, 'the user knows why it ended');
   bridge.answer = () => ({ result: COMPLETED });
   window.scanCompleteNutrients();
   await until(() => !state().foodScan.running, 'the second run ends');
   assert.equal(known(item.result!.micronutrients), 40);
+});
+
+test('a run that is stopped or cleared while it waits never starts', async () => {
+  for (const end of ['stop', 'clear'] as const) {
+    window.scanDiscard(); bridge.sent.length = 0;
+    const item = await review();
+    bridge.answer = () => 'silence';
+    await addPhotos(1); window.scanAnalyzePhoto();
+    await until(() => bridge.sent.length === 1, 'a photo is on its way');
+    window.scanReviewPhoto(item.id); window.scanCompleteNutrients();
+    if (end === 'stop') window.scanCancelAnalysis(); else window.scanDiscard();
+    await until(() => ![...clock.timers].some(([, timer]) => timer.at < clock.now + 10_000), 'ten seconds pass');
+    assert.deepEqual([actions(), state().foodScan.running], [['analyze'], false], end);
+    if (end === 'stop') assert.equal(item.completingNutrients, undefined);
+    else assert.deepEqual([state().foodScan.started, items().length], [false, 0]);
+  }
 });
 
 test('without a current consent nothing is sent, and the review says what to do', async () => {
@@ -496,6 +650,7 @@ test('without a current consent nothing is sent, and the review says what to do'
   assert.match(screens.result(), /role="alert">Confirm photo processing before analysis\.</);
   assert.match(button(), /Analyze the missing part/);
   app.store.openScannerMode('food'); window.scanConsent(true); window.scanReviewPhoto(item.id);
+  assert.doesNotMatch(screens.result(), /Confirm photo processing/);
   bridge.answer = () => ({ result: COMPLETED });
   window.scanCompleteNutrients();
   await until(() => !state().foodScan.running && bridge.sent.length === 1, 'the run ends');
@@ -519,13 +674,35 @@ test('the button stays off while it works, whatever is typed, and the focus is n
   assert.deepEqual([run.disabled, focused?.id], [false, 'scan-food-title']);
 });
 
-test('clearing the queue or locking ends the run', async () => {
+test('the answer does not take the focus from a field', async () => {
+  await review();
+  mount('scan-missing-title'); mount('scan-food-title');
+  bridge.answer = () => 'silence';
+  window.scanCompleteNutrients();
+  await until(() => bridge.sent.length === 1, 'the run is sent');
+  mount('scan-review-calories').focus(); page.delete('scan-missing-title');
+  reply(bridge.sent[0]!.id, { result: COMPLETED });
+  await until(() => !state().foodScan.running, 'the run ends');
+  assert.equal(focused?.id, 'scan-review-calories');
+});
+
+test('clearing the queue ends the run, and the server forgets the meal', async () => {
   await review();
   bridge.answer = () => 'silence';
   window.scanCompleteNutrients();
   await until(() => bridge.sent.length === 1, 'the run is sent');
   window.scanDiscard(); await ticks();
-  assert.deepEqual([bridge.cancelled, items().length, state().foodScan.running], [[bridge.sent[0]!.id], 0, false]);
+  assert.deepEqual([bridge.cancelled, items().length, state().foodScan.running], [[bridge.sent[0]!.id, TOKEN], 0, false]);
+  // Also without a run, as when the app is locked. After a run there is nothing left to forget.
+  await review(); bridge.cancelled.length = 0;
+  document.dispatchEvent(new Event('nutriai:lock-start')); document.dispatchEvent(new Event('nutriai:lock-end'));
+  assert.deepEqual([bridge.cancelled, items().length], [[TOKEN], 0]);
+  await review(); bridge.cancelled.length = 0;
+  bridge.answer = () => ({ result: COMPLETED });
+  window.scanCompleteNutrients();
+  await until(() => !state().foodScan.running, 'the run ends');
+  window.scanDiscard();
+  assert.deepEqual(bridge.cancelled, []);
   // The next queue starts clean.
   await review(AI_MEAL);
   assert.equal(items().length, 1);

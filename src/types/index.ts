@@ -658,6 +658,8 @@ export interface FoodScanItem {
   error: string | null;
   choices: FoodRecognitionChoices | null;
   selectedCandidateId: string | null;
+  /** The dish name that the last pick put into dishHint. While it is still there, it is not the user's own clue. */
+  hintFromPick?: string;
   result: ScannedFood | null;
   review: FoodScanReview | null;
   /** The user turned down the library's answer for this photo, so analyze it with AI. */
