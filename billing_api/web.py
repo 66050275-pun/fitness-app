@@ -81,7 +81,7 @@ def web_routes(settings: Settings, accounts: AccountStore, providers: Providers,
     @router.get("/privacy")
     async def privacy(request: Request) -> Response:
         language = language_of(request)
-        rest = ("privacy_not_yet", "privacy_when", "privacy_short", "privacy_logs", "privacy_delete")
+        rest = ("privacy_not_yet", "privacy_dates", "privacy_when", "privacy_short", "privacy_logs", "privacy_delete")
         return page(language, "privacy", card(text("privacy_intro", language), pages.table(PRIVACY_TABLE[language])),
                     card(*(text(name, language) for name in rest)), path="/privacy")
 
@@ -159,8 +159,10 @@ def web_routes(settings: Settings, accounts: AccountStore, providers: Providers,
         who = text("account_is", language, email=account["email"])
         if account["deleteAfter"] is not None:
             closing = text("closing", language, date=pages.date(account["deleteAfter"], language))
-            return page(language, "delete", card(who, closing, pages.form(f"{DELETE_PAGE}/keep", language, "keep_button")), path=DELETE_PAGE)
-        credits = rules.balance(accounts.wallets.read_wallet(account_id) or rules.empty_wallet(), clock())
+            return page(language, "delete", card(who, closing, text("closing_page", language), pages.form(f"{DELETE_PAGE}/keep", language, "keep_button")),
+                        path=DELETE_PAGE)
+        now = clock()
+        credits = rules.balance(accounts.wallets.wallet_now(account_id, now), now)
         return page(language, "delete", card(
             text(error, language, "bad") if error else "", who, text("lost", language, credits=credits), text("stays", language), text("seven_days", language),
             pages.form(f"{DELETE_PAGE}/confirm", language, "delete_button", kind="bad")), path=DELETE_PAGE, status=status)
@@ -197,7 +199,7 @@ def web_routes(settings: Settings, accounts: AccountStore, providers: Providers,
         secret = base64.urlsafe_b64encode(secrets.token_bytes(32)).decode().rstrip("=")
         link = link_of(secret)
         assert link
-        providers.mail_code(address, link, language, client_ip(request), clock())
+        providers.mail_code(address, link, language, client_ip(request), clock(), "delete_mail")
         return set_cookie(code_page(language), DELETE, seal("delete-code", secret=secret))
 
     @router.post(f"{DELETE_PAGE}/code", dependencies=[Depends(own_form)])
@@ -221,7 +223,9 @@ def web_routes(settings: Settings, accounts: AccountStore, providers: Providers,
         language, signed_in = language_of(request), unseal("delete-account", request, DELETE)
         if signed_in:
             try:
-                accounts.request_deletion(signed_in["sub"], clock())
+                closing = text("closing", language, date=pages.date(accounts.request_deletion(signed_in["sub"], clock()), language))
+                # That ends the sign-in on this page too: the next person at this computer finds nothing here.
+                return drop_cookie(page(language, "delete", card(closing, text("closing_app", language)), path=DELETE_PAGE), DELETE)
             except HoldStillOpen:
                 if account := accounts.read_account(signed_in["sub"]):
                     return account_page(language, signed_in["sub"], account, "open_hold", 409)

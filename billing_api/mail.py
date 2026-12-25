@@ -32,15 +32,16 @@ class Mailer:
         self._password = password
         self._host = host
 
-    def send_code(self, address: str, code: str, language: str) -> None:
+    def send_code(self, address: str, code: str, language: str, text: str = "mail") -> None:
+        """`text` says what the code is for: "mail" to sign in to the app, "delete_mail" for the page that deletes the account."""
         message = EmailMessage()
         message["From"] = f"NutriAI <{self._user}>"
         message["To"] = address
-        message["Subject"] = say("mail_subject", language)
+        message["Subject"] = say(f"{text}_subject", language)
         message["Date"] = formatdate()
         message["Message-ID"] = make_msgid(domain=self._user.rpartition("@")[2] or None)
         message["Auto-Submitted"] = "auto-generated"
-        message.set_content(say("mail_body", language, code=code))
+        message.set_content(say(f"{text}_body", language, code=code))
         try:
             with smtplib.SMTP_SSL(self._host, PORT, timeout=TIMEOUT, context=ssl.create_default_context()) as server:
                 server.login(self._user, self._password)

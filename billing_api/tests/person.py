@@ -18,6 +18,7 @@ class Person:
 
     def new_secret(self) -> str:
         self.secret = base64.urlsafe_b64encode(secrets.token_bytes(32)).decode().rstrip("=")
+        self.google.never_logged.append(self.secret)
         return link_of(self.secret)
 
     def google_code(self, **claims: Any) -> str:

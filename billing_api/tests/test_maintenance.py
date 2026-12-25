@@ -72,6 +72,20 @@ def test_nobody_may_when_no_account_is_set(serve, cron, leftovers):
     assert serve(maintenance_account="").post(PATH, headers=cron(email=None)).status_code == 401
 
 
+def test_when_google_does_not_give_its_keys(cron, leftovers, store, clock, client, caplog):
+    """Not a refusal: Cloud Scheduler tries again."""
+    from fastapi.testclient import TestClient
+    import httpx
+
+    from billing_api.app import create_app
+    from billing_api.tests.conftest import FULL
+    down = httpx.Client(transport=httpx.MockTransport(lambda _: httpx.Response(503)))
+    before = everything(client)
+    answer = TestClient(create_app(FULL, store, clock, http=down)).post(PATH, headers=cron())
+    assert (answer.status_code, answer.json()) == (503, {"code": "unavailable"}) and everything(client) == before
+    assert "Traceback" not in caplog.text
+
+
 def test_the_sign_in_client_is_no_audience(serve, cron, google):
     from billing_api.tests.fakes import CLIENT_ID
     assert serve().post(PATH, headers=cron(aud=CLIENT_ID)).status_code == 401

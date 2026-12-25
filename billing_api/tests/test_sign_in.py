@@ -3,7 +3,9 @@ from dataclasses import replace
 import json
 from urllib.parse import parse_qs, urlsplit
 
+from google.api_core.exceptions import ServiceUnavailable
 import httpx
+import jwt
 import pytest
 
 from billing_api.mail import MailFailed
@@ -11,6 +13,7 @@ from billing_api.tests.conftest import APP
 from billing_api.tests.fakes import BILLING, FakeGoogle
 from billing_api.tests.person import Person
 from billing_api.tests.test_accounts import documents, everything
+from billing_api.transactions import StoreBusy
 
 LINK = "a" * 43
 WARNING = {"en": "Type this code only in the NutriAI app you opened yourself. NutriAI never asks for it in a chat or a call.",
@@ -44,6 +47,16 @@ def test_the_way_to_google(person):
     assert "Domain" not in cookie
     # Neither the link nor the secret goes to Google.
     assert link not in start.headers["location"] and person.secret not in start.headers["location"] + cookie
+    # What proves that the answer belongs to this browser cannot be guessed, and the proof for Google stays with us.
+    kept = jwt.decode(cookie.split("=", 1)[1].split(";")[0], options={"verify_signature": False})
+    assert [len(kept[name]) for name in ("state", "nonce", "verifier")] == [43] * 3 and len({kept["state"], kept["nonce"], kept["verifier"]}) == 3
+    assert (asked["state"], asked["nonce"]) == (kept["state"], kept["nonce"]) and kept["verifier"] not in start.headers["location"]
+
+
+def test_codes_are_made_with_the_token_key(person, accounts, clock):
+    """With a key that everybody knows, whoever sees the database could try all codes."""
+    code = person.google_code()
+    assert accounts.finish_link(person.secret, code, clock()).is_new
 
 
 @pytest.mark.parametrize("language", ["en", "th"])
@@ -51,7 +64,7 @@ def test_the_page_with_the_code(person, language, client):
     start = person.http.get("/signin/google", params={"link": person.new_secret(), "lang": language})
     page = person.http.get("/signin/google/callback", params=person.google.agree(start.headers["location"]))
     assert page.status_code == 200 and WARNING[language] in page.text and f'<html lang="{language}">' in page.text
-    assert page.headers["cache-control"] == "no-store" and "Max-Age=0" in page.headers["set-cookie"]
+    assert page.headers["cache-control"] == "no-store" and "Max-Age=0" in page.headers["set-cookie"] and "Secure" in page.headers["set-cookie"]
     # The address is not on the page, and the page is of no use to somebody who sees the link.
     assert person.secret not in page.text and documents(client, "sessions") == []
 
@@ -128,7 +141,7 @@ def test_google_is_down(person, client):
     back = person.google.agree(start.headers["location"])
     person.google.says = httpx.Response(503)
     page = person.http.get("/signin/google/callback", params=back)
-    assert page.status_code == 503
+    assert page.status_code == 503 and "Google ไม่ตอบ" in page.text
     nothing_happened(person, client, page)
 
 
@@ -172,7 +185,7 @@ def test_with_a_mail(person, language):
     response = person.post("/v1/links/email", link=person.new_secret(), email=" Ann@Gmail.com", language=language)
     assert response.status_code == 202 and response.json() == {}
     ((address, code, spoken),) = person.mailer.sent
-    assert (address, spoken) == ("ann@gmail.com", language)
+    assert (address, spoken, person.mailer.texts) == ("ann@gmail.com", language, ["mail"])
     done = person.complete(code).json()
     assert done["isNew"] and done["account"]["providers"] == ["email"] and done["account"]["email"] == "ann@gmail.com"
 
@@ -205,6 +218,23 @@ def test_the_limit_for_one_ip_counts_the_address_that_google_added(person):
     assert len(person.mailer.sent) == 11
 
 
+def test_a_second_header_with_an_address_does_not_help(serve, mailer):
+    """Whoever asks sends one of their own. Cloud Run's comes after it."""
+    http = serve()
+    del http.headers["X-Forwarded-For"]
+    for number in range(12):
+        http.post("/v1/links/email", json={"link": "a" * 43, "email": f"ann{number}@gmail.com", "language": "en"},
+                  headers=[("X-Forwarded-For", f"198.51.100.{number}"), ("X-Forwarded-For", "203.0.113.9")])
+    assert len(mailer.sent) == 10
+
+
+def test_neighbours_are_not_one_home(person):
+    for number in range(12):
+        person.http.headers["X-Forwarded-For"] = f"2001:db8:1:{number:x}::1"
+        person.post("/v1/links/email", link=person.new_secret(), email=f"ann{number}@gmail.com", language="en")
+    assert len(person.mailer.sent) == 12
+
+
 def test_one_home_with_many_ipv6_addresses_is_one_ip(person):
     for number in range(12):
         person.http.headers["X-Forwarded-For"] = f"2001:db8:1:2::{number:x}"
@@ -218,10 +248,17 @@ def test_not_an_address(person, client, email):
     assert person.mailer.sent == [] and everything(client) == {}
 
 
-def test_the_mail_server_is_down(person, client, caplog):
-    person.mailer.trouble = MailFailed("SMTPServerDisconnected")
+def test_the_mail_server_is_down(person, monkeypatch, caplog):
+    codes = []
+
+    def send_code(address, code, *_):
+        codes.append(code)
+        raise MailFailed("SMTPServerDisconnected")
+    monkeypatch.setattr(person.mailer, "send_code", send_code)
     assert answer(person.post("/v1/links/email", link=person.new_secret(), email="ann@gmail.com", language="en")) == (202, {})
-    assert documents(client, "links") == [] and "A mail with a code could not be sent: SMTPServerDisconnected" in caplog.text
+    assert "A mail with a code could not be sent: SMTPServerDisconnected" in caplog.text
+    # The server may have taken the mail before it went away. Then the code in it works.
+    assert person.complete(codes[0]).status_code == 200
 
 
 def test_mail_is_off(serve):
@@ -281,15 +318,14 @@ def test_an_address_that_google_does_not_run(person, client):
     assert before == (documents(client, "accounts"), documents(client, "identities"), len(documents(client, "sessions")))
 
 
-def test_the_trial_waits_when_the_wallet_does_not_answer(person, store, monkeypatch, client):
+@pytest.mark.parametrize("trouble", [ServiceUnavailable("x"), StoreBusy()])
+def test_the_trial_waits_when_the_wallet_does_not_answer(person, store, monkeypatch, client, trouble):
     """A sign-in that worked is not lost because of the credits: they come with the next look at the account."""
-    from google.api_core.exceptions import ServiceUnavailable
-
     from billing_api.accounts import AccountStore
     real = AccountStore.grant_trial
 
     def grant_trial(*_):
-        raise ServiceUnavailable("x")
+        raise trouble
     monkeypatch.setattr(AccountStore, "grant_trial", grant_trial)
     assert not person.sign_in()["trialGranted"]
     monkeypatch.setattr(AccountStore, "grant_trial", real)
@@ -304,6 +340,15 @@ def test_no_trial_credits_by_default(serve, google, mailer):
     person.http = serve(trial_credits=15)
     assert person.get("/v1/me").json()["wallet"]["total"] == 15 == person.get("/v1/me").json()["wallet"]["total"]
     assert not person.sign_in()["trialGranted"]
+
+
+def test_keeping_the_account_after_a_deletion_in_the_app_is_a_new_sign_in(person):
+    """Deleting has ended the session, so /v1/account/keep cannot be asked with it any more."""
+    person.sign_in()
+    assert person.post("/v1/account/delete", **{"code": person.google_code(), "secret": person.secret}).status_code == 200
+    assert answer(person.post("/v1/account/keep")) == (401, {"code": "session_invalid"})
+    done = person.sign_in()
+    assert done["deletionStopped"] is True and answer(person.post("/v1/account/keep")) == (200, {"deletionStopped": False})
 
 
 def test_signing_in_stops_a_deletion_and_says_so(person, clock):

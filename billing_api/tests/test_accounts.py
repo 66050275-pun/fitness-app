@@ -15,6 +15,7 @@ from billing_api.accounts import (EMAIL, GOOGLE, AccountStore, HoldStillOpen, Id
                                   WrongCode, google_owns, link_of)
 from billing_api.store import WalletStore
 from billing_api.tests.conftest import START, TOKEN_KEY
+from billing_api.transactions import StoreBusy
 
 NO_USAGE = {"calls": 0, "promptTokens": 0, "completionTokens": 0}
 
@@ -143,6 +144,48 @@ def test_a_link_works_once(accounts, clock, client):
     assert len([account for account in done if account]) == 1 and len(documents(client, "sessions")) == 1
 
 
+def test_five_tries_also_with_two_servers(accounts, clock, client):
+    """Two instances share nothing but the database, so the count has to be in there."""
+    secret = new_secret()
+    code = accounts.start_link(link_of(secret), by_google(), clock())
+    wrong = f"{(int(code) + 1) % 10 ** 6:06d}"
+    stores = (accounts, AccountStore(WalletStore(client), TOKEN_KEY))
+
+    def attempt(number):
+        try:
+            stores[number % 2].finish_link(secret, wrong, clock())
+        except (WrongCode, TooManyTries) as error:
+            return type(error).__name__
+    with ThreadPoolExecutor(2) as pool:
+        assert sorted(pool.map(attempt, range(8))) == ["TooManyTries"] * 3 + ["WrongCode"] * 5
+
+
+def test_a_link_that_is_over_makes_nobody_wait(accounts, clock, monkeypatch):
+    """Anybody can send made-up secrets. They must not get to the locks and transactions that the others need."""
+    late, tried = new_secret(), new_secret()
+    code = accounts.start_link(link_of(late), by_google(), clock())
+    clock.pass_time(minutes=10)
+    good = accounts.start_link(link_of(tried), by_google(), clock())
+    for _ in range(5):
+        with pytest.raises(WrongCode):
+            accounts.finish_link(tried, f"{(int(good) + 1) % 10 ** 6:06d}", clock())
+    monkeypatch.setattr(accounts, "_run", None)
+    for secret, tried_code, error in ((new_secret(), code, LinkExpired), (late, code, LinkExpired), (tried, good, TooManyTries)):
+        for finish in (accounts.finish_link, accounts.owner_by_link):
+            with pytest.raises(error):
+                finish(secret, tried_code, clock())
+
+
+def test_a_link_that_told_whose_account_it_is_works_only_once(accounts, sign_in, clock):
+    account_id = sign_in(by_google()).account_id
+    secret = new_secret()
+    code = accounts.start_link(link_of(secret), by_google(), clock())
+    assert accounts.owner_by_link(secret, code, clock()) == account_id
+    for finish in (accounts.owner_by_link, accounts.finish_link):
+        with pytest.raises(LinkExpired):
+            finish(secret, code, clock())
+
+
 def test_the_link_alone_finishes_nothing(accounts, clock):
     secret = new_secret()
     link = link_of(secret)
@@ -171,6 +214,7 @@ def test_the_stored_code_is_an_hmac(accounts, client, clock):
     assert set(stored) == {"provider", "subject", "email", "ownsEmail", "codeHash", "attempts", "expiresAt"}
     assert code not in json.dumps(stored, default=str).replace(stored["codeHash"], "")
     assert stored["codeHash"] not in [hashlib.sha256(text.encode()).hexdigest() for text in (code, f"code:{link_of(secret)}:{code}")]
+    assert accounts._code_hash("a" * 43, code) != accounts._code_hash("b" * 43, code)
 
 
 # ---------------------------------------------------------------------- who is the same person
@@ -181,6 +225,15 @@ def test_the_same_person_comes_back(sign_in, client):
     # Google's own number counts, not the address, which can change.
     assert sign_in(by_google(email="ann@work.example")).account_id == first.account_id
     assert len(documents(client, "accounts")) == 1
+
+
+def test_a_colleague_with_the_same_address_stays_outside(sign_in, client):
+    """Also when the account has both ways already."""
+    sign_in(by_google("ann@work.example", "google-1"))
+    sign_in(by_email("ann@work.example"))
+    with pytest.raises(UseFirstMethod) as error:
+        sign_in(by_google("ann@work.example", "google-2"))
+    assert error.value.provider == "google" and len(documents(client, "identities")) == 2
 
 
 @pytest.mark.parametrize("email, verified, hd, owned", [
@@ -267,6 +320,29 @@ def test_signing_out_here_and_everywhere(accounts, sign_in, clock):
     accounts.signed_in(other.session, clock())
 
 
+def test_an_account_that_went_takes_its_sessions_along(accounts, sign_in, clock, client):
+    done = sign_in(by_google())
+    client.document(f"accounts/{done.account_id}").delete()
+    with pytest.raises(SignedOut):
+        accounts.signed_in(done.session, clock())
+    with pytest.raises(SignedOut):
+        accounts.request_deletion("no-such-account", clock())
+
+
+def test_a_session_that_ends_while_it_is_renewed_stays_ended(accounts, sign_in, clock, client, monkeypatch):
+    done = sign_in(by_google())
+    clock.pass_time(days=1)
+    real = accounts._account
+
+    def account(account_id):  # Signed out in another tab, in this very moment
+        accounts.sign_out(done.session)
+        return real(account_id)
+    monkeypatch.setattr(accounts, "_account", account)
+    with pytest.raises(SignedOut):
+        accounts.signed_in(done.session, clock())
+    assert documents(client, "sessions") == []
+
+
 @pytest.mark.parametrize("token", ["", "a", "a" * 43, "../accounts", "ä" * 43])
 def test_a_made_up_session(accounts, clock, token):
     with pytest.raises(SignedOut):
@@ -330,6 +406,15 @@ def test_signing_in_on_day_six_stops_it(accounts, sign_in, clock):
     assert not sign_in(by_google()).deletion_stopped
 
 
+def test_a_stopped_deletion_keeps_the_address(accounts, sign_in, clock, client):
+    """The address decides who may join, so a sign-in does not change it, also when Google knows a new one."""
+    account_id = sign_in(by_google()).account_id
+    accounts.request_deletion(account_id, clock())
+    back = sign_in(by_google(email="ann@work.example"))
+    assert (back.account_id, back.deletion_stopped) == (account_id, True)
+    assert back.account["email"] == documents(client, "accounts")[0]["email"] == "ann@gmail.com"
+
+
 def test_joining_a_second_way_stops_it_too(accounts, sign_in, clock):
     account_id = sign_in(by_google()).account_id
     accounts.request_deletion(account_id, clock())
@@ -372,6 +457,48 @@ def test_after_seven_days_nothing_leads_to_the_person_any_more(accounts, store, 
     # The same person can start again, as somebody new.
     again = sign_in(by_google())
     assert again.is_new and again.account_id != gone.account_id
+
+
+def test_a_deletion_that_was_asked_for_again_waits_again(accounts, sign_in, clock, monkeypatch):
+    """The cleanup has found the account. Before it erases it, the person comes back and then asks for the deletion again."""
+    account_id = sign_in(by_google()).account_id
+    accounts.request_deletion(account_id, clock())
+    clock.pass_time(days=7)
+    real = accounts._run
+
+    def run(name, work):
+        monkeypatch.setattr(accounts, "_run", real)
+        accounts.keep(account_id)
+        accounts.request_deletion(account_id, clock())
+        return real(name, work)
+    monkeypatch.setattr(accounts, "_run", run)
+    assert accounts.erase_due(clock()) == 0 and accounts.read_account(account_id)["deleteAfter"] == clock() + timedelta(days=7)
+
+
+def test_erasing_takes_everything_that_came_since(accounts, sign_in, clock, client):
+    """A session and an unfinished sign-in, whichever way they came."""
+    done = sign_in(by_google())
+    client.document(f"accounts/{done.account_id}").update({"deleteAfter": clock()})
+    accounts.start_link(link_of(new_secret()), by_google(), clock())
+    assert accounts.erase_due(clock()) == 1 and everything(client) == {}
+
+
+@pytest.mark.parametrize("erase", [False, True])
+def test_credits_that_end_while_a_hold_is_forgotten(accounts, store, sign_in, clock, erase):
+    """Both have to be written down before the account goes: what expired, and what came back."""
+    account_id = sign_in(by_google()).account_id
+    store.grant(account_id, "ad_reward", 5, "ad", "ad-1", clock(), START + timedelta(days=30))
+    if erase:
+        accounts.request_deletion(account_id, clock())
+    clock.pass_time(days=29, hours=23, minutes=55)
+    store.open_hold(account_id, "job-1", "food_scan", 3, "run-1", clock())
+    clock.pass_time(minutes=11)
+    if erase:
+        assert accounts.erase_due(clock()) == 1
+    else:
+        accounts.request_deletion(account_id, clock())
+    entries = {entry.id: entry.get("delta") for entry in store.document(account_id).collection("ledger").stream()}
+    assert entries == {"ad-1": 5, "job-1-hold": -3, "ad-1-expire": -2, "job-1-release": 3}
 
 
 def test_an_open_hold_blocks_deletion(accounts, store, sign_in, clock):
@@ -433,12 +560,13 @@ def test_a_sign_in_against_the_cleanup(accounts, sign_in, clock, client):
         assert (accounts.wallets.read_wallet(back.account_id) is None) == back.is_new
 
 
-def test_one_account_in_trouble_does_not_stop_the_others(accounts, sign_in, clock, monkeypatch, client, caplog):
+@pytest.mark.parametrize("kinds", [[ServiceUnavailable("x"), RetryError("x", None)], [StoreBusy(), StoreBusy()]])
+def test_one_account_in_trouble_does_not_stop_the_others(accounts, sign_in, clock, monkeypatch, client, caplog, kinds):
     ids = [sign_in(by_google(f"ann{number}@gmail.com", f"google-{number}")).account_id for number in range(3)]
     for account_id in ids:
         accounts.request_deletion(account_id, clock())
     clock.pass_time(days=7)
-    real, trouble = accounts._run, iter([ServiceUnavailable("x"), RetryError("x", None)])
+    real, trouble = accounts._run, iter(kinds)
 
     def run(name, work):
         if name != ids[2]:
@@ -478,7 +606,35 @@ def test_mails_in_all(accounts, clock, monkeypatch):
     assert accounts.may_mail("bob@gmail.com", "203.0.113.99", clock())
 
 
-def test_a_refused_mail_does_not_use_up_the_other_limits(accounts, clock):
+@pytest.mark.parametrize("address, same", [
+    ("ann.b+1@gmail.com", ["annb@gmail.com", "a.n.n.b+2@googlemail.com"]), ("ann+1@work.example", ["ann@work.example", "ann+2@work.example"])])
+def test_one_mailbox_with_many_addresses(accounts, clock, address, same, secrets_seen):
+    secrets_seen += [address, *same]
+    for number, other in enumerate((address, *same)):
+        assert accounts.may_mail(other, f"203.0.113.{number}", clock())
+    assert not accounts.may_mail(address, "203.0.113.9", clock()) and not accounts.may_mail(same[0], "203.0.113.9", clock())
+
+
+def test_addresses_of_different_mailboxes(accounts, clock):
+    """Dots count everywhere but at Gmail."""
+    for _ in range(3):
+        accounts.may_mail("ann.b@work.example", "203.0.113.1", clock())
+    for other in ("annb@work.example", "ann.b@gmail.com", "ann.b@other.example", *(f"+{name}@work.example" for name in "vwxyz")):
+        assert accounts.may_mail(other, "203.0.113.2", clock()), other
+
+
+@pytest.mark.parametrize("refused", [("ann@gmail.com", "203.0.113.2"), ("bob@gmail.com", "203.0.113.1")])
+def test_a_refused_mail_makes_nobody_wait(accounts, clock, monkeypatch, refused):
+    """All mails that are sent wait for each other. Refused ones can come in any number and must not stand in that line."""
+    monkeypatch.setattr(rules, "MAILS_PER_IP", (3, timedelta(hours=1)))
+    for _ in range(3):
+        assert accounts.may_mail("ann@gmail.com", "203.0.113.1", clock())
+    monkeypatch.setattr(accounts, "_run", None)
+    assert not accounts.may_mail(*refused, clock())
+
+
+def test_a_refused_mail_does_not_use_up_the_other_limits(accounts, clock, monkeypatch):
+    monkeypatch.setattr(rules, "MAILS_IN_ALL", (5, timedelta(days=1)))
     for _ in range(3):
         accounts.may_mail("ann@gmail.com", "203.0.113.9", clock())
     for _ in range(20):
@@ -489,6 +645,19 @@ def test_a_refused_mail_does_not_use_up_the_other_limits(accounts, clock):
 def test_many_mails_at_once_keep_the_limit(accounts, clock):
     with ThreadPoolExecutor(8) as pool:
         assert sum(pool.map(lambda _: accounts.may_mail("ann@gmail.com", "203.0.113.9", clock()), range(8))) == 3
+
+
+def test_many_mails_at_once_with_two_servers(accounts, clock, client):
+    stores = (accounts, AccountStore(WalletStore(client), TOKEN_KEY))
+    with ThreadPoolExecutor(2) as pool:
+        assert sum(pool.map(lambda number: stores[number % 2].may_mail("ann@gmail.com", "203.0.113.9", clock()), range(6))) == 3
+
+
+def test_a_counter_stays_as_long_as_its_last_mail_counts(accounts, clock):
+    for hours in (23, 2):
+        accounts.may_mail("ann@gmail.com", "203.0.113.9", clock())
+        clock.pass_time(hours=hours)
+    assert accounts.delete_expired(clock()) == 0
 
 
 def test_counters_do_not_show_who_it_was(accounts, clock, client):
@@ -514,6 +683,13 @@ def test_leftovers_are_deleted_when_their_time_is_over(accounts, sign_in, clock,
     assert accounts.delete_expired(clock()) == 1 and documents(client, "sessions") == []
 
 
+def test_many_leftovers(accounts, clock, client):
+    for _ in range(20):
+        accounts.start_link(link_of(new_secret()), by_email(), clock())
+    clock.pass_time(minutes=10)
+    assert accounts.delete_expired(clock()) == 20 and documents(client, "links") == []
+
+
 def test_a_link_that_was_started_anew_is_not_a_leftover(accounts, clock, client, monkeypatch):
     secret = new_secret()
     accounts.start_link(link_of(secret), by_google(), clock())
@@ -537,7 +713,8 @@ def test_without_a_database_the_calls_fail_soon(monkeypatch, clock):
     started = datetime.now()
     for call in (lambda: lonely.finish_link(new_secret(), "123456", START), lambda: lonely.start_link("a" * 43, by_google(), START),
                  lambda: lonely.may_mail("ann@gmail.com", "203.0.113.9", START), lambda: lonely.signed_in("a" * 43, START),
-                 lambda: lonely.owner(by_google()), lambda: lonely.sign_out("a" * 43)):
+                 lambda: lonely.owner(by_google()), lambda: lonely.sign_out("a" * 43), lambda: lonely.keep("account-1"),
+                 lambda: lonely.request_deletion("account-1", START)):
         with pytest.raises((GoogleAPICallError, RetryError)):
             call()
     assert datetime.now() - started < timedelta(seconds=10)

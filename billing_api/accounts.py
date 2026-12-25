@@ -71,10 +71,6 @@ class SignedOut(Exception):
     pass
 
 
-class OtherAccount(Exception):
-    pass
-
-
 class HoldStillOpen(Exception):
     pass
 
@@ -84,7 +80,7 @@ class Identity(NamedTuple):
     provider: str
     subject: str
     email: str
-    # True when the provider itself runs this address, so that nobody else can ever have it.
+    # True when Google runs the mailbox itself: whoever signs in with Google then also gets the mails to this address.
     owns_email: bool
 
     @property
@@ -133,9 +129,6 @@ class AccountStore(Transactions):
                               "ownsEmail": identity.owns_email, "codeHash": self._code_hash(link, code), "attempts": 0,
                               "expiresAt": now + LINK_LIFETIME}, **self._quick)
         return code
-
-    def drop_link(self, link: str) -> None:
-        self._link(link).delete(**self._quick)
 
     def finish_link(self, secret: str, code: str, now: datetime) -> SignedIn:
         """Raises LinkExpired, TooManyTries, WrongCode or UseFirstMethod. A sign-in also stops a deletion on its way."""
@@ -186,21 +179,29 @@ class AccountStore(Transactions):
     def may_mail(self, address: str, ip: str, now: datetime) -> bool:
         """Counts one more mail, unless a limit is reached. Addresses are kept only as an HMAC, for a day."""
         limits = [(self._counter(name), *limit) for name, limit in (
-            (f"mail-to:{address}", MAILS_PER_ADDRESS), (f"mail-from:{ip}", MAILS_PER_IP), ("mails", MAILS_IN_ALL))]
+            (f"mail-to:{_mailbox(address)}", MAILS_PER_ADDRESS), (f"mail-from:{ip}", MAILS_PER_IP), ("mails", MAILS_IN_ALL))]
+
+        def sent_before(**how: Any) -> list[list[datetime]] | None:
+            """The mails that still count, for every limit. None when one of them is reached."""
+            sent = []
+            for counter, most, period in limits:
+                times = (counter.get(**how).to_dict() or {"times": []})["times"]
+                sent.append([time for time in times if time > now - period])
+                if len(sent[-1]) >= most:
+                    return None
+            return sent
 
         def work(transaction: firestore.Transaction) -> bool:
-            sent = []
-            for counter, _, period in limits:
-                times = (counter.get(transaction=transaction).to_dict() or {"times": []})["times"]
-                sent.append([time for time in times if time > now - period])
-            if any(len(times) >= most for times, (_, most, _) in zip(sent, limits)):
+            sent = sent_before(transaction=transaction)
+            if sent is None:
                 return False
             for times, (counter, _, _) in zip(sent, limits):
                 transaction.set(counter, {"times": [*times, now], "deleteAt": now + DAY})
             return True
 
-        limits[0][0].get(**self._quick)  # Only to notice soon when Firestore does not answer.
-        return self._run("mails", work)
+        # All mails wait for each other below, because all change the same counter. Somebody who only asks for more than
+        # a limit allows must not make the others wait, so most refusals end here.
+        return sent_before(**self._quick) is not None and self._run("mails", work)
 
     # ---------------------------------------------------------------- sessions
 
@@ -229,8 +230,11 @@ class AccountStore(Transactions):
         self._session(token).delete(**self._quick)
 
     def sign_out_everywhere(self, account_id: str) -> None:
+        """All at once: half of them would look like all."""
+        batch = self.client.batch()
         for session in self._sessions_of(account_id).stream():
-            session.reference.delete()
+            batch.delete(session.reference)
+        batch.commit()
 
     # ----------------------------------------------------------- trial credits
 
@@ -277,6 +281,7 @@ class AccountStore(Transactions):
                 transaction.delete(session)
             return delete_after
 
+        self.read_account(account_id)  # Only to notice soon when Firestore does not answer.
         result = self._run(account_id, work)
         if isinstance(result, Exception):
             raise result
@@ -292,6 +297,7 @@ class AccountStore(Transactions):
             transaction.update(self._account(account_id), {"deleteAfter": None})
             return True
 
+        self.read_account(account_id)  # The same
         return self._run(account_id, work)
 
     def erase_due(self, now: datetime) -> int:
@@ -352,19 +358,24 @@ class AccountStore(Transactions):
         if link is None:
             raise LinkExpired
 
-        def work(transaction: firestore.Transaction) -> Any:
-            found = self._link(link).get(transaction=transaction).to_dict()
+        def trouble(found: dict[str, Any] | None) -> Exception | None:
             if found is None or found["expiresAt"] <= now:
                 return LinkExpired()
-            if found["attempts"] >= MAX_WRONG_CODES:
-                return TooManyTries()
+            return TooManyTries() if found["attempts"] >= MAX_WRONG_CODES else None
+
+        def work(transaction: firestore.Transaction) -> Any:
+            found = self._link(link).get(transaction=transaction).to_dict()
+            if over := trouble(found):
+                return over
             if not hmac.compare_digest(found["codeHash"], self._code_hash(link, code)):
                 attempts = found["attempts"] + 1
                 transaction.update(self._link(link), {"attempts": attempts})
                 return WrongCode(MAX_WRONG_CODES - attempts)
             return finish(transaction, link, Identity(found["provider"], found["subject"], found["email"], found["ownsEmail"]))
 
-        self._link(link).get(**self._quick)  # Only to notice soon when Firestore does not answer.
+        # A link that is over ends here, without a transaction. That is also how we notice soon when Firestore does not answer.
+        if over := trouble(self._link(link).get(**self._quick).to_dict()):
+            raise over
         result = self._run(link, work)
         if isinstance(result, Exception):
             raise result
@@ -410,8 +421,21 @@ class AccountStore(Transactions):
         return self.client.collection("counters").document(self._hmac(name))
 
 
+def _mailbox(address: str) -> str:
+    """The same for all addresses that end in one mailbox: ann+1@ is ann@, and Gmail looks at no dots."""
+    name, _, domain = address.partition("@")
+    name = name.partition("+")[0] or name
+    if domain in ("gmail.com", "googlemail.com"):
+        name, domain = name.replace(".", ""), "gmail.com"
+    return f"{name}@{domain}"
+
+
 def google_owns(email: str, email_verified: object, hd: object) -> bool:
-    """Google runs the address itself: then nobody else can ever get it, and Google's word about it counts."""
+    """Google runs the mailbox itself, so its word about the address counts.
+
+    That does not mean for ever: a company can give the address of somebody who left to a colleague. A second Google account
+    never joins (_may_join), but a code from a mail opens the account to whoever reads that mailbox now.
+    """
     return email.endswith("@gmail.com") or (email_verified is True and bool(hd))
 
 

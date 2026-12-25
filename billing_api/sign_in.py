@@ -25,14 +25,15 @@ class Providers:
     def names(self) -> list[str]:
         return [name for name, way in ((GOOGLE, self.google), (EMAIL, self.mailer)) if way]
 
-    def mail_code(self, address: str, link: str, language: str, ip: str, now: datetime) -> None:
-        """Whoever asked learns nothing from what happens here: not whether the address has an account, nor that a limit was reached."""
+    def mail_code(self, address: str, link: str, language: str, ip: str, now: datetime, text: str = "mail") -> None:
+        """The answer is always the same, so nobody learns here whether an address has an account. That a limit was reached
+        shows in the time it takes, and tells only how many mails somebody has asked for. `text` is "mail" or "delete_mail"."""
         assert self.mailer
         if not self.accounts.may_mail(address, ip, now):
             return
         code = self.accounts.start_link(link, Identity(EMAIL, address, address, False), now)
         try:
-            self.mailer.send_code(address, code, language)
+            self.mailer.send_code(address, code, language, text)
         except MailFailed as error:
+            # The link stays: the mail may have arrived although the server went away at the end.
             LOG.warning("A mail with a code could not be sent: %s", error)
-            self.accounts.drop_link(link)

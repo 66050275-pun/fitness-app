@@ -124,7 +124,9 @@ def accounts(store):
 @pytest.fixture
 def google(clock, secrets_seen):
     secrets_seen += [CLIENT_SECRET, "mail-password-for-tests", "codes@example.com", "ann@gmail.com", "ann@work.example", "bob@gmail.com"]
-    return FakeGoogle(clock)
+    fake = FakeGoogle(clock)
+    fake.never_logged = secrets_seen  # The app's secrets go there too.
+    return fake
 
 
 @pytest.fixture
@@ -179,6 +181,10 @@ def secrets_seen(caplog, capfd, monkeypatch):
     for secret in secrets:
         # Six digits can be a part of any longer number.
         assert not re.search(rf"(?<!\w){re.escape(secret)}(?!\w)", everything), "a secret was logged"
+    # Google's code and tokens. The test client itself logs the addresses it opens, and one of them has the code.
+    ours = "\n".join([*(record.getMessage() + str(record.exc_text or "") for record in caplog.get_records("call") if record.name != "httpx"),
+                      written.out, written.err])
+    assert not any(part in ours for part in ("auth-code-1", "access-1", "eyJ")), "something from Google was logged"
 
 
 @pytest.fixture

@@ -25,6 +25,7 @@ class FakeGoogle:
         self.keys = {"key-1": rsa.generate_private_key(65537, 2048)}
         self.kid = "key-1"
         self.requests: list[httpx.Request] = []
+        self.never_logged: list[str] = []
         self.claims: dict[str, Any] = {}
         self.says: httpx.Response | Exception | None = None
         self.nonce = ""
@@ -56,6 +57,8 @@ class FakeGoogle:
         if self.says is not None:
             return self.says
         form = {name: values[0] for name, values in parse_qs(request.content.decode()).items()}
+        if (form.get("grant_type"), form.get("redirect_uri")) != ("authorization_code", f"{BILLING}/signin/google/callback"):
+            return httpx.Response(400, json={"error": "redirect_uri_mismatch"})
         proof = base64.urlsafe_b64encode(hashlib.sha256(form["code_verifier"].encode()).digest()).decode().rstrip("=")
         if (form["client_id"], form["client_secret"], form["code"], proof) != (CLIENT_ID, CLIENT_SECRET, "auth-code-1", self.challenge):
             return httpx.Response(400, json={"error": "invalid_grant"})
@@ -65,9 +68,11 @@ class FakeGoogle:
 class FakeMailer:
     def __init__(self) -> None:
         self.sent: list[tuple[str, str, str]] = []
+        self.texts: list[str] = []
         self.trouble: Exception | None = None
 
-    def send_code(self, address: str, code: str, language: str) -> None:
+    def send_code(self, address: str, code: str, language: str, text: str = "mail") -> None:
         if self.trouble:
             raise self.trouble
         self.sent.append((address, code, language))
+        self.texts.append(text)

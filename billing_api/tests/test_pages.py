@@ -72,8 +72,8 @@ def test_the_privacy_page_has_the_plans_table(serve):
     assert re.findall(r'<td data-column="([^"]*)"', page) == [html.escape(name) for name in rows[0]] * 4
 
 
-@pytest.mark.parametrize("language, parts", [("en", ["IP addresses for a limited time", "when an account used AI", "10 minutes", "one day"]),
-                                             ("th", ["IP", "เวลา", "10 นาที", "1 วัน"])])
+@pytest.mark.parametrize("language, parts", [("en", ["IP addresses for a limited time", "when an account used AI", "10 minutes", "one day", "the day it was made"]),
+                                             ("th", ["IP", "เวลา", "10 นาที", "1 วัน", "วันที่สร้าง"])])
 def test_the_privacy_page_says_the_rest(serve, language, parts):
     text = words(serve().get("/privacy", params={"lang": language}).text)
     for part in parts:
@@ -115,9 +115,25 @@ def test_deleting_with_google(page, client, person):
     shown = page.open().text
     assert "ann@gmail.com" in shown and "15" in words(shown) and documents(client, "accounts")[0]["deleteAfter"] is None
     done = page.press("/account/delete/confirm")
-    assert done.status_code == 303 and done.headers["location"] == "/account/delete?lang=en"
+    assert done.status_code == 200 and "1 January 2027" in words(done.text) and "sign in to the app before then" in words(done.text)
+    assert documents(client, "sessions") == []
+
+
+def test_after_the_deletion_the_page_knows_nobody(page, client):
+    """The next person at the same computer sees no address, and cannot go on from here."""
+    page.google()
+    done = page.press("/account/delete/confirm")
+    assert "Max-Age=0" in done.headers["set-cookie"] and "Secure" in done.headers["set-cookie"] and "ann@" not in done.text and "<form" not in done.text
+    assert "ann@" not in page.open().text and page.press("/account/delete/keep").status_code == 303
+    assert documents(client, "accounts")[0]["deleteAfter"]
+
+
+def test_keeping_the_account_on_the_page(page, client):
+    page.google()
+    page.press("/account/delete/confirm")
+    page.google()
     shown = words(page.open().text)
-    assert "1 January 2027" in shown and "Keep my account" in shown and documents(client, "sessions") == []
+    assert "1 January 2027" in shown and "Keep my account" in shown and "Delete my account" not in shown and "ann@gmail.com" in shown
     assert page.press("/account/delete/keep").status_code == 303
     assert documents(client, "accounts")[0]["deleteAfter"] is None and "Delete my account" in words(page.open().text)
     assert len(documents(client, "sessions")) == 0, "the page never signs in to the app"
@@ -125,13 +141,22 @@ def test_deleting_with_google(page, client, person):
 
 def test_the_thai_page_has_a_thai_date(page):
     page.google()
-    page.press("/account/delete/confirm")
+    assert "1 มกราคม 2570" in words(page.http.post("/account/delete/confirm", params={"lang": "th"}, headers={"Origin": BILLING}).text)
+    page.google()
     assert "1 มกราคม 2570" in words(page.open(lang="th").text)
 
 
-def test_deleting_with_a_mail(page, client):
+def test_the_page_says_what_will_be_lost(page, client, store, clock):
+    account_id = next(client.collection("accounts").stream()).id
+    store.open_hold(account_id, "job-1", "food_scan", 4, "run-1", clock())
+    store.settle_hold("job-1", "result", {"calls": 0, "promptTokens": 0, "completionTokens": 0}, clock())
+    page.google()
+    assert "What is lost: 11 unused credits" in words(page.open().text)
+
+
+def test_deleting_with_a_mail(page, client, person):
     code = page.email()
-    assert "code" in words(page.open().text)
+    assert "code" in words(page.open().text) and person.mailer.texts == ["delete_mail"]
     back = page.press("/account/delete/code", code=code)
     # Their way to sign in was Google, and Google runs the address: the same person.
     assert back.status_code == 303 and "ann@gmail.com" in page.open().text
@@ -145,12 +170,31 @@ def test_a_wrong_code_on_the_page(page):
     wrong = f"{(int(code) + 1) % 10 ** 6:06d}"
     again = page.press("/account/delete/code", code=wrong)
     assert again.status_code == 400 and "4" in words(again.text) and 'name="code"' in again.text
-    assert page.press("/account/delete/code", code="x").status_code == 400
-    assert page.press("/account/delete/code", code=code).status_code == 303
+    for slip in ("x", code[:5], ""):  # These cost no try.
+        assert page.press("/account/delete/code", code=slip).status_code == 400
+    assert "Tries left: 3" in words(page.press("/account/delete/code", code=wrong).text)
+    assert page.press("/account/delete/code", code=f" {code} ").status_code == 303
     code = page.email()
     for _ in range(5):
         last = page.press("/account/delete/code", code=wrong if wrong != code else "000000")
     assert page.press("/account/delete/code", code=code).status_code == 410
+    assert 'name="email"' in page.open().text, "the page starts from the beginning"
+
+
+def test_a_code_when_no_more_mails_are_sent(page):
+    """The page cannot say that nothing was sent. Somebody types the code from the mail before."""
+    code = page.email()
+    for _ in range(3):
+        page.press("/account/delete/email", email="ann@gmail.com")
+    over = page.press("/account/delete/code", code=code)
+    assert over.status_code == 410 and "Start again" in words(over.text)
+
+
+def test_everybody_on_the_page_has_their_own_limit(page, person):
+    for number in range(12):
+        page.http.headers["X-Forwarded-For"] = f"198.51.100.{number}"
+        page.press("/account/delete/email", email=f"ann{number}@gmail.com")
+    assert len(person.mailer.sent) == 12
 
 
 def test_the_page_answers_the_same_for_an_unknown_address(page, client):
@@ -170,7 +214,14 @@ def test_somebody_without_an_account(page, client):
 def test_the_first_way_to_sign_in_on_the_page(page, person):
     person.complete(person.email_code("ann@work.example"))
     shown = page.google(sub="google-2", email="ann@work.example")
-    assert shown.status_code == 409 and "email" in words(shown.text)
+    assert shown.status_code == 409 and "made with an email code" in words(shown.text)
+
+
+def test_the_other_way_round(page, person):
+    person.sign_in(sub="google-3", email="ann@work.example")
+    code = page.email("ann@work.example")
+    shown = page.press("/account/delete/code", code=code)
+    assert shown.status_code == 409 and "made with Google" in words(shown.text)
 
 
 def test_an_address_that_is_none_and_limits(page, person):
@@ -193,7 +244,7 @@ def test_while_a_scan_is_running(page, client, store, clock):
 def test_a_form_of_another_website(page, client, person, path):
     page.google()
     before, sent = everything(client), len(person.mailer.sent)
-    for origin in ("https://evil.example", "null", APP):
+    for origin in ("https://evil.example", "null", APP, None, BILLING + ".evil.example", BILLING.replace("https", "http")):
         assert page.press(path, origin=origin, email="ann@gmail.com", code="123456").status_code == 403
     assert everything(client) == before and len(person.mailer.sent) == sent
 
@@ -245,6 +296,14 @@ def test_only_the_ways_that_are_on(serve):
     assert 'name="email"' not in http.get("/account/delete").text
     assert http.post("/account/delete/email", data={"email": "ann@gmail.com"}, headers={"Origin": BILLING}).status_code == 404
     assert serve(mail_user="", google_client_id="").get("/account/delete").status_code == 200
+
+
+def test_without_its_own_address_the_service_takes_the_one_that_was_asked_for(serve, mailer):
+    """With only the mail switched on, nobody has to set PUBLIC_URL."""
+    http = serve(public_url="", google_client_id="", maintenance_account="")
+    for origin, status in ((BILLING, 200), ("https://evil.example", 403)):
+        assert http.post("/account/delete/email", data={"email": "ann@gmail.com"}, headers={"Origin": origin}).status_code == status
+    assert len(mailer.sent) == 1
 
 
 def test_a_form_that_is_too_long(page):
