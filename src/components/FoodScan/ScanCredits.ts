@@ -49,7 +49,7 @@ export function renderCountdown({ countdown }: FoodScanState): string {
 }
 export function renderScanNotice({ notice }: FoodScanState): string {
   if (!paysWithCredits() && !notice) return '';
-  return `<div class="${notice ? 'phasic-tool-note scan-notice' : ''}"><p id="scan-notice" class="text-sm" role="status" tabindex="-1">${notice ? trHtml(notice.text, notice.value) : ''}</p>
+  return `<div class="${notice ? 'phasic-tool-note scan-notice' : 'sr-only'}"><p id="scan-notice" class="text-sm" role="status" tabindex="-1">${notice ? trHtml(notice.text, notice.value) : ''}</p>
     ${notice ? `<button type="button" id="scan-notice-close" class="ui-icon-button" onclick="window.scanCloseNotice()" aria-label="${trHtml('Close')}"><span class="material-symbols-outlined" aria-hidden="true">close</span></button>` : ''}</div>`;
 }
 
