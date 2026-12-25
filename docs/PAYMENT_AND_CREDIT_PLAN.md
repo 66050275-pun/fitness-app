@@ -1,6 +1,6 @@
 # NutriAI — Future Payment, Subscription & Credit Wallet Architecture Plan
 
-Status: **Planned future architecture specification** (not yet implemented in `src/` or `backend/`). Revised 2026-12-25 against the code at v1.10.0 and the payment providers' public pages (Section 8).
+Status: **Planned future architecture specification** (not yet implemented in `src/` or `backend/`). Revised 2026-12-25 against the code at v1.10.0 and the payment providers' public pages (Section 8). Rewarded ads (Section 3.4) and hosting (Section 1.3) added the same day.
 
 This document defines the privacy-preserving monetization architecture for **NutriAI**, combining **Free Core**, **NutriAI Pro Subscriptions**, and **Credit Top-up Packs** across **Web Checkout** (PromptPay QR / cards) and **Android Google Play Billing**. It follows the Core–Plugin boundary rules in [CORE_AND_PLUGIN_FLOWS.md](CORE_AND_PLUGIN_FLOWS.md).
 
@@ -21,7 +21,8 @@ Related documents: [CORE_AND_PLUGIN_FLOWS.md](CORE_AND_PLUGIN_FLOWS.md), [PRIVAC
    - Billing servers store **only** what Section 1.2 lists: a billing identity (email and sign-in account ID), entitlement state, credit balances, orders and receipts, and ledger entries. They **never** receive the 6-digit PIN, vault decryption key, meal photos, body weight, meal names, or workout records.
 2. **Two-Bucket Credit Wallet**:
    - **Bucket 1 — Pro Monthly Quota**: Granted **every month** while Pro is active, also on an annual plan; resets each month (does not roll over). **Always deducted first.**
-   - **Bucket 2 — Purchased Top-up Credits**: One-time packs available to both Free and Pro users. **Never expire** and remain intact even if Pro is canceled (Open Q3). Deducted only after Bucket 1 reaches `0`. Each pack is kept as its own lot, oldest spent first, so the unused part of a pack is always known.
+   - **Bucket 2 — Purchased Top-up Credits**: One-time packs available to both Free and Pro users. **Never expire** and remain intact even if Pro is canceled (Open Q3). Deducted only after Bucket 1 reaches `0`. Each pack is kept as its own lot, so the unused part of a pack is always known.
+   - **Free reward credits** from ads that the user chooses to watch are lots in Bucket 2 too, and they **expire** (Decided D9, Section 3.4). The lot that expires soonest is spent first and lots without an expiry last, the oldest first (Proposed P13). Paid credits are therefore never used up while free ones are about to expire.
 3. **Fair AI charging & Hold → Settle / Auto-Refund**:
    - Shared Food Library vector hits (`backend/food_cache.py`) require no AI call and cost **`0 credits`**.
    - Resuming an ambiguous scan by picking 1 of 3 candidates (`confirm_food`) shares the original admitted scan and costs **`0 extra credits`**, although it does make further AI calls. The scan price must cover them.
@@ -110,7 +111,7 @@ Rules for the boundary:
 | Random billing account ID, email, sign-in provider and that provider's account ID | Restore Pro and credits on another device, send receipts and renewal reminders | Name, profile photo, phone number, PIN |
 | Payment customer ID, order ID, product, amount, status, last event time | Match a payment to one order, refunds, accounting | Card numbers or bank account numbers (the payment provider keeps them) |
 | Plan, channel, start and end dates, credit lots and balances | Entitlements and the two buckets | Goals, weight, targets |
-| Ledger entries: random job ID, feature type, credits, time | Show the credit history and settle disputes | Photos, meal names, nutrition, AI answers |
+| Ledger entries: random job ID, feature type, credits, time; for an ad reward later, the ad network's transaction number | Show the credit history, settle disputes, pay each ad reward once | Photos, meal names, nutrition, AI answers, which ad was shown |
 
 Feature type and time show **when** an account used AI, so the privacy text must say that this is kept.
 
@@ -119,9 +120,20 @@ The app and docs state today that there is no account or user database. Phase 1 
 - `src/data/appConfig.ts` line 113 (Privacy Policy, "On-Device Data Storage")
 - `src/security/vaultUI.ts` line 172 (note under the PIN screen) and `src/screens/ProfileScreen.ts` lines 321 and 339
 - `src/i18n/messages.json`: the Thai and English of the lines above, and "Passphrase protected • No user cloud database"
+- `src/data/appConfig.ts`, "2. Zero Telemetry & Tracking": it says that the app makes no personal-data requests, which stops being true when an account is linked. It also says that there are no advertising tools. That stays true until Section 3.4 is built and must change in that same release
 - [PRIVACY_AUDIT.md](PRIVACY_AUDIT.md), the paragraph that starts "There is no application user database"
 
 New wording must stay true for both groups: without a billing account nothing changes, and with one the server holds the list above and no health data.
+
+### 1.3 Where the Web App May Run Once Money Is Involved
+
+The web app runs on **Streamlit Community Cloud**. Its terms (last updated November 2025, Community Cloud addendum, item 4) say that an app whose use of the platform involves processing personal information may use it "for personal and non-commercial purposes" only, and not for the benefit of a business or commercial purpose. The same item does not allow content under heightened data protection rules, such as health information, on the platform.
+
+What this means for the plan, as we read it (not legal advice):
+
+- **Phase 1** takes no money and tests with trial credits. The email and the wallet are on Cloud Run, and the diary never leaves the device.
+- **Before the first sale or the first ad on the web (Open Q9)**, the web app has to run somewhere else, for example on Cloud Run under the owner's own domain. An own domain is also needed for a web ad account and to show the app's name on Google's sign-in page.
+- **Moving changes the web address, and the encrypted vault belongs to the address.** Users keep their diary only by exporting an encrypted backup at the old address and restoring it at the new one. So the move is easier while there are few users.
 
 ---
 
@@ -346,6 +358,65 @@ Holds and settlement:
 - **Keeping a result after a lost connection needs new code**: today a reload cancels the running job, and results live only in that browser session (`BrowserSession` in `backend/streamlit_transport.py`). The result may wait only in the AI backend's memory, never in the Billing API, and is deleted once it is delivered or after 20 minutes.
 - **When the vault locks**, the app still clears everything on the device. It only leaves out the cancel message to the server, and asks for the result again after unlocking.
 
+### 3.4 Free Credits from Ads the User Chooses to Watch
+
+**Decided by the owner (D9):**
+
+- An ad plays **only after the user presses a button for it**. No ad appears by itself: not after a scan, not when the app opens, not between screens, and no banners.
+- Watching to the end gives **3 free credits**: one ad is one scan at the example price. These credits **expire**, after about a month.
+- Nobody has to watch. Free Core, library results, trial and paid credits work the same without ads.
+
+Not built in Phase 1. Phase 1 only makes sure that the wallet can hold credits with an expiry date. Where and when: Section 6, Phase 4.
+
+```mermaid
+flowchart TD
+  press(["User presses: Watch an ad for {n} credits"]) --> allowed{"Signed in, below today's limit & an ad available?"}
+  allowed -->|"No"| why(["Say why; nothing else changes"])
+  allowed -->|"Yes"| tell["Before the ad: the reward, its expiry date & what the ad network receives"]
+  tell -->|"User says no"| back(["Back to the app; no ad"])
+  tell -->|"User starts the ad"| ticket["Billing API makes a one-time ticket (random number, no account ID)"]
+  ticket --> ad["The ad plays"]
+  ad -->|"Closed early"| none(["No credits; can be tried again"])
+  ad -->|"Watched to the end"| confirm{"Signed confirmation from the ad network reaches the Billing API?"}
+  confirm -->|"Yes, first time"| grant[("New lot with an expiry date + ledger entry in one transaction")]
+  confirm -->|"Yes, repeated"| skip["Nothing more is given"]
+  confirm -->|"Not yet"| wait["App says: checking, the credits arrive by themselves"]
+  wait --> confirm
+  grant --> show(["App shows the new credits & their expiry date"])
+```
+
+Rules:
+
+- **The server gives the credits, not the app.** AdMob can call the Billing API itself after a finished ad (server-side verification), with a signature and a transaction number. The number gives credits once.
+- The ticket is a random number. The ad network never receives the account ID, the email or anything from the diary. No food, weight, goal or health word is passed on for choosing ads.
+- The ad software loads only after the first press, with non-personalized or limited ads, and without the Android advertising ID. It still receives the IP address, device data and how the ad was used. The consent text says so before the first ad.
+- Google's rules for rewarded ads fit D9: a clear opt-in, the reward stated before the ad, and no cash or anything that can be passed on to others. Reward credits can be used only in NutriAI, are never refunded and have no price.
+- The button is on the AI credits screen and next to the "not enough credits" message, never on top of something the user is doing.
+- An unused reward lot disappears on its date with an `expire` entry in the history. The app shows the next expiry date next to the balance.
+- If a scan that used reward credits fails on our side after their date, the returned credits stay usable for 24 hours (technical setting).
+
+**Numbers, all server settings:** 3 credits per ad (Decided D9). At most 3 ads a day, valid for exactly 30 days (Proposed P11). If the price of a scan changes, the owner decides whether the reward follows it.
+
+**Does one ad pay for one scan?** Mostly not. This is a rough estimate from public figures, not a measurement:
+
+| | Estimate | Based on |
+| --- | --- | --- |
+| Income from one finished ad, Android, Thailand | about **0.05–0.09 THB** | 1.35–2.50 USD per 1,000 views in published figures for Southeast Asia and for this group of countries. There is no measured figure for Thailand |
+| AI cost of one scan, very cheap model | about 0.03–0.1 THB | 7 AI calls, roughly 5,000 input and 3,500 output tokens, at Maxplus prices of 0.20–0.74 USD (1M input + 1M output) |
+| AI cost of one scan, stronger model | about 0.3–0.6 THB | The same, at 2.44–4.87 USD |
+
+With a very cheap model one ad about pays for its scan. With a stronger model the income of roughly 4 to 14 ads would be needed, so the owner pays the rest: at most about 0.55 THB per ad, or 1.65 THB per user and day at 3 ads. The owner chose 3 credits knowing this estimate. The model in use is a private setting, so Phase 1 has to measure the real cost (Section 6). Compare it with the income per ad before the ads are switched on; the daily limit is the brake.
+
+Google pays out from 100 USD. At the figures above that is about 40,000–74,000 finished ads.
+
+**Which network and where (Proposed P12)**
+
+| Place | Possible? | Why |
+| --- | --- | --- |
+| Web app on Streamlit today | **No** | The terms in Section 1.3; the ad account checks a site that the owner controls, with a file at the root of the domain; and Google's normal web ads (AdSense) forbid paying people to view ads outside special rewarded formats |
+| Web app on an own domain | Perhaps, later | Google's rewarded web format needs an Ad Manager account, and its documentation shows no confirmation from server to server, so cheating is easier. AdSense's Offerwall appears by itself after some page views, which D9 forbids. AppLixir confirms to a server but asks for about 5,000 active users or ad views a day |
+| Android app in Google Play | **Yes, the best fit** | AdMob has rewarded ads with server-side verification. The app must be published in a store and pass AdMob's review, and Google Play needs updated data safety and health app forms |
+
 ---
 
 ## 4. Subscription Lifecycle: Renewal, Cancel, Grace Period, Refunds & Account Deletion
@@ -435,7 +506,7 @@ flowchart TD
   adjust --> done(["History shows what changed and why; Core & vault are never affected"])
 ```
 
-- **(Proposed P7)** Refund on request covers **unused** credits only. For example, a 100-credit pack bought for 99 THB with 40 credits left returns 39.60 THB. Free trial credits are a pack with price 0 and are never refunded.
+- **(Proposed P7)** Refund on request covers **unused** credits only. For example, a 100-credit pack bought for 99 THB with 40 credits left returns 39.60 THB. Free trial credits are a pack with price 0 and are never refunded. The same is true of reward credits from ads.
 - **(Proposed P7)** When a payment is reversed after the credits were spent, Bucket 2 shows a minus balance. The Pro monthly quota keeps working, and Core is never locked. Quota already used in a refunded Pro month is not taken back.
 - **PromptPay refunds need the user**: Stripe emails the payer to ask for the bank account number they paid from, and the refund can fail if it does not match. NutriAI never asks for or stores that number. Stripe lists a 10 THB fee per refund.
 - The time limit for refund requests is open (Q5).
@@ -527,8 +598,10 @@ The prices are examples, not proposals. **(Proposed P9)**: Top-up packs **under 
    - Add optional lightweight account linking (Google / Apple / Email) exclusively for AI features, together with **account deletion** (Section 4.4) and the corrected privacy text (Section 1.2) in the same release.
    - Add the 3-second countdown, its warnings in Thai and English, and the separate handling of user cancel and system failure (Sections 3.1 and 3.3).
    - Keep the pick-1-of-3 choice until its result is delivered, and add the free run for missing nutrients (Section 3.2).
+   - Let the wallet hold credits with an expiry date, so that reward credits (Section 3.4) need no change to stored data later. No ad code in this phase.
    - Grant small free trial credits to validate UX and measure real provider AI cost per scan, including free retries, before finalizing pricing.
 2. **Phase 2 — Web Credit Top-ups (PromptPay QR, then Cards)**
+   - First move the web app away from Streamlit Community Cloud to the owner's own domain (Section 1.3, Open Q9). No sale before that.
    - Connect Stripe Thailand (Decided D2) for one-time Top-up bundles, PromptPay first.
    - Ship all payment states from Section 2.2, the reconciliation job, refunds from Section 4.3 and a clear in-app credit history before the first real sale.
    - Test in Stripe's sandbox: paid, declined, expired, closed page, late webhook, the same webhook twice, wrong amount and refund.
@@ -541,6 +614,7 @@ The prices are examples, not proposals. **(Proposed P9)**: Top-up packs **under 
    - First give the AI backend a normal HTTPS transport, because the APK cannot use the Streamlit bridge.
    - Integrate Google Play Billing (recommended with RevenueCat receipt validation) for Play Store compliance, with the "already Pro on the other channel" check from Section 2.1.
    - Sync Android purchases and renewals into the exact same central ledger used by Web Checkout, and read the current fees and payment policy again.
+   - **Rewarded ads (Section 3.4)**: add them after the app is published in Google Play, AI scanning works in the APK, and Phase 1 has shown the real cost per scan. Start with a small daily limit and compare the income per ad with the cost per credit before raising it.
 
 ---
 
@@ -558,6 +632,7 @@ The prices are examples, not proposals. **(Proposed P9)**: Top-up packs **under 
 | **D6** (was P6) | A result with missing nutrient batches costs the full price and includes one free run for the missing part | Applies only when the main meal succeeded | 2026-12-25 |
 | **D7** (was P10) | Deleting the billing account waits 7 days. Unused paid credits are refunded or given up, as the user chooses | Section 4.4 | 2026-12-25 |
 | **D8** (was the rest of P5) | Details of the 3-second step: the library is searched during the countdown and a match is free; nothing is sent if the app is hidden or closed; after a lost connection the scan is charged and its result waits 20 minutes; one countdown per photo queue; menu photos use the same countdown | Sections 3.1 and 3.3 | 2026-12-25 |
+| **D9** | Free credits from ads: the user presses a button to watch an ad, no ad ever appears by itself, and the credits expire after about a month. One finished ad gives 3 credits | Section 3.4. Daily limit, exact expiry and network are still open (P11, P12) | 2026-12-25 |
 
 ### 7.2 Proposed, Waiting for the Owner
 
@@ -570,6 +645,9 @@ Every choice needed before Phase 1 is made. None of the following is decided, an
 | **P7** | Refund after credits were spent | On request: unused credits only. Reversed by others: Bucket 2 goes below 0 | No minus balance; accept the loss | Phase 2 |
 | **P8** | Pro on two channels | Block the second purchase. If both succeed: later end date, one quota, refund the newer one | Add the two periods together | Phase 3 (and 4) |
 | **P9** | Payment methods for small packs | PromptPay only for packs under 100 THB | A minimum pack price, so that cards work for every pack | Phase 2 |
+| **P11** | Daily limit and exact expiry of ad credits | 3 ads a day, 30 days. Check against the measured cost per scan before switching on | A lower limit if a scan turns out expensive | Rewarded ads (Phase 4) |
+| **P12** | Where rewarded ads run | AdMob in the Android app, with non-personalized or limited ads only | Also on the web, once it has its own domain and a network accepts it | Rewarded ads (Phase 4) |
+| **P13** | Spending order with expiring credits | Monthly quota, then the lot that expires soonest, then lots without an expiry, oldest first. In Phase 1 nothing expires, so this equals oldest first | Reward credits before the monthly quota when they expire sooner | Rewarded ads (Phase 4) |
 
 ### 7.3 Open Questions
 
@@ -582,6 +660,7 @@ Every choice needed before Phase 1 is made. None of the following is decided, an
 | **Q6** | Prices, pack sizes and number of trial credits | The real AI cost per scan has not been measured | Prices and packs: decide after Phase 1 has measured it, free retries included. Trial credits: pick a small number before Phase 1 gives out the first ones, and keep it changeable on the server |
 | **Q7** | Google Play in Thailand in Phase 4 | 15% today; new model by 30 September 2027; Thailand is not on the list of regions with other billing options | Read the fee and payment policy pages again when Phase 4 starts |
 | **Q8** | What happens to the last cloud backup when Pro ends, or when the billing account is deleted? | Cloud backup is now half of what Pro sells, and it is not designed yet. The copy on the device is never affected | When Pro ends, stop new uploads and keep the last backup downloadable for at least 90 days, with a reminder before it is deleted. When the account is deleted, offer the download first and then delete the backup too. Decide before Phase 3 |
+| **Q9** | Where does the web app run once it earns money? | Streamlit Community Cloud's terms limit apps that process personal information to non-commercial use (Section 1.3). A new address means that every user has to move their vault with a backup | Own domain, with the app on Cloud Run next to the Billing API. Decide before Phase 2, and rather before inviting many users. Ask Streamlit in writing if the reading of the terms is in doubt |
 
 ---
 
@@ -604,3 +683,16 @@ Read on 2026-12-25 (a few were saved copies, up to two weeks old). Fees and poli
 - Streamlit `st.App`: https://docs.streamlit.io/develop/api-reference/server/st.app
 - Bank of Thailand, Payment Systems Act questions: https://www.bot.or.th/th/our-roles/payment-systems/payment-act-oversight/payment-faq0.html
 - Revenue Department, VAT registration: https://rd.go.th/7061.html
+- Streamlit terms (Community Cloud addendum, item 4): https://streamlit.io/terms-of-use
+- AdMob rules for rewarded ads: https://support.google.com/admob/answer/7313578
+- AdMob server-side verification: https://developers.google.com/admob/android/ssv
+- AdMob app review and store listing: https://support.google.com/admob/answer/10564477
+- AdMob data that the software collects: https://developers.google.com/admob/android/play-data-disclosure
+- AdSense program policies (paying for views) and site ownership: https://support.google.com/adsense/answer/48182 and https://support.google.com/adsense/answer/91205
+- AdSense Offerwall: https://support.google.com/adsense/answer/13865318
+- Rewarded ads for web in Google Ad Manager: https://support.google.com/admanager/answer/9116812
+- Payment forms in Thailand (bank wire, PayPal Hyperwallet) and thresholds: https://support.google.com/adsense/answer/1714397 and https://support.google.com/admob/answer/2772208
+- Google Play user data and health app rules: https://support.google.com/googleplay/android-developer/answer/10144311 and https://support.google.com/googleplay/android-developer/answer/16679511
+- AppLixir requirements: https://support.applixir.com/frequently-asked-questions
+- Income per 1,000 views (not official, estimates): https://mores.toponad.com/reports/TopOn%20Global%20Mobile%20Games%20Monetization%20Report%20_%202025%20H1.pdf and https://www.appadrevenue.com/guides/mobile-ad-ecpm-by-country
+- Maxplus prices: https://maxplus-ai.cc/
