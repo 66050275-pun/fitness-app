@@ -469,7 +469,9 @@ test('a run that expired says so instead of offering another try', async () => {
   // The server refuses its results when the settings change, for every meal in the queue.
   window.scanDiscard();
   const first = await review(), second = await review();
+  bridge.cancelled.length = 0;
   configure();
+  assert.deepEqual(bridge.cancelled, [TOKEN, TOKEN], 'and it need not keep them');
   assert.match(screens.result(), expired);
   assert.equal(button(), '');
   assert.deepEqual([first.result!.missingNutrients, second.result!.missingNutrients], [undefined, undefined]);
@@ -507,8 +509,11 @@ test('the run waits for a running photo and never cancels one', async () => {
   bridge.answer = () => 'silence';
   await addPhotos(2); window.scanAnalyzePhoto();
   await until(() => bridge.sent.length === 1, 'a photo is on its way');
-  window.scanReviewPhoto(item.id); window.scanCompleteNutrients(); await ticks();
-  assert.match(button(), /disabled[^>]*>Analyzing the missing part…$/);
+  window.scanReviewPhoto(item.id);
+  let drawn = '';
+  const stop = app.store.subscribe(() => { drawn = button(); });
+  window.scanCompleteNutrients(); await ticks(); stop();
+  assert.match(drawn, /disabled[^>]*>Analyzing the missing part…$/);
   assert.deepEqual([actions(), bridge.refused, bridge.cancelled], [['analyze'], 0, []]);
   bridge.answer = ({ action }) => ({ result: action === 'complete_nutrients' ? COMPLETED : AI_MEAL });
   reply(bridge.sent[0]!.id, { result: AI_MEAL });
