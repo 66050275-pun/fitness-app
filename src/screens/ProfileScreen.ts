@@ -18,6 +18,8 @@ import { APP_METADATA } from '../data/appConfig';
 import { isBillingAvailable } from '../services/streamlitFoodAnalysis';
 import { formatWeight } from '../utils/unitConversions';
 import { escapeHtml } from '../utils/sanitize';
+import { renderTargetPlate } from '../components/Plate/platePages.ts';
+import { isPlateLook } from '../utils/look.ts';
 import { renderDataSources } from '../components/Food/FoodSourceNote.ts';
 
 export function renderProfileScreen(): string {
@@ -286,6 +288,8 @@ export function renderProfileScreen(): string {
             <span class="material-symbols-outlined" aria-hidden="true">chevron_right</span>
           </button>
         </section>
+
+        ${isPlateLook() ? renderTargetPlate(store.getEffectiveNutritionGoals()) : ''}
 
         <!-- 2. SECTION A — YOUR PROFILE -->
         ${renderProfileMenuSection({

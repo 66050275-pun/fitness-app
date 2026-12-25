@@ -41,6 +41,7 @@ import './ui/liquidGlass.css';
 // The plate look: after Liquid Glass, because it changes its colours. Every rule starts with [data-look="plate"].
 import './ui/plate.css';
 import './ui/plateFood.css';
+import './ui/platePages.css';
 import { store, initializeStore, disposeStore } from './store/appState';
 import { ActiveScreen, DashboardWidgetId, FitnessObjective, MealType, RecommendationFocus, TrainingPlaceKind } from './types/index.ts';
 import type { EnergyLevel, FullnessLevel } from './types/index.ts';

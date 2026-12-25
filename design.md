@@ -4,6 +4,16 @@ This file records the current theme of `fitness-app`. Read it before changing th
 
 Reference date: 2026-10-24. Shared semantic tokens live in `src/ui/theme.css`; Tailwind utilities live in `tailwind.config.js`, and shared controls and screen styling live in `src/index.css`.
 
+## Two looks: glass plate and classic (2026-12-25)
+
+- **App Settings → App look** switches between the glass plate look and the classic look described in the rest of this file. The choice is separate from light, dark and system. `src/utils/look.ts` holds it; `DEFAULT_LOOK` there is the look of everyone who has not chosen.
+- The choice is `userPreferences.look` in the encrypted vault (`null` means not chosen). `nutriai_ui_look` in localStorage holds only `plate` or `classic`, so the lock screen has the right colours. `html[data-look]` is what CSS reads.
+- The plate look is three style sheets after `liquidGlass.css`: `plate.css` (colours, headers, Home, scan review), `plateFood.css` (food pages) and `platePages.css` (the other pages). They set the same `--ui-*` and `--lg-*` tokens as the classic look plus `--c-*`, the Tailwind colours. A new page that uses the shared tokens therefore works in both looks without extra CSS.
+- Idea: food is a round plate, its area follows its calories, and the empty glass plate is what is left today. A picture is never the only place a number appears.
+- Markup that differs asks `isPlateLook()` and keeps the same actions and labels as the classic markup; `tests/plate-look.test.ts` compares them. Do not remove the classic branch, and check a UI change in both looks, light and dark.
+- User photos keep their background and sit in a white rim. Nothing is cut out of a photo.
+- Leaf green is light, so text on it is dark ink (`--ui-text`, `--ui-muted`) and red, amber and blue have darker values than in the classic look. Keep 4.5:1.
+
 ## Liquid Glass layer (2026-12-21)
 
 - `src/ui/liquidGlass.css` is imported last in `src/main.ts`. It keeps every palette color and only changes how surfaces are painted: a soft green/teal light field behind the app, translucent cards, a bright 1px rim, a top inner highlight and a gentle sheen.

@@ -5,6 +5,8 @@ import { formatDisplayNumber } from '../../utils/safeNumbers';
 import { ONBOARDING_ACTIVITIES, ONBOARDING_OBJECTIVES, getOnboardingEnergyEstimate, getOnboardingReviewMessage, getOnboardingTargets, getOnboardingWaterTarget } from '../../utils/onboardingGoals';
 import type { OnboardingTargetPreview } from '../../utils/onboardingGoals';
 import type { OnboardingDraft } from '../../types/index.ts';
+import { renderWelcomeTable } from '../../components/Plate/platePages.ts';
+import { isPlateLook } from '../../utils/look.ts';
 
 const STEP_COUNT = 4;
 const STEP_LABELS = ['Objective', 'Body metrics', 'Activity', 'Review'] as const;
@@ -61,7 +63,7 @@ function renderIntroduction(): string {
     { icon: 'insights', title: 'See your progress', description: 'Keep nutrition and body metrics together over time.' },
   ];
   return shell(`
-    <div class="onboarding-intro-art rounded-3xl mb-5" aria-hidden="true">
+    ${isPlateLook() ? renderWelcomeTable() : `<div class="onboarding-intro-art rounded-3xl mb-5" aria-hidden="true">
       <svg class="onboarding-intro-illustration" viewBox="0 0 350 194" fill="none" focusable="false">
         <circle cx="177" cy="97" r="80" class="onboarding-art-halo"/>
         <circle cx="177" cy="97" r="61" class="onboarding-art-ring" stroke-width="2" stroke-dasharray="4 7"/>
@@ -79,7 +81,7 @@ function renderIntroduction(): string {
         <path d="m256 147 5 5 11-12" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
         <path d="M51 39v10M46 44h10M300 128v8M296 132h8" class="onboarding-art-primary" stroke-width="2" stroke-linecap="round"/>
       </svg>
-    </div>
+    </div>`}
     ${heading('Welcome to NutriAI', 'Your food, fitness and progress, in one place.')}
     <ul class="onboarding-intro-features space-y-3 mb-5">
       ${features.map(item => `<li class="flex items-start gap-3"><span class="onboarding-choice-icon inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl"><span class="material-symbols-outlined text-xl" aria-hidden="true">${item.icon}</span></span><div class="min-w-0 pt-0.5"><h2 class="text-sm font-bold leading-relaxed">${trHtml(item.title)}</h2><p class="onboarding-muted text-xs mt-0.5 leading-relaxed">${trHtml(item.description)}</p></div></li>`).join('')}

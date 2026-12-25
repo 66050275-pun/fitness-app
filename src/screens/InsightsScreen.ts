@@ -27,6 +27,8 @@ import { checkInInsights } from '../utils/mealCheckIn.ts';
 import { renderMealFeelings } from '../components/Insights/MealFeelings.ts';
 import { isDetailedMode } from '../utils/displayMode.ts';
 import { buildWeeklyStory } from '../utils/weeklyStory.ts';
+import { renderDayPlates } from '../components/Plate/platePages.ts';
+import { isPlateLook } from '../utils/look.ts';
 import { renderWeeklyStory } from '../components/Insights/WeeklyStory.ts';
 import { getWeekStartKey } from '../utils/dateUtils.ts';
 
@@ -132,6 +134,7 @@ export function renderInsightsScreen(): string {
           `).join('')}
         </div>
 
+        ${isPlateLook() ? renderDayPlates(curDailyTotals, curNutritionAvg.avgCalories) : ''}
         ${renderWeeklyStory(weeklyStory, weekStartKey, store.getWeeklyFocus(weekStartKey))}
 
         ${renderMealFeelings(checkInInsights(state.meals, state.mealCheckIns, curDateKeys), state.meals, state.mealCheckIns, isDetailedMode())}

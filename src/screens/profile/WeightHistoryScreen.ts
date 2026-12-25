@@ -13,6 +13,8 @@ import { trHtml } from '../../i18n/index.ts';
 import { store } from '../../store/appState';
 import { formatWeight, kgToLb } from '../../utils/unitConversions';
 import { htmlJsArg, escapeHtml } from '../../utils/sanitize';
+import { renderWeightDial } from '../../components/Plate/platePages.ts';
+import { isPlateLook } from '../../utils/look.ts';
 
 export function renderWeightHistoryScreen(): string {
   const state = store.getState();
@@ -104,8 +106,10 @@ export function renderWeightHistoryScreen(): string {
       <!-- Main Canvas -->
       <main class="px-screen-gutter flex flex-col gap-4 pt-4">
 
+        ${isPlateLook() ? renderWeightDial(currentKg === null ? null : unit === 'lb' ? kgToLb(currentKg) : currentKg, unit, 'Current Weight') : ''}
+
         <!-- Current Weight & Unit Toggle Banner -->
-        <div class="bg-surface-container-lowest dark:bg-dark-surface-card rounded-2xl p-4 border border-outline-variant/30 shadow-ambient flex items-center justify-between">
+        <div class="weight-current bg-surface-container-lowest dark:bg-dark-surface-card rounded-2xl p-4 border border-outline-variant/30 shadow-ambient flex items-center justify-between">
           <div>
             <span class="text-[11px] font-bold uppercase tracking-wider text-ui-muted block">
               ${trHtml("Current Weight")}

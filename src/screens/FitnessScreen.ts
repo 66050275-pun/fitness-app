@@ -5,6 +5,8 @@ import { renderWorkoutMuscleMap } from '../components/Fitness/WorkoutMuscleMap';
 import { renderExerciseIllustration } from '../components/Fitness/ExerciseIllustration';
 import { store } from '../store/appState';
 import { WORKOUT_PRESETS } from '../data/workoutPresets';
+import { renderSetDisc, renderWorkoutDisc } from '../components/Plate/platePages.ts';
+import { isPlateLook } from '../utils/look.ts';
 import { tracksWeight } from '../data/exerciseCatalog.ts';
 import { renderExerciseCatalog } from '../components/Fitness/ExerciseCatalog.ts';
 import { activeTrainingPlace } from '../services/trainingPlaces.ts';
@@ -272,9 +274,9 @@ function renderPresetCard(preset: WorkoutPreset, place: TrainingPlace | null): s
     >
       <span class="flex flex-wrap items-start justify-between gap-3">
         <span class="flex min-w-0 items-center gap-3">
-          <span class="w-11 h-11 shrink-0 rounded-xl bg-gradient-to-tr from-primary to-primary-container text-white flex items-center justify-center shadow-md">
+          ${isPlateLook() ? renderWorkoutDisc(preset.estimatedMinutes, preset.intensity) : `<span class="w-11 h-11 shrink-0 rounded-xl bg-gradient-to-tr from-primary to-primary-container text-white flex items-center justify-center shadow-md">
             <span class="material-symbols-outlined text-[24px]" aria-hidden="true">${preset.icon}</span>
-          </span>
+          </span>`}
           <span class="min-w-0">
             <span class="block font-heading font-bold text-sm text-on-surface dark:text-white group-hover:text-primary transition-colors break-words">${trHtml(preset.title)}</span>
             <span class="block text-xs text-ui-muted break-words">${trHtml(preset.subtitle)}</span>
@@ -453,6 +455,7 @@ function renderActiveWorkoutView(activeWorkout: ActiveWorkoutSessionState | null
   const { currentExerciseIndex, exercises, isPaused, restTimerSeconds } = activeWorkout;
   const currentEx = exercises[currentExerciseIndex] || exercises[0];
   const hasWeight = tracksWeight(currentEx.name);
+  const nextSet = currentEx.sets.find(set => !set.completed);
   const setColumns = hasWeight ? 'grid-cols-[28px_minmax(0,1fr)_minmax(0,1fr)_48px]' : 'grid-cols-[28px_minmax(0,1fr)_48px]';
   const timerStr = store.formatTimerString(activeWorkout.elapsedSeconds);
   const totalExercises = exercises.length;
@@ -537,6 +540,8 @@ function renderActiveWorkoutView(activeWorkout: ActiveWorkoutSessionState | null
               <p class="text-xs text-ui-muted mt-0.5">${escapeHtml(translatedMuscles(currentEx.muscleGroup))} ${trHtml("• Rest")} ${currentEx.restSeconds} ${trHtml("s")}</p>
             </div>
           </div>
+
+          ${isPlateLook() && hasWeight && nextSet && nextSet.weightKg > 0 ? renderSetDisc(nextSet.weightKg, nextSet.setNumber, currentEx.sets.length, nextSet.targetReps) : ''}
 
           ${renderExerciseIllustration(currentEx.name)}
 
