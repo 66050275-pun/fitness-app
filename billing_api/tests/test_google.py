@@ -1,12 +1,15 @@
 """What we ask Google for, and which of its answers count."""
 import base64
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
+import threading
 from urllib.parse import parse_qs, urlsplit
 
 import httpx
 import jwt
 import pytest
 
+from billing_api import google as google_module
 from billing_api.accounts import Identity
 from billing_api.google import GoogleSignIn, GoogleTokens, GoogleUnavailable, SignInRefused, TokenRefused
 from billing_api.tests.fakes import BILLING, CLIENT_ID, CLIENT_SECRET, FakeGoogle
@@ -54,7 +57,8 @@ def test_a_name_and_a_picture_are_not_taken_even_when_they_come(google, sign_in)
 
 @pytest.mark.parametrize("claims", [
     {"aud": "another-client"}, {"aud": [CLIENT_ID, "another-client"]}, {"iss": "https://accounts.example"}, {"iss": None}, {"aud": None}, {"sub": None},
-    {"sub": ""}, {"sub": 5}, {"email": None}, {"email": ""}, {"email": 5}, {"email_verified": False}, {"email_verified": None}, {"email": "ann@gmail.com\n"},
+    {"sub": ""}, {"sub": 5}, {"email": None}, {"email": ""}, {"email": 5}, {"email_verified": False}, {"email_verified": None}, {"email_verified": "false"},
+    {"email_verified": "true"}, {"email": "ann@gmail.com\n"},
     {"nonce": None}, {"nonce": "another"}, {"exp": None}, {"iat": None}])
 def test_claims_that_are_refused(google, sign_in, claims):
     google.claims = claims
@@ -77,6 +81,12 @@ def test_time(google, clock):
         tokens.check(token, CLIENT_ID)
     with pytest.raises(TokenRefused):  # Made an hour from now
         tokens.check(google.token(iat=int(clock().timestamp()) + 3600, exp=int(clock().timestamp()) + 7200), CLIENT_ID)
+    # Two clocks are never quite the same.
+    assert tokens.check(google.token(iat=int(clock().timestamp()) + 5), CLIENT_ID)["sub"] == "google-1"
+
+
+def test_google_has_two_names(google, clock):
+    assert GoogleTokens(google.http, clock).check(google.token(iss="accounts.google.com"), CLIENT_ID)["sub"] == "google-1"
 
 
 def test_tokens_that_google_did_not_sign(google, clock):
@@ -121,7 +131,7 @@ def test_googles_keys_are_kept_for_an_hour_and_new_ones_are_found(google, clock)
 
 
 @pytest.mark.parametrize("says, error", [
-    (httpx.Response(400, json={"error": "invalid_grant"}), SignInRefused), (httpx.Response(401, json={"error": "invalid_client"}), GoogleUnavailable),
+    (httpx.Response(400, json={"error": "invalid_grant"}), SignInRefused), (httpx.Response(400, json={"error": "redirect_uri_mismatch"}), GoogleUnavailable), (httpx.Response(401, json={"error": "invalid_client"}), GoogleUnavailable),
     (httpx.Response(503), GoogleUnavailable), (httpx.ConnectTimeout("x"), GoogleUnavailable), (httpx.Response(200, text="<html>"), GoogleUnavailable),
     (httpx.Response(200, json=[]), GoogleUnavailable), (httpx.Response(200, json={"access_token": "x"}), GoogleUnavailable),
     (httpx.Response(302, headers={"location": "https://example.com"}), GoogleUnavailable)])
@@ -137,6 +147,33 @@ def test_without_googles_keys_nobody_gets_in(clock):
         tokens = GoogleTokens(httpx.Client(transport=httpx.MockTransport(lambda _, answer=answer: answer)), clock)
         with pytest.raises((GoogleUnavailable, TokenRefused)):
             tokens.check(google.token(), CLIENT_ID)
+
+
+def test_one_failure_is_not_remembered(google, clock):
+    tokens = GoogleTokens(httpx.Client(transport=httpx.MockTransport(lambda _: httpx.Response(503))), clock)
+    with pytest.raises(GoogleUnavailable):
+        tokens.check(google.token(), CLIENT_ID)
+    tokens._http = google.http
+    assert tokens.check(google.token(), CLIENT_ID)["sub"] == "google-1"
+
+
+def test_while_google_is_slow_the_others_do_not_wait_for_ever(google, clock, monkeypatch):
+    monkeypatch.setattr(google_module, "WAIT_FOR_KEYS", 0.05)
+    asked, answer = threading.Event(), threading.Event()
+
+    def slow(request):
+        asked.set()
+        assert answer.wait(10)
+        return google._answer(request)
+    tokens = GoogleTokens(httpx.Client(transport=httpx.MockTransport(slow)), clock)
+    with ThreadPoolExecutor(1) as pool:
+        first = pool.submit(tokens.check, google.token(), CLIENT_ID)
+        assert asked.wait(10)
+        with pytest.raises(GoogleUnavailable):
+            tokens.check(google.token(), CLIENT_ID)
+        answer.set()
+        assert first.result()["sub"] == "google-1"
+    assert tokens.check(google.token(), CLIENT_ID)["sub"] == "google-1"
 
 
 def test_keys_that_we_have_still_work_while_google_is_down(google, clock):

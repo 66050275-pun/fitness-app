@@ -1,4 +1,5 @@
 """The endpoints for the AI backend, over HTTP and against the Firestore emulator."""
+import asyncio
 from dataclasses import replace
 from datetime import timedelta
 import json
@@ -12,6 +13,7 @@ import pytest
 from billing_api import __version__, service_auth
 from billing_api import wallet as rules
 from billing_api import app as app_module
+from billing_api import http_tools
 from billing_api.app import create_app, from_environment
 from billing_api.store import StoreBusy
 from billing_api.tests.conftest import EMAIL, OLD_SERVICE_KEY, SERVICE_KEY, SETTINGS, TOKEN_KEY
@@ -158,6 +160,26 @@ def test_a_body_over_4_kb_is_refused(http):
     assert http.post("/v1/usage", content=b"").status_code == 400
 
 
+def test_a_body_that_never_ends_is_not_waited_for(store, clock, monkeypatch):
+    """Somebody opens many requests and sends one byte now and then."""
+    monkeypatch.setattr(http_tools, "MAX_BODY_SECONDS", 0.05)
+    answers = []
+
+    async def receive():
+        await asyncio.sleep(0.01)
+        return {"type": "http.request", "body": b" ", "more_body": True}
+
+    async def send(message):
+        answers.append(message)
+    for path, status in (("/v1/links/complete", 400), ("/account/delete/email", 404)):
+        headers = [(b"host", b"billing.example"), (b"origin", b"https://billing.example"), (b"content-type", b"application/json")]
+        scope = {"type": "http", "asgi": {"version": "3.0"}, "http_version": "1.1", "method": "POST", "scheme": "https", "path": path, "raw_path": path.encode(),
+                 "query_string": b"", "root_path": "", "headers": headers, "client": ("203.0.113.9", 1), "server": ("billing.example", 443)}
+        asyncio.run(asyncio.wait_for(create_app(SETTINGS, store, clock)(scope, receive, send), 5))
+        assert answers[0]["status"] == status
+        answers.clear()
+
+
 def test_no_pages_about_the_endpoints(http):
     for path in ("/docs", "/redoc", "/openapi.json"):
         assert http.get(path).status_code == 404
@@ -202,6 +224,14 @@ def test_the_service_does_not_start_with_a_bad_setting(monkeypatch):
     with pytest.raises(SystemExit) as stop:
         from_environment()
     assert "BILLING_SERVICE_KEY" in str(stop.value) and "too-short" not in str(stop.value)
+
+
+def test_a_way_to_sign_in_that_is_only_half_set_up_is_named(emulator, monkeypatch, caplog):
+    monkeypatch.setenv("BILLING_SERVICE_KEY", SERVICE_KEY)
+    monkeypatch.setenv("BILLING_TOKEN_KEY", TOKEN_KEY)
+    monkeypatch.setenv("MAIL_USER", EMAIL)
+    from_environment()
+    assert "Sign-in with email is off: it needs MAIL_USER and MAIL_PASSWORD." in caplog.text and "Google" not in caplog.text
 
 
 def test_the_service_starts_from_the_environment(emulator, monkeypatch):

@@ -1,6 +1,7 @@
 """What the endpoints for the AI backend, for the app and the pages have in common."""
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Callable, Iterable
 from datetime import datetime, timezone
 import ipaddress
@@ -14,6 +15,7 @@ from starlette.datastructures import Headers, MutableHeaders
 from .wallet import ID
 
 MAX_BODY_BYTES = 4096
+MAX_BODY_SECONDS = 5
 
 
 class ApiError(Exception):
@@ -32,12 +34,16 @@ AnyBody = TypeVar("AnyBody", bound=Body)
 
 
 async def read_bytes(request: Request) -> bytes:
-    """At most 4 KB. FastAPI's own reading has no limit."""
+    """At most 4 KB, and not from somebody who sends them one by one. FastAPI's own reading has no limits."""
     data = bytearray()
-    async for piece in request.stream():
-        data += piece
-        if len(data) > MAX_BODY_BYTES:
-            raise ApiError(400, "request_invalid")
+    try:
+        async with asyncio.timeout(MAX_BODY_SECONDS):
+            async for piece in request.stream():
+                data += piece
+                if len(data) > MAX_BODY_BYTES:
+                    raise ApiError(400, "request_invalid")
+    except TimeoutError:
+        raise ApiError(400, "request_invalid") from None
     return bytes(data)
 
 
@@ -58,8 +64,8 @@ def read_body(model: type[AnyBody], from_a_browser: bool = False) -> Callable[[R
 
 
 def client_ip(request: Request) -> str:
-    """Whoever asks can write anything into this header, but Cloud Run adds the real address at its end."""
-    last = request.headers.get("x-forwarded-for", "").rpartition(",")[2].strip() or (request.client.host if request.client else "")
+    """Whoever asks can write anything into this header, also more than one of them, but Cloud Run adds the real address at its end."""
+    last = ",".join(request.headers.getlist("x-forwarded-for")).rpartition(",")[2].strip() or (request.client.host if request.client else "")
     try:
         address = ipaddress.ip_address(last)
     except ValueError:

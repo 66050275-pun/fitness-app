@@ -72,6 +72,7 @@ def test_nothing_is_on_without_its_settings():
 def test_a_provider_is_on_when_both_of_its_settings_are_there():
     settings = load_settings(SIGN_IN)
     assert settings.google_on and settings.mail_on and settings.mail_host == "smtp.gmail.com"
+    assert load_settings({**SIGN_IN, "MAIL_HOST": "smtp.example.com"}).mail_host == "smtp.example.com"
     for name in ("GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"):
         assert not load_settings({**SIGN_IN, name: ""}).google_on
     for name in ("MAIL_USER", "MAIL_PASSWORD"):

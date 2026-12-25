@@ -26,6 +26,7 @@ ISSUERS = ("https://accounts.google.com", "accounts.google.com")
 SCOPE = "openid email"
 KEEP_KEYS = timedelta(hours=1)
 ASK_AGAIN_AFTER = timedelta(minutes=1)
+WAIT_FOR_KEYS = 2
 CLOCK_DIFFERENCE = timedelta(minutes=5)
 MAX_TOKEN = 10_000
 
@@ -68,7 +69,10 @@ class GoogleTokens:
         return claims
 
     def _key(self, kid: object) -> jwt.PyJWK:
-        with self._lock:
+        # One reads the keys and the others wait for it, but not long: while Google is slow they would block all other requests.
+        if not self._lock.acquire(timeout=WAIT_FOR_KEYS):
+            raise GoogleUnavailable
+        try:
             now = self._clock()
             age = now - self._read_at if self._read_at else None
             if age is None or age >= KEEP_KEYS or (kid not in self._keys and age >= ASK_AGAIN_AFTER):
@@ -77,6 +81,8 @@ class GoogleTokens:
             if not isinstance(kid, str) or kid not in self._keys:
                 raise TokenRefused
             return self._keys[kid]
+        finally:
+            self._lock.release()
 
     def _read_keys(self) -> dict[str, jwt.PyJWK]:
         try:
