@@ -1,15 +1,19 @@
 """The endpoints for the AI backend, over HTTP and against the Firestore emulator."""
 from dataclasses import replace
+from datetime import timedelta
 import json
 import logging
 
 from fastapi.testclient import TestClient
+from google.api_core.exceptions import RetryError, ServiceUnavailable
 import jwt
 import pytest
 
 from billing_api import __version__, service_auth
 from billing_api import wallet as rules
+from billing_api import app as app_module
 from billing_api.app import create_app, from_environment
+from billing_api.store import StoreBusy
 from billing_api.tests.conftest import EMAIL, OLD_SERVICE_KEY, SERVICE_KEY, SETTINGS, TOKEN_KEY
 
 KEY = {"X-Service-Key": SERVICE_KEY}
@@ -58,6 +62,15 @@ def test_from_hold_to_release(http, scan, store, account, clock):
     scan()
     assert answer(http.post("/v1/holds/job-1/release", json={"reason": "system", "usage": USED})) == (200, {"state": "released", "credits": 3})
     assert balance(store, account, clock) == 9
+
+
+def test_reasons_and_usage_are_passed_on(http, scan, store, clock):
+    scan("a")
+    http.post("/v1/holds/a/settle", json={"reason": "user_cancel", "usage": USED})
+    scan("b")
+    once = {"calls": 1, "promptTokens": 2, "completionTokens": 3}
+    http.post("/v1/holds/b/release", json={"reason": "not_started", "usage": once})
+    assert store.read_stats(1, clock()) == [{"settle": {"user_cancel": {"count": 1, **USED}}, "release": {"not_started": {"count": 1, **once}}}]
 
 
 def test_refusals_of_a_hold(scan):
@@ -150,12 +163,20 @@ def test_no_pages_about_the_service(http):
         assert http.get(path).status_code == 404
 
 
+@pytest.mark.parametrize("trouble", [ServiceUnavailable("down"), RetryError("too late", None), StoreBusy()])
+def test_trouble_that_passes_is_a_503(clock, trouble):
+    class Down:
+        def add_usage(self, *_):
+            raise trouble
+
+    response = TestClient(create_app(SETTINGS, Down(), clock), headers=KEY).post("/v1/usage", json={"kind": "free_run", "usage": USED})
+    assert answer(response) == (503, {"code": "unavailable"})
+
+
 def test_trouble_is_answered_and_logged_without_details(clock, caplog):
     class Broken:
         def settle_hold(self, *_):
             raise RuntimeError(f"cannot save {EMAIL}")
-
-    from google.api_core.exceptions import ServiceUnavailable
 
     class Down:
         def settle_hold(self, *_):
@@ -180,5 +201,10 @@ def test_the_service_does_not_start_with_a_bad_setting(monkeypatch):
 def test_the_service_starts_from_the_environment(emulator, monkeypatch):
     monkeypatch.setenv("BILLING_SERVICE_KEY", SERVICE_KEY)
     monkeypatch.setenv("BILLING_TOKEN_KEY", TOKEN_KEY)
+    monkeypatch.setenv("HOLD_MAX_SECONDS", "900")
+    made = []
+    monkeypatch.setattr(app_module, "create_app", lambda *parts: made.append(parts) or create_app(*parts))
     http = TestClient(from_environment(), headers=KEY)
+    (settings, store, clock), = made
+    assert settings.hold_max_seconds == store.hold_max_seconds == 900 and clock().utcoffset() == timedelta(0)
     assert answer(http.post("/v1/holds/nobody/lost", json={"serverRun": "run-1"})) == (200, {"state": "unknown", "returned": 0})

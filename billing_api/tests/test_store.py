@@ -2,11 +2,13 @@
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
+import itertools
 import random
+import threading
 import time
 import uuid
 
-from google.api_core.exceptions import GoogleAPICallError, RetryError, ServiceUnavailable
+from google.api_core.exceptions import Aborted, AlreadyExists, GoogleAPICallError, RetryError, ServiceUnavailable
 from google.auth.credentials import AnonymousCredentials
 from google.cloud import firestore
 import pytest
@@ -96,7 +98,8 @@ def test_settle_of_an_unknown_job_changes_nothing(store, client):
 
 def test_the_same_hold_twice_takes_once(store, account):
     fund(store, account)
-    assert hold(store, account) == hold(store, account) == ("open", 3, 6)
+    assert hold(store, account) == ("open", 3, 6)
+    assert hold(store, account, credits=5) == ("open", 3, 6), "the first answer, also with another price"
     assert Counter(entry["type"] for entry in entries(store, account).values()) == {"grant": 1, "hold": 1}
 
 
@@ -162,6 +165,47 @@ def test_two_server_instances_at_once(client, account):
     assert sum(entry["delta"] for entry in entries(stores[0], account).values()) == balance(stores[0], account)
 
 
+def test_two_instances_that_read_the_same_balance(client, account, monkeypatch):
+    """Both have read 5 credits before either writes. Only one may keep its 3."""
+    stores = [WalletStore(client), WalletStore(client)]
+    fund(stores[0], account, 5)
+    both, calls, real = threading.Barrier(2), itertools.count(), rules.take
+
+    def take(*words):
+        if next(calls) < 2:  # not when a transaction is tried again
+            both.wait(5)
+        return real(*words)
+
+    monkeypatch.setattr(rules, "take", take)
+    with ThreadPoolExecutor(2) as pool:
+        results = pool.map(lambda pair: outcome(*pair), [(stores[0], account, "a"), (stores[1], account, "b")])
+        assert sorted(results) == ["InsufficientCredits", "open"]
+    assert balance(stores[0], account) == 2
+
+
+def test_a_conflict_is_tried_again_and_counted_once(store, account, monkeypatch):
+    fund(store, account)
+    hold(store, account)
+    real, attempts = firestore.transactional, itertools.count()
+
+    def transactional(work):
+        def run(transaction):
+            attempt = next(attempts)
+            if attempt >= 2:
+                return real(work)(transaction)
+            transaction._begin()
+            work(transaction)
+            transaction._rollback()
+            if attempt == 0:
+                raise AlreadyExists("somebody was faster")
+            raise ValueError("Failed to commit transaction in 5 attempts.") from Aborted("busy")
+        return run
+
+    monkeypatch.setattr(firestore, "transactional", transactional)
+    assert store.settle_hold("job-1", "result", USED, START) == ("settled", 3)
+    assert store.read_stats(1, START)[0]["settle"]["result"]["count"] == 1
+
+
 @pytest.mark.parametrize("how", ["next hold", "release_stale"])
 def test_old_holds_are_released(store, account, clock, how):
     fund(store, account)
@@ -180,6 +224,57 @@ def test_old_holds_are_released(store, account, clock, how):
     assert balance(store, account) == before
     entry = entries(store, account)["old-release"]
     assert entry["reason"] == "stale" and entry["feature"] == "food_scan"
+
+
+def test_the_owners_limit_for_old_holds(client, account, clock):
+    store = WalletStore(client, hold_max_seconds=900)
+    fund(store, account)
+    hold(store, account)
+    now = clock.pass_time(seconds=899)
+    hold(store, account, "next", now=now)
+    assert store.release_stale(now) == 0 and "job-1" in store.read_wallet(account)["open"]
+    assert store.release_stale(clock.pass_time(seconds=2)) == 1
+
+
+def test_two_old_holds_of_one_wallet_count_as_two(store, account, clock):
+    fund(store, account)
+    hold(store, account, "a")
+    hold(store, account, "b")
+    now = clock.pass_time(minutes=11)
+    assert store.release_stale(now) == 2
+    assert store.read_stats(1, now)[0]["release"]["stale"]["count"] == 2
+
+
+@pytest.mark.parametrize("trouble", [StoreBusy(), ServiceUnavailable("down"), RetryError("too late", None)])
+def test_one_wallet_in_trouble_does_not_stop_the_cleanup(store, clock, monkeypatch, trouble):
+    for account in ("a", "b"):
+        fund(store, account)
+        hold(store, account, f"job-{account}")
+    real = store._run
+
+    def run(name, work):
+        if name == "a":
+            raise trouble
+        return real(name, work)
+
+    monkeypatch.setattr(store, "_run", run)
+    assert store.release_stale(clock.pass_time(minutes=11)) == 1
+    assert store.read_wallet("b")["open"] == {} and "job-a" in store.read_wallet("a")["open"]
+
+
+@pytest.mark.parametrize("how", ["next hold", "release_stale", "lost"])
+def test_the_expired_rest_of_a_lot_does_not_come_back(store, account, clock, how):
+    store.grant(account, "ad_reward", 10, "ad", "ad-1", START, START + timedelta(days=1))
+    hold(store, account, now=clock.pass_time(days=1, minutes=-5))
+    if how == "lost":
+        store.settle_hold("job-1", "result", USED, clock.now)
+    now = clock.pass_time(minutes=11)
+    if how == "next hold":
+        assert hold(store, account, "next", 1, now).balance == 2
+    else:
+        assert store.release_stale(now) == 1 if how == "release_stale" else store.refund_lost("job-1", "run-2", now).returned == 3
+        assert balance(store, account, now) == 3
+    assert entries(store, account)["ad-1-expire"]["delta"] == -7
 
 
 def test_repeating_a_hold_that_got_too_old_is_refused(store, account, clock):
@@ -226,10 +321,11 @@ def test_a_lost_result_is_closed_also_when_nothing_can_come_back(store, client, 
     assert balance(store, account) == 59
 
 
-def test_a_lost_hold_that_is_still_open_is_released(store, account):
+@pytest.mark.parametrize("run", ["run-1", "run-2"])
+def test_a_lost_hold_that_is_still_open_is_released(store, account, run):
     fund(store, account)
     hold(store, account)
-    assert store.refund_lost("job-1", "run-2", START) == ("released", 3)
+    assert store.refund_lost("job-1", run, START) == ("released", 3)
     assert entries(store, account)["job-1-release"]["reason"] == "result_lost"
     assert store.refund_lost("nobody", "run-2", START) == ("unknown", 0)
 

@@ -33,27 +33,40 @@ def test_stats(run, store, clock, account):
     scan(store, account, "d", "system", {"calls": 1, "promptTokens": 0, "completionTokens": 0})
     store.add_usage("choice_run", {"calls": 6, "promptTokens": 3000, "completionTokens": 3000}, START)
     store.add_usage("free_run", {"calls": 2, "promptTokens": 1000, "completionTokens": 1000}, START)
+    store.add_usage("choice_retry", {"calls": 0, "promptTokens": 0, "completionTokens": 0}, START)
+    store.add_usage("choice_retry", {"calls": 0, "promptTokens": 0, "completionTokens": 0}, START)
+    store.refund_lost("a", "run-2", START)
     clock.pass_time(days=13)
     status, text = run("stats", "--days", "14")
     assert status == 0
     for line in ("สแกนที่คิดเครดิต: 3 (ได้ผลเลย 1, ให้เลือกจาน 1, ผู้ใช้ยกเลิก 1)", "คืนเครดิตให้: 1 (ระบบผิดพลาด 1)",
-                 "วิเคราะห์ส่วนที่ขาดฟรี: 1", "เรียก AI ทั้งหมด: 18 ครั้ง",
+                 "คืนเครดิตหลังคิดไปแล้ว เพราะผลหาย: 1", "วิเคราะห์จานที่เลือก: 1, ลองใหม่ฟรี: 2", "วิเคราะห์ส่วนที่ขาดฟรี: 1", "เรียก AI ทั้งหมด: 18 ครั้ง",
                  "เฉลี่ยต่อสแกนที่คิดเครดิต: เรียก AI 6.0 ครั้ง, input 3,667 token, output 2,667 token"):
         assert line in text, text
     assert account not in text
+    assert "ยังไม่มีการสแกน" in run("stats", "--days", "2")[1]
     clock.pass_time(days=1)
     status, text = run("stats", "--days", "14")
     assert status == 0 and text.endswith("14 วันล่าสุด: ยังไม่มีการสแกนที่ใช้เครดิต\n")
 
 
+def test_stats_with_free_runs_only(run, store):
+    store.add_usage("free_run", USED, START)
+    status, text = run("stats")
+    assert status == 0 and "เรียก AI ทั้งหมด: 7 ครั้ง" in text and "เฉลี่ย" not in text
+
+
 def test_grant_asks_first(run, store, account):
-    status, text = run("grant", account, "5", "--reason", "sorry", answer="n")
-    assert status == 1 and "ไม่ได้ให้เครดิต" in text and store.read_wallet(account) is None
+    for no in ("n", ""):  # Enter alone is a no
+        status, text = run("grant", account, "5", "--reason", "sorry", answer=no)
+        assert status == 1 and "ไม่ได้ให้เครดิต" in text and store.read_wallet(account) is None
     status, text = run("grant", account, "5", "--reason", "sorry", answer="Y")
     assert status == 0 and "ยังไม่มีกระเป๋า" in text and "ยอดใหม่: 5" in text
     lot, = store.read_wallet(account)["lots"]
     assert (lot["kind"], lot["remaining"], lot["expiresAt"]) == ("adjustment", 5, None)
-    assert run("grant", account, "5", "--reason", "sorry")[0] == 0 and store.ledger_sum(account) == 10
+    status, text = run("grant", account, "5", "--reason", "sorry")
+    assert status == 0 and "ยอดใหม่: 10" in text and store.ledger_sum(account) == 10
+    assert [entry.get("reason") for entry in store.client.collection("wallets", account, "ledger").stream()] == ["sorry", "sorry"]
 
 
 @pytest.mark.parametrize("words", [

@@ -11,6 +11,25 @@ def test_defaults():
     assert settings.service_keys == ("s" * 32,)
 
 
+def test_the_owners_values_are_used():
+    settings = load_settings({**KEYS, "PRICE_FOOD_SCAN": "5", "TRIAL_CREDITS": "15", "HOLD_MAX_SECONDS": "900"})
+    assert (settings.price_food_scan, settings.trial_credits, settings.hold_max_seconds) == (5, 15, 900)
+
+
+@pytest.mark.parametrize("name, low, high", [("PRICE_FOOD_SCAN", 1, 100), ("TRIAL_CREDITS", 0, 1000), ("HOLD_MAX_SECONDS", 540, 3600)])
+def test_limits(name, low, high):
+    for value in (low, high):
+        assert getattr(load_settings({**KEYS, name: str(value)}), name.lower()) == value
+    for value in (low - 1, high + 1):
+        with pytest.raises(SettingsError):
+            load_settings({**KEYS, name: str(value)})
+
+
+def test_the_token_key_is_none_of_the_service_keys():
+    with pytest.raises(SettingsError, match="BILLING_TOKEN_KEY"):
+        load_settings({**KEYS, "BILLING_SERVICE_KEY": "s" * 32 + "," + "t" * 32})
+
+
 def test_two_service_keys_are_accepted():
     settings = load_settings({**KEYS, "BILLING_SERVICE_KEY": "a" * 32 + ", " + "b" * 40})
     assert settings.service_keys == ("a" * 32, "b" * 40)

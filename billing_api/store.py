@@ -186,7 +186,7 @@ class WalletStore:
                 return count
             try:
                 released += self._run(account_id, work)
-            except (GoogleAPICallError, StoreBusy):
+            except (GoogleAPICallError, RetryError, StoreBusy):
                 failed += 1  # The next run finds it again.
         if failed:
             LOG.warning("Old holds of %d wallets could not be released.", failed)

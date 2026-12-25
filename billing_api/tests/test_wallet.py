@@ -118,6 +118,13 @@ def test_only_the_returned_credits_get_the_24_hours():
     assert lost == [("ad", 7)] and returned == 3 and rules.balance(after, late) == 3
 
 
+def test_a_lot_that_ends_within_24_hours_gets_them_too():
+    held, _ = rules.take(make(lot("ad", 3, expires=30, kind="ad_reward")), 3, "job", day(29.5))
+    now = day(30) - timedelta(minutes=5)
+    after, _ = rules.give_back(held, "job", None, now)
+    assert after["lots"][0]["expiresAt"] == now + timedelta(hours=24)
+
+
 def test_an_expiry_further_away_is_kept():
     held, _ = rules.take(make(lot("ad", 3, expires=30, kind="ad_reward")), 3, "job", day(2))
     after, _ = rules.give_back(held, "job", None, day(3))
