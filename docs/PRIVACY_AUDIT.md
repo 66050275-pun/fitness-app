@@ -18,14 +18,42 @@ flowchart TD
   G --> I[User downloaded encrypted backup]
   J[Legacy plaintext storage and photo] --> G
   H --> K[Remove legacy copies after committed migration]
-  E --> L[Lock: flush, clear key, discard store and personal DOM]
-  M[Selected food photo] --> N[Explicit AI processing consent]
-  N --> O[Session Streamlit bridge]
-  O --> P[Maxplus and model service]
-  P --> Q[Validated nutrition review]
-  Q --> R[Confirm one meal]
-  R --> F
+  E --> S[Meal photos: own encrypted database, key kept in the vault]
+  S -->|Thumbnails, full photos if ticked| I
+  E --> L[Lock: cancel requests, flush, clear key, discard store and personal DOM]
 ```
+
+What leaves the device for a food scan and an online product search:
+
+```mermaid
+flowchart TD
+  M[Selected food photo] --> N[Explicit AI processing consent]
+  N --> X{Food library on and no dish name added?}
+  X -->|Yes| Y[Phone makes a numeric fingerprint]
+  X -->|No: photo sent| O[Session Streamlit bridge]
+  Y -->|Phone cannot: photo sent| O
+  Y -->|Fingerprint only| Z[(Shared food library in Firestore)]
+  O -->|Server makes the fingerprint| Z
+  O -->|Library off or skipped| P[Maxplus and model service]
+  Z -->|No match| P
+  P -->|Trusted values| Z
+  Z -->|Match| Q[Validated nutrition review]
+  P --> Q
+  Q --> R[Confirm one meal]
+  R --> F[Meal in the encrypted vault]
+  R --> S[Main photo in the encrypted photo database on this device]
+
+  U[Online product search] -->|Search text from the browser| V[Open Food Facts]
+  V --> Q2[Portion review]
+  Q2 --> F
+  V -->|Found barcodes only| W[NutriAI server fetches the products]
+  W --> AA[(Product library in Firestore)]
+  T[Typing in the food search] -->|Search text, when the import has run| SV[NutriAI server]
+  AA -->|Search index| SV
+  SV --> Q2
+```
+
+The food library and the product library are optional and off by default. The sections dated 2026-12-23, 2026-12-24 and 2026-12-25 below describe them and the meal photos.
 
 There is no application user database, account login, connected health provider or remote coach. The scanner calls Maxplus through Python only when the owner's key and image-capable model are configured and the user confirms photo processing. Manual entry remains available. The coach remains a local demonstration. Clipboard copy and sharing are explicit user actions; feedback copy can include the email and description the user entered.
 
@@ -104,7 +132,6 @@ The table below lists every screen/component source and its input controls. All 
 | `src/components/Modals/MealDetailModal.ts` | `renderMealDetailModal`; renders navigation, records, summaries or actions |
 | `src/components/Modals/NutrientDetailModal.ts` | `renderNutrientDetailModal`; fields: `nutrient-modal-search` |
 | `src/components/Modals/ProfileConfirmationModal.ts` | `renderProfileConfirmationModal`; fields: `confirm-typing-input` |
-| `src/components/Modals/QuickActionModal.ts` | `renderQuickActionModal`; renders navigation, records, summaries or actions |
 | `src/components/Modals/SetPortionModal.ts` | `renderSetPortionModal`; fields: `set-portion-qty-input`, `set-portion-unit-select`, `set-portion-date`, `set-portion-time` |
 | `src/components/Modals/WeightEntryModal.ts` | `renderWeightEntryModal`; fields: `weight-entry-id`, `weight-input-value`, `weight-input-unit`, `weight-input-date`, `weight-input-time`, `weight-input-note` |
 | `src/components/Navigation/AppHeader.ts` | `renderAppHeader`; renders navigation, records, summaries or actions |

@@ -1,8 +1,8 @@
 # NutriAI — Core & Future Plugin Architecture Flow Diagrams
 
-Updated for **NutriAI v1.8.0** • Shared architecture reference for contributors and AI coding agents. Every subsystem is separated into **Core** (offline-first local app and encrypted vault) and **Plugins** (native mobile integrations, AI/vision/NLP backends, external knowledge bases, and cloud/extension hooks).
+Updated for **NutriAI v1.11.0** (checked against the code on 2026-12-25) • Shared architecture reference for contributors and AI coding agents. Every subsystem is separated into **Core** (offline-first local app and encrypted vault) and **Plugins** (native mobile integrations, AI/vision/NLP backends, external knowledge bases, and cloud/extension hooks).
 
-Related documents: [USER_FLOWS.md](USER_FLOWS.md), [PRODUCT_IDEAS.md](PRODUCT_IDEAS.md), [FOOD_SCAN_BACKEND.md](FOOD_SCAN_BACKEND.md), [PRIVACY_AUDIT.md](PRIVACY_AUDIT.md), and [SPECIAL_PROGRAM_MENU.md](SPECIAL_PROGRAM_MENU.md).
+Related documents: [USER_FLOWS.md](USER_FLOWS.md), [PRODUCT_IDEAS.md](PRODUCT_IDEAS.md), [FOOD_SCAN_BACKEND.md](FOOD_SCAN_BACKEND.md), [PRIVACY_AUDIT.md](PRIVACY_AUDIT.md), [OPEN_FOOD_FACTS.md](OPEN_FOOD_FACTS.md), [PAYMENT_AND_CREDIT_PLAN.md](PAYMENT_AND_CREDIT_PLAN.md) (planned), and [SPECIAL_PROGRAM_MENU.md](SPECIAL_PROGRAM_MENU.md).
 
 ## Overview & Diagram Legend
 
@@ -11,6 +11,8 @@ Related documents: [USER_FLOWS.md](USER_FLOWS.md), [PRODUCT_IDEAS.md](PRODUCT_ID
 - **Rounded boxes (`(["..."])`)**: Entry or exit points.
 - **Rectangles (`["..."]`)**: Screens, services, or processing steps.
 - **Diamonds (`{"..."}`)**: Decisions or validation checks.
+- **`(planned)` in a label, or Section 0.2**: No code exists yet. Other dashed boxes are plugins that already work; Section 6 has the status of each one.
+- **`gap G1`–`gap G5` in a label**: The diagram shows what the app does today, but that behaviour is a known gap and not the intended design. See Section 8.
 
 > [!IMPORTANT]
 > **Non-Negotiable Core–Plugin Boundary Rules (for all contributors and AI agents)**
@@ -26,19 +28,64 @@ Related documents: [USER_FLOWS.md](USER_FLOWS.md), [PRODUCT_IDEAS.md](PRODUCT_ID
 
 ## 0. Master Architecture: Core Kernel vs. 4 Plugin Groups
 
+### 0.1 Core & Plugins Working Today (v1.11.0)
+
 ```mermaid
 flowchart TB
   subgraph core_kernel["Core System (Offline-First & Encrypted Vault)"]
     shell["App Shell & Router (src/main.ts)"]
-    store["Application Store (src/store/appState.ts)"]
-    calc["Local Engines (TDEE, Macros, 40 Nutrients, Progressive Overload, Phasic Recomp)"]
     review["Unified Review & Confirmation Gate"]
+    store["Application Store (src/store/appState.ts)"]
+    calc["Local Engines (TDEE, Macros, 40 Nutrients, Progressive Overload, Phasic Recomp, Meal Check-in, Fill My Day)"]
     vault["Encrypted Vault AES-256-GCM + IndexedDB (src/services/privateStorage.ts)"]
+    photos["Encrypted Meal Photos in their own IndexedDB (src/services/mealPhotoStore.ts)"]
 
     shell --> store
-    store --> calc
     review --> store
+    store --> calc
     store --> vault
+    store --> photos
+    vault -->|"Holds the photo key"| photos
+  end
+
+  subgraph plugin_ai["Group B: AI & Vision Backend Plugins"]
+    veclib["Shared Vector Food Library (DINOv2 ONNX + Firestore Vector Search)"]
+    vision["AI Food Vision & 40-Nutrient Pipeline (FoodAnalysisBackend)"]
+  end
+
+  subgraph plugin_data["Group C: External Catalog Plugins"]
+    off["Open Food Facts Online Name Search"]
+    offlib["Open Food Facts Product Library (Firestore off_products_v1)"]
+    offcopy["Search of our Thai product copy (backend/off_search.py)"]
+    offjob["Nightly import, GitHub Actions (scripts/off_import.py)"]
+  end
+
+  subgraph plugin_ext["Group D: Feature Extension Plugins"]
+    special_hooks["Special Program Custom Tool Hooks (SpecialProgramToolCallbacks)"]
+  end
+
+  shell -.->|"Vector / Photo RPC"| veclib
+  veclib -.->|"Library Miss"| vision
+  vision -.->|"Save trusted AI result"| veclib
+  veclib -.->|"Match"| review
+  vision -.->|"Validated Meal & 40 Nutrients"| review
+  shell -.->|"Search online button"| off
+  shell -.->|"Search text while typing"| offcopy
+  offjob -.->|"Products and search index"| offlib
+  offlib -.->|"Index"| offcopy
+  offcopy -.->|"Packaged product"| review
+  off -.->|"Found barcodes only (max 15)"| offlib
+  off -.->|"Product Nutrition"| review
+  shell -.->|"Tool Callback Overrides"| special_hooks
+```
+
+### 0.2 Planned Plugins (no code yet)
+
+```mermaid
+flowchart LR
+  subgraph core_kernel["Core System"]
+    shell["App Shell & Router (src/main.ts)"]
+    vault["Encrypted Vault (src/services/privateStorage.ts)"]
   end
 
   subgraph plugin_native["Group A: Capacitor Native Plugins (Android APK)"]
@@ -48,95 +95,123 @@ flowchart TB
     bio_notif["Biometric Keystore Unlock & Local Notifications Plugin"]
   end
 
-  subgraph plugin_ai["Group B: AI, Vision & NLP Backend Plugins"]
-    veclib["Shared Vector Food Library (DINOv2 ONNX + Firestore Vector Search)"]
-    vision["AI Food Vision & 40-Nutrient Pipeline (FoodAnalysisBackend)"]
+  subgraph plugin_ai["Group B: AI & NLP Backend Plugins"]
     menu_ocr["Restaurant Menu OCR & Goal Recommender (F02)"]
     thai_nlp["Thai NLP Food Parser (F03)"]
     live_coach["Context-Aware Live AI Coach Backend"]
   end
 
-  subgraph plugin_data["Group C: External Catalog & Knowledge Plugins"]
-    off["Open Food Facts & Thai Branded Product API"]
+  subgraph plugin_data["Group C: Knowledge Plugins"]
     sup_kb["Reviewed Supplement & Interaction Knowledge Base (F06)"]
   end
 
   subgraph plugin_ext["Group D: Cloud & Feature Extension Plugins"]
-    special_hooks["Special Program Custom Tool Hooks (SpecialProgramToolCallbacks)"]
+    billing["Billing: Pro Subscription & Credit Wallet"]
     e2ee_sync["Zero-Knowledge Encrypted Cloud Backup Sync"]
   end
 
-  vault -.->|"Hardware Keystore / Local Reminders"| bio_notif
-  vault -.->|"Ciphertext Only"| e2ee_sync
+  subgraph working["Already Working (Section 0.1)"]
+    off["Open Food Facts"]
+    vision["AI Food Vision Pipeline"]
+    review["Unified Review & Confirmation Gate"]
+  end
+
   shell -.->|"Native Sync Bridge"| hc
   shell -.->|"Barcode Scan"| cam_bc
   shell -.->|"Push-to-Talk Audio"| stt
+  shell -.->|"Menu Image / Text"| menu_ocr
+  shell -.->|"Scoped Context Summary"| live_coach
+  shell -.->|"Read Article / Check Rules"| sup_kb
+  shell -.->|"Buy Pro or Credits"| billing
+  vault -.->|"Ciphertext Only"| e2ee_sync
+  vault -.->|"Hardware Keystore / Local Reminders"| bio_notif
+
   stt -.->|"Transcript"| thai_nlp
   thai_nlp -.->|"Structured Items"| review
   cam_bc -.->|"Lookup Barcode"| off
   off -.->|"Product Nutrition"| review
-  shell -.->|"Vector / Photo RPC"| veclib
-  veclib -.->|"Cache Miss"| vision
-  vision -.->|"Validated Meal & 40 Nutrients"| review
-  shell -.->|"Menu Image / Text"| menu_ocr
-  shell -.->|"Scoped Context Summary"| live_coach
   live_coach -.->|"Reference Topic Link"| sup_kb
-  shell -.->|"Read Article / Check Rules"| sup_kb
-  shell -.->|"Tool Callback Overrides"| special_hooks
+  billing -.->|"Credit check before an AI call"| vision
 ```
+
+Billing is specified in [PAYMENT_AND_CREDIT_PLAN.md](PAYMENT_AND_CREDIT_PLAN.md).
 
 ---
 
 ## 1. Security, Encrypted Vault, Biometric Unlock & Zero-Knowledge Backup Flow
 
-Code references: `src/security/vaultUI.ts`, `src/services/privateStorage.ts`, `src/services/storagePersistence.ts`, `src/services/specialProgramToolCallbacks.ts`.
+Code references: `src/security/vaultUI.ts`, `src/services/privateStorage.ts`, `src/services/storagePersistence.ts`, `src/services/encryptedBackupFile.ts`, `src/services/mealPhotoStore.ts`, `src/services/specialProgramToolCallbacks.ts`.
 
 ```mermaid
 flowchart TD
   start_app(["Open NutriAI"]) --> lang["Select UI Language EN/TH (nutriai_ui_language)"]
   lang --> has_vault{"Existing vault on this device?"}
 
-  has_vault -->|"No"| create_pin["Create & confirm 6-digit PIN (src/security/vaultUI.ts)"]
-  has_vault -->|"Yes"| unlock_mode{"Unlock method"}
+  has_vault -->|"No"| first_run{"New start or backup?"}
+  first_run -->|"Restore"| restore["Restore encrypted .json backup (only here, while no vault exists)"]
+  restore --> enter_pin
+  first_run -->|"New"| create_pin["Create & confirm 6-digit PIN (src/security/vaultUI.ts)"]
+  create_pin --> create_vault["PBKDF2 (800,000), then encrypt & commit; legacy plaintext is removed only after the commit"]
+  create_vault --> ram_key
+
+  has_vault -->|"Old passphrase vault"| upgrade["Enter passphrase once & set a 6-digit PIN (vault is re-encrypted)"]
+  upgrade --> ram_key
+  has_vault -->|"PIN vault"| unlock_mode{"Unlock method"}
 
   unlock_mode -->|"Core (default)"| enter_pin["Enter 6-digit PIN (src/security/vaultUI.ts)"]
-  unlock_mode -.->|"Plugin (Android)"| bio_plugin["Biometric / Android Keystore Plugin"]
+  unlock_mode -.->|"Plugin (Android)"| bio_plugin["Biometric / Android Keystore Plugin (planned)"]
   bio_plugin -.->|"Unlock wrapped key from Hardware Keystore"| ram_key
   bio_plugin -.->|"Failed / unavailable"| enter_pin
 
-  create_pin --> kdf["PBKDF2-HMAC-SHA-256 (800,000 iterations)"]
-  enter_pin --> kdf
-  kdf --> ram_key["Hold non-extractable AES-256-GCM key in RAM only"]
-  ram_key --> decrypt["Decrypt IndexedDB snapshot (src/services/privateStorage.ts)"]
-
+  enter_pin --> kdf["PBKDF2-HMAC-SHA-256 (800,000 iterations)"]
+  kdf --> decrypt["Decrypt IndexedDB snapshot (src/services/privateStorage.ts)"]
   decrypt --> auth_ok{"Decryption succeeded?"}
-  auth_ok -->|"No"| lockout["Track failure metadata (30s cooldown / 5m lockout)"]
+  auth_ok -->|"No"| lockout["Track failure metadata (30s after 3 failures / 5m after 5)"]
   lockout --> enter_pin
-  auth_ok -->|"Yes"| migrate["Validate schema & migrate legacy data (src/services/storagePersistence.ts)"]
+  auth_ok -->|"Yes"| ram_key["Hold non-extractable AES-256-GCM key in RAM only"]
+
+  ram_key --> migrate["Validate schema & load state (src/services/storagePersistence.ts)"]
   migrate --> active_app["Initialize store & open app"]
+```
 
-  active_app --> save_evt["State mutation"]
+### 1.1 Saving, Backup & Locking
+
+```mermaid
+flowchart TD
+  active_app(["App open & unlocked"]) --> save_evt["State mutation"]
   save_evt --> encrypt_snap["Encrypt snapshot with fresh 96-bit IV (AES-256-GCM)"]
-  encrypt_snap --> write_idb["Commit ciphertext to IndexedDB"]
+  encrypt_snap --> write_idb{"Ciphertext committed to IndexedDB?"}
+  write_idb -->|"Yes"| saved["Status bar: saved"]
+  write_idb -->|"No"| not_saved["Status bar: NOT SAVED with Retry"]
+  not_saved -->|"Retry"| encrypt_snap
 
-  write_idb --> backup_choice{"Backup option"}
-  backup_choice -->|"Core (manual)"| export_json["Export / Restore encrypted .json backup"]
-  backup_choice -.->|"Plugin (auto sync)"| cloud_sync["Zero-Knowledge Cloud Sync Plugin"]
+  active_app --> photo_evt["Meal photo added"]
+  photo_evt --> photo_db["Separate database nutriai_meal_photos: own random AES-GCM key kept in the vault"]
+  photo_db --> photo_expiry["Thumbnail stays with the meal; full photo expires after 30 / 60 / 90 days (max 300)"]
+
+  active_app --> backup_choice{"Backup option"}
+  backup_choice -->|"Core (manual)"| export_json["Export encrypted .json: vault + photo thumbnails, full photos if ticked"]
+  backup_choice -.->|"Plugin (auto sync)"| cloud_sync["Zero-Knowledge Cloud Sync Plugin (planned)"]
   cloud_sync -.->|"Upload ciphertext only (server cannot decrypt)"| cloud_store[("Cloud Storage / Google Drive")]
 
   active_app --> lock_evt{"Lock trigger"}
-  lock_evt -->|"Manual Lock or 5m idle"| lock_clean["Flush pending writes + clear RAM key + clear private DOM"]
   lock_evt -->|"App backgrounded"| shield["Show Background Shield immediately"]
-  shield -->|"Resumed after 5m"| lock_clean
-  lock_clean --> reset_cb["Cancel pending scans + call resetSpecialProgramToolCallbacks()"]
-  reset_cb --> locked_end(["Return to 6-digit PIN screen"])
+  shield -->|"Back within 5m"| active_app
+  shield -->|"5m passed (timer, or check on return)"| lock_start
+  lock_evt -->|"Manual Lock or 5m idle"| lock_start["1. Cancel pending scans & plugin requests"]
+  lock_start --> lock_flush{"2. Pending writes flushed?"}
+  lock_flush -->|"No"| lock_help["Stay covered: Retry / Export backup / Return to app"]
+  lock_help -->|"Retry"| lock_start
+  lock_flush -->|"Yes"| lock_clean["3. Clear RAM key, photo URLs, private DOM & callbacks; dispose store"]
+  lock_clean --> lock_loss["Unsaved in-memory work is dropped, including an active workout (gap G4)"]
+  lock_loss --> locked_end(["Return to 6-digit PIN screen"])
 ```
 
 ---
 
 ## 2. Onboarding, Home Dashboard, Day Context & Local Smart Notifications Flow
 
-Code references: `src/screens/onboarding/OnboardingScreen.ts`, `src/services/nutritionPlanService.ts`, `src/screens/DashboardScreen.ts`, `src/services/dayContext.ts`, `src/components/BottomSheets/quickAddActions.ts`.
+Code references: `src/screens/onboarding/OnboardingScreen.ts`, `src/services/nutritionPlanService.ts`, `src/screens/DashboardScreen.ts`, `src/components/Dashboard/MealCheckInRow.ts`, `src/services/dayContext.ts`, `src/components/BottomSheets/quickAddActions.ts`.
 
 ```mermaid
 flowchart TD
@@ -153,152 +228,200 @@ flowchart TD
 
   check_ob -->|"Yes"| home["Home Dashboard (src/screens/DashboardScreen.ts)"]
 
-  home --> widgets["Widgets: Energy Ring / Macros / Hydration / Eating Schedule / Meals"]
-  home --> day_ctx["Plan changed today? (src/services/dayContext.ts)"]
-  day_ctx --> ctx_pick["Pick context: eating out / travelling / no time to cook"]
-  ctx_pick --> ctx_save["Store for selected date only (keeps base goals unchanged; resets next day)"]
-  ctx_save --> home
+  home --> widgets["Widgets the user can reorder or hide: Energy / Plan changed today? / Macros / Hydration / Coach / Meals"]
+  widgets --> meals_card["Meals card: meal list, meal prep reminder & check-in question"]
+  meals_card --> checkin["Meal check-in: how full & how energetic (src/utils/mealCheckIn.ts)"]
+  checkin --> insights_out(["Patterns appear in Insights (Section 5)"])
 
-  widgets -.->|"Only if user opts in"| local_notif["Plugin: Local Smart Notifications (Android)"]
+  widgets --> day_ctx["Plan changed today? (src/services/dayContext.ts)"]
+  day_ctx --> ctx_pick["Pick context: eating out / travelling / no time to cook"]
+  ctx_pick --> ctx_save["Saved at once for the selected date only; tips shown; base goals unchanged"]
+  ctx_save -->|"Eating out"| ctx_shared["Button to Shared Dishes"]
+
+  home --> profile["Profile: goals, Eating Schedule, settings, privacy"]
+  profile --> reminder_sw["Eating window reminder switch is saved, but nothing sends a reminder (gap G3)"]
+  reminder_sw -.->|"Only if user opts in"| local_notif["Plugin: Local Smart Notifications on Android (planned)"]
   local_notif -.->|"Eating window start/end & Meal Prep reminders"| notif_out(["On-device notification"])
 
   home --> fab["Tap center + button (src/components/BottomSheets/quickAddActions.ts)"]
   fab --> qa_core["Core: Search / Quick Log / Create Food / Log Weight / Meal Prep / Shared Dishes"]
   fab --> qa_more["Core: More (Special Program 6 tools)"]
-  fab -.->|"Plugins"| qa_plug["Scan Food / Barcode / Voice Log (F03)"]
+  fab -.->|"Plugins"| qa_plug["Scan Food / Barcode prototype / Voice Log (F03, planned)"]
 ```
 
 ---
 
 ## 3A. Unified Nutrition Logging Flow into Diary
 
-Code references: `src/screens/FoodSearchScreen.ts`, `src/services/thaiFoodService.ts`, `src/screens/QuickLogScreen.ts`, `src/screens/MealPrepScreen.ts`, `src/screens/SharedTableScreen.ts`, `src/screens/ScannerScreen.ts`, `src/screens/FoodResultScreen.ts`, `src/screens/DiaryScreen.ts`.
+Code references: `src/screens/FoodSearchScreen.ts`, `src/services/thaiFoodService.ts`, `src/screens/QuickLogScreen.ts`, `src/screens/MealPrepScreen.ts`, `src/screens/SharedTableScreen.ts`, `src/screens/ScannerScreen.ts`, `src/screens/FoodResultScreen.ts`, `src/screens/mealPhotoController.ts`, `src/services/streamlitFoodAnalysis.ts`, `backend/off_library.py`, `src/screens/DiaryScreen.ts`.
 
 ```mermaid
 flowchart TD
   entry(["Tap + from Home or Diary"]) --> choose["Choose logging method"]
 
   subgraph core_paths["Core: Offline-First Logging Paths"]
-    c_search["Local & Thai Food Search (src/screens/FoodSearchScreen.ts, src/services/thaiFoodService.ts)"]
+    c_search["Local & Thai Food Search, typed barcode digits too (src/screens/FoodSearchScreen.ts)"]
     c_quick["Quick Log (src/screens/QuickLogScreen.ts) & Custom Food 4-4-9 (CustomFoodModal.ts)"]
     c_prep["Meal Prep: log a prepared box in 2 taps (src/screens/MealPrepScreen.ts)"]
     c_shared["Shared Dishes: log only your share (src/screens/SharedTableScreen.ts)"]
+    c_fat["Special Program: Hidden Fat estimate (logs to today)"]
   end
 
-  subgraph plugin_paths["Plugins: Future & AI Input Paths"]
-    p_bc["Native Barcode Decoder Plugin (replaces prototype in src/screens/ScannerScreen.ts)"]
-    p_off["Open Food Facts Online Catalog Plugin (user-triggered)"]
-    p_voice["Voice STT + Thai NLP Food Parser Plugin (F03)"]
+  subgraph plugin_now["Plugins: Working Today"]
+    p_off["Open Food Facts online name search (Search online button)"]
+    p_offlib["Product Library: server fetches & saves the found products (backend/off_library.py)"]
+    p_offcopy["Packaged products in Thailand, while typing (src/services/packagedProductSearch.ts)"]
     p_ai["AI Photo Scan Pipeline (see Section 3B)"]
+  end
+
+  subgraph plugin_next["Plugins: Planned"]
+    p_bc["Native Barcode Decoder (replaces prototype in src/screens/ScannerScreen.ts)"]
+    p_voice["Voice STT + Thai NLP Food Parser (F03)"]
+    bc_local{"Found in local catalog?"}
+    mic_ok{"Mic available & permitted?"}
+    type_fallback["Type meal description instead"]
+    speak["Push-to-talk -> transcript -> parse food items"]
+    nlp_check{"Ambiguous portion (e.g. a little)?"}
+    ask_qty["Prompt explicit portion unit (spoon, cup, piece)"]
   end
 
   choose --> c_search
   choose --> c_quick
   choose --> c_prep
   choose --> c_shared
+  choose --> c_fat
+  choose -.-> p_ai
   choose -.-> p_bc
   choose -.-> p_voice
-  choose -.-> p_ai
 
-  p_bc -.->|"Decoded barcode"| bc_local{"Found in local catalog?"}
-  bc_local -->|"Yes"| core_review
-  bc_local -.->|"No"| p_off
+  c_search -.->|"User taps Search online"| p_off
+  c_search -.->|"Typing, when the import has run"| p_offcopy
+  p_offcopy -.->|"Product picked"| core_review
   p_off -.->|"Product found"| core_review
   p_off -.->|"Offline / not found"| c_quick
+  p_off -.->|"Barcodes only (max 15), library on"| p_offlib
 
-  p_voice -.-> mic_ok{"Mic available & permitted?"}
-  mic_ok -.->|"No / denied"| type_fallback["Type meal description instead"]
-  mic_ok -.->|"Yes"| speak["Push-to-talk -> transcript -> parse food items"]
-  type_fallback --> nlp_check{"Ambiguous portion (e.g. a little)?"}
-  speak --> nlp_check
-  nlp_check -.->|"Yes"| ask_qty["Prompt explicit portion unit (spoon, cup, piece)"]
-  ask_qty --> core_review
+  p_bc -.->|"Decoded barcode"| bc_local
+  bc_local -.->|"Yes"| core_review
+  bc_local -.->|"No"| p_off
+
+  p_voice -.-> mic_ok
+  mic_ok -.->|"No / denied"| type_fallback
+  mic_ok -.->|"Yes"| speak
+  type_fallback -.-> nlp_check
+  speak -.-> nlp_check
+  nlp_check -.->|"Yes"| ask_qty
+  ask_qty -.-> core_review
   nlp_check -.->|"No"| core_review
 
-  p_ai -.->|"Reviewed via src/screens/FoodResultScreen.ts"| core_review
+  p_ai -.->|"Reviewed via src/screens/FoodResultScreen.ts; date is always today (gap G2)"| core_review
 
-  c_search --> core_review["Core Review & Portion Confirmation (item, portion, date, meal)"]
+  c_search --> core_review["Core Review & Portion Confirmation (item, portion, meal, date; optional meal photo)"]
   c_quick --> core_review
-  c_prep --> core_review
-  c_shared --> core_review
+  c_prep -->|"Uses the date selected on Home / Diary"| core_review
+  c_shared -->|"Today or yesterday"| core_review
+  c_fat --> core_review
 
   core_review --> confirm{"User confirms save?"}
-  confirm -->|"Cancel"| back_origin(["Return to previous screen without logging"])
+  confirm -->|"Cancel"| back_home(["Go to Home without logging, whatever the origin (gap G5)"])
   confirm -->|"Confirm"| save_diary["Persist snapshot to encrypted vault"]
-  save_diary --> diary_done(["Diary displays entry & updated totals (src/screens/DiaryScreen.ts)"])
+  save_diary --> after{"Logged from"}
+  after -->|"Search / Quick Log / Scan"| diary_done(["Diary displays entry & updated totals (src/screens/DiaryScreen.ts)"])
+  after -->|"Shared Dishes"| shared_done(["Home with a View Diary message"])
+  after -->|"Meal Prep / Hidden Fat"| prep_done(["Stays on the current screen"])
+  diary_done -->|"Add again"| core_review
 ```
 
 ---
 
 ## 3B. AI Meal Photo Scan & Shared Vector Library vs. Restaurant Menu OCR (`F02`)
 
-Code references: `src/services/foodPhotoService.ts`, `src/screens/foodScanController.ts`, `src/workers/foodEmbedding.worker.ts`, `backend/food_cache.py`, `src/services/foodAnalysisBackend.ts`, `backend/food_scan_pipeline.py`, `src/services/aiFoodAnalysisAdapter.ts`, `src/services/foodScanService.ts`.
+Code references: `src/services/foodPhotoService.ts`, `src/screens/foodScanController.ts`, `src/workers/foodEmbedding.worker.ts`, `src/services/streamlitFoodAnalysis.ts`, `backend/streamlit_transport.py`, `backend/food_cache.py`, `src/services/foodAnalysisBackend.ts`, `backend/food_scan_pipeline.py`, `src/services/aiFoodAnalysisAdapter.ts`, `src/services/foodScanService.ts`.
+
+### Path 1: Meal Photo Scan (logs reviewed nutrition to Diary)
 
 ```mermaid
 flowchart TD
-  subgraph path_food["Path 1: Meal Photo Scan (logs reviewed nutrition to Diary)"]
-    s1_pick(["Select up to 5 photos (+ optional side photo in Detailed mode)"]) --> s1_prep["Core: Resize <=1600px, strip EXIF, keep in RAM (src/services/foodPhotoService.ts)"]
-    s1_prep --> s1_consent{"Explicit photo consent given?"}
-    s1_consent -->|"No / backend unconfigured"| s1_manual["Core: Manual nutrition entry"]
-    s1_consent -->|"Yes"| s1_queue["Core: Run sequential queue + Home activity pill (src/screens/foodScanController.ts)"]
+  s1_pick(["Select up to 5 photos (+ optional side photo in Detailed mode)"]) --> s1_prep["Core: Resize <=1600px, strip EXIF, keep in RAM (src/services/foodPhotoService.ts)"]
+  s1_prep --> s1_consent{"Explicit photo consent given?"}
+  s1_consent -->|"No / backend unconfigured"| s1_manual["Core: Manual nutrition entry (always available)"]
+  s1_consent -->|"Yes"| s1_queue["Core: Run sequential queue + activity pill on other screens (src/screens/foodScanController.ts)"]
 
-    s1_queue -.->|"Plugin 1: On-device vector"| p_dino["DINOv2 ONNX Worker builds 384-dim vector (src/workers/foodEmbedding.worker.ts)"]
-    p_dino -.->|"Send vector only (when no dish hint)"| p_fcache["Firestore Food Library Lookup (backend/food_cache.py)"]
-    p_fcache -.-> cache_hit{"Library lookup result"}
-    cache_hit -.->|"Match / pick 1 of 3"| lib_res["Library result (0.5x-2x portion scaling)"]
-    lib_res -.->|"Not this dish / Re-check with side photo"| p_vision
-    lib_res --> s1_review
+  s1_queue -.-> lib_on{"Library on and no dish hint?"}
+  lib_on -.->|"No: photo sent"| p_vision["Plugin 2: FoodAnalysisBackend (Maxplus / future HTTPS Vision API)"]
+  lib_on -.->|"Yes"| on_phone{"Phone can make the fingerprint?"}
 
-    cache_hit -.->|"Miss / dish hint / on-device disabled"| p_vision["Plugin 2: FoodAnalysisBackend (Maxplus / future HTTPS Vision API)"]
-    s1_queue -.->|"Library disabled"| p_vision
+  on_phone -.->|"Yes"| p_dino["Plugin 1: DINOv2 ONNX Worker builds 384-dim vector (src/workers/foodEmbedding.worker.ts)"]
+  p_dino -.->|"Send vector only"| p_fcache["Firestore Food Library Lookup (backend/food_cache.py)"]
+  on_phone -.->|"No / switched off: photo sent"| p_server["Server builds the vector from the photo; the photo is not saved"]
+  p_server -.-> p_fcache
 
-    p_vision -.-> vis_step1["1. Vision request: primary meal + cooking fat (no PIN/profile)"]
-    vis_step1 -.-> vis_conf{"Confidence >= 0.65?"}
-    vis_conf -.->|"Low / multiple dishes"| vis_choice["Return 1-3 choices for user selection (no re-upload)"]
-    vis_choice -.-> vis_step2
-    vis_conf -.->|"Clear"| vis_step2["2. Six text-only batches for 40 nutrients (backend/food_scan_pipeline.py)"]
-    vis_step2 -.-> vis_adapt["Validate schema & bounds (src/services/aiFoodAnalysisAdapter.ts)"]
-    vis_adapt --> s1_review
+  p_fcache -.-> cache_hit{"Library lookup result"}
+  cache_hit -.->|"Match / pick 1 of 3"| lib_res["Library result (0.5x-2x portion scaling)"]
+  cache_hit -.->|"Miss: photo sent"| p_vision
+  lib_res -.->|"Not this dish / Re-check with side photo"| p_vision
 
-    s1_manual --> s1_review["Core Review: Edit portion & Hidden Fat delta accounting (src/services/foodScanService.ts)"]
-    s1_review --> s1_done(["Confirm & save to Diary (release photo bytes from RAM)"])
-  end
+  p_vision -.-> vis_step1["1. Vision request: primary meal + cooking fat (no PIN/profile)"]
+  vis_step1 -.-> vis_conf{"Confidence >= 0.65?"}
+  vis_conf -.->|"Low / multiple dishes"| vis_choice["Return 1-3 choices for user selection (no re-upload)"]
+  vis_choice -.-> vis_step2
+  vis_conf -.->|"Clear"| vis_step2["2. Six text-only batches for 40 nutrients (backend/food_scan_pipeline.py)"]
+  vis_step2 -.-> vis_adapt["Validate schema & bounds (src/services/aiFoodAnalysisAdapter.ts)"]
+  vis_step2 -.-> trusted{"Trusted result? (no hint, complete, confident or user picked)"}
+  trusted -.->|"Yes"| write_back[("Saved to the shared library: AI values + vectors, before the user edits; no photo, no user")]
+  trusted -.->|"No"| no_write["Not saved to the library"]
 
-  subgraph path_menu["Path 2: Restaurant Menu Scan Recommender (F02 future plugin)"]
-    m_start(["Open from Home or AI Coach"]) --> m_input["Capture/select menu photo or type menu items"]
-    m_input -.->|"Plugin: Menu OCR"| m_ocr["Menu OCR & Goal Recommender Plugin (F02)"]
-    m_ocr -.-> m_edit["User reviews & edits extracted dish names/details"]
-    m_edit --> m_goal["Core: Use saved goal or choose one-off goal for this meal"]
-    m_goal -.-> m_eval{"Enough data to compare?"}
-    m_eval -.->|"Yes"| m_cards["Show 2-3 options with rationale & limitations"]
-    m_eval -.->|"No"| m_limit["Explain limitation & allow adding details"]
-    m_limit --> m_edit
-    m_cards --> m_done(["End: User picks dish to order (no invented calories, no Diary log)"])
-  end
+  lib_res --> s1_review
+  vis_adapt --> s1_review
+  s1_manual --> s1_review["Core Review: edit name, portion, nutrition & meal (src/services/foodScanService.ts)"]
+  s1_review -->|"Special Program only"| s1_fat["Adjust cooking fat: fat and calories change by the difference"]
+  s1_fat --> s1_review
+  s1_review --> s1_done["Confirm & save to today's Diary, even when opened from a past day (gap G2)"]
+  s1_done --> s1_photo(["Main photo kept encrypted on the device; side photo & scan buffers released"])
+```
+
+### Path 2: Restaurant Menu Scan Recommender (`F02`, planned)
+
+```mermaid
+flowchart TD
+  m_start(["Open from Home or AI Coach"]) -.-> m_input["Capture/select menu photo or type menu items"]
+  m_input -.->|"Plugin: Menu OCR"| m_ocr["Menu OCR & Goal Recommender Plugin (F02)"]
+  m_ocr -.-> m_edit["User reviews & edits extracted dish names/details"]
+  m_edit -.-> m_goal["Core: Use saved goal or choose one-off goal for this meal"]
+  m_goal -.-> m_eval{"Enough data to compare?"}
+  m_eval -.->|"Yes"| m_cards["Show 2-3 options with rationale & limitations"]
+  m_eval -.->|"No"| m_limit["Explain limitation & allow adding details"]
+  m_limit -.-> m_edit
+  m_cards -.-> m_done(["End: User picks dish to order (no invented calories, no Diary log)"])
 ```
 
 ---
 
 ## 4. Fitness Planning, Live Workout Session & Google Health Connect Sync Flow
 
-Code references: `src/services/trainingPlaces.ts`, `src/screens/FitnessScreen.ts`, `src/services/progressiveOverloadService.ts`, `src/screens/WorkoutDetailScreen.ts`, `src/screens/profile/HealthConnectionsScreen.ts`.
+Code references: `src/services/trainingPlaces.ts`, `src/screens/FitnessScreen.ts`, `src/services/progressiveOverloadService.ts`, `src/store/appState.ts`, `src/screens/WorkoutDetailScreen.ts`, `src/screens/profile/HealthConnectionsScreen.ts`.
 
 ```mermaid
 flowchart TD
   f_start(["Open Fitness from Home"]) --> places["Core: Training places & available equipment (src/services/trainingPlaces.ts)"]
-  places --> plan["Core: Program/routine setup (src/screens/FitnessScreen.ts), 254 exercises & 19-muscle map"]
-  plan --> session["Core: Live workout session, set logging & rest timer"]
+  places --> plan["Core: Weekly program/routine setup (src/screens/FitnessScreen.ts), 254 exercises & 19-muscle map"]
+  plan --> session["Core: Live workout session, set logging & rest timer (in memory only)"]
 
   session --> overload["Core: Next-weight progression suggestions (src/services/progressiveOverloadService.ts)"]
   overload --> session
 
-  session -.->|"App backgrounded during rest"| rest_notif["Plugin: Native Haptics & Background Rest Timer Notification"]
-  rest_notif -.->|"Vibrate & alert when rest ends on Android"| session
+  session -->|"Vault locks"| wo_lost(["After 5m idle or in background, the unfinished workout is discarded without a warning (gap G4)"])
+  session -.->|"App backgrounded"| rest_notif["Plugin: Native Haptics & Background Rest Timer Notification; vibrates & alerts when rest ends on Android (planned)"]
+  rest_notif -.-> session
 
-  session --> summary["Core: Workout summary & Personal Records"]
-  summary --> save_wo["Core: Persist workout history to encrypted vault (src/screens/WorkoutDetailScreen.ts)"]
+  session --> summary{"Core: Workout summary. Save or discard?"}
+  summary -->|"Discard"| f_home(["Back to Fitness"])
+  summary -->|"Save"| save_wo["Core: Persist workout history & Personal Records (src/store/appState.ts)"]
+  save_wo --> burn_est["Core: Add estimated burned kcal to that day's energy budget"]
+  burn_est --> wo_done(["History & trends in Fitness / Insights; one workout in src/screens/WorkoutDetailScreen.ts"])
+  wo_done -->|"Delete a workout"| del_wo["Removed from history, but its burned kcal stays in the day (gap G1)"]
 
-  subgraph hc_plugin["Plugin: Google Health Connect Capacitor Plugin (replaces placeholder in HealthConnectionsScreen.ts)"]
+  subgraph hc_plugin["Plugin: Google Health Connect Capacitor Plugin, planned (replaces placeholder in HealthConnectionsScreen.ts)"]
     hc_perm{"Per-metric permission granted?"}
     hc_read["Read: Daily Steps / Active Energy / Smart Scale Weight"]
     hc_write["Two-way sync: Export NutriAI workouts & import watch/app workouts"]
@@ -307,36 +430,37 @@ flowchart TD
   end
 
   save_wo -.->|"Request workout sync"| hc_perm
-  hc_read -.->|"User reviews & confirms import"| core_sync_in["Core: Update burned kcal in Diary & Weight History"]
+  hc_read -.->|"User reviews & confirms import"| core_sync_in["Core: Update burned kcal & Weight History without counting NutriAI's own estimate twice"]
   hc_write -.->|"After user confirmation"| core_sync_in
-  core_sync_in --> wo_done(["Show updated history & trends in Fitness / Insights"])
-  save_wo --> wo_done
+  core_sync_in -.-> wo_done
 ```
 
 ---
 
 ## 5. Insights, Weekly Story, Special Programs, AI Coach & Supplement Library (`F06`) Flow
 
-Code references: `src/screens/InsightsScreen.ts`, `src/utils/weeklyStory.ts`, `src/services/weeklyFocus.ts`, `src/services/phasicRecompService.ts`, `src/services/specialProgramToolCallbacks.ts`, `src/screens/AICoachScreen.ts`.
+Code references: `src/screens/InsightsScreen.ts`, `src/utils/weeklyStory.ts`, `src/services/weeklyFocus.ts`, `src/utils/mealCheckIn.ts`, `src/services/phasicRecompService.ts`, `src/services/specialProgramToolCallbacks.ts`, `src/screens/AICoachScreen.ts`.
 
 ```mermaid
 flowchart TD
-  data_src(["Diary + Weight + Workout data in encrypted vault"]) --> insights["Core: Insights (src/screens/InsightsScreen.ts) 7/30/90d charts & 40 nutrients"]
-  insights --> story["Core: Rule-based Weekly Story 3 cards (src/utils/weeklyStory.ts)"]
+  data_src(["Diary + Weight + Workout + Check-in data in encrypted vault"]) --> insights["Core: Insights (src/screens/InsightsScreen.ts) 7/30/90d charts & 40 nutrients"]
+  insights --> story["Core: Rule-based Weekly Story, 3 cards or 1 when nothing is logged (src/utils/weeklyStory.ts)"]
   story --> focus["Core: Optional 1 weekly focus to try next (src/services/weeklyFocus.ts)"]
+  insights --> feelings["Core: How meals feel, from 8 check-ins on 4 days (src/utils/mealCheckIn.ts)"]
 
   data_src --> sp_gate{"dietProgram is mini_cut or lean_bulk?"}
   sp_gate -->|"Yes"| sp_core["Core: Unlock 6 Special Program tools (src/services/phasicRecompService.ts)"]
-  sp_gate -->|"No (standard)"| sp_locked["Core: Show locked preview"]
+  sp_gate -->|"No (standard)"| sp_locked["Core: Show locked preview & Activate in Goal Settings"]
+  insights -->|"Open a tool"| sp_core
 
   sp_core -.->|"Optional UI/tool overrides"| sp_plugin["Plugin: Special Program Tool Callbacks (src/services/specialProgramToolCallbacks.ts)"]
 
-  coach_start(["Open AI Coach (src/screens/AICoachScreen.ts)"]) --> coach_mode{"Backend configured?"}
-  coach_mode -->|"Core default"| demo_coach["Core: Local demo replies (offline, no server call)"]
-  coach_mode -.->|"Plugin enabled"| live_coach["Plugin: Context-Aware Live AI Coach Backend"]
+  coach_start(["Open AI Coach (src/screens/AICoachScreen.ts)"]) --> demo_coach["Core: Local demo replies (offline, no server call)"]
+  coach_start --> coach_scan(["Camera button: Meal photo scan (Section 3B)"])
+  coach_start -.->|"When a backend is configured"| live_coach["Plugin: Context-Aware Live AI Coach Backend (planned)"]
   data_src -.->|"Scoped summary only (goals, remaining macros, day context)"| live_coach
 
-  subgraph lib_plugin["Plugin: Supplement & Drug Interaction Library (F06)"]
+  subgraph lib_plugin["Plugin: Supplement & Drug Interaction Library (F06, planned)"]
     lib_p1["Phase 1: Search expert-reviewed articles with citations & review date"]
     lib_p2["Phase 2: Check user supplement/medication list with auditable evidence rules"]
     lib_warn["Warn clearly when evidence is missing (never let free-form AI declare safe)"]
@@ -361,14 +485,16 @@ flowchart TD
 | 4 | **Biometric Keystore Unlock** | A (Native) | `src/security/vaultUI.ts` | Android Hardware Keystore wraps decryption key; 6-digit PIN remains fallback | Planned |
 | 5 | **Local Smart Notifications & Rest Timer** | A (Native) | Eating Schedule / Meal Prep / Active Workout | Scheduled locally on-device; no health data sent to push servers | Planned |
 | 6 | **AI Food Vision & 40-Nutrient Pipeline** | B (AI/Backend) | `registerFoodAnalysisBackend` (`src/services/foodAnalysisBackend.ts`) + `src/services/aiFoodAnalysisAdapter.ts` | Exif-stripped resized JPEG + `dishHint` + `language` after explicit consent; no client API key | Implemented (Streamlit/Maxplus bridge); needs Capacitor HTTPS transport |
-| 7 | **Shared Vector Food Library (DINOv2)** | B (AI/Backend) | `src/workers/foodEmbedding.worker.ts` + `backend/food_cache.py` | Sends 384-dim vector on lookup; stores no photos, hints, or user identity in Firestore | Implemented (off by default until Firestore is configured) |
+| 7 | **Shared Vector Food Library (DINOv2)** | B (AI/Backend) | `src/workers/foodEmbedding.worker.ts` + `backend/food_cache.py` | Sends only a 384-dim vector when the phone can make one; otherwise the photo goes to the server, which makes the vector and does not save the photo. Trusted AI results are saved back for all users. Firestore holds no photos, hints, or user identity | Implemented (off by default until Firestore is configured) |
 | 8 | **Restaurant Menu OCR & Goal Recommender (`F02`)** | B (AI/Backend) | Home / AI Coach -> standalone recommendation flow | Menu image/text + one-off goal; no invented calories, no Diary write | Planned (`F02`) |
 | 9 | **Thai NLP Food Parser (`F03`)** | B (AI/Backend) | Follows STT / text input -> Core Review gate | Sends user-reviewed meal text only; never writes to Diary directly | Planned (`F03`) |
 | 10 | **Context-Aware Live AI Coach** | B (AI/Backend) | `src/screens/AICoachScreen.ts` | Sends minimal scoped summary (targets, remaining macros, day context), not full vault history | Local demo mode |
-| 11 | **Open Food Facts & Thai Branded API** | C (Data) | `src/screens/FoodSearchScreen.ts` + CSP allowlist (`vite.config.ts`) | Sends search query or barcode digits only on user action; no cookies or referrer | Partial (name search implemented; barcode lookup pending) |
+| 11 | **Open Food Facts & Thai Branded API** | C (Data) | `src/screens/FoodSearchScreen.ts` + CSP allowlist (`vite.config.ts`) | Sends search query or barcode digits only on user action; no cookies or referrer | Partial (name search implemented; barcode camera lookup pending, see row 2) |
 | 12 | **Supplement & Interaction Library (`F06`)** | C (Data) | Home entry + contextual link from AI Coach | No raw health search logs in analytics; curated evidence rules only (never free-form AI safety verdicts) | Planned (`F06`) |
 | 13 | **Special Program Custom Tool Hooks** | D (Extension) | `registerSpecialProgramToolCallbacks` (`src/services/specialProgramToolCallbacks.ts`) | Callbacks take zero personal-data arguments and clear synchronously on vault lock | Hook ready + 6 built-in tools |
-| 14 | **Zero-Knowledge Encrypted Cloud Sync** | D (Extension) | `src/services/privateStorage.ts` (backup envelope) | Uploads `AES-256-GCM` ciphertext encrypted on-device; server cannot decrypt | Manual encrypted `.json` export/restore only |
+| 14 | **Zero-Knowledge Encrypted Cloud Sync** | D (Extension) | `src/services/privateStorage.ts` (backup envelope) | Uploads `AES-256-GCM` ciphertext encrypted on-device; server cannot decrypt | Manual encrypted `.json` export/restore only (includes meal photo thumbnails, full photos on request) |
+| 15 | **Open Food Facts Product Library** | C (Data) | `rememberOffProducts` (`src/services/streamlitFoodAnalysis.ts`) + `backend/off_library.py` | After an online search, only the found barcodes (max 15) go to the NutriAI server, which fetches the products itself; Firestore holds public product data, never who searched | Implemented since v1.10.0 (off until `OFF_USER_AGENT` and Firestore are configured). Since v1.11.0 a nightly GitHub Actions import fills it, and the food search sends the typed text to the NutriAI server, which answers from an index of it |
+| 16 | **Billing: Pro Subscription & Credit Wallet** | D (Extension) | Not decided in code; see [PAYMENT_AND_CREDIT_PLAN.md](PAYMENT_AND_CREDIT_PLAN.md) | Plan: optional account for billing only; the billing server never receives the PIN, vault key, meal photos or health records | Planned |
 
 ---
 
@@ -385,3 +511,17 @@ flowchart TD
 3. **Phase 3 — Curated Knowledge & Cross-Device Backup**
    - Build **Supplement & Interaction Library (`F06`)** Phase 1 (expert-reviewed articles), then Phase 2 (evidence-backed interaction checks).
    - Add **Zero-Knowledge Encrypted Cloud Sync** for seamless multi-device backup without weakening vault encryption.
+
+---
+
+## 8. Known App Gaps (not the intended design)
+
+The diagrams above show what v1.11.0 really does. These five places are gaps in the app, so do not copy them into new work. The fixes in the last column are options; none has been decided yet. When one is fixed, update its diagram and remove its row.
+
+| Gap | What happens today | Where | Possible fix (not decided) |
+| --- | --- | --- | --- |
+| **G1** | Deleting a workout leaves its burned kcal in that day, so Home shows too many remaining calories | `saveWorkoutSummary` and `confirmDeleteWorkout` in `src/store/appState.ts` | Subtract the workout's estimate from that day when it is deleted |
+| **G2** | A scanned meal is always logged to today, even when the scan was opened from a past day in Diary; the review has no date field | `logReviewedScannedFood` in `src/store/appState.ts`, `scanSaveReviewedMeal` in `src/screens/foodScanController.ts` | Start from the selected date and let the user change it |
+| **G3** | The eating window reminder switch is saved, but no code sends a reminder | `src/screens/profile/EatingScheduleScreen.ts`, `toggleEatingReminders` in `src/main.ts` | Hide the switch or mark it as coming soon until reminders exist |
+| **G4** | An unfinished workout is lost when the vault locks after 5 minutes. PRIVACY_AUDIT.md lists this as current behaviour, but the user gets no warning | `src/security/vaultUI.ts`, `disposeStore` in `src/store/appState.ts` | Keep an encrypted draft in the vault, or warn before it is lost |
+| **G5** | Leaving a food screen always goes to Home, not back to the screen it was opened from | `goBackFromScreen` in `src/main.ts`, `FoodEntryHeader.ts`, `FoodScanHeader.ts` | Remember the origin screen and return to it |
