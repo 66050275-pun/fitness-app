@@ -71,7 +71,7 @@ In detailed mode, each photo in the queue can have **one** optional photo from t
 4. If the AI is needed, `analyze` carries both (`photo`, `sidePhoto`). The server checks and re-encodes the side photo like the main one and refuses a bad one with `request_invalid`. Both images go to Maxplus in **one** request, the main photo first, with instructions to judge the height from the second and to rely on the first if they show different dishes. In that case the AI only sets `sideMismatch`, and the server adds the warning to this user's result, so nothing about a side photo ends up in the shared library.
 5. The result has `views: "top_side"` (otherwise `"top"`), which is saved with the meal. Old meals without it count as `"top"`. The server log gets the line `Food scan: 1 AI photo request with 2 images`, without any content.
 
-**Re-check portion with both photos** appears on a library result that has a side photo. It asks the AI again with `skipCache: true`, but does **not** report the library dish as wrong. If the AI does not answer or the user stops it, the library result comes back with the user's changes. **Not this dish** and **None of these, analyze with AI** also send both photos.
+**Re-check portion with both photos** appears on a library result that has a side photo. It asks the AI again with `skipCache: true`, but does **not** report the library dish as wrong. If the AI does not answer or the user stops it, the library result comes back with the user's changes. If the AI offered choices and a pick fails or is stopped, the choices stay instead; the library result comes back when a later pick is refused because the choices have expired. **Not this dish** and **None of these, analyze with AI** also send both photos.
 
 Saving to the library is unchanged: the fingerprints, the views and the shape rule use the main photo only.
 
@@ -157,8 +157,8 @@ Both work for everybody, need no new photo and do not count toward the daily sca
 **Picking again.** The server keeps the choices of an uncertain scan until the result of a pick has been sent. If `confirm_food` fails or the user stops it, the same `selectionToken` works again, for the same or another candidate, and every try starts from an untouched copy of the candidate.
 
 - The 20 minutes count from when the choices were made. A try does not extend them.
-- A `cancel` for the `selectionToken` drops the choices. A `cancel` for the running `confirm_food` request does not.
-- In the app the item goes back to `needs_choice` with "Could not finish this dish. Pick it again: no new photo is needed." A problem with the service itself, such as a wrong access code, is named above the queue as well. After `selection_expired` the choices are dropped.
+- A `cancel` for the `selectionToken` drops the choices. A `cancel` for the running `confirm_food` request does not, unless its result was already sent.
+- In the app the item goes back to `needs_choice` with "Could not finish this dish. Pick it again: no new photo is needed." A problem with the service itself, such as a wrong access code, is named in front of it. After `selection_expired` the choices are dropped.
 - Library choices are unchanged: no AI, used once.
 
 **The run for missing nutrients.** When some of the six nutrient batches failed or were never tried, an AI result carries one more field. A library result never does.
@@ -175,7 +175,7 @@ The review then shows **Some nutrients are missing** with the button **Analyze t
 
 - `micronutrients` has all 40 rows: what was known plus what this run found. `missing` is the number of batches that are still missing.
 - The answer uses up the run, also when something is still missing. An error, a cancel, or a run in which every batch failed again (`provider_error`) does not.
-- The token is random, bound to the session, frame and configuration, and valid for 20 minutes. A session keeps at most five.
+- The token is random, bound to the session, frame and configuration, and valid for 20 minutes. A session keeps at most five. When the meal is saved, skipped or cleared, or the vault is locked, the app sends a `cancel` for the token and the server forgets the meal, as with choices.
 - Nothing else about the meal changes: not its name, serving, calories, macros or cooking fat, and not what the user typed. Once nothing is missing, the app also removes the server's warning that some batches could not be analyzed. The result of this run is never saved to the food library.
 - The app runs it in the scan queue, between two photos, because the bridge carries one request at a time. If the meal is saved or skipped first, the app stops the run and drops its answer.
 - An unusable `missingNutrients` field is dropped and the meal is kept.
@@ -224,7 +224,7 @@ Progress is completed-workflow progress, not elapsed time or upload-byte progres
 
 Both sidecar and client keep pending requests alive for progress events. Frame/request/generation binding and monotonic per-photo validation ignore stale progress. Cancel and vault lock stop later requests; an already accepted call may still be billed. Back/navigation now preserves the queue. The activity pill and per-photo meters update in place, respect Reduce Motion, and do not replace the current screen/form on every milestone. The queue percentage averages completed milestones; errors/skips count as handled, with separate ready/choice/error labels. 100% does not imply every photo produced a valid result.
 
-The daily limit counts **image scan attempts that go to the AI**, per photo. A photo answered by the food library does not count. One full portion makes at most **seven provider calls** (one image + six text), including an ambiguous image resumed after selection. A pick that failed and is repeated makes up to six text calls again, and the run for missing nutrients one per missing batch. Selecting a candidate does not restart recognition or consume another logical scan; an explicit retry does. Five photos may therefore make up to 35 provider calls. The default 20-scan allowance permits up to 140 calls per process/day, with four active jobs globally and one per browser session. This bounds work but is not a provider billing guarantee. No automatic paid retry is added.
+The daily limit counts **image scan attempts that go to the AI**, per photo. A photo answered by the food library does not count. One full portion makes at most **seven provider calls** (one image + six text), including an ambiguous image resumed after selection. A pick that failed and is repeated makes up to six text calls again, and the run for missing nutrients one per missing batch. Selecting a candidate does not restart recognition or consume another logical scan; an explicit retry does. Without repeats, five photos therefore make up to 35 provider calls, and the default 20-scan allowance permits up to 140 calls per process/day, with four active jobs globally and one per browser session. Repeated picks and runs for missing nutrients come on top: the daily limit does not count them, and only the 5-second spacing, the 20 minutes and the job limits hold them back. This bounds work but is not a provider billing guarantee. No automatic paid retry is added.
 
 ## Food library
 

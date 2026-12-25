@@ -1,6 +1,6 @@
 # NutriAI — Core & Future Plugin Architecture Flow Diagrams
 
-Updated for **NutriAI v1.11.0** (checked against the code at commit b85e4f2 on 2026-12-25) • Shared architecture reference for contributors and AI coding agents. Every subsystem is separated into **Core** (offline-first local app and encrypted vault) and **Plugins** (native mobile integrations, AI/vision/NLP backends, external knowledge bases, and cloud/extension hooks).
+Updated for **NutriAI v1.11.0** (checked against the code at commit b85e4f2 on 2026-12-25; the scan flows in Sections 3B and 3C were updated for v1.12.0) • Shared architecture reference for contributors and AI coding agents. Every subsystem is separated into **Core** (offline-first local app and encrypted vault) and **Plugins** (native mobile integrations, AI/vision/NLP backends, external knowledge bases, and cloud/extension hooks).
 
 Related documents: [USER_FLOWS.md](USER_FLOWS.md), [PRODUCT_IDEAS.md](PRODUCT_IDEAS.md), [FOOD_SCAN_BACKEND.md](FOOD_SCAN_BACKEND.md), [PRIVACY_AUDIT.md](PRIVACY_AUDIT.md), [OPEN_FOOD_FACTS.md](OPEN_FOOD_FACTS.md), [PAYMENT_AND_CREDIT_PLAN.md](PAYMENT_AND_CREDIT_PLAN.md) (planned), and [SPECIAL_PROGRAM_MENU.md](SPECIAL_PROGRAM_MENU.md).
 
@@ -428,7 +428,7 @@ flowchart TD
 
 Code references: `streamlit_app.py`, `streamlit_component/index.html`, `backend/streamlit_transport.py`, `backend/settings.py`, `backend/food_cache.py`, `backend/food_embedding.py`, `backend/food_scan_pipeline.py`, `backend/maxplus.py`, `backend/off_search.py`, `backend/off_library.py`, `scripts/off_import.py`.
 
-### 3C.1 One Bridge, Six Actions
+### 3C.1 One Bridge, Seven Actions
 
 The app has one connection to the server: an invisible Streamlit component that passes messages both ways. The server opens no other address, and it never receives the PIN, the vault key or the diary.
 
@@ -612,7 +612,7 @@ Billing has its own four phases in [PAYMENT_AND_CREDIT_PLAN.md](PAYMENT_AND_CRED
 
 ## 8. Known App Gaps (not the intended design)
 
-The diagrams above show what v1.11.0 really does. These five places are gaps in the app, so do not copy them into new work. The fixes in the last column are options; none has been decided yet. When one is fixed, update its diagram and remove its row.
+The diagrams above show what v1.12.0 really does. These five places are gaps in the app, so do not copy them into new work. The fixes in the last column are options; none has been decided yet. When one is fixed, update its diagram and remove its row.
 
 | Gap | What happens today | Where | Possible fix (not decided) |
 | --- | --- | --- | --- |

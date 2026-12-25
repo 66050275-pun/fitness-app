@@ -1,6 +1,6 @@
 # NutriAI — Future Payment, Subscription & Credit Wallet Architecture Plan
 
-Status: **Planned future architecture specification** (not yet implemented in `src/` or `backend/`). Revised 2026-12-25 against the code at v1.10.0 and the payment providers' public pages (Section 8). Rewarded ads (Section 3.4) and hosting (Section 1.3) added the same day.
+Status: **Planned architecture specification.** Built so far: the wallet service in `billing_api/` (not deployed) and the two scan repairs from Section 3.2 (v1.12.0). Nothing about accounts or credits is in `src/` or `backend/` yet. Revised 2026-12-25 against the code at v1.10.0 and the payment providers' public pages (Section 8). Rewarded ads (Section 3.4) and hosting (Section 1.3) added the same day.
 
 This document defines the privacy-preserving monetization architecture for **NutriAI**, combining **Free Core**, **NutriAI Pro Subscriptions**, and **Credit Top-up Packs** across **Web Checkout** (PromptPay QR / cards) and **Android Google Play Billing**. It follows the Core–Plugin boundary rules in [CORE_AND_PLUGIN_FLOWS.md](CORE_AND_PLUGIN_FLOWS.md).
 
@@ -325,7 +325,7 @@ flowchart TD
 
 - **When a pick-1-of-3 scan is charged (Decided D4)**: when the candidates are sent, because the photo call has already been made. A result with three candidates is a valid answer, so it is charged even if the user picks none.
 - **`confirm_food` is not free for us**: it runs `complete_food_in_batches`, six text-only AI requests. In total a scan with a choice makes the same calls as a clear one (1 photo call + 6 batches), so one price fits both. Free retries come on top, so measure how often they happen in Phase 1.
-- **Free retry (built in v1.12.0)**: the server keeps the choice until its result is delivered, so a pick that failed or was stopped can be repeated for 20 minutes without a new photo. Two tries are at least 5 seconds apart. See [FOOD_SCAN_BACKEND.md](FOOD_SCAN_BACKEND.md#picking-again-and-the-run-for-missing-nutrients).
+- **Free retry (built in v1.12.0)**: the server keeps the choice until it has sent its result, so a pick that failed or was stopped can be repeated for 20 minutes without a new photo. Two tries are at least 5 seconds apart. See [FOOD_SCAN_BACKEND.md](FOOD_SCAN_BACKEND.md#picking-again-and-the-run-for-missing-nutrients).
 - **Partly successful results (Decided D6)**: `complete_food_in_batches` returns the meal even when some nutrient batches fail, with a warning and unknown values. Calories and macros are there, so the scan costs the full price, and the user gets **one free run for the missing batches** while the result is still on the review screen. This run is built (v1.12.0, action `complete_nutrients`). If the main meal itself fails, everything is refunded.
 - **Existing owner limits stay**: `MAXPLUS_DAILY_SCAN_LIMIT` (20 scans a day by default, for all users together) and the limit of 4 requests at a time are checked **before** the hold. Raise the daily limit before selling credits, or paying users are turned away.
 - **A queue of up to 5 photos** makes one hold per photo when its turn comes, not one hold for all five.
