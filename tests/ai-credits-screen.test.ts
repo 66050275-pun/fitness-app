@@ -1,6 +1,6 @@
 import test, { after, before, beforeEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
-import { API, ACCOUNT, BILLING, DONE, EMAIL, LINES, ME, PIN, PUBLIC, TOKEN, announce, elements, emit, except, healthy, service, settle, type Asked } from './support/billing.ts';
+import { API, ACCOUNT, BILLING, DONE, EMAIL, LINES, ME, PIN, PUBLIC, TOKEN, announce, elements, emit, except, healthy, scrolled, service, settle, type Asked } from './support/billing.ts';
 
 const vault = await import('../src/services/privateStorage.ts');
 const { setLanguage } = await import('../src/i18n/index.ts');
@@ -30,7 +30,7 @@ const enter = async (code: string) => { input('credits-code', code); credits().s
 before(async () => { await vault.createPrivateVault(PIN); screens.bindAICreditsHandlers(() => { renders++; screens.refreshAICredits(); }); });
 after(async () => { leave(); mock.timers.reset(); if (vault.isVaultUnlocked()) await vault.lockPrivateStorage(); });
 beforeEach(() => {
-  leave(); setLanguage('en'); announce(BILLING); service.asked.length = 0; service.aborted = 0; service.answer = healthy; elements.clear(); focused.length = 0;
+  leave(); setLanguage('en'); announce(BILLING); service.asked.length = 0; service.aborted = 0; service.answer = healthy; elements.clear(); focused.length = 0; scrolled.length = 0;
   privateStorage.removeItem(SESSION); privateStorage.removeItem(LINK);
 });
 
@@ -95,7 +95,7 @@ test('a mail address that is none, and a code that is none, are said right there
 test('every way a code can fail has its own words', async () => {
   const start = async () => { service.answer = healthy; privateStorage.removeItem(SESSION); (await billing.startGoogleLink()).opened(); leave(); await visit(); };
   await start(); except('/v1/links/complete', { status: 400, body: { code: 'code_wrong', left: 4 } }); const field = input('credits-code', '111111'); credits().submitCode(submitted); await settle();
-  shows('This code is not right. Tries left: 4', 'Enter the 6-digit code'); assert.deepEqual([field.value, focused.at(-1)], ['', 'credits-code']);
+  shows('This code is not right. Tries left: 4', 'Enter the 6-digit code'); assert.deepEqual([field.value, focused.at(-1), scrolled], ['', 'credits-code', [0]]);
   assert.match(renderAICreditsScreen(), /role="alert"[^>]*>\s*(?:<[^>]*>\s*)*[^<]*(?:<\/span>\s*)?(?:<span[^>]*>)?This code is not right/);
   for (const [answer, text] of [[{ code: 'link_expired' }, 'This code no longer works. Start again.'], [{ code: 'too_many_tries' }, 'This code no longer works. Start again.'],
     [{ code: 'use_first_method', provider: 'google' }, 'This account was made with Google. Use that to sign in.'], [{ code: 'use_first_method', provider: 'email' }, 'This account was made with an email code. Use that to sign in.']] as const) {

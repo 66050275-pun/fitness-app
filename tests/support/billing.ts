@@ -17,9 +17,11 @@ const classList = { add() {}, remove() {}, toggle() {} };
 const bridgeWindow = { postMessage() {} };
 const parent = { location: { href: 'https://app.example/' }, document: { querySelector: () => ({ contentWindow: bridgeWindow, src: 'https://bridge.example/' }) } };
 export const plain = new Map<string, string>();
+/** Where the page was scrolled to. */
+export const scrolled: number[] = [];
 Object.assign(globalThis, {
   indexedDB,
-  window: Object.assign(globalThis, { parent, addEventListener: listen, removeEventListener() {}, matchMedia: () => ({ matches: false, addEventListener() {} }) }),
+  window: Object.assign(globalThis, { parent, addEventListener: listen, removeEventListener() {}, scrollTo: ({ top }: { top: number }) => { scrolled.push(top); }, matchMedia: () => ({ matches: false, addEventListener() {} }) }),
   document: { activeElement: null, hidden: false, documentElement: { classList, style: { setProperty() {} } }, body: { classList }, addEventListener: listen, removeEventListener() {},
     dispatchEvent: (event: Event) => emit(event.type, event), querySelector: () => null, querySelectorAll: () => [], getElementById: (id: string) => elements.get(id) ?? null },
 });

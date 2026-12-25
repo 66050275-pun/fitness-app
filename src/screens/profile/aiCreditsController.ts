@@ -211,7 +211,8 @@ export function refreshAICredits(): void {
   if (state.step === 'code') tick();
   const target = focusNext && document.getElementById(focusNext);
   focusNext = null;
-  if (target) target.focus({ preventScroll: true });
+  // A new step begins at its top, also when the button for it was far down.
+  if (target) { window.scrollTo({ top: 0, behavior: 'instant' }); target.focus({ preventScroll: true }); }
 }
 /** For "Delete all local data", which has emptied the vault. The service is not told. */
 export function forgetCredits(): void { stopBillingRequests(); forget(); }

@@ -334,7 +334,7 @@ export function renderProfileScreen(): string {
               </div>
             </div>
 
-            <span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-surface-container-low dark:bg-dark-surface-card-high text-on-surface-variant border border-outline-variant/30">
+            <span class="shrink-0 whitespace-nowrap px-2 py-0.5 rounded-full text-[11px] font-bold bg-surface-container-low dark:bg-dark-surface-card-high text-on-surface-variant border border-outline-variant/30">
               ${trHtml("Offline")}
             </span>
           </div>

@@ -148,7 +148,7 @@ html:has(#app.has-bottom-navigation) { scroll-padding-bottom: calc(var(--ui-bott
   min-height: 44px; padding: 8px 12px; border-radius: 12px;
   color: var(--ui-primary); font-size: 14px; line-height: 1.5; font-weight: 700; overflow-wrap: anywhere;
 }
-.ui-text-button.is-danger { color: var(--ui-error); }
+:is(.ui-secondary-button, .ui-text-button).is-danger { color: var(--ui-error); }
 :is(.ui-secondary-button, .ui-chip, .ui-text-button) .material-symbols-outlined { flex-shrink: 0; font-size: 20px; }
 :is(.ui-secondary-button, .ui-chip, .ui-text-button):focus-visible {
   outline: 2px solid var(--ui-focus); outline-offset: 3px; box-shadow: 0 0 0 2px var(--ui-card);

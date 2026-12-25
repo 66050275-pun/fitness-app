@@ -27,7 +27,7 @@ const MAIN_LINK = 'ui-primary-button flex items-center justify-center gap-2';
 function renderNotice(notice: CreditsNotice | null): string {
   if (!notice) return '';
   return `<div id="credits-notice" role="${notice.bad ? 'alert' : 'status'}" class="rounded-2xl p-4 border flex items-start gap-3 text-sm font-semibold leading-relaxed ${notice.bad
-    ? 'border-error/30 bg-error/10 text-error' : 'border-primary/30 bg-primary/10 text-ui-text'}"><span class="material-symbols-outlined text-[20px]" aria-hidden="true">${notice.bad ? 'error' : 'info'}</span><span class="min-w-0 break-words">${trHtml(notice.text, notice.value)}</span></div>`;
+    ? 'border-error/30 bg-error/10 text-[color:var(--ui-error)]' : 'border-primary/30 bg-primary/10 text-ui-text'}"><span class="material-symbols-outlined text-[20px]" aria-hidden="true">${notice.bad ? 'error' : 'info'}</span><span class="min-w-0 break-words">${trHtml(notice.text, notice.value)}</span></div>`;
 }
 /** One field with its button. The draft stays when the app draws the screen again. */
 function renderForm(id: string, action: string, field: { id: string; label: string; attributes: string }, submit: string, busy: boolean, look = 'ui-primary-button'): string {
@@ -59,7 +59,7 @@ function renderCode({ link: waiting, google, busy }: CreditsState): string {
     heading(isDelete ? 'Delete the account' : 'Sign in'),
     text(waiting?.provider === 'google' ? 'Sign in on the page that opened. It shows a code. Type it here.' : 'If a mail could be sent, it arrives in a minute. Look in the spam folder too.'),
     renderForm('credits-code-form', 'submitCode', { id: 'credits-code', label: 'Enter the 6-digit code', attributes: 'type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]*" style="letter-spacing:.3em"' },
-      isDelete ? 'Delete my account' : 'Continue', busy, isDelete ? 'ui-secondary-button w-full text-error' : 'ui-primary-button'),
+      isDelete ? 'Delete my account' : 'Continue', busy, isDelete ? 'ui-secondary-button is-danger w-full' : 'ui-primary-button'),
     // aiCreditsController.ts fills in the time and shows the button, so that the screen is not drawn again every second.
     `<p id="credits-time-left" class="${TEXT}"></p>`,
     google ? link('credits-reopen', google.href, trHtml('Open the page again'), 'ui-secondary-button w-full', 'openedGoogle()')
@@ -86,7 +86,7 @@ function renderHistory({ history: { lines, next, is }, busy }: CreditsState): st
     heading('History'),
     rows ? `<ul class="flex flex-col">${rows}</ul>` : is === 'ready' ? text('Nothing here yet.') : '',
     is === 'loading' ? `<p class="${TEXT}" role="status">${trHtml('Loading…')}</p>` : '',
-    is === 'failed' ? `<p class="text-sm font-semibold text-error" role="alert">${trHtml('The history cannot be loaded right now.')}</p>` : '',
+    is === 'failed' ? `<p class="text-sm font-semibold text-[color:var(--ui-error)]" role="alert">${trHtml('The history cannot be loaded right now.')}</p>` : '',
     is === 'failed' || (is === 'ready' && next) ? button('credits-more', trHtml(is === 'failed' ? 'Try loading credits again' : 'Show older entries'), 'moreHistory()', busy) : '',
   );
 }
