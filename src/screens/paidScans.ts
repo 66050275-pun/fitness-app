@@ -9,7 +9,7 @@ import { getFoodAnalysisBackend, type PaidUpload, type UploadPass } from '../ser
 import { FoodAnalysisServiceError } from '../services/streamlitFoodAnalysis.ts';
 import { BillingError } from '../services/billingClient.ts';
 import { findPaidScan, forgetPaidScan, keepPaidScan, markPaidScanCharged, paidScans } from '../services/paidScanRecords.ts';
-import { createScanTicket, creditsProblem, CREDITS_PROBLEMS, hasEnoughCredits, isHoldingCredits, paysWithCredits, problemOf, readScanCredits, type CreditsProblem } from '../services/scanCredits.ts';
+import { createScanTicket, creditsProblem, CREDITS_PROBLEMS, hasEnoughCredits, isHoldingCredits, paysWithCredits, problemOf, readScanCredits, scanPrice, type CreditsProblem } from '../services/scanCredits.ts';
 import { createFoodScanItem, creditsAtStake, waitUnlessAborted } from '../utils/foodScanQueue.ts';
 import { countdownOver, givePressUp, pressOf } from './scanPresses.ts';
 import type { FoodScanItem, FoodScanNotice, ProfileConfirmModalState } from '../types/index.ts';
@@ -80,19 +80,21 @@ export function stopCheck(): void { checks++; if (store.getState().foodScan.chec
 let reading = 0;
 /** The balance after a scan, on the scanner and on the screen of the credits. `isBack`: the user comes to the scanner, perhaps from signing in. */
 export async function refreshCredits(isBack = false): Promise<void> {
-  const mine = ++reading;
+  const mine = ++reading, shown = () => `${scanPrice()} ${creditsProblem()}`, before = shown();
   for (let tries = 0; tries < 3; tries++) {
     if (tries) await new Promise(resolve => { window.setTimeout(resolve, HELD_MS); });
     if (mine !== reading || !queue.isOpen() || !paysWithCredits()) return;
     await readScanCredits();
     if (mine !== reading || !queue.isOpen()) return;
     document.dispatchEvent(new Event('nutriai:credits-used'));
+    let hasChanged = false;
     if (isBack && !creditsProblem()) for (const item of store.getState().foodScan.items) if (item.creditsProblem === 'account' || item.creditsProblem === 'no_credits') {
       // What was missing is there now.
       if (item.status === 'error' && item.photoUrl) queue.end(item, 'ready');
-      item.error = null; item.creditsProblem = undefined;
+      item.error = null; item.creditsProblem = undefined; hasChanged = true;
     }
-    queue.redraw();
+    // A tap can get lost while the page is drawn anew, so only when there is something new to see.
+    if (hasChanged || shown() !== before) queue.redraw();
     if (!isHoldingCredits()) return;
   }
 }
