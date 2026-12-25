@@ -1,6 +1,8 @@
 /** PIN-protected local vault. Credentials and decryption keys are never persisted. */
 export const VAULT_DB = 'nutriai_private_vault';
 export const PHOTO_KEY = 'nutriai_private_photo';
+/** The sign-in to the credits account, one on its way, and a scan on its way. They belong to this device: a backup leaves them out. */
+export const DEVICE_ONLY_KEYS = ['nutriai_billing_session', 'nutriai_billing_link', 'nutriai_paid_scan'] as const;
 const STORE = 'vault';
 const RECORD_KEY = 'current';
 const ITERATIONS = 800_000;
@@ -346,8 +348,9 @@ export async function migratePassphraseVault(passphrase: string, pin: string): P
 /** Explicit encrypted archive, including the profile photo; never exports the key. */
 export async function encryptedBackup(): Promise<string> {
   await pending; requireUnlocked();
+  const kept = Object.fromEntries(Object.entries(values).filter(([name]) => !(DEVICE_ONLY_KEYS as readonly string[]).includes(name)));
   // Also backs up unsaved changes if IndexedDB is full or a concurrent tab won.
-  const snapshot = await encrypt(values, key!, record!.salt, record!.revision + 1,
+  const snapshot = await encrypt(kept, key!, record!.salt, record!.revision + 1,
     { credentialType: record!.credentialType, iterations: record!.iterations });
   return JSON.stringify({ format: 'nutriai-encrypted-vault', ...snapshot }, null, 2);
 }

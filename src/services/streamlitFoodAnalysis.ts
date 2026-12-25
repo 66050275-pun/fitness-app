@@ -25,6 +25,8 @@ interface PublicConfig {
   foodLibrary?: { enabled: true; embeddingModel: string };
   /** Absent unless the server keeps the products an Open Food Facts search finds. */
   offLibrary?: OffLibraryConfig;
+  /** Absent unless the owner has switched credits on. */
+  billing?: BillingConfig;
 }
 interface OffLibraryConfig {
   enabled: true;
@@ -32,6 +34,13 @@ interface OffLibraryConfig {
   copyDate?: string;
   /** Where people can ask for that data: one email address or one https address. */
   dataContact?: string;
+}
+export interface BillingConfig {
+  /** 'optional': who is signed in pays with credits. 'required': every AI scan does. */
+  mode: 'optional' | 'required';
+  /** The credits service. The page's security policy allows this address and no other one like it. */
+  apiUrl: string;
+  protocol: 'credits-v1';
 }
 type BridgeAction = 'analyze' | 'confirm_food' | 'complete_nutrients' | 'lookup_food' | 'reject_cache_match';
 type RequestOptions = Pick<FoodAnalysisRequest, 'language' | 'signal' | 'onProgress'>;
@@ -124,6 +133,16 @@ function normalizeOffLibrary(value: unknown): OffLibraryConfig | undefined {
     ...(typeof dataContact === 'string' && dataContact.length <= 254 && /^(?:[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+|https:\/\/[^\s"'<>\\]+)$/.test(dataContact)
       ? { dataContact } : {}) };
 }
+function normalizeBilling(value: unknown): BillingConfig | undefined {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined;
+  const { mode, apiUrl, protocol } = value as Record<string, unknown>;
+  if ((mode !== 'optional' && mode !== 'required') || protocol !== 'credits-v1' || typeof apiUrl !== 'string') return undefined;
+  try {
+    // An origin and nothing after it.
+    const { protocol: scheme, origin } = new URL(apiUrl);
+    return scheme === 'https:' && origin === apiUrl ? { mode, apiUrl, protocol } : undefined;
+  } catch { return undefined; }
+}
 function normalizeConfig(value: unknown): PublicConfig | null {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
   const raw = value as Record<string, unknown>;
@@ -135,9 +154,10 @@ function normalizeConfig(value: unknown): PublicConfig | null {
     || (raw.ready && (typeof raw.model !== 'string' || !/^[A-Za-z0-9._:/-]{1,100}$/.test(raw.model)))) return null;
   const foodLibrary = normalizeFoodLibrary(raw.foodLibrary);
   const offLibrary = normalizeOffLibrary(raw.offLibrary);
+  const billing = normalizeBilling(raw.billing);
   return { ready: raw.ready, provider: 'Maxplus', model: typeof raw.model === 'string' ? raw.model : null,
     accessCodeRequired: raw.accessCodeRequired, notice: { en: notice.en, th: notice.th }, version: raw.version,
-    ...(foodLibrary ? { foodLibrary } : {}), ...(offLibrary ? { offLibrary } : {}) };
+    ...(foodLibrary ? { foodLibrary } : {}), ...(offLibrary ? { offLibrary } : {}), ...(billing ? { billing } : {}) };
 }
 
 function requestAnalysis(action: BridgeAction, payload: Record<string, unknown>,
@@ -256,6 +276,10 @@ async function rejectMatch(token: string, options: RequestOptions): Promise<void
   if (FOOD_LIBRARY_TOKEN.test(token)) await requestAnalysis('reject_cache_match', { cacheToken: token }, options);
 }
 
+/** Whether there are credits at all: the one question that screens ask. Never without a scan server, as in the Android app. */
+export function isBillingAvailable(): boolean { return !!config?.billing; }
+export function getBillingConfig(): BillingConfig | null { return config?.billing ?? null; }
+
 export function isOffLibraryOn(): boolean { return !!config?.offLibrary; }
 /** When our copy of Open Food Facts was made, or null while the server has none to search. */
 export function offCopyDate(): string | null { return config?.offLibrary?.copyDate ?? null; }
@@ -311,11 +335,13 @@ export function initializeStreamlitFoodAnalysis(): void {
       }
       for (const item of pending.values()) item.abort();
       endSearch(null);
+      const billingChanged = JSON.stringify(next.billing) !== JSON.stringify(config?.billing);
       config = next; frame = message.frame; configurationSignature = signature; accessCode = '';
       registerFoodAnalysisBackend(next.ready ? { label: next.model ? `Maxplus · ${next.model}` : 'Maxplus',
         photoProcessingNotice: next.notice, analyze, confirmSelection, discardSelection, completeNutrients,
         ...(next.foodLibrary ? { library: { rejectMatch } } : {}) } : null);
       document.dispatchEvent(new Event('nutriai:food-backend-change'));
+      if (billingChanged) document.dispatchEvent(new Event('nutriai:billing-change'));
       if (offLibraryChanged) document.dispatchEvent(new Event('nutriai:off-library-change'));
       return;
     }

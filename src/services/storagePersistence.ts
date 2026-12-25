@@ -7,7 +7,7 @@ import { sanitizeWeeklyFocusMap } from './weeklyFocus.ts';
 import { sanitizeActiveTrainingPlaceId, sanitizeTrainingPlaces } from './trainingPlaces.ts';
 import { sanitizeMealPrepBatches, sanitizeMealPrepRef } from './mealPrepBatches.ts';
 import { sanitizeSharedTableDraft, sanitizeSharedTableRef } from './sharedTableDraft.ts';
-import { privateStorage } from './privateStorage.ts';
+import { DEVICE_ONLY_KEYS, privateStorage } from './privateStorage.ts';
 /**
  * Storage Persistence & Data Migration Service
  * 
@@ -873,6 +873,7 @@ export function deleteNutriAILocalData(target: 'meals' | 'workouts' | 'weights' 
       privateStorage.removeItem('nutriai_insight_range');
       privateStorage.removeItem('nutriai_dashboard_layout');
       privateStorage.removeItem('nutriai_feedback_draft');
+      for (const name of DEVICE_ONLY_KEYS) privateStorage.removeItem(name);
       // Note: IndexedDB profile image deletion is handled by the caller (Store)
       return;
     }

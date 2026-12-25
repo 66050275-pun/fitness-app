@@ -1,0 +1,241 @@
+import test, { after, before, beforeEach, mock } from 'node:test';
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { API, ACCOUNT, BILLING, CONFIG, DONE, EMAIL, LINES, ME, PIN, PUBLIC, TOKEN, announce, except, healthy, plain, service, settle, type Asked } from './support/billing.ts';
+
+const vault = await import('../src/services/privateStorage.ts');
+const bridge = await import('../src/services/streamlitFoodAnalysis.ts');
+const { getFoodAnalysisBackend } = await import('../src/services/foodAnalysisBackend.ts');
+const billing = await import('../src/services/billingClient.ts');
+const { privateStorage } = vault;
+const SESSION = 'nutriai_billing_session', LINK = 'nutriai_billing_link', MINUTE = 60_000;
+const code = (wanted: string) => (error: unknown) => error instanceof billing.BillingError && error.code === wanted;
+const paths = () => service.asked.map(asked => `${asked.method} ${asked.path}`);
+const signIn = () => privateStorage.setItem(SESSION, JSON.stringify({ api: API, token: TOKEN }));
+const secret = () => JSON.parse(privateStorage.getItem(LINK)!).secret as string;
+const hash = (value: string) => createHash('sha256').update(Buffer.from(value, 'base64url')).digest('base64url');
+
+before(async () => { await vault.createPrivateVault(PIN); });
+after(async () => { mock.timers.reset(); if (vault.isVaultUnlocked()) await vault.lockPrivateStorage(); });
+beforeEach(() => {
+  announce(BILLING); service.asked.length = 0; service.aborted = 0; service.answer = healthy;
+  privateStorage.removeItem(SESSION); privateStorage.removeItem(LINK);
+});
+
+// ------------------------------------------------- is there a credit system at all?
+
+test('only a complete and safe announcement switches credits on, and it never touches the scan settings', () => {
+  const label = getFoodAnalysisBackend()!.label;
+  for (const mode of ['optional', 'required']) { announce({ ...BILLING, mode }); assert.deepEqual([bridge.isBillingAvailable(), bridge.getBillingConfig()], [true, { ...BILLING, mode }]); }
+  for (const bad of [undefined, null, 'x', [], {}, { ...BILLING, mode: 'off' }, { ...BILLING, mode: undefined }, { ...BILLING, protocol: 'credits-v2' }, { ...BILLING, protocol: undefined },
+    ...['http://billing.example', 'https://billing.example/', 'https://billing.example/v1', 'https://billing.example?x=1', 'https://billing.example#x', 'https://user:pw@billing.example', 'https://billing.example:443',
+      'https://Billing.example', ' https://billing.example', 'https://billing.example "onclick=1', 'javascript:alert(1)', 'billing.example', '', 5, null].map(apiUrl => ({ ...BILLING, apiUrl }))]) {
+    announce(bad);
+    assert.deepEqual([bridge.isBillingAvailable(), bridge.getBillingConfig()], [false, null], JSON.stringify(bad));
+    assert.equal(getFoodAnalysisBackend()!.label, label, 'scans stay as they are');
+  }
+  announce({ ...BILLING, apiUrl: 'https://billing.example:8443' }); assert.equal(bridge.getBillingConfig()!.apiUrl, 'https://billing.example:8443');
+  announce(BILLING, { ready: false, model: null }); assert.equal(bridge.isBillingAvailable(), true, 'the account works while the AI has a break');
+  assert.equal(CONFIG.version.length, 24);
+});
+
+test('without a credit system nothing is asked', async () => {
+  signIn(); announce();
+  for (const ask of [() => billing.getPublic(), () => billing.getAccount(), () => billing.getHistory(), () => billing.getScanToken('job-1'), () => billing.startEmailLink(EMAIL), () => billing.signOut(true)])
+    await assert.rejects(ask(), code('unavailable'));
+  assert.deepEqual([service.asked.length, billing.hasBillingSession()], [0, false]);
+});
+
+// ------------------------------------------------- how it asks
+
+test('every request is private, short and goes to the one address', async () => {
+  signIn(); await billing.getAccount(); await billing.getScanToken('job-1');
+  for (const { options } of service.asked)
+    assert.deepEqual([options.credentials, options.cache, options.referrerPolicy, options.redirect], ['omit', 'no-store', 'no-referrer', 'error']);
+  const [me, token] = service.asked as [Asked, Asked];
+  assert.deepEqual([me.method, me.path, me.body, me.options.headers], ['GET', '/v1/me', null, { Authorization: `Bearer ${TOKEN}` }]);
+  assert.deepEqual([token.method, token.path, token.body, token.options.headers], ['POST', '/v1/scan-token', { jobId: 'job-1' }, { Authorization: `Bearer ${TOKEN}`, 'Content-Type': 'application/json' }]);
+  await billing.getPublic(); assert.deepEqual(service.asked[2]!.options.headers, {}, 'who is not asked for does not say who they are');
+  mock.timers.enable({ apis: ['setTimeout'] });
+  try {
+    service.answer = () => 'silence';
+    const asked = billing.getPublic(); const refused = assert.rejects(asked, code('unavailable'));
+    mock.timers.tick(7_999); assert.equal(service.aborted, 0);
+    mock.timers.tick(1); await refused; assert.equal(service.aborted, 1);
+  } finally { mock.timers.reset(); }
+});
+
+test('answers are read as they are', async () => {
+  signIn();
+  assert.deepEqual(await billing.getPublic(), { providers: ['google', 'email'], price: 3, trialCredits: 15 });
+  assert.deepEqual(await billing.getAccount(), { account: ACCOUNT, wallet: ME.wallet, price: 3 });
+  assert.deepEqual(await billing.getHistory(), { lines: LINES, next: null });
+  except('/v1/history', { body: { entries: [], next: '1766650000000000_trial' } });
+  assert.deepEqual(await billing.getHistory('17666_a b&c'), { lines: [], next: '1766650000000000_trial' });
+  assert.equal(service.asked.at(-1)!.path, '/v1/history?before=17666_a%20b%26c');
+  assert.deepEqual(await billing.getScanToken('job-1'), { token: 'aaa.bbb.ccc', price: 3, expiresAt: '2026-12-25T09:05:00Z' });
+  const nextExpiry = { credits: 5, at: '2027-01-02T00:00:00Z' };
+  except('/v1/me', { body: { ...ME, wallet: { ...ME.wallet, held: 3, nextExpiry } } });
+  assert.deepEqual((await billing.getAccount()).wallet, { ...ME.wallet, held: 3, nextExpiry });
+});
+
+test('an answer that does not fit is an error and not a guess', async () => {
+  signIn();
+  const wallet = (more: object) => ({ ...ME, wallet: { ...ME.wallet, ...more } }), account = (more: object) => ({ ...ME, account: { ...ACCOUNT, ...more } });
+  const bad: [string, () => Promise<unknown>, unknown[]][] = [
+    ['/v1/public', () => billing.getPublic(), [null, [], 'x', '<html>', {}, { ...PUBLIC, providers: 'google' }, { ...PUBLIC, providers: ['apple'] }, { ...PUBLIC, providers: ['google', 'google'] }, { ...PUBLIC, price: 3 },
+      { ...PUBLIC, price: { foodScan: 0 } }, { ...PUBLIC, price: { foodScan: '3' } }, { ...PUBLIC, trialCredits: -1 }, { ...PUBLIC, trialCredits: 1.5 }, { ...PUBLIC, trialCredits: undefined }]],
+    ['/v1/me', () => billing.getAccount(), [{}, { ...ME, wallet: null }, wallet({ total: '12' }), wallet({ total: null }), wallet({ total: -1 }), wallet({ total: 13 }), wallet({ held: 0.5 }), wallet({ monthly: undefined }),
+      wallet({ nextExpiry: undefined }), wallet({ nextExpiry: { credits: 0, at: '2027-01-02T00:00:00Z' } }), wallet({ nextExpiry: { credits: 5, at: 'soon' } }), { ...ME, account: undefined }, account({ email: 5 }), account({ email: 'x' }),
+      account({ email: `${'a'.repeat(250)}@b.example` }), account({ providers: [] }), account({ deleteAfter: undefined }), account({ deleteAfter: '2027' }), account({ createdAt: null }), { ...ME, price: null }]],
+    ['/v1/history', () => billing.getHistory(), [{}, { entries: {}, next: null }, { entries: LINES }, { entries: LINES, next: 5 }, { entries: Array(31).fill(LINES[0]), next: null }, ...[{ at: 1 }, { kind: 'photo_scan' }, { credits: null },
+      { returned: 4 }, { returned: -1 }, { reason: 5 }, { reason: 'Something <b>else</b>' }].map(more => ({ entries: [{ ...LINES[0], ...more }], next: null }))]],
+    ['/v1/scan-token', () => billing.getScanToken('job-1'), [{}, { token: '', price: 3, expiresAt: '2026-12-25T09:05:00Z' }, { token: 'a b', price: 3, expiresAt: '2026-12-25T09:05:00Z' }, { token: 'a.b.c', price: 0, expiresAt: '2026-12-25T09:05:00Z' }, { token: 'a.b.c', price: 3, expiresAt: '' }]],
+    ['/v1/account/keep', () => billing.keepAccount(), [{}, { deletionStopped: 'yes' }]],
+  ];
+  for (const [path, ask, answers] of bad) for (const body of answers) { except(path, { body }); await assert.rejects(ask(), code('unavailable'), `${path} ${JSON.stringify(body)}`); }
+  for (const answer of ['offline' as const, { status: 500, body: { code: 'server_error' } }, { status: 503, body: { code: 'unavailable' } }, { status: 404, body: 'x' }, { status: 400, body: { code: 'something_new' } }, { status: 200, body: '' }]) {
+    except('/v1/me', answer); await assert.rejects(billing.getAccount(), code('unavailable'), JSON.stringify(answer));
+  }
+  assert.equal(billing.hasBillingSession(), true, 'trouble does not sign anybody out');
+});
+
+// ------------------------------------------------- signing in
+
+test('the Google page gets the hash of a secret, and the secret stays in the vault', async () => {
+  const link = await billing.startGoogleLink();
+  assert.equal(privateStorage.getItem(LINK), null, 'nothing is kept before the page is opened');
+  link.opened();
+  const kept = JSON.parse(privateStorage.getItem(LINK)!), url = new URL(link.href);
+  assert.match(kept.secret, /^[A-Za-z0-9_-]{43}$/); assert.equal(Buffer.from(kept.secret, 'base64url').length, 32);
+  assert.deepEqual([url.origin + url.pathname, [...url.searchParams]], [`${API}/signin/google`, [['link', hash(kept.secret)], ['lang', 'en']]]);
+  assert.ok(!link.href.includes(kept.secret) && plain.size === 0 && service.asked.length === 0);
+  assert.ok(!JSON.stringify(billing.pendingLink()).includes(kept.secret), 'a screen never gets the secret');
+  assert.deepEqual([billing.pendingLink()!.provider, billing.pendingLink()!.purpose], ['google', 'sign_in']);
+  assert.ok(Math.abs(billing.pendingLink()!.expiresAt - Date.now() - 10 * MINUTE) < 2000);
+  assert.notEqual((await billing.startGoogleLink()).href, link.href, 'every sign-in has its own secret');
+  const again = await billing.reopenGoogleLink(); assert.equal(again!.href, link.href); again!.opened(); assert.equal(secret(), kept.secret);
+  await vault.lockPrivateStorage(); await vault.unlockPrivateVault(PIN);
+  assert.equal(secret(), kept.secret, 'a sign-in on its way survives a lock');
+});
+
+test('a mail is asked for with the hash, and a new code belongs to the same sign-in', async () => {
+  await billing.startEmailLink(`  ${EMAIL} `);
+  assert.deepEqual([paths(), service.asked[0]!.body], [['POST /v1/links/email'], { link: hash(secret()), email: EMAIL, language: 'en' }]);
+  assert.ok(!privateStorage.getItem(LINK)!.includes(EMAIL), 'the address is not kept');
+  const first = secret(); await billing.startEmailLink(EMAIL);
+  // Over its limit the service sends nothing and says nothing. Then the code of the first mail has to go on working.
+  assert.deepEqual([secret(), service.asked[1]!.body!.link], [first, hash(first)]);
+  billing.dropLink(); assert.equal(billing.pendingLink(), null);
+  await billing.startEmailLink(EMAIL); assert.notEqual(secret(), first); billing.dropLink();
+  except('/v1/links/email', { status: 400, body: { code: 'email_invalid' } }); await assert.rejects(billing.startEmailLink('x'), code('email_invalid'));
+  except('/v1/links/email', { status: 404, body: { code: 'provider_off' } }); await assert.rejects(billing.startEmailLink(EMAIL), code('provider_off'));
+  assert.equal(billing.pendingLink(), null);
+});
+
+test('the right code signs in, and a wrong one says how many tries are left', async () => {
+  const start = async () => { service.answer = healthy; (await billing.startGoogleLink()).opened(); };
+  await start(); const kept = secret();
+  except('/v1/links/complete', { status: 400, body: { code: 'code_wrong', left: 4 } });
+  await assert.rejects(billing.completeLink('111111'), (error: unknown) => code('code_wrong')(error) && (error as { left: number }).left === 4);
+  assert.deepEqual([service.asked.at(-1)!.body, secret()], [{ secret: kept, code: '111111' }, kept], 'the same sign-in can be tried again');
+  service.answer = healthy; assert.deepEqual(await billing.completeLink('222222'), { deletionStopped: false });
+  assert.deepEqual([JSON.parse(privateStorage.getItem(SESSION)!), privateStorage.getItem(LINK), billing.hasBillingSession()], [{ api: API, token: TOKEN }, null, true]);
+  await start(); except('/v1/links/complete', { body: { ...DONE, deletionStopped: true } }); assert.deepEqual(await billing.completeLink('222222'), { deletionStopped: true });
+  privateStorage.removeItem(SESSION);
+  for (const [status, answer] of [[410, 'link_expired'], [410, 'too_many_tries'], [409, 'use_first_method']] as const) {
+    await start(); except('/v1/links/complete', { status, body: { code: answer, provider: 'email' } });
+    await assert.rejects(billing.completeLink('333333'), code(answer)); assert.deepEqual([privateStorage.getItem(LINK), billing.hasBillingSession()], [null, false], answer);
+  }
+  await start(); except('/v1/links/complete', { status: 409, body: { code: 'use_first_method', provider: 'email' } });
+  await assert.rejects(billing.completeLink('333333'), (error: unknown) => (error as { provider: string }).provider === 'email');
+  for (const body of [{ ...DONE, session: 'short' }, { ...DONE, session: undefined }, { ...DONE, account: null }, { ...DONE, isNew: 1 }, { ...DONE, trialGranted: null }, { ...DONE, deletionStopped: 'x' }]) {
+    await start(); except('/v1/links/complete', { body }); await assert.rejects(billing.completeLink('222222'), code('unavailable')); assert.equal(billing.hasBillingSession(), false);
+  }
+  await start(); except('/v1/links/complete', 'offline'); await assert.rejects(billing.completeLink('222222'), code('unavailable')); assert.ok(billing.pendingLink(), 'no answer: the code can be sent again');
+  billing.dropLink(); service.asked.length = 0; await assert.rejects(billing.completeLink('222222'), code('link_expired')); assert.equal(service.asked.length, 0);
+});
+
+test('a sign-in that is too old, or not ours, is no sign-in', () => {
+  const now = Date.now(), good = { api: API, secret: 'x'.repeat(43), provider: 'google', purpose: 'sign_in', expiresAt: now + MINUTE };
+  const keep = (link: unknown) => { privateStorage.setItem(LINK, typeof link === 'string' ? link : JSON.stringify(link)); return billing.pendingLink(); };
+  assert.deepEqual(keep(good), { provider: 'google', purpose: 'sign_in', expiresAt: now + MINUTE });
+  for (const bad of ['', 'x', 'null', '[]', { ...good, expiresAt: now - 1 }, { ...good, expiresAt: now + 11 * MINUTE }, { ...good, expiresAt: '5' }, { ...good, secret: 'short' }, { ...good, provider: 'apple' }, { ...good, purpose: 'x' }, { ...good, api: 'https://other.example' }])
+    assert.deepEqual([keep(bad), privateStorage.getItem(LINK)], [null, null], JSON.stringify(bad));
+});
+
+// ------------------------------------------------- being signed in
+
+test('a session that is over is forgotten once, and only that one', async () => {
+  signIn(); except('/v1/me', { status: 401, body: { code: 'session_invalid' } });
+  await assert.rejects(billing.getAccount(), code('signed_out'));
+  assert.deepEqual([paths(), privateStorage.getItem(SESSION)], [['GET /v1/me'], null]);
+  await assert.rejects(billing.getAccount(), code('signed_out')); assert.equal(service.asked.length, 1, 'nothing is asked without a session');
+  // Somebody signed in again while the old answer was on its way.
+  signIn(); let answer = (_: { status: number; body: unknown }) => {};
+  except('/v1/me', () => new Promise(resolve => { answer = resolve; }));
+  const late = assert.rejects(billing.getAccount(), code('signed_out')); await settle(2);
+  privateStorage.setItem(SESSION, JSON.stringify({ api: API, token: 'N'.repeat(43) })); answer({ status: 401, body: { code: 'session_invalid' } }); await late;
+  assert.equal(billing.hasBillingSession(), true);
+});
+
+test('a session belongs to the address it came from', async () => {
+  signIn(); announce({ ...BILLING, apiUrl: 'https://other.example' });
+  assert.equal(billing.hasBillingSession(), false); await assert.rejects(billing.getAccount(), code('signed_out')); assert.equal(service.asked.length, 0);
+  announce(BILLING); assert.equal(billing.hasBillingSession(), true);
+  for (const bad of ['', 'null', TOKEN, JSON.stringify({ api: API }), JSON.stringify({ api: API, token: 'a b' })]) { privateStorage.setItem(SESSION, bad); assert.equal(billing.hasBillingSession(), false, bad); }
+});
+
+test('what the service refuses is passed on', async () => {
+  signIn();
+  except('/v1/scan-token', { status: 402, body: { code: 'insufficient_credits', balance: 2 } });
+  await assert.rejects(billing.getScanToken('job-1'), (error: unknown) => code('insufficient_credits')(error) && (error as { balance: number }).balance === 2);
+  except('/v1/scan-token', { status: 402, body: { code: 'insufficient_credits' } }); await assert.rejects(billing.getScanToken('job-1'), code('unavailable'));
+  except('/v1/scan-token', { status: 403, body: { code: 'account_closing' } }); await assert.rejects(billing.getScanToken('job-1'), code('account_closing'));
+});
+
+test('signing out here works without the service, everywhere only with it', async () => {
+  signIn(); service.answer = () => 'offline'; await billing.signOut(false); await settle();
+  assert.deepEqual([billing.hasBillingSession(), service.asked[0]!.path, service.asked[0]!.body, service.asked[0]!.options.headers.Authorization], [false, '/v1/signout', { everywhere: false }, `Bearer ${TOKEN}`]);
+  signIn(); await assert.rejects(billing.signOut(true), code('unavailable')); assert.equal(billing.hasBillingSession(), true, 'the other devices are still signed in');
+  service.answer = healthy; await billing.signOut(true); assert.deepEqual([billing.hasBillingSession(), service.asked.at(-1)!.body], [false, { everywhere: true }]);
+});
+
+test('deleting the account needs a new sign-in and ends this one', async () => {
+  signIn(); const start = async () => { service.answer = healthy; (await billing.startGoogleLink('delete')).opened(); };
+  await start(); const kept = secret(); assert.equal(billing.pendingLink()!.purpose, 'delete');
+  await assert.rejects(billing.completeLink('123456'), code('link_expired')); assert.equal(service.asked.length, 0, 'a code for deleting signs nobody in');
+  assert.equal(await billing.requestDeletion('123456'), '2027-01-01T09:00:00Z');
+  assert.deepEqual([service.asked[0]!.path, service.asked[0]!.body, privateStorage.getItem(LINK), billing.hasBillingSession()], ['/v1/account/delete', { secret: kept, code: '123456' }, null, false]);
+  signIn(); await assert.rejects(billing.requestDeletion('123456'), code('link_expired'));
+  for (const [status, answer, left] of [[403, 'other_account', false], [409, 'open_hold', false], [410, 'too_many_tries', false], [400, 'code_wrong', true]] as const) {
+    await start(); except('/v1/account/delete', { status, body: { code: answer, left: 3 } });
+    await assert.rejects(billing.requestDeletion('123456'), code(answer)); assert.deepEqual([!!billing.pendingLink(), billing.hasBillingSession()], [left, true], answer);
+  }
+  await start(); except('/v1/account/delete', { status: 401, body: { code: 'session_invalid' } }); await assert.rejects(billing.requestDeletion('123456'), code('signed_out')); assert.equal(billing.hasBillingSession(), false);
+  signIn(); service.answer = healthy; assert.equal(await billing.keepAccount(), true); assert.equal(service.asked.at(-1)!.path, '/v1/account/keep');
+});
+
+// ------------------------------------------------- locking
+
+test('a lock stops what is running, and nothing arrives afterwards', async () => {
+  signIn(); service.answer = () => 'silence';
+  const asked = [billing.getAccount(), billing.getHistory()].map(request => assert.rejects(request, code('stopped'))); await settle(2);
+  billing.stopBillingRequests(); await Promise.all(asked); assert.equal(service.aborted, 2);
+  // The answer is here already when the vault locks: it still changes nothing.
+  (await billing.startGoogleLink()).opened(); service.answer = healthy; const late = assert.rejects(billing.completeLink('123456'), code('stopped')); billing.stopBillingRequests(); await late;
+  await vault.lockPrivateStorage(); service.asked.length = 0;
+  for (const ask of [() => billing.getPublic(), () => billing.getAccount(), () => billing.completeLink('123456')]) await assert.rejects(ask(), code('stopped'));
+  assert.deepEqual([service.asked.length, billing.hasBillingSession(), billing.pendingLink()], [0, false, null]);
+  await vault.unlockPrivateVault(PIN); assert.equal(billing.hasBillingSession(), true);
+});
+
+test('neither the token, a code nor an address is ever printed or kept in the open', async () => {
+  const printed: unknown[] = []; const methods = ['log', 'info', 'warn', 'error', 'debug'] as const;
+  const originals = methods.map(name => console[name]); methods.forEach(name => { console[name] = (...items: unknown[]) => { printed.push(...items); }; });
+  try {
+    await billing.startEmailLink(EMAIL); await billing.completeLink('654321'); await billing.getAccount();
+    for (const answer of ['offline' as const, { status: 500, body: `${EMAIL} ${TOKEN}` }]) { service.answer = () => answer; await assert.rejects(billing.getAccount(), (error: Error) => !`${error.message}${error.stack}${JSON.stringify(error)}`.includes(TOKEN) && !error.message.includes(EMAIL)); }
+  } finally { methods.forEach((name, index) => { console[name] = originals[index]!; }); }
+  assert.deepEqual([printed, plain.size], [[], 0]);
+});
