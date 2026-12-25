@@ -213,9 +213,15 @@ class BrowserSession:
         self.paid: dict[str, PaidScan] = {}
         self.last_resume = -math.inf
         self.lost_scans: set[str] = set()
+        # Those that were refused before anything could happen to them: a cancel that crosses the refusal is free for certain.
+        self.refused: set[str] = set()
         # The page was there before this session, after a lost connection or a restart. What it asks about may be known only to a
         # session, or a process, that is gone.
         self.page_is_older = False
+        # Whether the page's line is open. Set by whoever has the page: one that is closed can seldom say goodbye itself.
+        self.page_is_there: Callable[[], bool] = lambda: True
+        # The page's last message that was taken. It repeats a cancel until then: its number alone may only confirm the request.
+        self.turn = 0
 
     def _prune_expired(self):
         now = time.monotonic()
@@ -297,7 +303,9 @@ class BrowserSession:
         self.seen.add(request_id)
         self.seen_order.append(request_id)
         while len(self.seen_order) > 512:
-            self.seen.discard(self.seen_order.popleft())
+            oldest = self.seen_order.popleft()
+            self.seen.discard(oldest)
+            self.refused.discard(oldest)
 
     def _emit(self, request_id: str, frame: str, **payload):
         with self.lock:
@@ -359,8 +367,10 @@ class BrowserSession:
             scan.stop()
             scans.forget(scan)
             self._emit(request_id, frame, kind="cancelled", creditsUsed=scan.charge.credits_used)
-        elif not was_known and not self.page_is_older and not scans.knows(request_id):
-            # It never got here, and now it never will. When that is not certain, nothing is said: the app has a text for that.
+        elif (request_id in self.refused or (not was_known and not self.page_is_older)) and not scans.knows(request_id):
+            # It was refused, or it never got here and now never will. When that is not certain, nothing is said: the app has a
+            # text for that.
+            self.refused.discard(request_id)
             self._emit(request_id, frame, kind="cancelled", creditsUsed=0)
 
     def _resume_scan(self, request_id: str, frame: str, payload: Any, config_version: str, billing: BillingClient,
@@ -448,6 +458,10 @@ class BrowserSession:
                 if isinstance(job_id, str) and job_id in self.paid:
                     scans.forget(self.paid[job_id])
                 return
+            wants_credits = (billing is not None and message.get("action") == "analyze" and isinstance(message.get("payload"), dict)
+                             and "billing" in message["payload"])
+            if wants_credits:
+                self.refused.add(request_id)  # Until it gets past the two limits below.
             if len(self.jobs) >= 1:
                 self._emit(request_id, frame, kind="error", code="service_busy")
                 return
@@ -469,7 +483,8 @@ class BrowserSession:
                 self.attempts.append(now)
             job = Job(frame)
             paid_token = None
-            if billing is not None and message.get("action") == "analyze" and isinstance(message.get("payload"), dict) and "billing" in message["payload"]:
+            self.refused.discard(request_id)
+            if wants_credits:
                 # Taken out here, so that the token goes nowhere with the rest. What is no such request is refused below.
                 paid_request = read_paid_request(message["payload"]["billing"])
                 if paid_request is not None:
@@ -724,6 +739,9 @@ class BrowserSession:
                     token, paid_token = paid_token, None
                     await paid.charge.hold(token)
                     del token
+                    if not self.page_is_there():
+                        # Nothing is with the AI yet, so it costs nothing. A page that comes back hears it.
+                        raise AnalysisError("service_error")
                 # A dish at the edge of a wide photo is not in its fingerprint, so saving it would name the wrong dish.
                 savable = uses_library and centre_is_most_of(photo)
                 if savable:
@@ -831,7 +849,13 @@ class BrowserSession:
             if free_run is not None and billing is not None:
                 billing.report_usage(*free_run)
 
-        threading.Thread(target=run, name="nutriai-food-analysis", daemon=True).start()
+        try:
+            threading.Thread(target=run, name="nutriai-food-analysis", daemon=True).start()
+        except RuntimeError:
+            # The host has no thread to spare. Nothing has begun, so there is nothing to give back.
+            fail("service_error")
+            finish(kind="error", code="service_error")
+            settle()
 
     def accept(self, message: Any, settings: AnalysisSettings, budget: ScanBudget, library: FoodLibrary | None = None,
                off_library: OffLibrary | None = None, off_search: OffSearch | None = None,
@@ -869,11 +893,12 @@ class BrowserSession:
                 self.paid.clear()
                 self.seen.clear()
                 self.seen_order.clear()
+                self.refused.clear()
                 self.events.clear()
                 self.choices.clear()
                 self.unfinished.clear()
                 self.library_tokens.clear()
-                self.frame = frame
+                self.frame, self.turn = frame, 0
                 # A new page begins with these two.
                 self.page_is_older = sent_again = message.get("type") not in ("boot", "ready")
             if message.get("type") == "boot":
@@ -899,6 +924,9 @@ class BrowserSession:
                         self._remember(request_id)
                         if reason == "cancel" and scans is not None:
                             self._cancel_paid(request_id, frame, was_known, scans)
+            turn = message.get("turn")
+            if type(turn) is int:
+                self.turn = turn
         requests = message.get("requests", [])
         if isinstance(requests, list):
             for request in requests[:4]:
@@ -909,5 +937,5 @@ class BrowserSession:
     def snapshot(self):
         with self.lock:
             self._prune_expired()
-            return {"frame": self.frame, "session": self.name, "events": list(self.events),
+            return {"frame": self.frame, "session": self.name, "turn": self.turn, "events": list(self.events),
                     "accepted": list(self.seen_order)[-CONFIRMED_REQUESTS:]}

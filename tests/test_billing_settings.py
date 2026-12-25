@@ -1,6 +1,7 @@
 """The switch for credits: which settings count, what the app is told, and which address its page may talk to. No network."""
 
 import ast
+from functools import partial
 from pathlib import Path
 import re
 from types import SimpleNamespace
@@ -219,8 +220,10 @@ def test_credits_are_on_only_when_the_page_may_talk_to_the_service(allowed):
         st=SimpleNamespace(session_state=SimpleNamespace(nutriai_food_transport=session), secrets={}), billing_address=allowed,
         load_settings=lambda _: OFF, load_food_cache_settings=lambda _: FoodCacheSettings(), load_off_library_settings=lambda _: OffLibrarySettings(),
         load_billing_settings=lambda _: BILLING, with_billing=with_billing, BillingClient=BillingClient, scan_budget=lambda: None, paid_scans=scans,
-        workspace=lambda config, **_: seen.update(config=config))
+        workspace=lambda config, **_: seen.update(config=config),
+        partial=partial, get_instance=lambda: SimpleNamespace(is_active_session=lambda name: name == "here"), get_script_run_ctx=lambda: SimpleNamespace(session_id="here"))
     app.render_workspace()
+    assert ("page_is_there" in vars(session)) == (allowed == URL) and (allowed != URL or session.page_is_there() is True)
     assert ("billing" in seen["config"], seen["billing"] is not None, seen["scans"] is scans) == ((allowed == URL,) * 3)
     if allowed == URL:
         assert seen["billing"]._server_run == scans.server_run

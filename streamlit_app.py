@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+from functools import partial
 import hashlib
 import re
 import shutil
@@ -12,6 +13,8 @@ from pathlib import Path
 
 import streamlit as st
 import streamlit.components.v1 as components
+from streamlit.runtime import get_instance
+from streamlit.runtime.scriptrunner import get_script_run_ctx
 
 from backend.billing import BillingClient
 from backend.billing_settings import BillingSettings, allow_address, load_billing_settings
@@ -221,6 +224,8 @@ def render_workspace() -> None:
     if billing_settings.mode != "off" and billing_settings.api_url == billing_address:
         settings = with_billing(settings, billing_settings)
         billing = billing_client(billing_settings)
+        # A page that is closed can seldom say so itself, and then its photo must not go to the AI any more.
+        session.page_is_there = partial(get_instance().is_active_session, get_script_run_ctx().session_id)
     off_settings = load_off_library_settings(st.secrets)
     off_library = off_product_library(off_settings) if off_settings.enabled else None
     off_search = None

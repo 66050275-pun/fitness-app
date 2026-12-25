@@ -15,16 +15,18 @@
   const frame = crypto.randomUUID();
   const outgoing = new Map();
   // "cancelled": the user pressed it. "gone": the page went away while the request was running. A paid scan goes on then.
-  const cancelled = new Set();
-  const gone = new Set();
+  // Both are repeated until the server has taken a message with them. `turn` is the number of a message: that a request has
+  // arrived does not say that its cancel has.
+  const cancelled = new Map(), gone = new Map();
+  let turn = 0;
   const pending = new Set();
-  // `paid`: the scan with credits that is in `pending`.
+  // `paid`: the scan with credits that is in `pending`, or a pick or free run while credits are on.
   let search = null, resume = null, paid = null;
   let appWindow = null, appOrigin = null, parentOrigin = null, config = null, session = null, ack = 0;
 
   function send(type) {
     window.parent.postMessage({isStreamlitMessage:true,type:'streamlit:setComponentValue',dataType:'json',value:{
-      type,frame,nonce:crypto.randomUUID(),ack,requests:[...outgoing.values()],cancel:[...cancelled],gone:[...gone]
+      type,frame,nonce:crypto.randomUUID(),turn:++turn,ack,requests:[...outgoing.values()],cancel:[...cancelled.keys()],gone:[...gone.keys()]
     }}, '*');
   }
   function tellApp(message) {
@@ -52,9 +54,8 @@
       let changed = false;
       for (const id of args.accepted || []) {
         if (outgoing.delete(id)) changed = true;
-        if (cancelled.delete(id)) changed = true;
-        if (gone.delete(id)) changed = true;
       }
+      for (const held of [cancelled, gone]) for (const [id, since] of held) if (args.turn >= since) { held.delete(id); changed = true; }
       for (const result of args.events || []) {
         if (!Number.isSafeInteger(result.seq) || result.seq <= ack) continue;
         ack = result.seq; changed = true;
@@ -83,7 +84,7 @@
     if (event.source !== appWindow || event.origin !== appOrigin) return;
     if (data.frame !== frame || typeof data.id !== 'string' || !/^[a-zA-Z0-9-]{1,80}$/.test(data.id)) return;
     if (data.type === 'cancel') {
-      outgoing.delete(data.id); pending.delete(data.id); cancelled.add(data.id); send('control'); return;
+      outgoing.delete(data.id); pending.delete(data.id); cancelled.set(data.id, turn + 1); send('control'); return;
     }
     if (data.type === 'request' && data.action === 'remember_off_products') {
       // Nobody waits for this one, so it never takes the pending slot and any trouble just drops it.
@@ -139,10 +140,10 @@
       tellApp({type:'response',id:data.id,kind:'error',code:'request_invalid'}); return;
     }
     pending.add(data.id); outgoing.set(data.id,{id:data.id,action:data.action,payload}); send('requests');
-    paid = payload.billing ? data.id : null;
+    paid = payload.billing || (config?.billing && ['confirm_food','complete_nutrients'].includes(data.action)) ? data.id : null;
   });
   window.addEventListener('pagehide', () => {
-    for (const id of pending) gone.add(id);
+    for (const id of pending) gone.set(id, turn + 1);
     outgoing.clear(); pending.clear(); search = resume = null; send('control');
   });
   window.parent.postMessage({isStreamlitMessage:true,type:'streamlit:setFrameHeight',height:0}, '*');

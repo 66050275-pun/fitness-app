@@ -630,6 +630,46 @@ def test_the_page_goes_during_the_hold(phone, service, cook, how):
     assert phone.resume(job) == {"kind": "scan_failed", "code": "service_error"} and "lost" not in service.names()
 
 
+@pytest.mark.parametrize("why", ["service_busy", "session_rate_limit"])
+def test_a_cancel_that_crosses_a_refusal_is_free(phone, service, cook, why):
+    first = working(phone, cook) if why == "service_busy" else phone.scan()[0]
+    phone.session.last_attempt = time.monotonic() if why == "session_rate_limit" else 0
+    phone.say(requests=[phone.request("second")])
+    phone.say(cancel=["second"])
+    phone.say(cancel=["second"])  # The page repeats it until it is confirmed.
+    assert [(event["kind"], event.get("code"), event.get("creditsUsed")) for event in phone.events("second")] == [("error", why, None), ("cancelled", None, 0)]
+    go_on(cook)
+    assert phone.kinds(first) == ["result"] and service.names() == ["hold", "settle result"]
+
+
+def test_a_host_without_a_thread_to_spare(phone, service, cook, monkeypatch):
+    start = threading.Thread.start
+
+    def none_left(thread):
+        if thread.name == "nutriai-food-analysis":
+            raise RuntimeError("can't start new thread")
+        start(thread)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(threading.Thread, "start", none_left)
+        job = phone.pay()
+    assert phone.answer(job)["code"] == "service_error" and phone.session.jobs == {} and service.calls == []
+    assert phone.resume(job) == {"kind": "scan_failed", "code": "service_error"}
+    phone.session.last_attempt = 0
+    assert phone.scan()[1]["foodName"] == "Pork basil rice" and service.names() == ["hold", "settle result"]
+
+
+def test_a_page_that_is_closed_during_the_hold_without_a_word(phone, service, cook):
+    there = [True]
+    phone.session.page_is_there = lambda: there[0]
+    service.on_hold = lambda: there.clear() or there.append(False)
+    job = phone.pay(skipCache=True) if phone.library else phone.pay()
+    settle_threads()
+    assert service.ending(job) == ("released", "not_started")
+    nothing_was_used(phone, service, cook)
+    assert phone.answer(job)["code"] == "service_error" and phone.resume(job) == {"kind": "scan_failed", "code": "service_error"}
+
+
 def test_a_scan_without_credits_stops_with_its_page_as_before(phone, service, cook):
     cook.held = True
     for leave_now in (lambda job: phone.say(gone=[job]), lambda job: phone.boot("frame-secret-2")):
@@ -1271,19 +1311,21 @@ def test_the_page_sends_a_cancel_and_a_goodbye_apart():
 ask('scan', 'analyze', { photo, billing }); seen.push(last());
 leave(); seen.push(last());
 render({ accepted: ['scan'] }); seen.push(last());
+render({ accepted: ['scan'], turn: toServer.at(-1).turn }); seen.push(last());
 console.log(JSON.stringify(seen));
 """)
-    assert seen == [[["scan"], [], []], [[], [], ["scan"]], [[], [], []]]
+    assert seen == [[["scan"], [], []], [[], [], ["scan"]], [[], [], ["scan"]], [[], [], []]]
     seen = bridge(PAID + """
 ask('scan', 'analyze', { photo, billing });
 say({ type: 'cancel', id: 'scan' }); seen.push(last());
-render({ accepted: ['scan'] }); seen.push(last());
+render({ accepted: ['scan'], turn: toServer.at(-2).turn }); seen.push(last());
+render({ accepted: ['scan'], turn: toServer.at(-1).turn }); seen.push(last());
 render({ events: [{ id: 'scan', seq: 1, kind: 'result', result: {} }] });
 render({ events: [{ id: 'scan', seq: 2, kind: 'cancelled', creditsUsed: 3 }] });
 render({ events: [{ id: 'scan', seq: 2, kind: 'cancelled', creditsUsed: 3 }] });
 console.log(JSON.stringify([seen, toApp.filter(item => item.type === 'response')]));
 """)
-    assert seen[0] == [[[], ["scan"], []], [[], [], []]]
+    assert seen[0] == [[[], ["scan"], []], [[], ["scan"], []], [[], [], []]], "its photo may have arrived before: that confirms no cancel"
     assert [(item["id"], item["kind"], item["creditsUsed"]) for item in seen[1]] == [("scan", "cancelled", 3)]
 
 
@@ -1311,6 +1353,16 @@ ask('pick', 'confirm_food', { selectionToken: 'scan', candidateId: 'option-1' })
 console.log(JSON.stringify(seen));
 """ % answer)
     assert seen == [[], ["pick"]]
+
+
+@pytest.mark.parametrize("action, payload", [("confirm_food", "{ selectionToken: 'scan', candidateId: 'option-1' }"), ("complete_nutrients", "{ resultToken: 'x' }")])
+def test_a_free_run_whose_session_is_gone_gives_its_place_back_too(action, payload):
+    for config, expected in (("{ billing: {} }", []), ("{}", [["next", "error", "service_busy"]])):
+        assert bridge(PAID + """
+const config = %s; render({ config, session: 'old' });
+ask('pick', '%s', %s); render({ config, session: 'old', accepted: ['pick'] }); render({ config, session: 'new' });
+ask('next', 'analyze', { photo }); console.log(JSON.stringify(responses()));
+""" % (config, action, payload)) == expected
 
 
 def test_the_first_word_of_a_new_session_has_no_frame():
