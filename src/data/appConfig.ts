@@ -110,7 +110,7 @@ export const PRIVACY_POLICY_DOC: LegalDocument = {
   sections: [
     {
       get title() { return tr("1. On-Device Data Storage"); },
-      get content() { return tr("Your diary, body data and goals stay encrypted on this device, with or without an account. The key comes from your PIN, which is never saved or sent. Data is decrypted in memory while the app is unlocked. An account is optional and only for AI credits. With one, the server holds your email, the sign-in method and its ID, your credit balance, and for each scan the time, a random job number and the credits used. That shows when you used AI, not what you ate. No photo, dish or body data is kept with it."); }
+      get content() { return tr("Your diary, body data and goals stay encrypted on this device, with or without an account. The key comes from your PIN, which is never saved or sent. Data is decrypted in memory while the app is unlocked. An account is optional and only for AI credits. With one, the server holds your email, the sign-in method and its ID, your credit balance, and for each scan the time, a random job number, the credits used and how it ended. That shows when you used AI, not what you ate. No photo, dish or body data is kept with it."); }
     },
     {
       get title() { return tr("2. Zero Telemetry & Tracking"); },

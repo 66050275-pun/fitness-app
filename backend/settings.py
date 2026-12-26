@@ -35,10 +35,10 @@ LIBRARY_NOTICE_TH = (
     "ตัวจำเมนูจะโหลดจาก Hugging Face ครั้งเดียว ส่วนการประมวลผลและการเก็บข้อมูลของผู้ให้บริการเป็นไปตามนโยบายของผู้ให้บริการนั้น"
 )
 BILLING_NOTICE_EN = (
-    "When a scan uses credits, NutriAI's billing service gets a random job number, the time and the number of credits. "
+    "When a scan uses credits, NutriAI's billing service gets a random job number, the time, the number of credits and how the scan ended. "
     "It never gets the photo or the dish."
 )
-BILLING_NOTICE_TH = "เมื่อการสแกนใช้เครดิต ระบบเครดิตของ NutriAI จะได้รับเลขงานแบบสุ่ม เวลา และจำนวนเครดิต ไม่ได้รับรูปหรือชื่ออาหาร"
+BILLING_NOTICE_TH = "เมื่อการสแกนใช้เครดิต ระบบเครดิตของ NutriAI จะได้รับเลขงานแบบสุ่ม เวลา จำนวนเครดิต และสแกนจบอย่างไร ไม่ได้รับรูปหรือชื่ออาหาร"
 BILLING_PROTOCOL = "credits-v1"
 MAX_NOTICE_LENGTH = 5000
 

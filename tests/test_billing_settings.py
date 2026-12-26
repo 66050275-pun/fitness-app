@@ -112,10 +112,10 @@ def test_on_tells_the_mode_and_the_address_and_asks_for_consent_again(settings):
     assert config["billing"] == {"mode": "optional", "apiUrl": URL, "protocol": "credits-v1"}
     assert config["version"] != before["version"] and KEY not in str(config)
     assert config["notice"]["en"] == before["notice"]["en"] + (
-        " When a scan uses credits, NutriAI's billing service gets a random job number, the time and the number of credits. "
+        " When a scan uses credits, NutriAI's billing service gets a random job number, the time, the number of credits and how the scan ended. "
         "It never gets the photo or the dish.")
     assert config["notice"]["th"] == before["notice"]["th"] + (
-        " เมื่อการสแกนใช้เครดิต ระบบเครดิตของ NutriAI จะได้รับเลขงานแบบสุ่ม เวลา และจำนวนเครดิต ไม่ได้รับรูปหรือชื่ออาหาร")
+        " เมื่อการสแกนใช้เครดิต ระบบเครดิตของ NutriAI จะได้รับเลขงานแบบสุ่ม เวลา จำนวนเครดิต และสแกนจบอย่างไร ไม่ได้รับรูปหรือชื่ออาหาร")
     assert {name: value for name, value in config.items() if name not in ("billing", "notice", "version")} == {
         name: value for name, value in before.items() if name not in ("notice", "version")}
     required = with_billing(settings, BillingSettings("required", URL, KEY)).public_config()

@@ -111,9 +111,9 @@ Rules for the boundary:
 | Random billing account ID, email, sign-in provider and that provider's account ID | Restore Pro and credits on another device, send receipts and renewal reminders | Name, profile photo, phone number, PIN |
 | Payment customer ID, order ID, product, amount, status, last event time | Match a payment to one order, refunds, accounting | Card numbers or bank account numbers (the payment provider keeps them) |
 | Plan, channel, start and end dates, credit lots and balances | Entitlements and the two buckets | Goals, weight, targets |
-| Ledger entries: random job ID, feature type, credits, time; for an ad reward later, the ad network's transaction number | Show the credit history, settle disputes, pay each ad reward once | Photos, meal names, nutrition, AI answers, which ad was shown |
+| Ledger entries: random job ID, feature type, credits, time, how it ended; for an ad reward later, the ad network's transaction number | Show the credit history, settle disputes, pay each ad reward once | Photos, meal names, nutrition, AI answers, which ad was shown |
 
-Feature type and time show **when** an account used AI, so the privacy text must say that this is kept.
+Feature type, time and how a scan ended show **when** an account used AI, so the privacy text must say that this is kept.
 
 The app and docs used to say that there is no account or user database. Since v1.12.1 they say what is true with and without an account (`src/data/appConfig.ts`, `src/security/vaultUI.ts`, `src/screens/ProfileScreen.ts`, `src/screens/profile/DataPrivacyScreen.ts`, [PRIVACY_AUDIT.md](PRIVACY_AUDIT.md#account-for-ai-credits--2026-12-25)).
 

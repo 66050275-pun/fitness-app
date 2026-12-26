@@ -72,8 +72,9 @@ def test_the_privacy_page_has_the_plans_table(serve):
     assert re.findall(r'<td data-column="([^"]*)"', page) == [html.escape(name) for name in rows[0]] * 4
 
 
-@pytest.mark.parametrize("language, parts", [("en", ["IP addresses for a limited time", "when an account used AI", "10 minutes", "one day", "the day it was made"]),
-                                             ("th", ["IP", "เวลา", "10 นาที", "1 วัน", "วันที่สร้าง"])])
+@pytest.mark.parametrize("language, parts", [("en", ["IP addresses for a limited time", "when an account used AI", "10 minutes", "one day", "the day it was made",
+                                                        "how it ended", "a result, canceled by you, or an error"]),
+                                             ("th", ["IP", "เวลา", "10 นาที", "1 วัน", "วันที่สร้าง", "จบอย่างไร", "ได้ผล คุณยกเลิก หรือระบบผิดพลาด"])])
 def test_the_privacy_page_says_the_rest(serve, language, parts):
     text = words(serve().get("/privacy", params={"lang": language}).text)
     for part in parts:

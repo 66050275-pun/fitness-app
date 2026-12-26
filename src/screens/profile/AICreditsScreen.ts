@@ -54,7 +54,7 @@ function renderStart({ offer, google, busy }: CreditsState): string {
   ) + card(heading('What the server keeps'), renderKept());
 }
 function renderKept(): string {
-  return text('With an account, the server holds your email, the sign-in method and its ID, your credit balance, and for each scan the time, a random job number and the credits used. That shows when you used AI, not what you ate. No photo, dish or body data is kept with it.')
+  return text('With an account, the server holds your email, the sign-in method and its ID, your credit balance, and for each scan the time, a random job number, the credits used and how it ended. That shows when you used AI, not what you ate. No photo, dish or body data is kept with it.')
     + link('credits-privacy', `${getBillingConfig()?.apiUrl}/privacy?lang=${getLanguage()}`, trHtml('Read all that is kept'), 'ui-text-button self-start');
 }
 

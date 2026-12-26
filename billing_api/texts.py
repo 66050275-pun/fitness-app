@@ -50,8 +50,8 @@ TEXTS: dict[str, tuple[str, str]] = {
                         "ตอนนี้ยังไม่มีการจ่ายเงินและแพ็กเกจ Pro จึงยังไม่มีข้อมูลส่วนนั้น"),
     "privacy_dates": ("With the account: the day it was made, the day it got its trial credits, and the day it will be deleted if you asked for that.",
                       "เก็บคู่กับบัญชี: วันที่สร้าง วันที่ได้เครดิตทดลอง และวันที่จะลบ ถ้าคุณขอลบไว้"),
-    "privacy_when": ("Feature and time show when an account used AI. They do not show what you ate.",
-                     "ประเภทฟีเจอร์กับเวลาบอกได้ว่าบัญชีใช้ AI เมื่อไร แต่ไม่บอกว่าคุณกินอะไร"),
+    "privacy_when": ("Feature, time and how a scan ended (a result, canceled by you, or an error) show when an account used AI. They do not show what you ate.",
+                     "ประเภทฟีเจอร์ เวลา และสแกนจบอย่างไร (ได้ผล คุณยกเลิก หรือระบบผิดพลาด) บอกได้ว่าบัญชีใช้ AI เมื่อไร แต่ไม่บอกว่าคุณกินอะไร"),
     "privacy_short": ("Kept for a short time: a sign-in on its way, with your email, for 10 minutes. How many mails went to an address or came from an IP address, "
                       "for one day and only as a scrambled number. That you are signed in, until 90 days after you last used it. "
                       "What is over is deleted by a cleanup every half hour.",
@@ -102,7 +102,7 @@ PRIVACY_TABLE = {
            ("Payment customer ID, order ID, product, amount, status, last event time", "Match a payment to one order, refunds, accounting",
             "Card numbers or bank account numbers (the payment provider keeps them)"),
            ("Plan, channel, start and end dates, credit lots and balances", "Entitlements and the two buckets", "Goals, weight, targets"),
-           ("Ledger entries: random job ID, feature type, credits, time; for an ad reward later, the ad network's transaction number",
+           ("Ledger entries: random job ID, feature type, credits, time, how it ended; for an ad reward later, the ad network's transaction number",
             "Show the credit history, settle disputes, pay each ad reward once", "Photos, meal names, nutrition, AI answers, which ad was shown")),
     "th": (("สิ่งที่เก็บ", "เก็บไว้ทำไม", "สิ่งที่ไม่เก็บคู่กันเลย"),
            ("เลขบัญชีแบบสุ่ม อีเมล วิธีเข้าสู่ระบบ และรหัสผู้ใช้ของคุณที่ผู้ให้บริการนั้น", "กู้คืน Pro และเครดิตในเครื่องอื่น ส่งใบเสร็จและเตือนต่ออายุ",
@@ -110,7 +110,7 @@ PRIVACY_TABLE = {
            ("เลขลูกค้าของระบบจ่ายเงิน เลขคำสั่งซื้อ สินค้า จำนวนเงิน สถานะ เวลาของเหตุการณ์ล่าสุด", "จับคู่การจ่ายเงินกับคำสั่งซื้อ คืนเงิน ทำบัญชี",
             "เลขบัตรหรือเลขบัญชีธนาคาร (ผู้ให้บริการจ่ายเงินเป็นคนเก็บ)"),
            ("แพ็กเกจ ช่องทาง วันเริ่มและวันหมดอายุ ชุดเครดิตและยอดคงเหลือ", "สิทธิ์ใช้งานและกระเป๋าเครดิตสองส่วน", "เป้าหมาย น้ำหนัก ค่าที่ตั้งไว้"),
-           ("ประวัติเครดิต: เลขงานแบบสุ่ม ประเภทฟีเจอร์ จำนวนเครดิต เวลา และเลขรายการของเครือข่ายโฆษณา ถ้ามีเครดิตจากโฆษณาในอนาคต",
+           ("ประวัติเครดิต: เลขงานแบบสุ่ม ประเภทฟีเจอร์ จำนวนเครดิต เวลา จบอย่างไร และเลขรายการของเครือข่ายโฆษณา ถ้ามีเครดิตจากโฆษณาในอนาคต",
             "แสดงประวัติเครดิต ตรวจสอบเมื่อมีข้อโต้แย้ง ให้เครดิตจากโฆษณาแต่ละครั้งแค่ครั้งเดียว", "รูป ชื่ออาหาร สารอาหาร คำตอบของ AI โฆษณาที่แสดง")),
 }
 MONTHS = {"en": ("January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"),
