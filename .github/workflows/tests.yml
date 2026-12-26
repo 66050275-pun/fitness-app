@@ -1,0 +1,95 @@
+name: Tests
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  web:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: '24'
+      - run: npm ci
+      - run: npm run build
+      - run: npm test
+
+  python:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements.txt pytest
+      # The policy test reads dist/index.html and the product library tests use Node.
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: '24'
+      - name: Build the page for the security policy test
+        run: |
+          npm ci
+          npm run build
+      - name: Fetch and verify the pinned model for food embedding tests
+        run: |
+          python - <<'PY'
+          from backend.food_embedding import read_model
+          if read_model() is None:
+              raise SystemExit("Could not verify the food embedding model")
+          PY
+      - run: python -m pytest -q -ra tests/test_*.py
+
+  billing:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: python -m pip install -r billing_api/tests/requirements.txt
+      - name: Download and verify Firestore emulator
+        run: |
+          java -version
+          jar="$RUNNER_TEMP/firestore.jar"
+          curl --fail --silent --show-error --location --retry 3 \
+            https://storage.googleapis.com/firebase-preview-drop/emulator/cloud-firestore-emulator-v1.20.2.jar -o "$jar"
+          echo "4a117fc297b1441eac1b7756e80442e86ef88865b9e3caf6f59eabf83da574f8  $jar" | sha256sum --check
+      - name: Run billing tests and reject skipped tests
+        env:
+          FIRESTORE_EMULATOR_JAR: ${{ runner.temp }}/firestore.jar
+        run: |
+          # conftest.py starts Java on a free loopback port and fails on startup timeout.
+          unset FIRESTORE_EMULATOR_HOST
+          python -m pytest -q -ra billing_api/tests --junitxml="$RUNNER_TEMP/billing.xml"
+          python - "$RUNNER_TEMP/billing.xml" <<'PY'
+          import sys
+          import xml.etree.ElementTree as ET
+          report = ET.parse(sys.argv[1])
+          skipped = report.findall(".//testcase/skipped")
+          if skipped:
+              raise SystemExit(f"{len(skipped)} billing tests skipped. Check Java and the Firestore emulator.")
+          PY
