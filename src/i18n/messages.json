@@ -11886,5 +11886,8 @@
   "Fields and dates match the leaf look": { "en": "Fields and dates match the leaf look", "th": "ช่องกรอกและวันที่เข้ากับธีมใบไม้" },
   "The add button opens into the wheel and closes back into the button": { "en": "The add button opens into the wheel and closes back into the button", "th": "ปุ่มบวกกางออกเป็นวงล้อ แล้วหุบกลับเข้าปุ่มเดิม" },
   "Windows grow out of what you tap and shrink back to it when they close": { "en": "Windows grow out of what you tap and shrink back to it when they close", "th": "หน้าต่างโตจากจุดที่แตะ แล้วหดกลับที่เดิมเมื่อปิด" },
+  "Credit history and moving your diary": { "en": "Credit history and moving your diary", "th": "ประวัติเครดิตและการย้ายบันทึกอาหาร" },
+  "See how many credits are on hold while a food scan is in progress": { "en": "See how many credits are on hold while a food scan is in progress", "th": "ดูจำนวนเครดิตที่กันไว้ระหว่างสแกนอาหารได้ในประวัติเครดิต" },
+  "Learn how to move your diary to a new web address with an encrypted backup": { "en": "Learn how to move your diary to a new web address with an encrypted backup", "th": "ดูวิธีย้ายบันทึกอาหารไปยังที่อยู่เว็บใหม่ด้วยไฟล์สำรองที่เข้ารหัส" },
   "Windows open from where you tap": { "en": "Windows open from where you tap", "th": "หน้าต่างเปิดจากจุดที่แตะ" }
 }

@@ -19,6 +19,16 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    version: '1.15.1',
+    date: '2026-12-26',
+    build: 251,
+    title: 'Credit history and moving your diary',
+    highlights: [
+      'See how many credits are on hold while a food scan is in progress',
+      'Learn how to move your diary to a new web address with an encrypted backup',
+    ]
+  },
+  {
     version: '1.15.0',
     date: '2026-12-26',
     build: 250,
