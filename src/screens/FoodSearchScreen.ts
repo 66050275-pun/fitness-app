@@ -167,7 +167,7 @@ function renderPlateSearch(query: string, activeTab: 'recent' | 'myFoods' | 'all
   frequentlyUsed: { food: FoodDefinition; entry: RecentFoodEntry }[], customFoods: FoodDefinition[]): string {
   const tab = (id: 'recent' | 'myFoods' | 'allFoods', label: string) => `<button type="button" id="food-search-tab-${id}" aria-pressed="${isTabOn(id, query, activeTab)}" onclick="window.setFoodSearchTab('${id}')">${trHtml(label)}</button>`;
   return `<div class="nutrition-screen food-search-screen plate-screen flex flex-col min-h-screen">
-    ${renderPlateHead({ title: tr('Search Food'), back: { onclick: "window.navigateApp('dashboard')", label: 'Back to Dashboard', id: 'food-entry-back' } })}
+    ${renderPlateHead({ title: tr('Search Food'), back: { onclick: 'window.goBackFromScreen()', label: 'Back', id: 'food-entry-back' } })}
     <main class="plate-main plate-search">
       <div class="plate-search-field plate-pill"><span class="material-symbols-outlined" aria-hidden="true">search</span>
         <input type="text" id="food-search-input" maxlength="120" value="${escapeHtml(query)}" aria-label="${trHtml('Search foods')}" aria-describedby="food-search-hint" enterkeyhint="search" autocomplete="off"

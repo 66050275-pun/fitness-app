@@ -12,7 +12,7 @@ Related documents: [USER_FLOWS.md](USER_FLOWS.md), [PRODUCT_IDEAS.md](PRODUCT_ID
 - **Rectangles (`["..."]`)**: Screens, services, or processing steps.
 - **Diamonds (`{"..."}`)**: Decisions or validation checks.
 - **`(planned)` in a label, or Section 0.2**: No code exists yet. Other dashed boxes are plugins that already work; Section 6 has the status of each one.
-- **`gap G1`–`gap G5` in a label**: The diagram shows what the app does today, but that behaviour is a known gap and not the intended design. See Section 8.
+- **`gap G4` in a label**: The diagram shows what the app does today, but that behaviour is a known gap and not the intended design. See Section 8.
 
 > [!IMPORTANT]
 > **Non-Negotiable Core–Plugin Boundary Rules (for all contributors and AI agents)**
@@ -253,7 +253,7 @@ flowchart TD
   ctx_save -->|"Eating out"| ctx_shared["Button to Shared Dishes"]
 
   home --> profile["Profile: goals, Eating Schedule, settings, privacy"]
-  profile --> reminder_sw["Eating window reminder switch is saved, but nothing sends a reminder (gap G3)"]
+  profile --> reminder_sw["Eating window reminder switch is hidden until local notifications exist (saved preference is kept)"]
   reminder_sw -.->|"Only if user opts in"| local_notif["Plugin: Local Smart Notifications on Android (planned)"]
   local_notif -.->|"Eating window start/end & Meal Prep reminders"| notif_out(["On-device notification"])
 
@@ -332,7 +332,7 @@ flowchart TD
   ask_qty -.-> core_review
   nlp_check -.->|"No"| core_review
 
-  p_ai -.->|"Reviewed via src/screens/FoodResultScreen.ts; date is always today (gap G2)"| core_review
+  p_ai -.->|"Reviewed via src/screens/FoodResultScreen.ts; date starts from Home/Diary selection or today from other screens (no future)"| core_review
 
   c_search --> core_review["Core Review & Portion Confirmation (item, portion, meal, date; optional meal photo)"]
   c_quick --> core_review
@@ -342,7 +342,7 @@ flowchart TD
 
   core_review --> confirm{"User confirms save?"}
   confirm -->|"Yes"| save_diary["Persist snapshot to encrypted vault"]
-  confirm -->|"No"| not_logged(["Nothing is logged. Portion and box sheets close on the current screen, a scan goes back to the photo queue, Quick Log goes to Home (gap G5)"])
+  confirm -->|"No"| not_logged(["Nothing is logged. Portion and box sheets close on the current screen, a scan goes back to the photo queue, and leaving food screens returns to the origin screen (Home if unknown)"])
   diary_done -.->|"Packaged product, first time"| prod_pic["Load its picture once from Open Food Facts & keep it encrypted (src/services/productPhoto.ts)"]
   save_diary --> after{"Logged from"}
   after -->|"Search / Quick Log / Fill My Day / Scan"| diary_done(["Diary displays entry & updated totals (src/screens/DiaryScreen.ts)"])
@@ -403,7 +403,7 @@ flowchart TD
   vis_missing -.-> s1_review
   s1_review -->|"Special Program only"| s1_fat["Adjust cooking fat: fat and calories change by the difference"]
   s1_fat --> s1_review
-  s1_review --> s1_done["Confirm & save to today's Diary, even when opened from a past day (gap G2)"]
+  s1_review --> s1_done["Confirm & save to the chosen Diary date (remembered from Home/Diary, or today from other screens; no future dates) and open Diary on that date"]
   s1_done --> s1_photo(["Main photo kept encrypted on the device; side photo & scan buffers released"])
 ```
 
@@ -530,7 +530,7 @@ flowchart TD
   summary -->|"Save"| save_wo["Core: Persist workout history; Personal Records are recalculated from it (src/store/appState.ts)"]
   save_wo --> burn_est["Core: Add estimated burned kcal to that day's energy budget"]
   burn_est --> wo_done(["History & trends in Fitness / Insights; one workout in src/screens/WorkoutDetailScreen.ts"])
-  wo_done -->|"Delete a workout"| del_wo["Removed from history, but its burned kcal stays in the day (gap G1)"]
+  wo_done -->|"Delete a workout / clear history"| del_wo["Removed from history and its estimated burned kcal is subtracted from that day (clamped at 0)"]
 
   subgraph hc_plugin["Plugin: Google Health Connect Capacitor Plugin, planned (replaces placeholder in HealthConnectionsScreen.ts)"]
     hc_perm{"Per-metric permission granted?"}
@@ -629,12 +629,8 @@ Billing has its own four phases in [PAYMENT_AND_CREDIT_PLAN.md](PAYMENT_AND_CRED
 
 ## 8. Known App Gaps (not the intended design)
 
-The diagrams above show what v1.12.0 really does. These five places are gaps in the app, so do not copy them into new work. The fixes in the last column are options; none has been decided yet. When one is fixed, update its diagram and remove its row.
+After fixing G1, G2, G3, and G5 in v1.15.1, one known gap remains. Do not copy it into new work. The fix in the last column is an option; none has been decided yet. When it is fixed, update its diagram and remove its row.
 
 | Gap | What happens today | Where | Possible fix (not decided) |
 | --- | --- | --- | --- |
-| **G1** | Deleting a workout leaves its burned kcal in that day, so Home shows too many remaining calories | `saveWorkoutSummary` and `confirmDeleteWorkout` in `src/store/appState.ts` | Subtract the workout's estimate from that day when it is deleted |
-| **G2** | A scanned meal is always logged to today, even when the scan was opened from a past day in Diary; the review has no date field | `logReviewedScannedFood` in `src/store/appState.ts`, `scanSaveReviewedMeal` in `src/screens/foodScanController.ts` | Start from the selected date and let the user change it |
-| **G3** | The eating window reminder switch is saved, but no code sends a reminder | `src/screens/profile/EatingScheduleScreen.ts`, `toggleEatingReminders` in `src/main.ts` | Hide the switch or mark it as coming soon until reminders exist |
 | **G4** | An unfinished workout is lost when the vault locks after 5 minutes. PRIVACY_AUDIT.md lists this as current behaviour, but the user gets no warning | `src/security/vaultUI.ts`, `disposeStore` in `src/store/appState.ts` | Keep an encrypted draft in the vault, or warn before it is lost |
-| **G5** | Leaving a food screen always goes to Home, not back to the screen it was opened from | `goBackFromScreen` in `src/main.ts`, `FoodEntryHeader.ts`, `FoodScanHeader.ts` | Remember the origin screen and return to it |

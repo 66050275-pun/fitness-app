@@ -26,6 +26,10 @@ export const CHANGELOG: readonly ChangelogEntry[] = [
     highlights: [
       'See how many credits are on hold while a food scan is in progress',
       'Learn how to move your diary to a new web address with an encrypted backup',
+      'Deleting a workout or clearing workout history removes its burned calories from that day',
+      'Scanned meals remember your selected date, let you change it on the review screen, and open the diary on that day',
+      'Hidden the eating window reminder switch until real reminders are available; your saved choice is kept',
+      'Going back from food screens returns to the screen you opened them from',
     ]
   },
   {

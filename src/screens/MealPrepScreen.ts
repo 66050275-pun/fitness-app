@@ -71,7 +71,7 @@ function renderPlatePrep(active: readonly MealPrepBatch[], finished: readonly Me
     </li>`;
   };
   return `<div class="nutrition-screen meal-prep-screen plate-screen flex flex-col min-h-screen">
-    ${renderPlateHead({ title: tr('plate-add-prep'), back: { onclick: "window.navigateApp('dashboard')", label: 'Back to Dashboard', id: 'food-entry-back' } })}
+    ${renderPlateHead({ title: tr('plate-add-prep'), back: { onclick: 'window.goBackFromScreen()', label: 'Back', id: 'food-entry-back' } })}
     <main class="plate-main plate-prep">
       ${active.length ? `<ul>${active.map(shelf).join('')}</ul>
         <button id="meal-prep-new" type="button" class="plate-action" onclick="window.openMealPrepEditor()">${icon('add')}${trHtml('New batch')}</button>` : `<section class="plate-empty"><div class="prep-boxes" aria-hidden="true">${'<span class="prep-box is-eaten"></span>'.repeat(4)}</div>

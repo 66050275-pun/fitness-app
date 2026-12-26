@@ -8,7 +8,7 @@ import { getFoodAnalysisBackend, type FoodAnalysisBackend } from '../services/fo
 import { clearFoodAnalysisAccessCode, FoodAnalysisServiceError, SCAN_LOST, ScanLostError, setFoodAnalysisAccessCode } from '../services/streamlitFoodAnalysis.ts';
 import { forgetScanCredits, paysWithCredits, scanPrice } from '../services/scanCredits.ts';
 import { prepareFoodPhoto } from '../services/foodPhotoService.ts';
-import { changeCookingFat, createManualScannedFood, createScanReview, inputNumber, readReviewNumber, resolveCookingFatDraft, reviewedNutrition, SCAN_REVIEW_FIELDS, validateScanReview } from '../services/foodScanService.ts';
+import { changeCookingFat, createManualScannedFood, createScanReview, inputNumber, readReviewNumber, resolveCookingFatDraft, reviewedNutrition, SCAN_REVIEW_FIELDS, validateScanDate, validateScanReview } from '../services/foodScanService.ts';
 import { getFatGauge } from '../services/phasicRecompService.ts';
 import { getTodayKey } from '../utils/dateUtils.ts';
 import { formatDisplayNumber } from '../utils/safeNumbers.ts';
@@ -53,6 +53,7 @@ declare global {
     scanSelectSidePhoto: (id: string, input: HTMLInputElement) => void;
     scanRemoveSidePhoto: (id: string) => void;
     scanReviewInput: (field: FoodScanReviewField, value: string) => void;
+    scanReviewDate: (value: string) => void;
     scanCookingDraft: (value: string) => void;
     scanCookingPreset: (level: 'less' | 'regular' | 'more') => void;
     scanReviewMeal: (type: MealType) => void;
@@ -190,7 +191,7 @@ function clearSession(notify = true, lost = false): void {
   if (!isVaultUnlocked()) return;
   store.setScannedFood(null, false);
   store.updateFoodScan({ photoUrl: null, status: 'idle', consent: false, error: null, review: null, progress: null, countdown: null,
-    items: [], activeItemId: null, reviewItemId: null, started: false, running: false, formConsent: null, ...(lost ? { notice: null } : {}) }, notify);
+    items: [], activeItemId: null, reviewItemId: null, started: false, running: false, formConsent: null, ...(lost ? { notice: null, targetDate: null } : {}) }, notify);
 }
 
 function captureReview(): boolean {
@@ -202,6 +203,8 @@ function captureReview(): boolean {
   }
   const cooking = document.getElementById('scan-review-cookingFatGrams');
   if (cooking instanceof HTMLInputElement) store.updateFoodScanReview({ cookingFatInput: cooking.value });
+  const dateInput = document.getElementById('scan-review-date');
+  if (dateInput instanceof HTMLInputElement) store.updateFoodScanReview({ date: dateInput.value });
   return true;
 }
 
@@ -223,9 +226,10 @@ export function refreshFoodScanFeedback(): void {
     const nutrition = reviewedNutrition(review);
     for (const field of ['calories', 'protein', 'carbs', 'fat'] as const)
       setText(`scan-total-${field}`, formatDisplayNumber(nutrition[field], field === 'calories' ? 0 : 1));
-    updateScanPlate(nutrition.calories);
-    const today = getTodayKey(); const state = store.getState();
-    const gauge = getFatGauge(store.getMealsForDate(today), today, store.getEffectiveNutritionGoals(today).fatTarget,
+    const effectiveDate = validateScanDate(draft.date) === null ? draft.date.trim() : getTodayKey();
+    updateScanPlate(nutrition.calories, effectiveDate);
+    const state = store.getState();
+    const gauge = getFatGauge(store.getMealsForDate(effectiveDate), effectiveDate, store.getEffectiveNutritionGoals(effectiveDate).fatTarget,
       state.userProfile.dietProgram ?? 'standard', state.userProfile.currentWeightKg);
     const balance = nutrition.fat === null ? null : gauge.ceilingGrams - gauge.consumedKnownGrams - nutrition.fat;
     setText('scan-fat-balance', balance === null ? tr('Add total fat to preview today’s allowance.')
@@ -517,7 +521,7 @@ function takeAnswer(item: FoodScanItem, answer: unknown, confirming = false): vo
   } else {
     const food = adaptFoodAnalysisResultToScannedFood(answer, item.id);
     rechecks.delete(item.id);
-    discardChoices(item, !item.paid); discardResult(item); item.result = food; item.review = createScanReview(food);
+    discardChoices(item, !item.paid); discardResult(item); item.result = food; item.review = createScanReview(food, store.getState().foodScan.targetDate ?? getTodayKey());
     if (isLibraryMeal(food)) item.libraryMeal = food;
     item.status = 'review'; item.progress = { percent: 100, stage: 'complete',
       completedBatches: item.progress?.completedBatches ?? 0, totalBatches: 6 };
@@ -1063,13 +1067,17 @@ export function bindFoodScanHandlers(): void {
     }
     rechecks.delete(item.id); giveUpPaidScan(item);
     discardChoices(item); discardResult(item); item.result = createManualScannedFood(); item.result.scanId = item.id; item.result.name = item.dishHint;
-    item.review = createScanReview(item.result); item.status = 'review'; item.error = null;
+    item.review = createScanReview(item.result, store.getState().foodScan.targetDate ?? getTodayKey()); item.status = 'review'; item.error = null;
     updateQueue(false); openReview(item.id);
   };
   window.scanReviewInput = (field, value) => {
     if (!isReview() || !SCAN_REVIEW_FIELDS.includes(field)) return;
     if (field === 'cookingFatGrams') { applyCookingFat(value); return; }
     store.updateFoodScanReview({ [field]: value }); reviewError(''); refreshFoodScanFeedback();
+  };
+  window.scanReviewDate = value => {
+    if (!isReview()) return;
+    store.updateFoodScanReview({ date: value }); reviewError(''); refreshFoodScanFeedback();
   };
   window.scanCookingDraft = value => {
     if (!isReview() || !store.isSpecialProgramUnlocked()) return;
@@ -1117,6 +1125,7 @@ export function bindFoodScanHandlers(): void {
     if (showScanReviewErrors(scan.review!, true)) return;
     const error = validateScanReview(scan.review!);
     if (error) { reviewError(error); document.getElementById('scan-review-error')?.focus(); return; }
+    const savedDate = scan.review!.date.trim();
     saving = true; syncReviewControls();
     const photo = photos.get(item.id);
     const photoId = photo && crypto.randomUUID();
@@ -1128,7 +1137,7 @@ export function bindFoodScanHandlers(): void {
     item.status = 'saved'; discardResult(item); releaseItemPhoto(item);
     store.updateFoodScan({ photoUrl: null, reviewItemId: null }, false);
     // Consume only this draft; other photos and their results remain available in the activity widget.
-    updateQueue(false); store.selectDate(getTodayKey()); store.setScreen('diary');
+    updateQueue(false); store.selectDate(savedDate); store.setScreen('diary');
   };
   window.scanOpenPendingReview = () => {
     if (!available()) return;

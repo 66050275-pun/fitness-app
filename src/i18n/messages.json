@@ -11889,5 +11889,10 @@
   "Credit history and moving your diary": { "en": "Credit history and moving your diary", "th": "ประวัติเครดิตและการย้ายบันทึกอาหาร" },
   "See how many credits are on hold while a food scan is in progress": { "en": "See how many credits are on hold while a food scan is in progress", "th": "ดูจำนวนเครดิตที่กันไว้ระหว่างสแกนอาหารได้ในประวัติเครดิต" },
   "Learn how to move your diary to a new web address with an encrypted backup": { "en": "Learn how to move your diary to a new web address with an encrypted backup", "th": "ดูวิธีย้ายบันทึกอาหารไปยังที่อยู่เว็บใหม่ด้วยไฟล์สำรองที่เข้ารหัส" },
-  "Windows open from where you tap": { "en": "Windows open from where you tap", "th": "หน้าต่างเปิดจากจุดที่แตะ" }
+  "Windows open from where you tap": { "en": "Windows open from where you tap", "th": "หน้าต่างเปิดจากจุดที่แตะ" },
+  "Future dates cannot be logged.": { "en": "Future dates cannot be logged.", "th": "ไม่สามารถบันทึกวันที่ในอนาคตได้" },
+  "Deleting a workout or clearing workout history removes its burned calories from that day": { "en": "Deleting a workout or clearing workout history removes its burned calories from that day", "th": "ลบการออกกำลังกายหรือล้างประวัติแล้วจะหักแคลอรีที่เผาผลาญออกจากวันนั้น" },
+  "Scanned meals remember your selected date, let you change it on the review screen, and open the diary on that day": { "en": "Scanned meals remember your selected date, let you change it on the review screen, and open the diary on that day", "th": "มื้อจากการสแกนจะจำวันที่ที่เลือกไว้ แก้ไขในหน้าตรวจสอบได้ และเปิดบันทึกอาหารที่วันนั้น" },
+  "Hidden the eating window reminder switch until real reminders are available; your saved choice is kept": { "en": "Hidden the eating window reminder switch until real reminders are available; your saved choice is kept", "th": "ซ่อนสวิตช์แจ้งเตือนช่วงเวลากินจนกว่าจะมีระบบแจ้งเตือนจริง โดยยังเก็บค่าที่ตั้งไว้เดิม" },
+  "Going back from food screens returns to the screen you opened them from": { "en": "Going back from food screens returns to the screen you opened them from", "th": "ปุ่มย้อนกลับจากหน้าอาหารจะกลับไปยังหน้าที่เปิดมา" }
 }

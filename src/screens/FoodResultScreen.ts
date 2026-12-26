@@ -1,6 +1,6 @@
 import { tr, trHtml } from '../i18n/index.ts';
 import { store } from '../store/appState.ts';
-import { readReviewNumber, resolveCookingFatDraft, reviewedNutrition } from '../services/foodScanService.ts';
+import { readReviewNumber, resolveCookingFatDraft, reviewedNutrition, validateScanDate } from '../services/foodScanService.ts';
 import { getFatGauge } from '../services/phasicRecompService.ts';
 import { getTodayKey } from '../utils/dateUtils.ts';
 import { formatDisplayNumber } from '../utils/safeNumbers.ts';
@@ -20,7 +20,7 @@ import { renderSideThumbnail } from '../components/FoodScan/SidePhoto.ts';
 import { renderMissingNutrients } from '../components/FoodScan/MissingNutrients.ts';
 import { renderPriceHint } from '../components/FoodScan/ScanCredits.ts';
 import { renderFoodScanHeader } from '../components/FoodScan/FoodScanHeader.ts';
-import { renderScanReviewField as field, renderScanReviewErrorSummary } from '../components/FoodScan/FoodScanReviewForm.ts';
+import { renderScanDateField, renderScanReviewField as field, renderScanReviewErrorSummary } from '../components/FoodScan/FoodScanReviewForm.ts';
 
 function warningList(warnings: string[]): string {
   return warnings.length ? `<ul class="list-disc pl-5">${warnings.map(warning => `<li>${escapeHtml(warning)}</li>`).join('')}</ul>` : '';
@@ -44,7 +44,8 @@ export function renderFoodResultScreen(): string {
   const cooking = food.cookingFat;
   const special = store.isSpecialProgramUnlocked();
   const today = getTodayKey();
-  const gauge = getFatGauge(store.getMealsForDate(today), today, store.getEffectiveNutritionGoals(today).fatTarget,
+  const effectiveDate = validateScanDate(review.date, today) === null ? review.date.trim() : today;
+  const gauge = getFatGauge(store.getMealsForDate(effectiveDate), effectiveDate, store.getEffectiveNutritionGoals(effectiveDate).fatTarget,
     state.userProfile.dietProgram ?? 'standard', state.userProfile.currentWeightKg);
   const fatBalance = nutrition.fat === null ? null : gauge.ceilingGrams - gauge.consumedKnownGrams - nutrition.fat;
   const cookingKnown = cooking?.estimatedGrams !== null && cooking?.estimatedGrams !== undefined;
@@ -108,9 +109,9 @@ export function renderFoodResultScreen(): string {
     const total = (key: 'calories' | 'protein' | 'carbs' | 'fat') => formatDisplayNumber(nutrition[key], key === 'calories' ? 0 : 1);
     const unnamed = !review.name.trim() || nutrition.calories === null;
     return `<div class="food-scan-screen food-scan-layout nutrition-screen plate-screen min-h-screen flex flex-col">
-      ${renderPlateHead({ title: '', back: { onclick: 'window.scanOpenQueue()', label: 'Back to photo queue', id: 'scan-page-back' }, action: renderScanLeft(nutrition.calories) })}
+      ${renderPlateHead({ title: '', back: { onclick: 'window.scanOpenQueue()', label: 'Back to photo queue', id: 'scan-page-back' }, action: renderScanLeft(nutrition.calories, effectiveDate) })}
       <main><form id="scan-review-form" class="plate-review" novalidate onsubmit="event.preventDefault();window.scanSaveReviewedMeal()">
-        ${renderScanPlate(state.foodScan.photoUrl, nutrition.calories, item)}
+        ${renderScanPlate(state.foodScan.photoUrl, nutrition.calories, item, effectiveDate)}
         <div class="plate-sheet">
           ${renderScanReviewErrorSummary()}
           <div class="plate-title-row"><h2 id="scan-food-title" tabindex="-1"><span id="scan-plate-name">${escapeHtml(review.name || tr('Food name'))}</span></h2><p class="ui-number"><b id="scan-total-calories" aria-live="polite">${total('calories')}</b> ${trHtml('kcal')}</p></div>
@@ -124,6 +125,7 @@ export function renderFoodResultScreen(): string {
           ${renderMissingNutrients(item)}
           <p id="scan-review-consistency" class="food-scan-caution text-sm empty:hidden" role="status"></p>
           ${renderSegments((['breakfast', 'lunch', 'dinner', 'snack'] as MealType[]).map(type => ({ id: `scan-meal-${type}`, label: trHtml(`plate-${type}`), on: review.mealType === type, onclick: `window.scanReviewMeal('${type}')`, extra: ` data-scan-meal="${type}"` })), 'Assign to Meal')}
+          ${renderScanDateField(review.date)}
           <p id="scan-review-error" class="phasic-tool-error text-sm empty:hidden" role="alert" tabindex="-1"></p>
           <button id="scan-save-meal" type="submit" class="plate-action">${trHtml(`plate-save-${review.mealType}`)}</button>
           <details class="plate-details plate-row"${unnamed ? ' open' : ''}><summary>${icon('edit')}<span>${trHtml('Change the name or numbers')}</span>${icon('expand_more')}</summary><div class="scan-edit">
@@ -197,6 +199,7 @@ export function renderFoodResultScreen(): string {
         <div class="food-scan-modes grid grid-cols-2 gap-2" role="group" aria-label="${trHtml('Assign to Meal')}">
           ${(['breakfast', 'lunch', 'dinner', 'snack'] as MealType[]).map(type => `<button type="button" id="scan-meal-${type}" data-scan-meal="${type}" aria-pressed="${review.mealType === type}" onclick="window.scanReviewMeal('${type}')">${trHtml(type)}</button>`).join('')}
         </div>
+        ${renderScanDateField(review.date)}
       </section>
       <section class="phasic-tool-card flex flex-col gap-3" aria-label="${trHtml('Meal totals to save')}">
         <h2 class="font-heading font-bold text-base">${trHtml('Meal totals to save')}</h2>
