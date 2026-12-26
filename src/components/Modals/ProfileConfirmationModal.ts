@@ -11,6 +11,7 @@ import { htmlJsArg } from '../../utils/sanitize.ts';
  */
 
 import { store } from '../../store/appState';
+import { isPlateLook } from '../../utils/look.ts';
 
 export function renderProfileConfirmationModal(): string {
   const state = store.getState();
@@ -27,6 +28,21 @@ export function renderProfileConfirmationModal(): string {
     cancelLabel,
     onCancel
   } = modal;
+
+  const cancel = cancelLabel ? escapeHtml(cancelLabel) : trHtml('Cancel');
+  const cancelAction = onCancel ? 'window.cancelProfileConfirmModal()' : 'window.closeProfileConfirmModal()';
+  const unlock = `document.getElementById('confirm-action-button').disabled = (this.value.trim() !== ${htmlJsArg(requireTypingText ?? '')})`;
+  if (isPlateLook()) {
+    // The dark button is the one that loses nothing.
+    const isSafe = confirmColorClass.includes('bg-primary');
+    return `<div id="profile-confirm-modal-backdrop" class="ui-dialog-layer plate-question" data-dialog-close="window.closeProfileConfirmModal()" onclick="if(event.target === this) window.closeProfileConfirmModal()" role="dialog" aria-modal="true" aria-labelledby="confirm-modal-title">
+      <div class="ui-dialog-panel"><h3 id="confirm-modal-title">${escapeHtml(title)}</h3><p>${escapeHtml(message)}</p>
+        ${requireTypingText ? `<label class="plate-field" for="confirm-typing-input"><span>${trHtml('Type')} <strong>${escapeHtml(requireTypingText)}</strong> ${trHtml('to confirm:')}</span>
+          <input type="text" id="confirm-typing-input" class="ui-field" autocomplete="off" data-dialog-draft data-dialog-draft-effect="input" oninput="${unlock}" placeholder="${escapeHtml(requireTypingText)}"></label>` : ''}
+        <button type="button" id="confirm-cancel-button" class="plate-action${isSafe ? ' is-quiet' : ''}" onclick="${cancelAction}">${cancel}</button>
+        <button type="button" id="confirm-action-button" class="plate-action${isSafe ? '' : ' is-danger'}" ${requireTypingText ? 'disabled' : ''} onclick="window.executeProfileConfirmModalAction()">${escapeHtml(confirmLabel)}</button></div>
+    </div>`;
+  }
 
   return `
     <div 
@@ -63,7 +79,7 @@ export function renderProfileConfirmationModal(): string {
             <input 
               type="text"
               id="confirm-typing-input" data-dialog-draft data-dialog-draft-effect="input"
-              oninput="document.getElementById('confirm-action-button').disabled = (this.value.trim() !== ${htmlJsArg(requireTypingText)})"
+              oninput="${unlock}"
               class="w-full px-3 py-2 rounded-xl bg-surface-container-low dark:bg-dark-surface-card-high border border-outline-variant/40 text-xs font-mono text-on-surface dark:text-white uppercase focus:border-error focus:outline-none"
               placeholder="${escapeHtml(requireTypingText)}"
             />
@@ -75,10 +91,10 @@ export function renderProfileConfirmationModal(): string {
           <button
             type="button"
             id="confirm-cancel-button"
-            onclick="${onCancel ? 'window.cancelProfileConfirmModal()' : 'window.closeProfileConfirmModal()'}"
+            onclick="${cancelAction}"
             class="px-4 py-2.5 rounded-xl border border-outline-variant/40 text-xs font-bold text-ui-text hover:bg-surface-container transition-colors"
           >
-            ${cancelLabel ? escapeHtml(cancelLabel) : trHtml("Cancel")}
+            ${cancel}
           </button>
           
           <button

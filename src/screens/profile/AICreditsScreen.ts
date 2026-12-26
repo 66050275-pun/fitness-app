@@ -6,8 +6,11 @@ import { getLanguage, getLocale, tr, trHtml } from '../../i18n/index.ts';
 import type { HistoryLine } from '../../services/billingClient.ts';
 import { getBillingConfig } from '../../services/streamlitFoodAnalysis.ts';
 import { escapeHtml } from '../../utils/sanitize.ts';
+import { renderSubjectPlate } from '../../components/Plate/platePages.ts';
+import { isPlateLook } from '../../utils/look.ts';
 import { CANNOT_LOAD, creditsState, type CreditsNotice, type CreditsState } from './aiCreditsController.ts';
 
+type Overview = NonNullable<CreditsState['overview']>;
 const CARD = 'bg-surface-container-lowest dark:bg-dark-surface-card rounded-2xl p-5 border border-outline-variant/30 shadow-ambient flex flex-col gap-3 min-w-0';
 const TEXT = 'text-sm text-ui-muted leading-relaxed break-words';
 const number = (value: number) => value.toLocaleString(getLocale());
@@ -47,7 +50,7 @@ function renderStart({ offer, google, busy }: CreditsState): string {
   const byMail = offer.providers.includes('email');
   return card(
     text('Scanning with AI uses credits. The food library, manual entry and everything offline stay free and need no account.'),
-    offer.trialCredits > 0 ? `<p class="text-sm font-semibold text-ui-text">${trHtml('New accounts get {0} trial credits.', number(offer.trialCredits))}</p>` : '',
+    offer.trialCredits > 0 && !isPlateLook() ? `<p class="text-sm font-semibold text-ui-text">${trHtml('New accounts get {0} trial credits.', number(offer.trialCredits))}</p>` : '',
     google ? googleLink('credits-google', google.href, trHtml('Sign in with Google'), MAIN_LINK, busy) : '',
     byMail ? renderForm('credits-email-form', 'sendEmail', { id: 'credits-email', label: google ? 'Or get a code by email' : 'Get a code by email', attributes: 'type="email" inputmode="email" autocomplete="email" maxlength="254"' }, 'Send the code', busy, google ? 'ui-secondary-button w-full' : 'ui-primary-button') : '',
     google || byMail ? '' : text('Signing in is not possible right now. Try again later.'),
@@ -102,16 +105,29 @@ const renderClosing = (deleteAfter: string, busy: boolean, isSignedIn: boolean) 
   button('credits-keep', trHtml('Keep my account'), 'keep()', busy, 'ui-primary-button'),
   isSignedIn ? '' : button('credits-another', trHtml('Use another account'), 'useAnother()', busy, 'ui-text-button self-center'));
 
+const heldText = ({ wallet }: Overview) => wallet.held > 0 ? text('{0} more credits are set aside for a scan that is running.', number(wallet.held)) : '';
+const expiryText = ({ wallet }: Overview) => wallet.nextExpiry ? `<p class="text-sm font-semibold text-ui-text">${trHtml('{0} credits expire on {1}', number(wallet.nextExpiry.credits), day(wallet.nextExpiry.at))}</p>` : '';
+function renderBalance(overview: Overview): string {
+  return card(
+    heading('Balance'),
+    `<p class="flex flex-wrap items-baseline gap-x-2 text-ui-text"><span id="credits-balance" class="min-w-0 break-words font-heading font-extrabold text-4xl leading-tight">${number(overview.wallet.total)}</span><span class="text-sm font-semibold text-ui-muted">${trHtml('credits')}</span></p>`,
+    heldText(overview), expiryText(overview), text('One AI photo scan uses {0} credits.', number(overview.price)),
+  );
+}
+/** The plate look: the balance, or what a new account gets, on a plate above the sheet. */
+function renderPlate({ step, overview, offer }: CreditsState): string {
+  if (step === 'account' && overview) {
+    const { wallet, price } = overview;
+    return renderSubjectPlate(number(wallet.total), tr('credits'), `<h2>${trHtml('Enough for {0} photos', number(Math.floor(wallet.total / price)))}</h2>
+      ${text('One AI photo scan uses {0} credits.', number(price))}${expiryText(overview)}${heldText(overview)}`, { id: 'credits-balance' });
+  }
+  return step === 'start' && offer && offer.trialCredits > 0 ? renderSubjectPlate(number(offer.trialCredits), tr('credits'), `<h2>${trHtml('New accounts get {0} trial credits.', number(offer.trialCredits))}</h2>`) : '';
+}
+
 function renderAccount(state: CreditsState): string {
   if (!state.overview) return '';
-  const { account, wallet, price } = state.overview, { busy } = state;
-  return (account.deleteAfter ? renderClosing(account.deleteAfter, busy, true) : '') + card(
-    heading('Balance'),
-    `<p class="flex flex-wrap items-baseline gap-x-2 text-ui-text"><span id="credits-balance" class="min-w-0 break-words font-heading font-extrabold text-4xl leading-tight">${number(wallet.total)}</span><span class="text-sm font-semibold text-ui-muted">${trHtml('credits')}</span></p>`,
-    wallet.held > 0 ? text('{0} more credits are set aside for a scan that is running.', number(wallet.held)) : '',
-    wallet.nextExpiry ? `<p class="text-sm font-semibold text-ui-text">${trHtml('{0} credits expire on {1}', number(wallet.nextExpiry.credits), day(wallet.nextExpiry.at))}</p>` : '',
-    text('One AI photo scan uses {0} credits.', number(price)),
-  ) + renderHistory(state) + card(
+  const { account } = state.overview, { busy } = state;
+  return (account.deleteAfter ? renderClosing(account.deleteAfter, busy, true) : '') + (isPlateLook() ? '' : renderBalance(state.overview)) + renderHistory(state) + card(
     heading('Account'),
     `<p class="text-sm font-semibold text-ui-text break-all">${escapeHtml(account.email)}</p>`,
     text('Ways to sign in: {0}', account.providers.map(way => way === 'google' ? 'Google' : tr('email')).join(', ')),
@@ -156,6 +172,7 @@ export function renderAICreditsScreen(): string {
         <button type="button" onclick="window.goBackFromProfileSubpage()" aria-label="${trHtml('Back to Profile')}" class="ui-icon-button shrink-0"><span class="material-symbols-outlined" aria-hidden="true">arrow_back</span></button>
         <h1 id="credits-title" tabindex="-1" class="font-heading font-bold text-base text-on-surface dark:text-white">${trHtml('AI credits')}</h1>
       </header>
+      ${isPlateLook() ? renderPlate(state) : ''}
       <main class="px-screen-gutter flex flex-col gap-4 pt-4" aria-busy="${state.busy || state.step === 'loading'}">
         ${renderNotice(state.notice)}
         ${renderStep(state)}

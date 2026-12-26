@@ -354,7 +354,7 @@ function renderStep2(
       </div>
 
       <!-- Basis Options Radio Cards -->
-      <div class="ui-number-grid grid grid-cols-3 gap-2">
+      <div class="choice-bar ui-number-grid grid grid-cols-3 gap-2">
         <button 
           type="button"
           onclick="window.setCustomFoodBasisType('per_100g')"

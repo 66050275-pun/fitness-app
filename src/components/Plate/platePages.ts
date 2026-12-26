@@ -86,6 +86,12 @@ export function renderTargetPlate(goals: NutritionGoals, name: string, goal: str
     <div><h2>${escapeHtml(name)}</h2><p>${escapeHtml(goal)}</p><ul>${row('plate-protein', goals.proteinTarget)}${row('plate-carbs', goals.carbsTarget)}${row('plate-fat', goals.fatTarget)}</ul></div></section>`;
 }
 
+/** A settings page about one number: the number on a plate, and beside it what belongs to it. `beside` is escaped markup, the others are plain text. */
+export function renderSubjectPlate(value: string, unit: string, beside: string, { id = '', window }: { id?: string; window?: { from: number; share: number } } = {}): string {
+  return `<section class="target-plate plate-subject"><div class="plate-glass${window ? ' is-day' : ''}"${window ? ` style="--from:${window.from.toFixed(3)}turn;--part:${window.share.toFixed(3)}turn"` : ''}><strong${id ? ` id="${id}"` : ''} class="ui-number">${escapeHtml(value)}</strong><span>${escapeHtml(unit)}</span></div>
+    <div>${beside}</div></section>`;
+}
+
 /** First launch: a table being set, from pictures the app already has. */
 export function renderWelcomeTable(): string {
   const dish = (foodId: string, x: number, y: number, size: number) => `<span class="plate-item" style="left:${x}%;top:${y}%;width:${size}%">${renderPlateDish({ foodId, icon: 'restaurant' })}</span>`;

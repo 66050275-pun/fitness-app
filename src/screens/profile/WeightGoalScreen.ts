@@ -19,6 +19,8 @@ import { store } from '../../store/appState';
 import { kgToLb, formatWeight } from '../../utils/unitConversions';
 import { formatWeightChange } from '../../utils/safeNumbers';
 import { getTodayKey } from '../../utils/dateUtils';
+import { renderSubjectPlate } from '../../components/Plate/platePages.ts';
+import { isPlateLook } from '../../utils/look.ts';
 
 export function renderWeightGoalScreen(): string {
   const state = store.getState();
@@ -80,10 +82,13 @@ export function renderWeightGoalScreen(): string {
         </button>
       </header>
 
+      ${isPlateLook() ? renderSubjectPlate(formatWeight(currentKg, unit).split(' ')[0]!, tr('{0} now', tr(unit)), `<h2>${escapeHtml(selectedLabel)}</h2>
+        ${targetKg ? `<p>${trHtml('Target {0}', formatWeight(targetKg, unit))}</p>` : ''}
+        <button type="button" class="plate-pill" onclick="window.openWeightModal()">${trHtml('Update Weight')}</button>`) : ''}
       <!-- Main Canvas -->
       <main class="px-screen-gutter flex flex-col gap-4 pt-4">
 
-        <!-- Current Status Banner -->
+        ${isPlateLook() ? '' : `<!-- Current Status Banner -->
         <div class="bg-surface-container-lowest dark:bg-dark-surface-card rounded-2xl p-4 border border-outline-variant/30 shadow-ambient flex items-center justify-between">
           <div>
             <span class="text-[11px] font-bold uppercase tracking-wider text-ui-muted block">${trHtml("Current Weight")}</span>
@@ -98,7 +103,7 @@ export function renderWeightGoalScreen(): string {
           >
             ${trHtml("Update Weight")}
           </button>
-        </div>
+        </div>`}
 
         <form id="weight-goal-form" onsubmit="event.preventDefault(); window.submitWeightGoal();" class="flex flex-col gap-4">
           
@@ -108,7 +113,7 @@ export function renderWeightGoalScreen(): string {
               ${trHtml("Standard Goals")}
             </span>
 
-            <div class="grid grid-cols-3 gap-2">
+            <div class="choice-bar grid grid-cols-3 gap-2">
               ${[
                 { type: 'lose', icon: 'trending_down', label: 'Cut' },
                 { type: 'maintain', icon: 'horizontal_rule', label: 'Maintain' },
@@ -143,7 +148,7 @@ export function renderWeightGoalScreen(): string {
               </div>
             </div>
             <p class="text-xs leading-relaxed text-ui-muted">${trHtml('Alternate Mini Cut and Lean Bulk phases with dedicated tracking tools.')}</p>
-            <div class="grid grid-cols-2 gap-2">
+            <div class="choice-bar grid grid-cols-2 gap-2">
               ${[
                 { program: 'mini_cut', label: 'Mini Cut', icon: 'trending_down' },
                 { program: 'lean_bulk', label: 'Lean Bulk', icon: 'trending_up' }
@@ -190,7 +195,7 @@ export function renderWeightGoalScreen(): string {
                   max="${unit === 'lb' ? kgToLb(500) : 500}"
                   id="weight-target-input"
                   value="${escapeHtml(targetDisplay)}"
-                  placeholder="${currentKg ? (unit === 'lb' ? String(kgToLb(currentKg)) : String(currentKg)) : 'e.g. 68.0'}"
+                  placeholder="${currentKg ? (unit === 'lb' ? String(kgToLb(currentKg)) : String(currentKg)) : trHtml('e.g. 70.0')}"
                   oninput="window.updateWeightGoalPreview()"
                   class="w-full px-3.5 py-2.5 rounded-xl bg-surface-container-low dark:bg-dark-surface-card-high border border-outline-variant/40 text-sm font-heading font-extrabold text-on-surface dark:text-white focus:border-primary focus:outline-none"
                 />
@@ -222,7 +227,7 @@ export function renderWeightGoalScreen(): string {
                 <label class="block text-xs font-semibold text-ui-muted mb-1.5">
                   ${trHtml("Preferred Weekly Pace")}
                 </label>
-                <div class="grid grid-cols-3 gap-1.5">
+                <div class="choice-bar grid grid-cols-3 gap-1.5">
                   ${[
                     { rate: 0.25, label: unit === 'lb' ? tr("0.5 lb") : tr("0.25 kg") },
                     { rate: 0.5, label: unit === 'lb' ? tr("1.1 lb") : tr("0.5 kg") },

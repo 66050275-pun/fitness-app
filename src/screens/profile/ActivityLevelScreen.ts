@@ -1,4 +1,4 @@
-import { trHtml } from '../../i18n/index.ts';
+import { tr, trHtml } from '../../i18n/index.ts';
 import { htmlJsArg } from '../../utils/sanitize.ts';
 import { calculateProfileTargets } from '../../utils/profileTargets.ts';
 /**
@@ -11,6 +11,9 @@ import { calculateProfileTargets } from '../../utils/profileTargets.ts';
  */
 
 import { store } from '../../store/appState';
+import { formatDisplayNumber } from '../../utils/safeNumbers.ts';
+import { renderSubjectPlate } from '../../components/Plate/platePages.ts';
+import { isPlateLook } from '../../utils/look.ts';
 import type { ActivityLevel } from '../../types/index.ts';
 
 interface ActivityOption {
@@ -52,6 +55,7 @@ export function renderActivityLevelScreen(): string {
   const profile = state.userProfile;
   const currentLevel = profile?.activityLevel ?? null;
   const currentTarget = state.calorieTarget;
+  const current = ACTIVITY_OPTIONS.find(option => option.level === currentLevel);
   // The same calculation that runs on save, so a tier never shows a number it will not apply.
   const targetsFor = (activityLevel: ActivityLevel) => calculateProfileTargets({ ...profile, activityLevel });
   const sample = targetsFor('moderate');
@@ -83,6 +87,7 @@ export function renderActivityLevelScreen(): string {
         </button>
       </header>
 
+      ${isPlateLook() ? renderSubjectPlate(formatDisplayNumber(currentTarget, 0), tr('kcal a day'), `<h2>${trHtml(current?.title ?? 'Activity Level')}</h2><p>${trHtml(current?.description ?? 'Not set')}</p>`) : ''}
       <!-- Main Canvas -->
       <main class="px-screen-gutter flex flex-col gap-4 pt-4">
 

@@ -231,7 +231,7 @@ export function renderSetPortionModal(): string {
             </span>
 
             <!-- Meal Type Chips -->
-            <div class="grid grid-cols-4 gap-1.5">
+            <div class="choice-bar grid grid-cols-4 gap-1.5">
               ${(['breakfast', 'lunch', 'dinner', 'snack'] as MealType[]).map(type => `
                 <button 
                   type="button" 

@@ -26,6 +26,7 @@ export const CHANGELOG: readonly ChangelogEntry[] = [
     highlights: [
       'Every page has a glass plate look, where each meal is a plate sized by its calories',
       'Switch back to the classic look any time in App Settings',
+      'A bar fills up in the 3 seconds before a photo goes to the AI',
       'Hold a dish on Home to see its name, protein, carbs and fat.',
       'Watch plates, water and weights respond as you log meals, drinks and sets.',
     ]

@@ -11712,5 +11712,12 @@
   "{0} times": { "en": "{0} entries", "th": "{0} ครั้ง" },
   "plate-set": { "en": "Set {0}", "th": "เซ็ต {0}" },
   "Lock": { "en": "Lock", "th": "ล็อก" },
-  "plate-change": { "en": "Change", "th": "เปลี่ยน" }
+  "plate-change": { "en": "Change", "th": "เปลี่ยน" },
+  "Target {0}": { "en": "Target {0}", "th": "เป้าหมาย {0}" },
+  "A bar fills up in the 3 seconds before a photo goes to the AI": { "en": "A bar fills up in the 3 seconds before a photo goes to the AI", "th": "มีแถบวิ่งให้เห็นใน 3 วินาทีก่อนส่งรูปให้ AI" },
+  "{0} now": { "en": "{0} now", "th": "{0} ตอนนี้" },
+  "On": { "en": "On", "th": "เปิดอยู่" },
+  "Not set": { "en": "Not set", "th": "ยังไม่ได้ตั้ง" },
+  "hours to eat": { "en": "hours to eat", "th": "ชั่วโมงที่กินได้" },
+  "Enough for {0} photos": { "en": "Enough for {0} photos", "th": "สแกนได้อีก {0} รูป" }
 }

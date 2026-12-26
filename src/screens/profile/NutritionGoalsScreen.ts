@@ -1,4 +1,4 @@
-import { trHtml } from '../../i18n/index.ts';
+import { tr, trHtml } from '../../i18n/index.ts';
 import { escapeHtml } from '../../utils/sanitize.ts';
 /**
  * Nutrition Goals Sub-Screen
@@ -13,6 +13,9 @@ import { escapeHtml } from '../../utils/sanitize.ts';
  */
 
 import { store } from '../../store/appState';
+import { formatDisplayNumber } from '../../utils/safeNumbers.ts';
+import { renderSubjectPlate } from '../../components/Plate/platePages.ts';
+import { isPlateLook } from '../../utils/look.ts';
 
 export function renderNutritionGoalsScreen(): string {
   const state = store.getState();
@@ -50,6 +53,8 @@ export function renderNutritionGoalsScreen(): string {
         </button>
       </header>
 
+      ${isPlateLook() ? renderSubjectPlate(formatDisplayNumber(goals.calorieTarget, 0), tr('kcal a day'), `<ul>${([['plate-protein', goals.proteinTarget, 'g-short'], ['plate-carbs', goals.carbsTarget, 'g-short'], ['plate-fat', goals.fatTarget, 'g-short'], ['Water', goals.waterTarget, 'ml']] as const)
+        .map(([label, amount, unit]) => `<li>${trHtml(label)} <b class="ui-number">${formatDisplayNumber(amount, 0)}</b> ${trHtml(unit)}</li>`).join('')}</ul>`) : ''}
       <!-- Main Canvas -->
       <main class="px-screen-gutter flex flex-col gap-4 pt-4">
 

@@ -95,7 +95,7 @@ export function renderWeightEntryModal(): string {
               </div>
 
               <!-- Unit Selector Buttons -->
-              <div class="flex rounded-xl bg-surface-container-low dark:bg-dark-surface-card-high border border-outline-variant/40 p-1 shrink-0">
+              <div class="choice-bar flex rounded-xl bg-surface-container-low dark:bg-dark-surface-card-high border border-outline-variant/40 p-1 shrink-0">
                 <button 
                   type="button"
                   id="weight-unit-kg-btn"

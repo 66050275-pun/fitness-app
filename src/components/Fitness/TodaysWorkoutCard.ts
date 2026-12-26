@@ -328,7 +328,7 @@ export function renderTodaysWorkoutCard(passedState?: TodaysWorkoutCardState): s
 
   return `
     <!-- Today's Workout Hero Widget -->
-    <div class="bg-surface-container-lowest dark:bg-dark-surface-card rounded-2xl p-4 border border-outline-variant/30 shadow-ambient flex flex-col gap-3.5 transition-all">
+    <div class="todays-workout bg-surface-container-lowest dark:bg-dark-surface-card rounded-2xl p-4 border border-outline-variant/30 shadow-ambient flex flex-col gap-3.5 transition-all">
       
       <!-- Top Sub-Header -->
       <div class="flex items-center justify-between pb-2 border-b border-outline-variant/15">

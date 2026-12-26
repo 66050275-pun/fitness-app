@@ -117,6 +117,9 @@ export function renderInsightsScreen(): string {
         quickAddAriaLabel: tr("Quick add"),
       })}
 
+      <!-- Dishes stand on the leaf, the rest is on the sheet below them. -->
+      ${isPlateLook() ? renderDayPlates(curDailyTotals, curNutritionAvg.avgCalories, adherence.calorieTargetAdherenceDays) : ''}
+
       <!-- Main Canvas -->
       <main class="insights-content px-screen-gutter flex flex-col gap-4 pt-3">
         
@@ -134,7 +137,6 @@ export function renderInsightsScreen(): string {
           `).join('')}
         </div>`}
 
-        ${isPlateLook() ? renderDayPlates(curDailyTotals, curNutritionAvg.avgCalories, adherence.calorieTargetAdherenceDays) : ''}
         ${(isPlateLook() ? renderPlateStory : renderWeeklyStory)(weeklyStory, weekStartKey, store.getWeeklyFocus(weekStartKey))}
 
         ${renderMealFeelings(checkInInsights(state.meals, state.mealCheckIns, curDateKeys), state.meals, state.mealCheckIns, isDetailedMode())}

@@ -1,4 +1,4 @@
-import { trHtml } from '../../i18n/index.ts';
+import { tr, trHtml } from '../../i18n/index.ts';
 import { escapeHtml } from '../../utils/sanitize.ts';
 /**
  * Eating Schedule Sub-Screen
@@ -13,6 +13,9 @@ import { escapeHtml } from '../../utils/sanitize.ts';
  */
 
 import { store } from '../../store/appState';
+import { formatDisplayNumber } from '../../utils/safeNumbers.ts';
+import { renderSubjectPlate } from '../../components/Plate/platePages.ts';
+import { isPlateLook } from '../../utils/look.ts';
 
 const DAYS_SHORT = [
   { id: 1, label: 'Mon' },
@@ -73,6 +76,8 @@ export function renderEatingScheduleScreen(): string {
         </button>
       </header>
 
+      ${isPlateLook() ? renderSubjectPlate(formatDisplayNumber(durationHours, 1), tr('hours to eat'), `<p>${trHtml(schedule.enabled ? 'On' : 'Off')}</p><h2>${escapeHtml(`${schedule.startTime}–${schedule.endTime}`)}</h2><p>${formatDisplayNumber(fastHours, 1)}${trHtml('h Fasting')}</p>`,
+        { window: { from: (Number(schedule.startTime.slice(0, 2)) * 60 + Number(schedule.startTime.slice(3))) / 1440 || 0, share: durationHours / 24 } }) : ''}
       <!-- Main Canvas -->
       <main class="px-screen-gutter flex flex-col gap-4 pt-4">
 
@@ -111,7 +116,7 @@ export function renderEatingScheduleScreen(): string {
           <!-- Window Configuration (Visible if enabled) -->
           <div id="schedule-config-section" class="${schedule.enabled ? '' : 'opacity-40 pointer-events-none'} transition-opacity flex flex-col gap-4">
             
-            <!-- Summary Overview -->
+            ${isPlateLook() ? '' : `<!-- Summary Overview -->
             <div class="bg-surface-container-lowest dark:bg-dark-surface-card rounded-2xl p-4 border border-outline-variant/30 shadow-ambient flex items-center justify-between">
               <div>
                 <span class="text-[11px] font-bold uppercase tracking-wider text-ui-muted block">
@@ -124,7 +129,7 @@ export function renderEatingScheduleScreen(): string {
               <div class="w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center">
                 <span class="material-symbols-outlined text-[22px]">hourglass_empty</span>
               </div>
-            </div>
+            </div>`}
 
             <!-- Times Card -->
             <div class="bg-surface-container-lowest dark:bg-dark-surface-card rounded-2xl p-4 border border-outline-variant/30 shadow-ambient flex flex-col gap-3">
@@ -165,7 +170,7 @@ export function renderEatingScheduleScreen(): string {
                 ${trHtml("Active Days")}
               </span>
 
-              <div class="grid grid-cols-7 gap-1.5">
+              <div class="day-bar grid grid-cols-7 gap-1.5">
                 ${DAYS_SHORT.map(d => {
                   const isActive = schedule.daysOfWeek.includes(d.id);
                   return `

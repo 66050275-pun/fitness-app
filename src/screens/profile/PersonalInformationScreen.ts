@@ -134,7 +134,7 @@ export function renderPersonalInformationScreen(): string {
                 </label>
                 <span class="text-xs text-ui-muted">${trHtml("Optional")}</span>
               </div>
-              <div class="grid grid-cols-2 gap-2">
+              <div class="choice-bar grid grid-cols-2 gap-2">
                 ${[
                   { value: 'female', label: tr("Female") },
                   { value: 'male', label: tr("Male") },
@@ -170,7 +170,7 @@ export function renderPersonalInformationScreen(): string {
                 <label class="text-[11px] font-bold uppercase tracking-wider text-ui-muted">
                   ${trHtml("Height")}
                 </label>
-                <div class="flex rounded-lg bg-surface-container-low dark:bg-dark-surface-card-high border border-outline-variant/30 p-0.5">
+                <div class="choice-bar flex rounded-lg bg-surface-container-low dark:bg-dark-surface-card-high border border-outline-variant/30 p-0.5">
                   <button 
                     type="button"
                     onclick="window.setPersonalHeightUnit('cm')"
@@ -237,7 +237,7 @@ export function renderPersonalInformationScreen(): string {
                 <label for="profile-weight-input" class="text-[11px] font-bold uppercase tracking-wider text-ui-muted">
                   ${trHtml("Current Weight")}
                 </label>
-                <div class="flex rounded-lg bg-surface-container-low dark:bg-dark-surface-card-high border border-outline-variant/30 p-0.5">
+                <div class="choice-bar flex rounded-lg bg-surface-container-low dark:bg-dark-surface-card-high border border-outline-variant/30 p-0.5">
                   <button 
                     type="button"
                     onclick="window.setPersonalWeightUnit('kg')"
