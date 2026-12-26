@@ -1,6 +1,6 @@
 /* Shared dishes: setup, dish cards, the sticky total and the logged toast. */
 .shared-setup, .shared-dish, .shared-summary { display: flex; flex-direction: column; gap: 10px; }
-.shared-list, .shared-results { display: flex; flex-direction: column; gap: 12px; }
+.shared-list { display: flex; flex-direction: column; gap: 12px; }
 .shared-stepper { display: flex; align-items: center; justify-content: center; gap: 16px; }
 .shared-stepper button { width: 48px; min-width: 48px; height: 48px; border: 1px solid var(--ui-control-border); }
 .shared-stepper button:disabled { opacity: 0.45; }
@@ -24,9 +24,6 @@
 .shared-dialog-body { display: flex; flex-direction: column; gap: 12px; padding: 16px 20px; }
 .shared-dialog-body .ui-primary-button { min-height: 48px; flex-shrink: 0; }
 .shared-manual-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.shared-results { gap: 6px; }
-.shared-results button { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 44px; padding: 8px 12px; border: 1px solid var(--ui-control-border); border-radius: 14px; background: var(--ui-panel); font-size: 14px; text-align: left; }
-.shared-results button > span:first-child { min-width: 0; overflow-wrap: anywhere; }
 
 .shared-toast { position: fixed; z-index: 45; left: 50%; transform: translateX(-50%); width: min(398px, calc(100% - 32px)); bottom: calc(var(--ui-bottom-nav-height, 0px) + max(12px, env(safe-area-inset-bottom, 0px))); display: flex; align-items: center; gap: 8px; padding: 8px 16px; border: 1px solid var(--ui-border); border-radius: 16px; background: var(--ui-surface); color: var(--ui-text); box-shadow: var(--ui-shadow); }
 .shared-toast p { flex: 1; min-width: 0; font-size: 14px; font-weight: 700; }

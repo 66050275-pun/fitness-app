@@ -19,6 +19,22 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    version: '1.14.0',
+    date: '2026-12-26',
+    build: 240,
+    title: 'Add food in fewer steps',
+    highlights: [
+      'Quick Add is one wheel, with the Mini Cut and Lean Bulk tools behind More',
+      'Scan the photo in New batch and Add a dish: the AI fills in the name and the numbers',
+      'The search in New batch and Add a dish finds packaged products too',
+      'Change the amount, date and time of a meal after logging it',
+      'A plank counts seconds, with a timer you can pause',
+      'Averages say how many days they come from, and an unknown value is never counted as 0',
+      'Protein, carbs and fat have a frame each, and 2 pieces show 280 × 2 = 560',
+      'Fields and dates match the leaf look',
+    ]
+  },
+  {
     version: '1.13.2',
     date: '2026-12-26',
     build: 232,

@@ -34,7 +34,7 @@ function viewOf(item: FoodScanItem, { detailed, waits }: ItemOptions) {
 const progressBar = (id: string, percent: number, label: string, track: string, fill: string, spoken = '') =>
   `<div id="${id}-progress" class="${track}" role="progressbar" aria-label="${trHtml(label)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${percent}"${spoken ? ` aria-valuetext="${escapeHtml(`${percent}% · ${spoken}`)}"` : ''}>
     <div id="${id}-fill" class="${fill}" style="width:${percent}%"></div></div>`;
-function errorText(item: FoodScanItem): string {
+export function errorText(item: FoodScanItem): string {
   return `${item.status === 'needs_choice' && item.error !== PICK_AGAIN ? `${trHtml(item.error!)} ` : ''}${trHtml(item.status === 'needs_choice' ? PICK_AGAIN : item.error!)}${renderCreditsNote(item)}`;
 }
 

@@ -1,13 +1,12 @@
 import { tr, trHtml } from '../../i18n/index.ts';
-import { foodLabel } from '../../i18n/foodLabels.ts';
 import { store } from '../../store/appState.ts';
-import { BUILT_IN_FOOD_DEFINITIONS } from '../../data/foodDefinitions.ts';
-import { searchFoodDefinitions } from '../../utils/foodSearch.ts';
+import { renderFoodPicker } from '../Food/FoodPicker.ts';
 import { MAX_BOXES, boxNutrition, sumIngredients, validateShares } from '../../utils/mealPrep.ts';
 import { MAX_INGREDIENTS, MAX_MEAL_PREP_NAME } from '../../services/mealPrepBatches.ts';
 import { getTodayKey } from '../../utils/dateUtils.ts';
 import { escapeHtml, htmlJsArg } from '../../utils/sanitize.ts';
 import { formatDisplayNumber } from '../../utils/safeNumbers.ts';
+import { renderEstimateBadge, renderFormScanPanel } from '../FoodScan/FormScanPanel.ts';
 import { renderPhotoButton, renderPhotoRow } from '../Food/MealPhoto.ts';
 import type { MealPrepDraft, MealType, NutritionValues } from '../../types/index.ts';
 
@@ -31,14 +30,6 @@ export function renderMealPrepSummary(draft: MealPrepDraft): string {
   return `<h4>${trHtml('Whole batch')}</h4><dl class="meal-prep-nutrition">${nutritionLine(totalNutrition)}</dl>${draft.ingredients.length ? boxes : ''}`;
 }
 
-export function renderMealPrepResults(query: string): string {
-  if (!query.trim()) return '';
-  const results = searchFoodDefinitions([...store.getCustomFoods(), ...BUILT_IN_FOOD_DEFINITIONS], query).slice(0, 6);
-  if (!results.length) return `<p class="nutrition-help">${trHtml('No food found. Type it in by hand instead.')}</p>`;
-  return `<ul class="meal-prep-results">${results.map(food => `<li><button type="button" id="meal-prep-result-${escapeHtml(food.id)}" onclick="window.pickMealPrepFood(${htmlJsArg(food.id)})">
-    <span>${escapeHtml(foodLabel(food, food.name))}</span><span class="material-symbols-outlined" aria-hidden="true">add</span></button></li>`).join('')}</ul>`;
-}
-
 const field = (id: string, label: string, value: string, key: string, numeric: boolean) =>
   `<div class="nutrition-field-group"><label for="${id}">${trHtml(label)}</label><input id="${id}" class="ui-field" ${numeric ? 'type="number" min="0" step="any" inputmode="decimal"' : `type="text" maxlength="${MAX_MEAL_PREP_NAME}"`} value="${escapeHtml(value)}" oninput="window.setMealPrepManual('${key}', this.value)"></div>`;
 
@@ -46,13 +37,13 @@ function ingredientSection(draft: MealPrepDraft): string {
   return `<section class="meal-prep-section">
     <h3>${trHtml('Ingredients')}</h3>
     ${draft.ingredients.length ? `<ul class="meal-prep-ingredients">${draft.ingredients.map(item => `<li>
-      <div><p>${escapeHtml(item.name)}</p><p class="nutrition-help">${escapeHtml([item.amountLabel, typeof item.nutrition.calories === 'number' ? `${formatDisplayNumber(item.nutrition.calories, 0)} ${tr('kcal')}` : tr('Unknown')].filter(Boolean).join(' · '))}</p></div>
+      <div><p>${escapeHtml(item.name)}</p><p class="nutrition-help">${escapeHtml([item.amountLabel, typeof item.nutrition.calories === 'number' ? `${formatDisplayNumber(item.nutrition.calories, 0)} ${tr('kcal')}` : tr('Unknown')].filter(Boolean).join(' · '))}</p>${renderEstimateBadge(item.nutrition.calorieSource)}</div>
       <button type="button" class="ui-icon-button" onclick="window.removeMealPrepIngredient(${htmlJsArg(item.id)})" aria-label="${trHtml('Remove {0}', item.name)}"><span class="material-symbols-outlined" aria-hidden="true">delete_outline</span></button>
     </li>`).join('')}</ul>` : ''}
     ${draft.ingredients.length >= MAX_INGREDIENTS ? `<p class="nutrition-help">${trHtml('This batch already has 30 ingredients.')}</p>` : `
     <div class="nutrition-field-group"><label for="meal-prep-search">${trHtml('Search foods')}</label>
       <input id="meal-prep-search" type="text" class="ui-field" maxlength="120" autocomplete="off" enterkeyhint="search" value="${escapeHtml(draft.query)}" oninput="window.searchMealPrepFood(this.value)"></div>
-    <div id="meal-prep-results">${renderMealPrepResults(draft.query)}</div>
+    <div id="meal-prep-results">${renderFoodPicker(draft.query, 'mealPrep')}</div>
     <button type="button" id="meal-prep-manual-toggle" class="nutrition-secondary-button ui-secondary-button" aria-expanded="${draft.manualOpen}" onclick="window.toggleMealPrepManual()">${trHtml('Type it in by hand')}</button>
     ${draft.manualOpen ? `<div class="meal-prep-manual">
       ${field('meal-prep-manual-name', 'Ingredient name', draft.manual.name, 'name', false)}
@@ -104,7 +95,7 @@ export function renderMealPrepBatchModal(): string {
           <input id="meal-prep-name" type="text" class="ui-field" maxlength="${MAX_MEAL_PREP_NAME}" autocomplete="off" value="${escapeHtml(draft.name)}" oninput="window.setMealPrepField('name', this.value)"></div>
         <div class="nutrition-field-group"><label for="meal-prep-date">${trHtml('Cooked on')}</label>
           <input id="meal-prep-date" type="date" class="ui-field" max="${getTodayKey()}" value="${escapeHtml(draft.cookedOn)}" oninput="window.setMealPrepField('cookedOn', this.value)"></div>
-        ${renderPhotoRow('mealPrep')}</div>
+        ${renderPhotoRow('mealPrep')}${renderFormScanPanel('mealPrep')}</div>
         ${ingredientSection(draft)}
         ${boxSection(draft)}
         <section class="meal-prep-section" id="meal-prep-summary">${renderMealPrepSummary(draft)}</section>

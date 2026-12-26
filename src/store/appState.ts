@@ -1,16 +1,17 @@
 import { canEditMeal, createMealEditDraft, editLoggedMeal, EDITABLE_MEAL_NUTRIENTS, foodForMealEdit, previewMealEdit } from '../utils/mealEdit.ts';
 import { applyLook } from '../utils/look.ts';
 import { calculateProfileTargets, type ProfileTargetIssue } from '../utils/profileTargets.ts';
-import { MAX_MEAL_PREP_BATCHES, buildMealPrepBatch, sanitizeMealPrepBatches, type MealPrepBatchInput } from '../services/mealPrepBatches.ts';
+import { MAX_MEAL_PREP_BATCHES, MAX_MEAL_PREP_NAME, buildMealPrepBatch, sanitizeMealPrepBatches, type MealPrepBatchInput } from '../services/mealPrepBatches.ts';
 import { boxNutrition, nextOpenBox, validateShares } from '../utils/mealPrep.ts';
-import { myShare, shareFraction, shareLabel, shortShare, validateDraft } from '../utils/sharedTable.ts';
-import { MAX_SHARED_DISHES, cleanSharedDish, clampPeople, sanitizeSharedTableDraft } from '../services/sharedTableDraft.ts';
+import { MAX_DISH_NAME, myShare, shareFraction, shareLabel, shortShare, validateDraft } from '../utils/sharedTable.ts';
+import { MAX_AMOUNT_LABEL, MAX_SHARED_DISHES, cleanSharedDish, clampPeople, sanitizeSharedTableDraft } from '../services/sharedTableDraft.ts';
 import type { SharedDish, SharedDishSheet, SharedTableDraft } from '../types/index.ts';
 import { MAX_DISMISSED_CHECK_INS, sanitizeDismissedCheckIns, sanitizeMealCheckIns } from '../services/mealCheckInStorage.ts';
 import { MealPhotoDrafts, photoErrorText, type PhotoSlot } from '../services/mealPhotoDrafts.ts';
 import type { PreparedMealPhoto } from '../services/mealPhotoImage.ts';
 import { collectUnused, deleteAllMealPhotos, deleteFullPhotos, expireFullPhotos, PHOTO_STORAGE_FAILED, savePhoto, storeMealPhoto } from '../services/mealPhotoStore.ts';
 import { rememberOffProducts } from '../services/streamlitFoodAnalysis.ts';
+import { FoodPickerSearch } from '../services/foodPickerSearch.ts';
 import { PackagedProductSearch } from '../services/packagedProductSearch.ts';
 import { offProductIds } from '../utils/offProductIds.ts';
 import { loadProductPhoto } from '../services/productPhoto.ts';
@@ -52,6 +53,10 @@ import type {
   MeasurementDimension,
   FoodDefinition,
   DishVariantDraft,
+  FormScanSlot,
+  FormScanFill,
+  MealPrepIngredient,
+  FoodScanItem,
   FoodUnit,
   LoggedFoodPortion,
   RecentFoodEntry, 
@@ -133,7 +138,11 @@ import { calculateAge } from '../utils/goalCalculations';
 import { estimateHiddenFat, getPhaseCycleProgress } from '../services/phasicRecompService';
 import { getOnboardingTargets, validateOnboardingDraft } from '../utils/onboardingGoals';
 import { buildVariantFood, canHaveVariant, cleanPercent, cleanPicks, MAX_VARIANT_NAME } from '../utils/mealVariant.ts';
+import { fillFields, formNutrition, isStillScanned, scanFill } from '../services/formScan.ts';
+import { isFormScanOpen } from '../utils/foodScanQueue.ts';
 import { buildScanMealAnalysis, createScanReview, resolveCookingFatDraft, reviewedNutrition, sanitizeScanMealAnalysis, validateScanReview } from '../services/foodScanService.ts';
+
+const SCAN_NOT_FINISHED = 'The scan is not finished. Wait for it, or cancel it first.';
 
 /** What saving a goal or activity level did to the daily targets. */
 export type TargetUpdate =
@@ -499,6 +508,19 @@ class Store {
   private externalFoodSearchController: AbortController | null = null;
   private foodSearchListeners = new Set<() => void>();
   /** Results from our server's copy of Open Food Facts, for the food search screen only. */
+  /** Packaged products for the search in New batch and Add a dish. */
+  public readonly foodPicker = new FoodPickerSearch(() => {
+    if (this.disposed) return;
+    this.adoptPortions(this.foodPicker.foods);
+    this.foodPickerListeners.forEach(listener => listener());
+  });
+  private foodPickerListeners = new Set<() => void>();
+  public subscribeFoodPicker(listener: () => void): void { this.foodPickerListeners.add(listener); }
+  /** The form on the screen that food is added to, and what its search field says. */
+  public openFoodForm(): { form: 'mealPrep' | 'sharedDish'; query: string } | null {
+    const { mealPrepDraft, sharedDishSheet } = this.state;
+    return mealPrepDraft ? { form: 'mealPrep', query: mealPrepDraft.query } : sharedDishSheet ? { form: 'sharedDish', query: sharedDishSheet.query } : null;
+  }
   public readonly packagedProducts = new PackagedProductSearch(() => {
     this.adoptPortions(this.packagedProducts.foods);
     this.foodSearchListeners.forEach(listener => listener());
@@ -515,7 +537,7 @@ class Store {
     clearInterval(this.photoTimer); this.photoDrafts.clear();
     this.externalFoodSearchController?.abort();
     this.externalFoodSearchController = null;
-    this.packagedProducts.reset();
+    this.packagedProducts.reset(); this.foodPicker.reset();
     this.listeners.clear(); this.foodSearchListeners.clear(); this.workoutTimerListeners.clear();
     this.stopWorkoutTimers(); this.setProfileImageUrl(null); this.state = null!;
   }
@@ -751,6 +773,7 @@ class Store {
     this.state.mealPrepDraft = null;
     this.state.mealPrepLogTarget = null;
     this.state.sharedDishSheet = null;
+    this.foodPicker.reset();
     if (screen !== 'dishVariant') this.state.dishVariantDraft = null;
     this.state.sharedTableToast = null;
     this.state.foodInfo = null;
@@ -1809,11 +1832,16 @@ class Store {
     this.photoDrafts.close(slot);
   }
 
+  /** The photo of a form stays while the AI reads it. */
+  public isPhotoInScan(slot: PhotoSlot): boolean { return (slot === 'mealPrep' || slot === 'sharedDish') && isFormScanOpen(this.formScanItem(slot)); }
+
   public async choosePhotoDraft(slot: PhotoSlot, file: Blob): Promise<void> {
+    if (this.isPhotoInScan(slot)) return;
     if (await this.photoDrafts.choose(slot, file) && slot === 'mealPrep' && !this.disposed) this.updateMealPrepDraft({});
   }
 
   public removePhotoDraft(slot: PhotoSlot): void {
+    if (this.isPhotoInScan(slot)) return;
     this.photoDrafts.remove(slot);
     if (slot === 'mealPrep') this.updateMealPrepDraft({});
   }
@@ -2598,6 +2626,7 @@ class Store {
 
   public closeMealPrepEditor(): void {
     this.photoDrafts.close('mealPrep');
+    this.foodPicker.reset();
     this.state.mealPrepDraft = null;
     this.state.isSetPortionOpen = false;
     this.state.activePortionFood = null;
@@ -2615,13 +2644,16 @@ class Store {
     const draft = this.state.mealPrepDraft;
     if (!draft) return false;
     const shares = draft.equalShares && !draft.sharesLocked ? draft.shares.map(() => 1) : draft.shares;
-    const error = !draft.name.trim() ? 'Give this dish a name first.'
+    // The scan of the finished dish is the batch, unless there are ingredients already: then nothing is counted twice unseen.
+    const scanned = !draft.ingredients.length && draft.scan ? this.manualMealPrepIngredient() : null;
+    const ingredients = scanned ? [scanned] : draft.ingredients;
+    const error = isFormScanOpen(this.formScanItem('mealPrep')) ? SCAN_NOT_FINISHED : !draft.name.trim() ? 'Give this dish a name first.'
       : !draft.cookedOn ? 'Choose the day you cooked it.'
-        : draft.ingredients.length === 0 ? 'Add at least one ingredient.'
+        : ingredients.length === 0 ? 'Add at least one ingredient.'
           : validateShares(shares);
     const { photoId, busy } = this.photoDrafts.get('mealPrep');
     if (busy) return false;
-    const input = { name: draft.name, cookedOn: draft.cookedOn, ingredients: draft.ingredients, shares, photoId };
+    const input = { name: draft.name, cookedOn: draft.cookedOn, ingredients, shares, photoId };
     const saved = !error && (draft.batchId ? this.updateMealPrepBatch(draft.batchId, input) : this.createMealPrepBatch(input) !== null);
     if (!saved) {
       draft.error = error ?? (!draft.batchId && this.state.mealPrepBatches.length >= MAX_MEAL_PREP_BATCHES
@@ -2644,12 +2676,50 @@ class Store {
     const { micronutrients: _omitted, ...nutrition } = calc.nutrition;
     this.state.isSetPortionOpen = false;
     this.state.activePortionFood = null;
+    this.foodPicker.reset();
     this.updateMealPrepDraft({ query: '', ingredients: [...draft.ingredients, {
       id: `ingredient-${crypto.randomUUID()}`, foodId: food.id, name: foodLabel(food, food.name),
       amountLabel: `${formatDisplayNumber(this.state.activePortionQuantity)} ${tr(this.state.activePortionUnit)}`,
       nutrition,
     }] });
     return true;
+  }
+
+  // --- A photo scanned in a form ---
+
+  /** The scan of the photo in this form, while it is under way or has failed. */
+  public formScanItem(form: FormScanSlot): FoodScanItem | undefined {
+    return this.state.foodScan.items.find(item => item.form === form);
+  }
+
+  /** What the last scan has filled into the open form. */
+  public formScanFill(form: FormScanSlot): FormScanFill | undefined { return (form === 'mealPrep' ? this.state.mealPrepDraft : this.state.sharedDishSheet)?.scan; }
+
+  /** Fills the open form from a scan of its photo. False when the form is closed. The queue draws the page. */
+  public fillFormFromScan(form: FormScanSlot, food: ScannedFood, photoId: string | undefined): boolean {
+    if (form === 'sharedDish') {
+      const sheet = this.state.sharedDishSheet;
+      if (!sheet) return false;
+      const scan = scanFill(food, photoId, { name: MAX_DISH_NAME, amountLabel: MAX_AMOUNT_LABEL });
+      this.updateSharedDishSheet({ manual: fillFields(sheet.manual, scan, sheet.scan), scan });
+      return true;
+    }
+    const draft = this.state.mealPrepDraft;
+    if (!draft) return false;
+    const scan = scanFill(food, photoId, { name: MAX_MEAL_PREP_NAME, amountLabel: MAX_MEAL_PREP_NAME });
+    // The photo is of the finished dish: its name is the batch's name, and its numbers are an ingredient typed by hand.
+    this.updateMealPrepDraft({ name: !draft.name.trim() || draft.name === draft.scan?.fields.name ? scan.fields.name : draft.name,
+      manual: fillFields(draft.manual, scan, draft.scan), scan, manualOpen: true }, false);
+    return true;
+  }
+
+  /** The by-hand ingredient as it is saved, or null without a name. */
+  public manualMealPrepIngredient(): MealPrepIngredient | null {
+    const draft = this.state.mealPrepDraft;
+    const name = draft?.manual.name.trim();
+    if (!draft || !name) return null;
+    return { id: `ingredient-${crypto.randomUUID()}`, name,
+      amountLabel: isStillScanned(draft.manual, draft.scan) ? draft.scan.fields.amountLabel : '', nutrition: formNutrition(draft.manual, draft.scan) };
   }
 
   // --- Shared dishes ---
@@ -2772,6 +2842,7 @@ class Store {
 
   public closeSharedDishSheet(): void {
     this.photoDrafts.close('sharedDish');
+    this.foodPicker.reset();
     this.state.sharedDishSheet = null;
     this.state.isSetPortionOpen = false;
     this.state.activePortionFood = null;
@@ -2788,9 +2859,11 @@ class Store {
   public saveManualSharedDish(): boolean {
     const sheet = this.state.sharedDishSheet;
     if (!sheet) return false;
-    const { name, amountLabel, ...numbers } = sheet.manual;
-    const amount = (value: string) => value.trim() && Number.isFinite(Number(value)) && Number(value) >= 0 ? Number(value) : null;
-    const macros = { calories: amount(numbers.calories), protein: amount(numbers.protein), carbs: amount(numbers.carbs), fat: amount(numbers.fat) };
+    if (isFormScanOpen(this.formScanItem('sharedDish'))) { this.updateSharedDishSheet({ error: SCAN_NOT_FINISHED }, true); return false; }
+    const { name, amountLabel } = sheet.manual;
+    const macros = formNutrition(sheet.manual, sheet.scan);
+    // The vitamins and minerals of the scan belong to its own numbers only.
+    const micronutrients = isStillScanned(sheet.manual, sheet.scan) ? sheet.scan.micronutrients : undefined;
     const current = this.state.sharedTableDraft?.dishes.find(dish => dish.id === sheet.editingId);
     const { photoId, busy } = this.photoDrafts.get('sharedDish');
     if (busy) return false;
@@ -2799,9 +2872,9 @@ class Store {
       // Changed numbers no longer match the database food's other nutrients.
       const same = (['calories', 'protein', 'carbs', 'fat'] as const).every(key => current.totalNutrition[key] === macros[key]);
       saved = this.updateSharedDish(current.id, { name, amountLabel, photoId,
-        totalNutrition: same ? current.totalNutrition : macros, micronutrients: same ? current.micronutrients : undefined });
+        totalNutrition: same && !micronutrients ? current.totalNutrition : macros, micronutrients: micronutrients ?? (same ? current.micronutrients : undefined) });
     } else {
-      saved = this.addSharedDish({ id: `dish-${crypto.randomUUID()}`, name, amountLabel, totalNutrition: macros, choice: { kind: 'equal' }, photoId });
+      saved = this.addSharedDish({ id: `dish-${crypto.randomUUID()}`, name, amountLabel, totalNutrition: macros, micronutrients, choice: { kind: 'equal' }, photoId });
     }
     if (!saved) {
       this.updateSharedDishSheet({ error: name.trim() ? 'A table can hold up to 12 dishes.' : 'Give the dish a name first.' }, true);
@@ -3930,7 +4003,7 @@ class Store {
 
   /** A product in the search results on the screen. */
   private findProduct(id: string): FoodDefinition | undefined {
-    return this.state.externalFoodResults.find(food => food.id === id) || this.packagedProducts.find(id);
+    return this.state.externalFoodResults.find(food => food.id === id) || this.packagedProducts.find(id) || this.foodPicker.find(id);
   }
 
   /** Where a food comes from. An empty id: the list of products as a whole. */
@@ -3974,6 +4047,8 @@ class Store {
       this.packagedProducts.update(this.state.foodSearchQuery);
       this.foodSearchListeners.forEach(listener => listener());
     } else if (this.state.currentScreen === 'profile') this.notify();
+    const open = this.openFoodForm();
+    if (open?.query) { this.foodPicker.update(open.query); this.foodPickerListeners.forEach(listener => listener()); }
   }
 
   public async searchThaiFoodOnline(): Promise<void> {

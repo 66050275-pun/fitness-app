@@ -85,3 +85,14 @@
 .scan-notice > p { scroll-margin-top: calc(var(--vault-bar-height) + 120px); }
 /* With large text the sentence about a cancel can be long. The rest of the screen stays within reach. */
 .food-scan-activity-open { max-height: 40dvh; overflow-y: auto; align-items: safe center; }
+
+/* the scan in New batch and Add a dish */
+.form-scan { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; padding: 14px; border: 1px solid var(--ui-border); border-radius: 18px; background: var(--ui-primary-soft); }
+.form-scan > button { width: 100%; }
+.form-scan #form-scan-title:focus { outline: none; }
+.form-scan .scan-privacy > summary { min-height: 44px; padding: 10px 0; font-size: 14px; font-weight: 600; color: var(--ui-primary-label); }
+.form-scan .scan-countdown { padding: 0; background: none; border: 0; }
+.form-scan .food-scan-choice small { display: block; font-size: 13px; color: var(--ui-muted); }
+.form-scan-stage { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 6px; font-size: 14px; }
+.form-scan-done { display: flex; gap: 8px; font-size: 14px; line-height: 1.6; } .form-scan-done .material-symbols-outlined { color: var(--ui-primary); }
+.form-scan-badge { display: inline-block; }

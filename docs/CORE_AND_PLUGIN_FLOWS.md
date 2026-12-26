@@ -259,7 +259,7 @@ flowchart TD
 
   home --> fab["Tap center + button (src/components/BottomSheets/quickAddActions.ts)"]
   fab --> qa_core["Core: Search / Quick Log / Create Food / Log Weight / Meal Prep / Shared Dishes"]
-  fab --> qa_more["Core: More (Special Program 6 tools)"]
+  fab --> qa_more["Core: More (Special Program 6 tools, in the same wheel)"]
   fab -.->|"Plugins"| qa_plug["Scan Food / Barcode prototype / Voice Log (F03, planned)"]
 ```
 
@@ -368,6 +368,8 @@ flowchart TD
   s1_prep --> s1_consent{"Explicit photo consent given?"}
   s1_consent -->|"No / backend unconfigured"| s1_manual["Core: Manual nutrition entry (always available)"]
   s1_consent -->|"Yes"| s1_queue["Core: Run sequential queue + activity pill on other screens (src/screens/foodScanController.ts)"]
+
+  form_photo(["Photo in New batch / Add a dish (src/components/FoodScan/FormScanPanel.ts)"]) -.->|"Own consent + Scan this photo"| s1_queue
 
   s1_queue -.-> lib_on{"Library on and no dish hint?"}
   lib_on -.->|"No: photo sent"| p_vision["Plugin 2: FoodAnalysisBackend (Maxplus / future HTTPS Vision API)"]

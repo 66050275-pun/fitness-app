@@ -18,8 +18,10 @@ export function createFoodScanItem(photoUrl: string | null): FoodScanItem {
     choices: null, selectedCandidateId: null, result: null, review: null };
 }
 
-/** A scan from before a lock has no photo any more, so it takes no place. */
-export function countScanPhotos(items: readonly FoodScanItem[]): number { return items.filter(item => !item.isResumed).length; }
+/** A scan from before a lock has no photo any more, so it takes no place. A photo from a form was never one of the five. */
+export function countScanPhotos(items: readonly FoodScanItem[]): number { return items.filter(item => !item.isResumed && !item.formPhotoId).length; }
+/** Its answer is not there yet, or waits for a pick. */
+export function isFormScanOpen(item: FoodScanItem | undefined): boolean { return !!item && (['queued', 'analyzing', 'needs_choice'].includes(item.status) || !!item.paid?.isLost); }
 
 /** Before an analysis, and on a library result, where a side photo is the reason to ask the AI about the portion. */
 export function canChangeSidePhoto(item: FoodScanItem): boolean {

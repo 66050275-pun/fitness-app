@@ -37,14 +37,16 @@ const status = (busy: boolean, error: string | null) => busy ? `<p class="nutrit
 /** "Add photo" in a form. The photo is stored when the form is saved. */
 export function renderPhotoRow(slot: PhotoSlot): string {
   const draft = store.photoDrafts.get(slot);
+  // While the AI reads it, the photo stays as it is.
+  const isHeld = draft.busy || store.isPhotoInScan(slot);
   const id = `meal-photo-${slot}`;
   const preview = draft.previewUrl ? `<span class="food-thumbnail"><img class="meal-photo-thumb" src="${escapeHtml(draft.previewUrl)}" alt="${trHtml('Photo preview')}"></span>`
     : draft.photoId ? `<span class="food-thumbnail">${renderPhotoImage(draft.photoId, 'photo')}</span>` : '';
   return `<section class="meal-photo-row" aria-labelledby="${id}-title">
     <h3 id="${id}-title" class="ui-section-title">${trHtml('Photo (optional)')}</h3>
     ${preview ? `<div class="meal-photo-preview">${preview}
-      <button type="button" id="${id}-remove" class="ui-text-button is-danger" onclick="window.removeMealPhotoDraft('${slot}')"${draft.busy ? ' aria-disabled="true"' : ''}>${trHtml('Remove photo')}</button></div>` : ''}
-    ${pickers(id, `'${slot}'`, 'Take photo', 'Choose photo', draft.busy)}
+      <button type="button" id="${id}-remove" class="ui-text-button is-danger" onclick="window.removeMealPhotoDraft('${slot}')"${isHeld ? ' aria-disabled="true"' : ''}>${trHtml('Remove photo')}</button></div>` : ''}
+    ${pickers(id, `'${slot}'`, 'Take photo', 'Choose photo', isHeld)}
     ${status(draft.busy, draft.error)}
   </section>`;
 }

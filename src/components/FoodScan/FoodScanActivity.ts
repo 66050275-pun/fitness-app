@@ -49,8 +49,9 @@ function pillTexts(scan: FoodScanState): { ring: string; label: string; detail: 
 /** App-local background activity. Mounted outside transformed screen and below modal/vault layers. */
 export function renderFoodScanActivity(): string {
   const { foodScan: scan, currentScreen, scannerMode } = store.getState();
-  const isOpen = scan.started && scan.items.some(item => item.status !== 'saved' && item.status !== 'skipped');
-  if (!(isOpen || scan.notice) || currentScreen === 'onboarding') return '';
+  // An open form shows the scan of its own photo.
+  const isOpen = scan.started && scan.items.some(item => !item.form && item.status !== 'saved' && item.status !== 'skipped');
+  if (!(isOpen || (scan.notice && !store.openFoodForm())) || currentScreen === 'onboarding') return '';
   // These show the queue themselves, or a result. A countdown must be seen everywhere, and stopped, and so must what a cancel has cost: the barcode tab has no other place for them.
   const isQueueShown = currentScreen === 'scanner' && scannerMode === 'food';
   if (scan.countdown ? isQueueShown : isQueueShown || currentScreen === 'foodResult' || (currentScreen === 'scanner' && !scan.notice)) return '';

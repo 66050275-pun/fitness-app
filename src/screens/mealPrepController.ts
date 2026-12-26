@@ -1,7 +1,8 @@
 /** Window bindings for the meal prep screen, its editor and the log sheet. */
 import { tr } from '../i18n/index.ts';
 import { store } from '../store/appState.ts';
-import { renderMealPrepResults, renderMealPrepSummary } from '../components/Modals/MealPrepBatchModal.ts';
+import { searchFormFood } from './foodPickerController.ts';
+import { renderMealPrepSummary } from '../components/Modals/MealPrepBatchModal.ts';
 import { MAX_BOXES } from '../utils/mealPrep.ts';
 import { mealTypeForTime } from '../utils/dateUtils.ts';
 import type { MealPrepDraft, MealType } from '../types/index.ts';
@@ -71,7 +72,7 @@ export function bindMealPrep(): void {
   window.setMealPrepField = (key, value) => store.updateMealPrepDraft({ [key]: value }, false);
   window.searchMealPrepFood = query => {
     store.updateMealPrepDraft({ query }, false);
-    paint('meal-prep-results', renderMealPrepResults(query));
+    searchFormFood(query);
   };
   window.pickMealPrepFood = foodId => {
     const food = store.getFoodDefinitionById(foodId);
@@ -93,16 +94,9 @@ export function bindMealPrep(): void {
   window.addManualMealPrepIngredient = () => {
     const current = draft();
     if (!current) return;
-    const { name, ...numbers } = current.manual;
-    if (!name.trim()) { store.updateMealPrepDraft({ error: 'Give the ingredient a name first.' }); return; }
-    const amount = (text: string) => text.trim() && Number.isFinite(Number(text)) && Number(text) >= 0 ? Number(text) : null;
-    store.updateMealPrepDraft({
-      manual: { name: '', calories: '', protein: '', carbs: '', fat: '' },
-      ingredients: [...current.ingredients, {
-        id: `ingredient-${crypto.randomUUID()}`, name: name.trim(), amountLabel: '',
-        nutrition: { calories: amount(numbers.calories), protein: amount(numbers.protein), carbs: amount(numbers.carbs), fat: amount(numbers.fat) },
-      }],
-    });
+    const ingredient = store.manualMealPrepIngredient();
+    if (!ingredient) { store.updateMealPrepDraft({ error: 'Give the ingredient a name first.' }); return; }
+    store.updateMealPrepDraft({ manual: { name: '', calories: '', protein: '', carbs: '', fat: '' }, ingredients: [...current.ingredients, ingredient] });
   };
   window.setMealPrepBoxes = count => {
     const current = draft();

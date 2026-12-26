@@ -133,3 +133,9 @@
 
 /* 280 × 2 = 560 kcal, under the recorded portion */
 .meal-calorie-math { font-size: 16px; font-weight: 700; line-height: 1.5; }
+
+/* the search in New batch and Add a dish */
+.picker-results { display: flex; flex-direction: column; gap: 6px; }
+.picker-results button { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 48px; padding: 8px 12px; border: 1px solid var(--ui-control-border); border-radius: 14px; background: var(--ui-panel); font-size: 14px; line-height: 1.45; text-align: left; }
+.picker-results button > span:first-child { min-width: 0; overflow-wrap: anywhere; } .picker-results b { display: block; font-weight: 600; } .picker-results small { display: block; font-size: 12.5px; color: var(--ui-muted); }
+.picker-title { margin: 12px 0 6px; font-size: 13px; font-weight: 700; } .picker-credit { margin-top: 6px; } .picker-online { display: flex; flex-direction: column; gap: 4px; margin-top: 10px; }

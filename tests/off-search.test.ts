@@ -467,3 +467,32 @@ test('Profile names every licence, the date of the copy and how to ask for it', 
   announce(undefined);
   assert.ok(!section().includes('profile-off-data-request') && !section().includes('profile-off-copy-date') && section().includes(ODBL));
 });
+
+// ------------------------------------------------- the search in New batch and Add a dish
+
+test('both forms find packaged products while the user types, with the calories per 100 g and one credit', async t => {
+  const { renderFoodPicker } = await import('../src/components/Food/FoodPicker.ts');
+  const { bindFoodPicker, paintFoodPicker, searchFormFood } = await import('../src/screens/foodPickerController.ts');
+  let now = 200_000; t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] }); t.mock.method(performance, 'now', () => now += 5000);
+  app.initializeStore(); t.after(() => { app.disposeStore(); order = []; }); bindFoodPicker(); app.store.subscribeFoodPicker(paintFoodPicker);
+  for (const [form, open, close] of [
+    ['mealPrep', () => { app.store.setScreen('mealPrep'); app.store.openMealPrepEditor(); app.store.updateMealPrepDraft({ query: 'mama' }, false); }, () => app.store.closeMealPrepEditor()],
+    ['sharedDish', () => { app.store.openSharedTable('2026-12-26'); app.store.openSharedDishSheet(); app.store.updateSharedDishSheet({ query: 'mama' }); }, () => app.store.closeSharedDishSheet()],
+  ] as const) {
+    open(); messages.length = 0; const area = new FakeElement(form === 'mealPrep' ? 'meal-prep-results' : 'shared-results'); order = [area];
+    searchFormFood('mama'); assert.match(area.innerHTML, /Searching packaged products…/); t.mock.timers.tick(5000); await settle(); assert.equal(searches().length, 1); answer(FOUND); await settle();
+    assert.match(area.innerHTML, /Packaged products[\s\S]*Mama Tom Yum Shrimp[\s\S]*kcal per 100 g[\s\S]*Data and photos/); assert.doesNotMatch(area.innerHTML, /id="picker-online"/);
+    const id = `off_${PRODUCT.barcode}`; assert.ok(area.innerHTML.includes(`-result-${id}"`));
+    app.store.openSetPortion(app.store.getFoodDefinitionById(id)!); app.store.setPortionDraftQuantity?.(1);
+    if (form === 'mealPrep') { app.store.addSelectedFoodToMealPrepDraft(); assert.equal(app.store.getState().mealPrepDraft!.ingredients.length, 1); assert.ok(app.store.getState().mealPrepDraft!.ingredients[0]!.nutrition.calories! > 0); }
+    else { app.store.addSelectedFoodToSharedTable(); assert.ok(app.store.getState().sharedTableDraft!.dishes[0]!.totalNutrition.calories! > 0); }
+    close(); assert.deepEqual(app.store.foodPicker.foods, []);
+  }
+  // Our copy has nothing, or is off: Open Food Facts itself, after a press that says where the text goes.
+  announce(undefined); app.store.openMealPrepEditor(); app.store.updateMealPrepDraft({ query: 'mama' }, false); messages.length = 0; searchFormFood('mama'); t.mock.timers.tick(5000); await settle(); assert.equal(searches().length, 0);
+  assert.match(renderFoodPicker('mama', 'mealPrep'), /id="picker-online"[\s\S]*Your search text is sent to Open Food Facts\./);
+  const asked: string[] = []; t.mock.method(globalThis, 'fetch', async (url: string | URL | Request) => { asked.push(String(url)); return Response.json({ products: fixtures.map(fixture => fixture.product) }); });
+  assert.equal(asked.length, 0); window.searchPickerOnline(); assert.match(renderFoodPicker('mama', 'mealPrep'), /Searching online/); for (let i = 0; i < 8; i++) await settle();
+  assert.ok(asked.length > 0); assert.match(renderFoodPicker('mama', 'mealPrep'), /Packaged products/);
+  app.store.closeMealPrepEditor(); assert.equal(app.store.foodPicker.online.status, 'idle');
+});

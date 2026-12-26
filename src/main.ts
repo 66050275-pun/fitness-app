@@ -81,6 +81,7 @@ import { activatePhasicTools, bindPhasicToolHandlers, deactivatePhasicTools, ref
 import { renderMealPrepScreen } from './screens/MealPrepScreen.ts';
 import { bindMealPrep } from './screens/mealPrepController.ts';
 import { renderSharedTableScreen, renderSharedDishSheet, renderSharedTableToast } from './screens/SharedTableScreen.ts';
+import { bindFoodPicker, paintFoodPicker } from './screens/foodPickerController.ts';
 import { bindSharedTable } from './screens/sharedTableController.ts';
 import { renderDishVariantScreen } from './screens/DishVariantScreen.ts';
 import { bindDishVariant } from './screens/dishVariantController.ts';
@@ -2054,6 +2055,7 @@ window.restartGoalSetup = () => store.restartGoalSetup();
 bindMealPrep();
 bindFillMyDay();
 bindSharedTable();
+bindFoodPicker();
 bindDishVariant();
 bindMealPhotos();
 
@@ -2392,6 +2394,7 @@ void startPrivateApp(() => {
   store.subscribe(renderApp);
   store.subscribeWorkoutTimer(updateRestTimerDisplay);
   store.subscribeFoodSearch(updateFoodSearchContent);
+  store.subscribeFoodPicker(paintFoodPicker);
   renderApp();
   store.startPhotoMaintenance();
 }, () => { syncAICredits(false); deactivateFoodScanner(); foodEmbedder.release(); deactivatePhasicTools(); screenTransitions.reset(); resetSpecialProgramToolCallbacks(); disposeStore(); });

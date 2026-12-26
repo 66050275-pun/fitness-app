@@ -1,7 +1,8 @@
 /** Window bindings for the shared dishes screen, its sheet and its toast. */
 import { tr } from '../i18n/index.ts';
 import { store } from '../store/appState.ts';
-import { renderSharedResults, renderSharedSummary, shareLineText } from './SharedTableScreen.ts';
+import { searchFormFood } from './foodPickerController.ts';
+import { renderSharedSummary, shareLineText } from './SharedTableScreen.ts';
 import { pickPlateDish } from '../components/Plate/plateShared.ts';
 import { getTodayKey, mealTypeForTime } from '../utils/dateUtils.ts';
 import { cleanShareChoice } from '../services/sharedTableDraft.ts';
@@ -84,7 +85,7 @@ export function bindSharedTable(): void {
   window.closeSharedDishSheet = () => store.closeSharedDishSheet();
   window.searchSharedFood = query => {
     store.updateSharedDishSheet({ query });
-    paint('shared-results', renderSharedResults(query));
+    searchFormFood(query);
   };
   window.pickSharedFood = foodId => {
     const food = store.getFoodDefinitionById(foodId);

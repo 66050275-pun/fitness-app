@@ -19,11 +19,11 @@ function renderCreditsButton(problem: CreditsProblem | null, id: string): string
 function upTo(price: number, photos: number): string {
   return trHtml(getFoodAnalysisBackend()?.library ? 'Up to {0} credits for {1} photos. Photos found in the food library are free.' : 'Up to {0} credits for {1} photos.', price * photos, photos);
 }
-/** Next to the Scan button. */
-export function renderScanPrice(photos: number): string {
+/** Next to the Scan button. `hasWay`: with the way to the credits, which leaves the screen. */
+export function renderScanPrice(photos: number, hasWay = true): string {
   if (!paysWithCredits()) return '';
   const problem = creditsProblem(), price = scanPrice();
-  if (problem) return `<div class="flex flex-col items-start"><p id="scan-price" class="scan-help">${trHtml(problem === 'service' ? 'The credit system does not answer right now, so the AI cannot scan.' : CREDITS_PROBLEMS[problem])}</p>${renderCreditsButton(problem, 'scan-price-credits')}</div>`;
+  if (problem) return `<div class="flex flex-col items-start"><p id="scan-price" class="scan-help">${trHtml(problem === 'service' ? 'The credit system does not answer right now, so the AI cannot scan.' : CREDITS_PROBLEMS[problem])}</p>${hasWay ? renderCreditsButton(problem, 'scan-price-credits') : ''}</div>`;
   if (price === null) return '';
   return `<div id="scan-price" class="scan-help">${photos > 1
     ? `<p>${upTo(price, photos)}</p><p>${trHtml('You can cancel for free within 3 seconds after you press Scan.')}</p>`
@@ -52,10 +52,10 @@ function renderPlateCountdown({ items }: FoodScanState, countdown: Countdown): s
   </section>`;
 }
 
-/** In place of the Scan button. The number changes in the page itself; what it means is said once. In the plate look the photos are on the plate, with the number over them. */
-export function renderCountdown(scan: FoodScanState): string {
+/** In place of the Scan button. The number changes in the page itself; what it means is said once. In the plate look the photos are on the plate, with the number over them. In a form the photo is above it already. */
+export function renderCountdown(scan: FoodScanState, isInForm = false): string {
   const { countdown } = scan;
-  if (countdown && isPlateLook()) return renderPlateCountdown(scan, countdown);
+  if (countdown && isPlateLook() && !isInForm) return renderPlateCountdown(scan, countdown);
   return countdown ? `<section id="scan-countdown" class="phasic-tool-note scan-countdown" aria-label="${trHtml('Countdown before the AI')}">
     <span id="scan-countdown-number" class="scan-countdown-number ui-number" aria-hidden="true">${countdown.seconds}</span>
     ${COUNTDOWN_BAR}

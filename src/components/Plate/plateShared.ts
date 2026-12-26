@@ -11,6 +11,7 @@ import { renderFoodInfoButton } from '../Food/FoodSourceNote.ts';
 import { renderSharePlate } from '../Food/PlateBits.ts';
 import { renderPlateHead } from '../Navigation/PlateHeader.ts';
 import { icon, renderSegments, whole } from './plateParts.ts';
+import { renderEstimateBadge } from '../FoodScan/FormScanPanel.ts';
 
 const MEALS: readonly MealType[] = ['breakfast', 'lunch', 'dinner', 'snack'];
 
@@ -92,7 +93,7 @@ export function renderPlateShared(table: SharedTableDraft): string {
       <div class="plate-shared-row">${table.dishes.length >= MAX_SHARED_DISHES ? `<p class="plate-small">${trHtml('A table can hold up to 12 dishes.')}</p>`
         : `<button type="button" id="shared-add" class="plate-pill" onclick="window.openSharedDishSheet()">${icon('add')}${trHtml('plate-add-dish')}</button>`}
         ${table.dishes.length ? `<button id="shared-start-over" type="button" class="plate-link" onclick="window.startSharedTableOver()">${trHtml('Start over')}</button>` : ''}</div>
-      ${active ? `<section class="plate-pane plate-shared-dish"><div class="plate-shared-name"><p><b>${escapeHtml(active.name)}</b> ${escapeHtml([active.amountLabel, tr('whole dish {0}', whole(active.totalNutrition.calories))].filter(Boolean).join(' · '))}</p>
+      ${active ? `<section class="plate-pane plate-shared-dish"><div class="plate-shared-name"><p><b>${escapeHtml(active.name)}</b> ${escapeHtml([active.amountLabel, tr('whole dish {0}', whole(active.totalNutrition.calories))].filter(Boolean).join(' · '))} ${renderEstimateBadge(active.totalNutrition.calorieSource)}</p>
           <div>${active.photoId ? `<button type="button" id="shared-photo-${escapeHtml(active.id)}" onclick="window.openMealPhoto(${htmlJsArg(active.photoId)}, ${htmlJsArg(active.name)})" aria-label="${trHtml('View photo of {0}', active.name)}">${icon('image')}</button>` : ''}${renderFoodInfoButton(food, `shared-${active.id}`)}
           <button type="button" id="shared-edit-${escapeHtml(active.id)}" onclick="window.openSharedDishSheet(${htmlJsArg(active.id)})" aria-label="${trHtml('Edit {0}', active.name)}">${icon('edit')}</button>
           <button type="button" id="shared-remove-${escapeHtml(active.id)}" onclick="window.removeSharedDish(${htmlJsArg(active.id)})" aria-label="${trHtml('Remove {0}', active.name)}">${icon('delete_outline')}</button></div></div>

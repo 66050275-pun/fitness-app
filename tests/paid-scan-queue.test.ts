@@ -62,7 +62,9 @@ const credits = await import('../src/services/scanCredits.ts');
 const { isBillingAvailable } = await import('../src/services/streamlitFoodAnalysis.ts');
 const scan = await import('../src/screens/foodScanController.ts');
 const screens = { scanner: (await import('../src/screens/ScannerScreen.ts')).renderScannerScreen, pill: (await import('../src/components/FoodScan/FoodScanActivity.ts')).renderFoodScanActivity,
-  result: (await import('../src/screens/FoodResultScreen.ts')).renderFoodResultScreen };
+  result: (await import('../src/screens/FoodResultScreen.ts')).renderFoodResultScreen,
+  dish: (await import('../src/screens/SharedTableScreen.ts')).renderSharedDishSheet, table: (await import('../src/screens/SharedTableScreen.ts')).renderSharedTableScreen, batch: (await import('../src/components/Modals/MealPrepBatchModal.ts')).renderMealPrepBatchModal };
+const [{ bindSharedTable }, { bindMealPrep }] = [await import('../src/screens/sharedTableController.ts'), await import('../src/screens/mealPrepController.ts')];
 const LIBRARY = { foodLibrary: { enabled: true, embeddingModel: FOOD_EMBEDDING_MODEL_ID } };
 const FINGERPRINT = [1, ...Array<number>(383).fill(0)];
 let version = 0;
@@ -78,7 +80,7 @@ before(async () => {
   await vault.createPrivateVault(PIN);
   vault.privateStorage.setItem('nutriai_app_data_v2', JSON.stringify({ schemaVersion: 9, onboardingState: { status: 'completed', currentStep: 6 } }));
   Object.assign(window, { openProfileSubpage: (page: string) => app.store.setProfileSubpage(page as 'ai_credits'), closeProfileConfirmModal: () => app.store.closeProfileConfirmModal() });
-  scan.bindFoodScanHandlers(); open();
+  scan.bindFoodScanHandlers(); bindSharedTable(); bindMealPrep(); open();
 });
 after(() => { scan.deactivateFoodScanner(); if (app.store?.getState()) app.disposeStore(); });
 /** As main.ts does it after every unlock. */
@@ -943,4 +945,118 @@ test('the credits are at the top of the profile, and nowhere while they are off'
   const { renderProfileScreen } = await import('../src/screens/ProfileScreen.ts'), html = renderProfileScreen(), at = (id: string) => html.indexOf(`id="${id}"`);
   assert.equal(html.match(/id="profile-row-ai-credits"/g)?.length, 1); assert.ok(at('profile-photo-input') < at('profile-row-ai-credits') && at('profile-row-ai-credits') < at('section-your-profile'));
   setUp(null); await settle(); assert.doesNotMatch(renderProfileScreen(), /section-ai-credits|profile-row-ai-credits/);
+});
+
+// ------------------------------------------------- the photo of New batch and Add a dish
+
+type Form = 'sharedDish' | 'mealPrep';
+const sheet = () => app.store.getState().sharedDishSheet!, batch = () => app.store.getState().mealPrepDraft!;
+const manual = (form: Form) => Object.values(form === 'sharedDish' ? sheet().manual : batch().manual).join('|');
+const pickPhoto = async (form: Form) => { await app.store.choosePhotoDraft(form, new File(['x'], 'dish.jpg', { type: 'image/jpeg' })); await pass(0); };
+/** An open form with a photo that may be sent. */
+async function openForm(form: Form, agree = true) {
+  if (form === 'sharedDish') { app.store.setScreen('dashboard'); app.store.openSharedTable('2026-12-26'); window.openSharedDishSheet(); } else { app.store.setScreen('mealPrep'); window.openMealPrepEditor(); }
+  await pickPhoto(form); if (agree) window.scanFormConsent(form, true); await settle();
+}
+/** The photo of the form is with the AI. */
+async function scanningForm(form: Form) {
+  library(); await openForm(form); window.scanFormPhoto(form); await pass(3000);
+  const { id } = uploads().at(-1)!; start(id); await settle(); return id;
+}
+const closeForms = () => { window.closeSharedDishSheet(); app.store.closeMealPrepEditor(); };
+
+test('a photo in a form sends nothing by itself, and says what a scan costs', async () => {
+  for (const form of ['sharedDish', 'mealPrep'] as const) {
+    library(); await openForm(form, false); const html = () => screens[form === 'sharedDish' ? 'dish' : 'batch']();
+    assert.match(html(), /Uses 3 credits\. You can cancel for free within 3 seconds after you press Scan\./); assert.match(html(), /id="form-scan-start"[^>]* disabled/);
+    window.scanFormPhoto(form); await pass(8000); assert.deepEqual([server.sent.length, items().length, tokens().length], [0, 0, 0]);
+    window.scanFormConsent(form, true); assert.doesNotMatch(html(), /id="form-scan-start"[^>]* disabled/);
+    if (form === 'sharedDish') { Object.assign(sheet().manual, { name: 'Soup' }); window.saveSharedDish(); } else { batch().name = 'Soup'; closeForms(); }
+    await pass(8000); assert.deepEqual([server.sent.length, records.paidScans().length], [0, 0]);
+  }
+  assert.ok(app.store.getState().sharedTableDraft!.dishes.at(-1)!.photoId, 'the photo is kept without a scan');
+});
+
+test('one scan fills in what is empty in a shared dish, for 3 credits, and keeps all nutrients', async () => {
+  const id = await scanningForm('sharedDish'); assert.deepEqual([uploads().length, tokens().length, screens.pill()], [1, 1, '']);
+  assert.match(screens.dish(), /If you cancel now, you lose 3 credits/); assert.match(screens.dish(), /meal-photo-sharedDish-remove"[^>]*aria-disabled="true"/);
+  window.setSharedManual('name', 'Our basil pork'); window.saveSharedDish(); assert.match(sheet().error!, /not finished/);
+  const photo = app.store.photoDrafts.get('sharedDish').photoId; await pickPhoto('sharedDish'); app.store.removePhotoDraft('sharedDish'); assert.equal(app.store.photoDrafts.get('sharedDish').photoId, photo);
+  reply(id, { result: MEAL }); await pass(1000);
+  assert.equal(manual('sharedDish'), 'Our basil pork|One plate|612|31|63|28'); assert.match(screens.dish(), /AI estimate/);
+  assert.deepEqual([items().length, state().started, records.paidScans().length, sent('result_received').length + sent('scan_received').length <= 1], [0, false, 0, true]);
+  assert.equal(window.saveSharedDish(), undefined); const dish = app.store.getState().sharedTableDraft!.dishes.at(-1)!;
+  const amount = (key: string) => (Object.values(profile).flat() as { key: string; amount: number }[]).find(item => item.key === key)?.amount;
+  assert.deepEqual([dish.name, dish.totalNutrition.calories, dish.totalNutrition.sodium, dish.totalNutrition.calorieSource, !!dish.photoId], ['Our basil pork', 612, amount('sodium'), 'ai_estimate', true]);
+  assert.ok(dish.micronutrients); assert.match(screens.table(), /AI estimate/); await pass(8000); assert.equal(uploads().length, 1);
+});
+
+test('a number the user changes is the user’s, and the AI’s other nutrients do not belong to it', async () => {
+  const id = await scanningForm('sharedDish'); reply(id, { result: { ...MEAL, carbs: null } }); await pass(1000); assert.deepEqual([sheet().manual.name, sheet().manual.carbs], ['Pad kra pao', '']);
+  window.setSharedManual('calories', '500'); assert.doesNotMatch(screens.dish(), /form-scan-badge/); window.saveSharedDish();
+  const dish = app.store.getState().sharedTableDraft!.dishes.at(-1)!; assert.deepEqual([dish.totalNutrition.calories, dish.totalNutrition.carbs, dish.totalNutrition.calorieSource, dish.micronutrients], [500, null, undefined, undefined]);
+});
+
+test('the scan of a finished dish is the batch, and next to other ingredients it is added by hand', async () => {
+  reply(await scanningForm('mealPrep'), { result: MEAL }); await pass(1000); assert.deepEqual([batch().name, manual('mealPrep'), batch().ingredients.length], ['Pad kra pao', 'Pad kra pao|612|31|63|28', 0]);
+  window.saveMealPrepBatch(); const [saved] = app.store.getState().mealPrepBatches; assert.deepEqual([saved!.name, saved!.ingredients.length, saved!.totalNutrition.calories, saved!.ingredients[0]!.nutrition.calorieSource, saved!.ingredients[0]!.amountLabel], ['Pad kra pao', 1, 612, 'ai_estimate', 'One plate']);
+  clock.now += 10_000; const id = await scanningForm('mealPrep'); batch().ingredients.push({ id: 'rice', name: 'Rice', amountLabel: '', nutrition: { calories: 200, protein: 4, carbs: 45, fat: 0 } });
+  reply(id, { result: MEAL }); await pass(1000); assert.match(screens.batch(), /Press “Add ingredient” to count it in this batch\./); window.addManualMealPrepIngredient();
+  assert.deepEqual([batch().ingredients.length, manual('mealPrep')], [2, '||||']); assert.match(screens.batch(), /AI estimate/); closeForms();
+});
+
+test('a cancel in the 3 seconds is free in a form too, and one after them is asked about first', async () => {
+  library(); await openForm('mealPrep'); mount('scan-countdown-cancel'); const title = mount('form-scan-title'); window.scanFormPhoto('mealPrep'); await pass(2900);
+  assert.equal(document.activeElement?.id, 'scan-countdown-cancel'); assert.match(screens.batch(), /Sending your photo to the AI in 3 seconds/); assert.match(screens.batch(), /Cancel \(no credits used\)/);
+  window.scanCancelCountdown(); await pass(20_000); assert.deepEqual([uploads().length, items().length, notice(), document.activeElement, records.paidScans().length], [0, 0, 'Canceled. No credits used.', title, 0]);
+  assert.match(screens.batch(), /Canceled\. No credits used\..*/s); assert.match(screens.batch(), /form-scan-start/); assert.ok(app.store.photoDrafts.get('mealPrep').photoId);
+  window.scanFormPhoto('mealPrep'); await pass(3000); const { id } = uploads()[0]!; start(id); await settle();
+  window.scanSkipPhoto(items()[0]!.id); assert.match(question()!.message, /lose 3 credits/); assert.equal(server.cancelled.length, 0); question()!.onConfirm(); used(id, 3); await pass(1000);
+  assert.deepEqual([server.cancelled.includes(id), items().length, notice(), manual('mealPrep')], [true, 0, 'Canceled. 3 credits used.', '||||']); closeForms(); assert.equal(notice(), undefined);
+});
+
+test('a choice of dishes in a form costs nothing more, and the library asks for nothing', async () => {
+  const id = await scanningForm('sharedDish'); reply(id, { result: choices(id) }); await pass(1000); assert.match(screens.dish(), /Which food is in this photo\?.*Dish 1.*Dish 2/s); window.saveSharedDish(); assert.match(sheet().error!, /not finished/);
+  server.answer = request => request.action === 'confirm_food' ? { result: MEAL } : 'silence'; window.scanChooseFood(items()[0]!.id, 'option-1'); await pass(6000);
+  assert.deepEqual([manual('sharedDish'), uploads().length, tokens().length, items().length, records.paidScans().length], ['Pad kra pao|One plate|612|31|63|28', 1, 1, 0, 0]); closeForms();
+
+  server.sent.length = service.asked.length = 0; clock.now += 10_000; library({ result: FOUND }); await openForm('sharedDish'); window.scanFormPhoto('sharedDish'); await pass(8000);
+  assert.deepEqual([manual('sharedDish'), uploads().length, tokens().length, state().countdown], ['Pad kra pao|One plate|612|31|63|28', 0, 0, null]); assert.match(screens.dish(), /Found in the food library, so it was free\.[\s\S]*Uses 3 credits\./);
+  window.setSharedManual('protein', '40'); library(); window.scanFormWithAI('sharedDish'); await pass(2900); assert.equal(uploads().length, 0); 
+  // The library hears first that it was wrong, for 4 seconds at most.
+  await pass(4000); assert.equal(uploads().length, 1);
+  reply(uploads()[0]!.id, { result: { ...MEAL, foodName: 'Green curry', protein: 22, calories: 480 } }); await pass(1000); assert.equal(manual('sharedDish'), 'Green curry|One plate|480|40|63|28', 'what the user typed stays'); closeForms();
+});
+
+test('an error in a form gives the credits back and says so, and the photo can be sent again', async () => {
+  const id = await scanningForm('mealPrep'); reply(id, { error: 'provider_timeout' }); await pass(6000); assert.match(screens.batch(), /Your credits were returned\./); assert.match(screens.batch(), /form-scan-start/);
+  window.scanFormPhoto('mealPrep'); await pass(3000); assert.deepEqual([uploads().length, items().length], [2, 1]); reply(uploads()[1]!.id, { result: MEAL }); await pass(1000); assert.equal(batch().name, 'Pad kra pao'); closeForms();
+});
+
+test('closing a form: what was not sent never goes out, and what is paid for waits in the queue', async () => {
+  library(); await openForm('sharedDish'); window.scanFormPhoto('sharedDish'); await pass(1500); closeForms(); await pass(20_000);
+  assert.deepEqual([uploads().length, items().length, state().countdown, notice(), records.paidScans().length], [0, 0, null, 'Canceled. No credits used.', 0]);
+  for (const answer of [MEAL, 'choices'] as const) {
+    clock.now += 10_000; server.sent.length = 0; const id = await scanningForm('sharedDish'); closeForms(); await pass(1000);
+    assert.deepEqual([items().length, server.cancelled.length, records.paidScans().length], [1, 0, 1]); assert.match(screens.pill(), /food-scan-activity/);
+    reply(id, { result: answer === MEAL ? MEAL : choices(id) }); await pass(1000); assert.equal(statuses(), answer === MEAL ? 'review' : 'needs_choice'); assert.match(screens.pill(), answer === MEAL ? /Results ready: 1/ : /Photos to identify: 1/);
+    app.store.openScannerMode('food'); await settle();
+    if (answer !== MEAL) { server.answer = request => request.action === 'confirm_food' ? { result: MEAL } : 'silence'; window.scanConsent(true); window.scanChooseFood(items()[0]!.id, 'option-2'); await pass(6000); assert.equal(statuses(), 'review'); }
+    window.scanReviewPhoto(items()[0]!.id); assert.equal(records.paidScans().length, 0); drop(); await settle();
+  }
+  clock.now += 10_000; server.sent.length = 0; const id = await scanningForm('sharedDish'); closeForms(); await openForm('sharedDish'); reply(id, { result: MEAL }); await pass(1000);
+  assert.deepEqual([manual('sharedDish'), statuses()], ['|||||', 'review'], 'the result of the form before stays out of this one'); closeForms();
+});
+
+test('without credits or an account a form says why, and without the AI it has no scan', async () => {
+  wallet(2); credits.forgetScanCredits(); server.answer = () => ({ result: MISS }); await openForm('sharedDish'); await pass(1000); assert.match(screens.dish(), /Not enough credits for an AI scan\./); assert.doesNotMatch(screens.dish(), /scanOpenCredits/);
+  window.scanFormPhoto('sharedDish'); await pass(12_000); assert.deepEqual([uploads().length, tokens().length, statuses()], [0, 0, 'error']); assert.equal(screens.dish().match(/Not enough credits/g)!.length, 1);
+  window.setSharedManual('name', 'Soup'); window.setSharedManual('calories', '90'); window.saveSharedDish(); await settle(); assert.deepEqual([app.store.getState().sharedTableDraft!.dishes.at(-1)!.totalNutrition.calories, items().length], [90, 0]);
+  setUp(null, { ready: false }); await settle(); for (const form of ['sharedDish', 'mealPrep'] as const) { await openForm(form, false); assert.doesNotMatch(screens[form === 'sharedDish' ? 'dish' : 'batch'](), /form-scan|With a photo/); window.scanFormPhoto(form); closeForms(); } assert.equal(items().length, 0);
+});
+
+test('a lock or another service in the middle of a form’s scan loses no paid result', async () => {
+  const id = await scanningForm('mealPrep'); await lock(); await unlock(); await pass(1000); assert.deepEqual([statuses(), items()[0]?.form, records.paidScans()[0]?.jobId], ['analyzing', undefined, id]); drop(); await settle();
+  clock.now += 10_000; server.sent.length = 0; library(); await openForm('mealPrep'); window.scanFormPhoto('mealPrep'); await pass(1000); setUp(BILLING, LIBRARY); await pass(20_000);
+  assert.deepEqual([uploads().length, items().length, state().formConsent], [0, 0, null], 'the consent was for the service before'); closeForms();
 });

@@ -177,3 +177,18 @@ test('Insights totals and Weekly Story count a logged box like any other meal', 
     dateKeys: ['2026-12-21'] });
   assert.equal(story.daysWithLogs, 1);
 });
+
+test('New batch is on the screen once, with boxes in the fridge and without, in both looks', async () => {
+  const { renderMealPrepScreen } = await import('../src/screens/MealPrepScreen.ts');
+  const { applyLook } = await import('../src/utils/look.ts');
+  const store = openApp({ mealPrepBatches: [] });
+  try {
+    for (const look of ['plate', 'classic'] as const) {
+      applyLook(look); assert.equal(renderMealPrepScreen().split('openMealPrepEditor()').length - 1, 1, `${look}, empty`);
+    }
+    store.createMealPrepBatch(DISH);
+    for (const look of ['plate', 'classic'] as const) {
+      applyLook(look); assert.equal(renderMealPrepScreen().split('openMealPrepEditor()').length - 1, 1, `${look}, with boxes`);
+    }
+  } finally { applyLook(null); }
+});

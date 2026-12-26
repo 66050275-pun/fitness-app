@@ -3,12 +3,11 @@ import { tr, trHtml } from '../i18n/index.ts';
 import { store } from '../store/appState.ts';
 import { renderFoodEntryHeader } from '../components/Food/FoodEntryHeader.ts';
 import { renderFoodThumbnail } from '../components/Food/FoodThumbnail.ts';
+import { renderEstimateBadge, renderFormScanPanel } from '../components/FoodScan/FormScanPanel.ts';
 import { renderPhotoButton, renderPhotoRow } from '../components/Food/MealPhoto.ts';
 import { renderPlateShared, renderPlateSharedSummary } from '../components/Plate/plateShared.ts';
 import { isPlateLook } from '../utils/look.ts';
-import { BUILT_IN_FOOD_DEFINITIONS } from '../data/foodDefinitions.ts';
-import { foodLabel } from '../i18n/foodLabels.ts';
-import { searchFoodDefinitions } from '../utils/foodSearch.ts';
+import { renderFoodPicker } from '../components/Food/FoodPicker.ts';
 import { MAX_DISH_NAME, MAX_PEOPLE, MAX_SHARED_DISHES, MIN_PEOPLE, myShare, shareFraction, tableSummary, validateDraft } from '../utils/sharedTable.ts';
 import { MAX_AMOUNT_LABEL } from '../services/sharedTableDraft.ts';
 import { formatFriendlyDate, getTodayKey, getYesterdayKey } from '../utils/dateUtils.ts';
@@ -51,7 +50,7 @@ function dishCard(dish: SharedDish, people: number): string {
   return `<li class="nutrition-card shared-dish">
     <div class="shared-dish-heading">
       ${dish.photoId ? renderPhotoButton(dish.photoId, dish.name, food?.icon || 'nutrition', `shared-photo-${dish.id}`) : renderFoodThumbnail(food)}
-      <div class="shared-dish-title"><h3>${escapeHtml(dish.name)}</h3><p class="nutrition-help">${escapeHtml(meta)}</p></div>
+      <div class="shared-dish-title"><h3>${escapeHtml(dish.name)}</h3><p class="nutrition-help">${escapeHtml(meta)}</p>${renderEstimateBadge(dish.totalNutrition.calorieSource)}</div>
       <div class="shared-dish-actions">${renderFoodInfoButton(food, `shared-${dish.id}`)}
         <button type="button" id="shared-edit-${id}" class="ui-icon-button" onclick="window.openSharedDishSheet(${htmlJsArg(dish.id)})" aria-label="${trHtml('Edit {0}', dish.name)}"><span class="material-symbols-outlined" aria-hidden="true">edit</span></button>
         <button type="button" id="shared-remove-${id}" class="ui-icon-button" onclick="window.removeSharedDish(${htmlJsArg(dish.id)})" aria-label="${trHtml('Remove {0}', dish.name)}"><span class="material-symbols-outlined" aria-hidden="true">delete_outline</span></button>
@@ -111,14 +110,6 @@ export function renderSharedTableScreen(): string {
   </div>`;
 }
 
-export function renderSharedResults(query: string): string {
-  if (!query.trim()) return '';
-  const results = searchFoodDefinitions([...store.getCustomFoods(), ...BUILT_IN_FOOD_DEFINITIONS], query).slice(0, 6);
-  if (!results.length) return `<p class="nutrition-help">${trHtml('No food found. Type it in by hand instead.')}</p>`;
-  return `<ul class="shared-results">${results.map(food => `<li><button type="button" id="shared-result-${escapeHtml(food.id)}" onclick="window.pickSharedFood(${htmlJsArg(food.id)})">
-    <span>${escapeHtml(foodLabel(food, food.name))}</span><span class="material-symbols-outlined" aria-hidden="true">add</span></button></li>`).join('')}</ul>`;
-}
-
 function field(sheet: SharedDishSheet, key: keyof SharedDishSheet['manual'], label: string, numeric: boolean): string {
   const id = `shared-manual-${key}`;
   const attributes = numeric ? 'type="number" min="0" step="any" inputmode="decimal"' : `type="text" maxlength="${key === 'name' ? MAX_DISH_NAME : MAX_AMOUNT_LABEL}" autocomplete="off"`;
@@ -137,10 +128,10 @@ export function renderSharedDishSheet(): string {
         <button type="button" id="shared-dish-close" class="ui-icon-button" onclick="window.closeSharedDishSheet()" aria-label="${trHtml('Close')}"><span class="material-symbols-outlined" aria-hidden="true">close</span></button>
       </div>
       <div class="ui-dialog-body shared-dialog-body">
-        ${renderPhotoRow('sharedDish')}
+        ${renderPhotoRow('sharedDish')}${renderFormScanPanel('sharedDish')}
         ${editing ? '' : `<div class="nutrition-field-group"><label for="shared-search">${trHtml('Search foods')}</label>
           <input id="shared-search" type="text" class="ui-field" maxlength="120" autocomplete="off" enterkeyhint="search" value="${escapeHtml(sheet.query)}" oninput="window.searchSharedFood(this.value)"></div>
-        <div id="shared-results">${renderSharedResults(sheet.query)}</div>
+        <div id="shared-results">${renderFoodPicker(sheet.query, 'sharedDish')}</div>
         <h3 class="ui-section-title">${trHtml('Or type it in by hand')}</h3>`}
         ${field(sheet, 'name', 'Dish name', false)}
         ${field(sheet, 'amountLabel', 'Amount on the table (optional)', false)}

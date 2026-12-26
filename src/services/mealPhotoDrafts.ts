@@ -73,6 +73,9 @@ export class MealPhotoDrafts {
     this.onChange();
   }
 
+  /** The newly picked photo, which stays where it is. Null for a photo that was saved earlier. */
+  peek(slot: PhotoSlot): PreparedMealPhoto | null { return this.picked.get(slot) ?? null; }
+
   /** The newly picked photo to store under `get(slot).photoId`, or null when nothing new was picked. */
   take(slot: PhotoSlot): PreparedMealPhoto | null {
     const photo = this.picked.get(slot) ?? null;

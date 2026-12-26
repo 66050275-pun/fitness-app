@@ -42,7 +42,7 @@ test('an unknown look falls back to the default, and each look keeps its own mar
 
 /** The same thing under another name: the bar's add button, and the theme choice in App settings. */
 const MOVED_TO: Record<string, string> = { toggleQuickActions: 'toggleQuickAdd', toggleTheme: 'setAppTheme' };
-const PLATES = /plate-dish|share-plate|"prep-box|fill-disc|plate-glass|plate-ring|weight-plate/;
+const PLATES = /plate-dish|share-plate|"prep-box|fill-disc|plate-glass|plate-ring|weight-plate|add-wheel/;
 
 test('everything a page of the classic look can do is on the page of the plate look too', async () => {
   const { applyLook } = await import('../src/utils/look.ts');

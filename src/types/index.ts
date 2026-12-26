@@ -274,7 +274,23 @@ export interface SharedTableDraft {
 }
 
 /** The add / edit dish sheet. In memory only. */
+/** The two forms that a photo can be scanned in. */
+export type FormScanSlot = 'mealPrep' | 'sharedDish';
+/** As the fields of a form have them: text. */
+export interface FormScanFields { name: string; amountLabel: string; calories: string; protein: string; carbs: string; fat: string }
+/** What the last scan has filled into a form. Never saved itself. */
+export interface FormScanFill {
+  /** The photo it was for. Another photo can be scanned again. */
+  photoId?: string;
+  fromLibrary: boolean;
+  matchToken?: string;
+  fields: FormScanFields;
+  nutrition: NutritionValues;
+  micronutrients?: MicronutrientProfile;
+}
+
 export interface SharedDishSheet {
+  scan?: FormScanFill;
   editingId: string | null;
   query: string;
   manual: { name: string; amountLabel: string; calories: string; protein: string; carbs: string; fat: string };
@@ -318,6 +334,7 @@ export interface MealPrepDraft {
   sharesLocked: boolean;
   query: string;
   manual: { name: string; calories: string; protein: string; carbs: string; fat: string };
+  scan?: FormScanFill;
   manualOpen: boolean;
   dirty: boolean;
   error: string | null;
@@ -743,6 +760,10 @@ export interface FoodScanItem {
   creditsNote?: string;
   /** A scan from before a lock or a reload. Its photo is gone. */
   isResumed?: boolean;
+  /** The open form that this photo was scanned in. Its result goes there, and not into the queue. */
+  form?: FormScanSlot;
+  /** Set for a photo of a form, also after the form was closed. It takes none of the five places. */
+  formPhotoId?: string;
 }
 
 export interface PaidScanJob {
@@ -787,6 +808,8 @@ export interface FoodScanState {
   checkingCredits?: boolean;
   /** What became of the last cancel, for example. */
   notice?: FoodScanNotice | null;
+  /** The photo of a form that the user has agreed to send. */
+  formConsent?: string | null;
 }
 
 export interface ScanMealAnalysis {

@@ -30,6 +30,8 @@ function cleanNutrition(raw: unknown): NutritionValues {
   return {
     calories: amount(value.calories), protein: amount(value.protein), carbs: amount(value.carbs), fat: amount(value.fat),
     fiber: amount(value.fiber), sugar: amount(value.sugar), sodium: amount(value.sodium),
+    // Only what the forms say on the screen: the numbers come from a photo.
+    ...(value.calorieSource === 'ai_estimate' ? { calorieSource: 'ai_estimate' as const } : {}),
   };
 }
 
