@@ -19,7 +19,7 @@
 
 /* the photos that wait */
 .plate-queue { display: flex; flex-direction: column; gap: 10px; } .plate-queue .plate-title-row h2 { font-size: 20px; }
-.plate-photo.plate-row > * { padding-bottom: 0; } .plate-photo { display: flex; flex-direction: column; gap: 12px; padding: 14px 0; } .plate-photo:last-child { padding-bottom: 4px; }
+.plate-photo.plate-row > * { padding-bottom: 0; } .plate-photo.plate-row > .plate-action { padding-bottom: 10px; } .plate-photo { display: flex; flex-direction: column; gap: 12px; padding: 14px 0; } .plate-photo:last-child { padding-bottom: 4px; }
 .plate-photo-top { display: grid; grid-template-columns: 78px minmax(0, 1fr) 46px; align-items: center; gap: 12px; } .plate-photo h3 { font: 700 17px/1.35 var(--ui-font-heading); } .plate-photo-dish { font: 600 16px/1.4 var(--ui-font-heading); overflow-wrap: anywhere; }
 .plate-photo-status { display: flex; align-items: center; gap: 5px; font-size: 14px; line-height: 1.45; color: var(--ui-muted); } .plate-photo-status > .material-symbols-outlined { font-size: 18px; } .plate-photo-status:is([data-status="review"], [data-status="saved"]) { color: var(--ui-primary); font-weight: 700; } .plate-photo-status[data-status="error"] { color: var(--ui-error); font-weight: 700; } .plate-photo-status[data-status="needs_choice"] { color: var(--ui-caution); font-weight: 700; }
 .plate-photo-ways { display: flex; flex-wrap: wrap; gap: 8px; } .plate-photo-ways > .plate-pill { flex: 1 1 auto; } .plate-error { color: var(--ui-error); font-weight: 600; }

@@ -90,7 +90,9 @@
 [data-look="plate"] .settings-switch-track { width: 52px; height: 31px; border: 0; background: color-mix(in srgb, var(--ui-text) 26%, transparent); } [data-look="plate"] .settings-switch-track.is-on { background: var(--ui-action); } [data-look="plate"] .settings-switch-knob { width: 23px; height: 23px; background: #fff; } [data-look="plate"] .settings-switch-track.is-on > .settings-switch-knob { background: var(--ui-on-action); }
 
 /* parts with classes of their own */
+@media (max-width: 359px) { .plate-segments button { padding-inline: 2px; font-size: 14px; } }
 :root:root[data-look="plate"] #app {
+  .plate-sheet .phasic-tool-card { padding: 14px 0; border: 0; border-top: 1px solid var(--plate-hair); border-radius: 0; background: none; box-shadow: none; }
   .workout-muscle-map { padding: 18px 0; border: 0; border-top: 1px solid var(--plate-hair); border-radius: 0; background: none; box-shadow: none; } .workout-muscle-map h2 { font: 700 18px/1.4 var(--ui-font-heading); } .muscle-map-bodies figure { border: 0; background: none; }
   :is(.muscle-map-description, .muscle-map-legend, .muscle-map-tags span, .muscle-map-note, .workout-muscle-map summary, .workout-muscle-map li, .muscle-map-bodies figcaption) { font-size: 13px; line-height: 1.5; } .muscle-map-heading .material-symbols-outlined { border-radius: 50%; }
   .exercise-catalog-toggle, .training-place-invite { min-height: 50px; border: 0; border-radius: 999px; background: var(--plate-pill); box-shadow: var(--plate-glass-edge); color: var(--ui-text); font: 600 15px/1.4 var(--ui-font-body); } .training-place-invite { padding: 8px 20px; }
