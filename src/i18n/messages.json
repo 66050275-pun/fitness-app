@@ -11912,5 +11912,8 @@
   "Faint text in the classic look is clearer in light and dark": { "en": "Faint text in the classic look is clearer in light and dark", "th": "ข้อความจางในหน้าตาแบบเดิมชัดขึ้นทั้งโหมดสว่างและมืด" },
   "Long notes, exercise names, food units and weights are no longer cut off": { "en": "Long notes, exercise names, food units and weights are no longer cut off", "th": "โน้ตยาว ชื่อท่า หน่วยอาหาร และตัวเลขน้ำหนักไม่ถูกตัดแล้ว" },
   "Personal records show the weight in kg, not with a stray k": { "en": "Personal records show the weight in kg, not with a stray k", "th": "สถิติส่วนบุคคลแสดงน้ำหนักเป็นกก. ไม่ขึ้นเป็นพันแล้ว" },
-  "Units, food makers and names of days are complete in Thai": { "en": "Units, food makers and names of days are complete in Thai", "th": "หน่วยสารอาหาร ชื่อผู้ผลิตอาหาร และชื่อย่อวันเป็นภาษาไทยครบ" }
+  "Units, food makers and names of days are complete in Thai": { "en": "Units, food makers and names of days are complete in Thai", "th": "หน่วยสารอาหาร ชื่อผู้ผลิตอาหาร และชื่อย่อวันเป็นภาษาไทยครบ" },
+  "Workout calories add up": { "en": "Workout calories add up", "th": "แคลอรีจากการออกกำลังกายตรงขึ้น" },
+  "Deleting a workout shorter than 30 seconds no longer takes calories away from that day": { "en": "Deleting a workout shorter than 30 seconds no longer takes calories away from that day", "th": "ลบการออกกำลังกายที่สั้นกว่า 30 วินาทีแล้ว แคลอรีของวันนั้นไม่ถูกหักอีก" },
+  "A workout you did for another day stays on that day after you reopen the app, and deleting it corrects that day": { "en": "A workout you did for another day stays on that day after you reopen the app, and deleting it corrects that day", "th": "การออกกำลังกายที่ทำตามแผนของวันอื่นยังอยู่กับวันนั้นหลังเปิดแอปใหม่ และเมื่อลบ แคลอรีจะแก้ถูกวัน" }
 }

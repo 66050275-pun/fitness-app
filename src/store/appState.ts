@@ -358,6 +358,13 @@ function loadUnfinishedWorkout(history: WorkoutHistoryEntry[]): WorkoutDraft | n
   return null;
 }
 
+/** Null when there is too little to go by. Saving and loading share the rule, so that a delete only takes away what was added. */
+function estimateWorkoutCalories(completedSets: number, totalVolume: number, durationSeconds: number): number | null {
+  return completedSets > 0 && totalVolume > 0 && durationSeconds >= 30
+    ? Math.round((durationSeconds / 60) * 5.5 + totalVolume * 0.02)
+    : null;
+}
+
 function loadSavedWorkoutHistory(): WorkoutHistoryEntry[] {
   try {
     const raw = privateStorage.getItem(WORKOUT_HISTORY_STORAGE_KEY);
@@ -370,6 +377,7 @@ function loadSavedWorkoutHistory(): WorkoutHistoryEntry[] {
         const volume = clampNonNegative(safeFiniteNumber(entry.totalVolume ?? entry.totalVolumeKg));
         const dur = clampNonNegative(safeFiniteNumber(entry.durationSeconds));
         const status = entry.status || (completedCount > 0 ? 'completed' : 'incomplete');
+        const estimate = estimateWorkoutCalories(completedCount, volume, dur);
         
         return {
           id: entry.id || `workout-${Date.now()}`,
@@ -394,7 +402,10 @@ function loadSavedWorkoutHistory(): WorkoutHistoryEntry[] {
           })),
           completedSetCount: completedCount,
           totalVolume: volume,
-          estimatedCalories: completedCount > 0 && volume > 0 ? (entry.estimatedCalories ?? Math.round((dur / 60) * 5.5 + volume * 0.02)) : null
+          // Null was saved for a workout that added no calories; only an old entry has no answer at all.
+          estimatedCalories: estimate === null || entry.estimatedCalories === undefined ? estimate : entry.estimatedCalories,
+          // The day that got the calories, when it is not the day of the workout.
+          ...(/^\d{4}-\d{2}-\d{2}$/.test(entry.scheduledDate) ? { scheduledDate: entry.scheduledDate } : {})
         };
       });
     }
@@ -3683,9 +3694,7 @@ class Store {
     });
 
     const isComplete = completedSetsCount > 0;
-    const estimatedCalories = isComplete && totalVolume > 0 && durationSeconds >= 30
-      ? Math.round((durationSeconds / 60) * 5.5 + totalVolume * 0.02)
-      : null;
+    const estimatedCalories = estimateWorkoutCalories(completedSetsCount, totalVolume, durationSeconds);
 
     this.state.lastWorkoutSummary = {
       id: `workout-${Date.now()}`,
