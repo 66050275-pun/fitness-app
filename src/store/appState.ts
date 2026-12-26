@@ -140,9 +140,11 @@ import { getOnboardingTargets, validateOnboardingDraft } from '../utils/onboardi
 import { buildVariantFood, canHaveVariant, cleanPercent, cleanPicks, MAX_VARIANT_NAME } from '../utils/mealVariant.ts';
 import { fillFields, formNutrition, isStillScanned, scanFill } from '../services/formScan.ts';
 import { isFormScanOpen } from '../utils/foodScanQueue.ts';
-import { buildScanMealAnalysis, createScanReview, resolveCookingFatDraft, reviewedNutrition, sanitizeScanMealAnalysis, validateScanReview } from '../services/foodScanService.ts';
+import { buildScanMealAnalysis, clampScanDate, createScanReview, resolveCookingFatDraft, reviewedNutrition, sanitizeScanMealAnalysis, validateScanReview } from '../services/foodScanService.ts';
 
 const SCAN_NOT_FINISHED = 'The scan is not finished. Wait for it, or cancel it first.';
+const FOOD_SCREENS = new Set<ActiveScreen>(['foodSearch', 'quickLog', 'mealPrep', 'sharedTable', 'scanner', 'foodResult']);
+const RETURNABLE_NON_FOOD_SCREENS = new Set<ActiveScreen>(['dashboard', 'diary', 'fitness', 'coach', 'profile', 'insights']);
 
 /** What saving a goal or activity level did to the daily targets. */
 export type TargetUpdate =
@@ -550,6 +552,7 @@ class Store {
 
     this.state = {
       currentScreen: 'dashboard',
+      foodReturnScreen: null,
       theme: 'light',
       streakDays: 0,
       selectedDate: today,
@@ -563,7 +566,7 @@ class Store {
       chatHistory: INITIAL_CHAT,
       lastScannedFood: null,
       foodScan: { status: 'idle', photoUrl: null, consent: false, error: null, review: null, progress: null,
-        items: [], activeItemId: null, reviewItemId: null, started: false, running: false },
+        items: [], activeItemId: null, reviewItemId: null, started: false, running: false, targetDate: null },
       quickAddOpen: false,
       quickAddView: 'primary',
       selectedSpecialProgramTool: null,
@@ -746,7 +749,39 @@ class Store {
     this.listeners.forEach(cb => cb());
   }
 
+  private hasActiveScanQueue(): boolean {
+    return this.state.foodScan.items.some(item => !item.form && item.status !== 'saved' && item.status !== 'skipped');
+  }
+
+  private isValidFoodOrigin(screen: ActiveScreen | null | undefined): screen is ActiveScreen {
+    if (!screen) return false;
+    if (RETURNABLE_NON_FOOD_SCREENS.has(screen)) return true;
+    if (screen === 'workoutDetail') return !!this.state.selectedWorkoutHistoryId;
+    if (screen === 'personalRecordDetail') return !!this.state.selectedPersonalRecordExerciseId;
+    return false;
+  }
+
+  private onScreenTransition(prev: ActiveScreen, next: ActiveScreen): void {
+    if (next === 'scanner' && prev !== 'scanner' && prev !== 'foodResult' && !this.hasActiveScanQueue()) {
+      this.state.foodScan.targetDate = prev === 'diary' || prev === 'dashboard'
+        ? clampScanDate(this.state.selectedDate)
+        : getTodayKey();
+    }
+    if (FOOD_SCREENS.has(next)) {
+      if (!FOOD_SCREENS.has(prev) && prev !== 'dishVariant') {
+        this.state.foodReturnScreen = this.isValidFoodOrigin(prev) ? prev : null;
+      }
+    } else if (next !== 'dishVariant') {
+      this.state.foodReturnScreen = null;
+    }
+  }
+
+  public getFoodReturnScreen(): ActiveScreen {
+    return this.isValidFoodOrigin(this.state.foodReturnScreen) ? this.state.foodReturnScreen : 'dashboard';
+  }
+
   public setScreen(screen: ActiveScreen) {
+    this.onScreenTransition(this.state.currentScreen, screen);
     if (screen === 'foodSearch') this.packagedProducts.update(this.state.foodSearchQuery);
     else { this.resetExternalFoodSearch(); this.packagedProducts.reset(); }
     this.state.currentScreen = screen;
@@ -1420,7 +1455,9 @@ class Store {
       this.state.fillMyDayOpen = false;
       void this.erasePhotos();
     } else if (target === 'workouts') {
+      this.subtractWorkoutBurn(this.state.workoutHistory);
       this.state.workoutHistory = [];
+      this.calculatePersonalRecords();
     } else if (target === 'weights') {
       this.state.weightHistory = [];
       this.state.userProfile.currentWeightKg = null;
@@ -1448,6 +1485,8 @@ class Store {
       this.state.userProfile = { displayName: '' };
       this.state.weightGoalDraft = null;
       this.state.weightGoalReturnScreen = null;
+      this.state.foodReturnScreen = null;
+      this.state.foodScan.targetDate = null;
       this.state.quickAddOpen = false;
       this.state.quickAddView = 'primary';
       this.state.selectedSpecialProgramTool = null;
@@ -2049,7 +2088,7 @@ class Store {
   public setScannedFood(food: ScannedFood | null, notify = true) {
     if (this.disposed || !isVaultUnlocked()) return;
     this.state.lastScannedFood = food;
-    this.state.foodScan.review = food ? createScanReview(food) : null;
+    this.state.foodScan.review = food ? createScanReview(food, this.state.foodScan.targetDate ?? getTodayKey()) : null;
     if (notify) this.notify();
   }
 
@@ -2089,7 +2128,7 @@ class Store {
     const previousMeals = [...this.state.meals];
     const accepted = this.logMeal({
       name: review.name.trim().slice(0, 200), category: review.servingDescription.trim().slice(0, 300),
-      date: getTodayKey(), mealType: review.mealType,
+      date: review.date.trim(), mealType: review.mealType,
       calories: nutrition.calories ?? 0, protein: nutrition.protein ?? 0, carbs: nutrition.carbs ?? 0, fat: nutrition.fat ?? 0,
       nutritionSnapshot: { ...nutrition, calorieSource: food.source === 'manual' || analysis.editedFields.includes('calories') ? 'manual' : food.source,
         micronutrients: food.micronutrients },
@@ -2248,6 +2287,7 @@ class Store {
   }
 
   public openScannerMode(mode: 'food' | 'barcode') {
+    this.onScreenTransition(this.state.currentScreen, 'scanner');
     this.state.scannerMode = mode;
     this.state.currentScreen = 'scanner';
     this.state.quickAddOpen = false;
@@ -3723,6 +3763,23 @@ class Store {
     this.notify();
   }
 
+  private workoutBurnDate(workout: Pick<WorkoutHistoryEntry, 'scheduledDate' | 'startedAt'>): string | null {
+    if (workout.scheduledDate) return workout.scheduledDate;
+    const started = new Date(workout.startedAt);
+    return Number.isFinite(started.getTime()) ? formatLocalDateKey(started) : null;
+  }
+
+  private subtractWorkoutBurn(workouts: readonly Pick<WorkoutHistoryEntry, 'scheduledDate' | 'startedAt' | 'estimatedCalories'>[]): void {
+    for (const workout of workouts) {
+      if (!workout.estimatedCalories || workout.estimatedCalories <= 0) continue;
+      const workoutDate = this.workoutBurnDate(workout);
+      if (!workoutDate) continue;
+      const nextBurn = Math.max(0, (this.state.burnedByDate[workoutDate] || 0) - workout.estimatedCalories);
+      if (nextBurn === 0) delete this.state.burnedByDate[workoutDate];
+      else this.state.burnedByDate[workoutDate] = nextBurn;
+    }
+  }
+
   public confirmDeleteWorkout() {
     const targetId = this.state.deleteConfirmationWorkoutId;
     if (!targetId) return;
@@ -3736,9 +3793,12 @@ class Store {
       return;
     }
 
+    const deleted = this.state.workoutHistory.find(w => w.id === targetId);
     this.state.workoutHistory = this.state.workoutHistory.filter(w => w.id !== targetId);
+    if (deleted) this.subtractWorkoutBurn([deleted]);
     this.persistWorkoutHistory();
     this.calculatePersonalRecords();
+    this.persistState();
 
     this.state.deleteConfirmationWorkoutId = null;
     if (this.state.currentScreen === 'workoutDetail') {

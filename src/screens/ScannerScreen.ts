@@ -106,7 +106,7 @@ function renderPlateScanner({ barcode, busy, disabled, canAdd, readyCount, needs
   const latest = [...scan.items].reverse().find(item => item.photoUrl && item.status !== 'skipped')?.photoUrl;
   const hint = scan.status === 'preparing' ? 'Preparing your photos…' : scan.items.length ? 'Take another dish, or start below' : 'Fit the whole plate in the ring';
   return `<div class="food-scan-screen food-scan-layout nutrition-screen plate-screen plate-camera min-h-screen flex flex-col">
-    ${renderPlateHead({ title: tr('Scan Food'), back: { onclick: "window.navigateApp('dashboard')", label: 'Back to Dashboard', id: 'scan-page-back', close: true },
+    ${renderPlateHead({ title: tr('Scan Food'), back: { onclick: 'window.goBackFromScreen()', label: 'Back', id: 'scan-page-back', close: true },
       action: scan.items.length ? `<button type="button" class="plate-round" id="scan-clear-queue" onclick="window.scanDiscard()" aria-label="${trHtml('Clear photos and unfinished results')}">${icon('delete')}</button>` : '<span class="plate-round-space"></span>' })}
     <main>
       ${scan.countdown && !barcode ? renderCountdown(scan) : `<div class="plate-ring${barcode ? ' is-barcode' : ''}">${barcode ? icon('barcode_scanner') : latest ? `<img src="${escapeHtml(latest)}" alt="${trHtml('Selected food photo')}">` : `<p>${icon('restaurant')}${trHtml('One dish in one photo, up to {0} photos', MAX_SCAN_PHOTOS)}</p>`}</div>

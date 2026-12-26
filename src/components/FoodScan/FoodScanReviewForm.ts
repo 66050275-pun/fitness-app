@@ -1,9 +1,10 @@
 import { tr, trHtml } from '../../i18n/index.ts';
+import { getTodayKey } from '../../utils/dateUtils.ts';
 import { escapeHtml } from '../../utils/sanitize.ts';
-import { readReviewNumber, resolveCookingFatDraft, validateScanReview } from '../../services/foodScanService.ts';
+import { readReviewNumber, resolveCookingFatDraft, validateScanDate, validateScanReview } from '../../services/foodScanService.ts';
 import type { FoodScanReview, FoodScanReviewField } from '../../types/index.ts';
 
-type FieldError = { field: FoodScanReviewField; message: string };
+type FieldError = { field: FoodScanReviewField | 'date'; message: string };
 
 export function renderScanReviewField(review: FoodScanReview, key: FoodScanReviewField, label: string, numeric = false, nutritionHelp = numeric): string {
   const required = key === 'name' || key === 'servingDescription' || key === 'calories';
@@ -16,6 +17,15 @@ export function renderScanReviewField(review: FoodScanReview, key: FoodScanRevie
     <p id="scan-review-${key}-error" class="nutrition-field-error" role="alert"></p></div>`;
 }
 
+export function renderScanDateField(date: string): string {
+  const today = getTodayKey();
+  return `<div class="nutrition-field-group"><label for="scan-review-date">${trHtml('Log Date')} <span class="nutrition-required">${trHtml('(required)')}</span></label>
+    <input id="scan-review-date" class="ui-field" type="date" required max="${today}"
+      aria-describedby="scan-review-date-error"
+      value="${escapeHtml(date)}" oninput="window.scanReviewDate(this.value)" onchange="window.scanReviewDate(this.value)" />
+    <p id="scan-review-date-error" class="nutrition-field-error" role="alert"></p></div>`;
+}
+
 export function renderScanReviewErrorSummary(): string {
   return `<section id="scan-review-error-summary" class="nutrition-error-summary" tabindex="-1" aria-labelledby="scan-review-error-title" hidden>
     <h2 id="scan-review-error-title">${trHtml('Check your details')}</h2><ul id="scan-review-error-list"></ul></section>`;
@@ -26,6 +36,8 @@ function fieldErrors(review: FoodScanReview): FieldError[] {
   const errors: FieldError[] = [];
   if (!review.name.trim()) errors.push({ field: 'name', message: tr('Enter a food name.') });
   if (!review.servingDescription.trim()) errors.push({ field: 'servingDescription', message: tr('Describe the portion you will log.') });
+  const dateError = validateScanDate(review.date);
+  if (dateError) errors.push({ field: 'date', message: tr(dateError) });
   for (const field of ['calories', 'protein', 'carbs', 'fat', 'cookingFatGrams'] as const) {
     const value = field === 'cookingFatGrams' ? review.cookingFatInput : review[field];
     try {
@@ -58,7 +70,7 @@ export function showScanReviewErrors(review: FoodScanReview, focus = false): boo
   const summary = document.getElementById('scan-review-error-summary');
   const list = document.getElementById('scan-review-error-list');
   if (!summary || !list) return errors.length > 0;
-  for (const field of ['name', 'servingDescription', 'calories', 'protein', 'carbs', 'fat', 'cookingFatGrams'] as const) {
+  for (const field of ['name', 'servingDescription', 'calories', 'protein', 'carbs', 'fat', 'cookingFatGrams', 'date'] as const) {
     const error = errors.find(item => item.field === field);
     document.getElementById(`scan-review-${field}`)?.setAttribute('aria-invalid', String(!!error));
     const hint = document.getElementById(`scan-review-${field}-error`);
