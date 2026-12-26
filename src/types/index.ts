@@ -490,6 +490,8 @@ export interface ActiveWorkoutSessionState {
   startTime: number; // unix timestamp in ms
   startedAt: string; // ISO string
   elapsedSeconds: number;
+  /** How long the app was locked or closed since the start. It is no training time. */
+  awayMs?: number;
   isPaused: boolean;
   currentExerciseIndex: number;
   exercises: WorkoutExercise[];
@@ -550,6 +552,13 @@ export interface WorkoutHistoryEntry {
   totalVolume: number;
   estimatedCalories: number | null;
   scheduledDate?: string; // YYYY-MM-DD if associated with a scheduled routine date
+}
+
+/** What the vault keeps of a workout that was not finished, or whose summary was not saved: one of the two. */
+export interface WorkoutDraft {
+  savedAt: number; // unix timestamp in ms
+  workout: ActiveWorkoutSessionState | null;
+  summary: WorkoutHistoryEntry | null;
 }
 
 export interface PersonalRecord {
@@ -901,6 +910,8 @@ export interface AppState {
   draftWorkoutTitle: string | null;
   activeWorkout: ActiveWorkoutSessionState | null;
   lastWorkoutSummary: WorkoutHistoryEntry | null;
+  /** Found in the vault after unlocking, and waiting for "continue" or "discard". */
+  unfinishedWorkout: WorkoutDraft | null;
   workoutHistory: WorkoutHistoryEntry[];
 
   // Training places and the recommendation for the active one

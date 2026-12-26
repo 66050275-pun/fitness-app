@@ -22,6 +22,7 @@ import { THAI_SINGLE_DISH_CATALOG } from '../data/thaiFoodCatalog.ts';
 import { mergeWidgetOrder, sanitizeDayContextMap, withDayContext } from '../services/dayContext.ts';
 import { sanitizeWeeklyFocusMap, withWeeklyFocus } from '../services/weeklyFocus.ts';
 import { MAX_TRAINING_PLACES, activeTrainingPlace, sanitizeActiveTrainingPlaceId, sanitizeTrainingPlaces } from '../services/trainingPlaces.ts';
+import { WORKOUT_DRAFT_KEY, WORKOUT_DRAFT_VERSION, sanitizeWorkoutDraft } from '../services/workoutDraft.ts';
 import { FOCUS_LABELS, findDraftSwap, recommendWorkout } from '../utils/trainingRecommendation.ts';
 import { catalogExerciseById, tracksWeight } from '../data/exerciseCatalog.ts';
 import { foodLabel, mealLabel } from '../i18n/foodLabels.ts';
@@ -41,6 +42,7 @@ import type {
   WorkoutExercise, 
   ExerciseSet,
   WorkoutHistoryEntry,
+  WorkoutDraft,
   CompletedExercise,
   PersonalRecord,
   ExerciseHistoryOccurrence,
@@ -343,6 +345,19 @@ function getDefaultWorkoutHistory(): WorkoutHistoryEntry[] {
   */
 }
 
+/** The workout to ask about after unlocking. What cannot be read, or is in the history by now, leaves with the next save. */
+function loadUnfinishedWorkout(history: WorkoutHistoryEntry[]): WorkoutDraft | null {
+  try {
+    const raw = privateStorage.getItem(WORKOUT_DRAFT_KEY);
+    if (raw === null) return null;
+    let draft: WorkoutDraft | null = null;
+    try { draft = sanitizeWorkoutDraft(JSON.parse(raw)); } catch { /* Not JSON. */ }
+    if (draft && !history.some(entry => entry.id === draft.summary?.id)) return draft;
+    privateStorage.setUnsaved(WORKOUT_DRAFT_KEY, null);
+  } catch { /* The app opens without it. */ }
+  return null;
+}
+
 function loadSavedWorkoutHistory(): WorkoutHistoryEntry[] {
   try {
     const raw = privateStorage.getItem(WORKOUT_HISTORY_STORAGE_KEY);
@@ -527,6 +542,9 @@ class Store {
     this.adoptPortions(this.packagedProducts.foods);
     this.foodSearchListeners.forEach(listener => listener());
   });
+  /** What the vault's draft holds, so that only a changed set or exercise is saved again. Empty: there is none, or it waits for an answer. */
+  private savedWorkoutDraft = '';
+  private isLocking = false;
   private automaticSetAdjustments = new Map<string, {
     nextSetIndex: number;
     previous: Pick<ExerciseSet, 'weightKg' | 'targetReps' | 'actualReps' | 'isUserEdited'>;
@@ -549,6 +567,7 @@ class Store {
     this.diaryLoaded = !persisted.loadFailed;
     const dashboardLayout = loadDashboardWidgetLayout();
     const trainingPlaces = sanitizeTrainingPlaces(persisted.trainingPlaces);
+    const workoutHistory = loadSavedWorkoutHistory();
 
     this.state = {
       currentScreen: 'dashboard',
@@ -593,7 +612,8 @@ class Store {
       draftWorkoutTitle: null,
       activeWorkout: null,
       lastWorkoutSummary: null,
-      workoutHistory: loadSavedWorkoutHistory(),
+      unfinishedWorkout: loadUnfinishedWorkout(workoutHistory),
+      workoutHistory,
       trainingPlaces,
       activeTrainingPlaceId: sanitizeActiveTrainingPlaceId(persisted.activeTrainingPlaceId, trainingPlaces),
       mealPrepBatches: sanitizeMealPrepBatches(persisted.mealPrepBatches),
@@ -746,6 +766,7 @@ class Store {
 
   private notify() {
     if (this.disposed) return;
+    this.saveWorkoutDraft();
     this.listeners.forEach(cb => cb());
   }
 
@@ -1478,6 +1499,11 @@ class Store {
       this.state.recentFoods = [];
       this.state.customFoods = [];
       this.state.workoutHistory = [];
+      this.stopWorkoutTimers();
+      this.state.activeWorkout = null;
+      this.state.lastWorkoutSummary = null;
+      this.state.unfinishedWorkout = null;
+      this.state.fitnessSubView = 'home';
       this.state.trainingPlaces = [];
       this.state.activeTrainingPlaceId = null;
       this.state.draftWorkoutTitle = null;
@@ -3202,6 +3228,7 @@ class Store {
       startTime: Date.now(),
       startedAt: new Date().toISOString(),
       elapsedSeconds: 0,
+      awayMs: 0,
       isPaused: false,
       currentExerciseIndex: 0,
       exercises: JSON.parse(JSON.stringify(this.state.draftWorkout)),
@@ -3217,6 +3244,71 @@ class Store {
 
     this.state.fitnessSubView = 'active';
     this.startWorkoutTimerInterval();
+    this.notify();
+  }
+
+  /**
+   * Keeps a workout that is not finished, or a summary that is not saved, in the vault, and removes it when there is neither.
+   * Called on every change, and writes only when a set, an exercise or the current exercise is another one: the clocks
+   * change every second and are saved along with those, and at the lock.
+   */
+  private saveWorkoutDraft() {
+    if (this.isLocking) return;
+    const { activeWorkout: workout, lastWorkoutSummary } = this.state;
+    const summary = workout ? null : lastWorkoutSummary;
+    const content = workout ? JSON.stringify([workout.startedAt, workout.currentExerciseIndex, workout.exercises]) : summary?.id ?? '';
+    if (content === this.savedWorkoutDraft) return;
+    try {
+      if (content) this.writeWorkoutDraft({ savedAt: Date.now(), workout, summary });
+      else privateStorage.removeItem(WORKOUT_DRAFT_KEY);
+      this.savedWorkoutDraft = content;
+    } catch { /* Save-status banner reports persistence errors. */ }
+  }
+
+  private writeWorkoutDraft(draft: WorkoutDraft) {
+    privateStorage.setItem(WORKOUT_DRAFT_KEY, JSON.stringify({ version: WORKOUT_DRAFT_VERSION, ...draft }));
+  }
+
+  /**
+   * The last save before the app locks. `at` is when it should have locked: a phone that slept can be hours late, and its
+   * clock may have run on already. Nothing is written after this, because the key can be gone at any moment.
+   */
+  public holdWorkoutForLock(at = Date.now()) {
+    const active = this.state.activeWorkout;
+    if (active) {
+      this.settleHoldTimer(at);
+      this.settleRestTimer(at);
+      const uncounted = active.isPaused || this.workoutTimerLastTick === null ? 0 : Math.floor((at - this.workoutTimerLastTick) / 1000);
+      try {
+        this.writeWorkoutDraft({ savedAt: at, workout: { ...active, elapsedSeconds: Math.max(0, active.elapsedSeconds + uncounted) }, summary: null });
+      } catch { /* Save-status banner reports persistence errors. */ }
+    }
+    this.isLocking = true;
+  }
+
+  /** The app could not lock, so the workout goes on. */
+  public releaseWorkoutAfterLock() {
+    this.isLocking = false;
+    this.notify();
+  }
+
+  /** "Continue": the same exercises and sets again, with the rest and the hold stopped, or the summary to save. */
+  public resumeUnfinishedWorkout() {
+    const draft = this.state.unfinishedWorkout;
+    if (!draft) return;
+    this.state.unfinishedWorkout = null;
+    if (draft.workout) {
+      this.state.activeWorkout = { ...draft.workout, awayMs: (draft.workout.awayMs ?? 0) + Math.max(0, Date.now() - draft.savedAt) };
+      this.startWorkoutTimerInterval();
+    } else this.state.lastWorkoutSummary = draft.summary;
+    this.state.fitnessSubView = draft.workout ? 'active' : 'summary';
+    this.setScreen('fitness');
+  }
+
+  public discardUnfinishedWorkout() {
+    if (!this.state.unfinishedWorkout) return;
+    this.state.unfinishedWorkout = null;
+    this.savedWorkoutDraft = 'discarded'; // The vault still has it, so the next save removes it.
     this.notify();
   }
 
@@ -3393,6 +3485,7 @@ class Store {
     if (suggestion?.exerciseIndex === exerciseIndex && (suggestion.nextSetIndex === setIndex || suggestion.completedSetIndex === setIndex)) {
       suggestion.applied = false;
     }
+    this.saveWorkoutDraft(); // The page is not drawn again for this.
   }
 
   private applyCurrentOverloadSuggestion(): boolean {
@@ -3553,7 +3646,7 @@ class Store {
 
     const startedTime = new Date(active.startedAt).getTime();
     const finishedTime = now.getTime();
-    const durationSeconds = Math.max(0, Math.floor((finishedTime - startedTime) / 1000));
+    const durationSeconds = Math.max(0, Math.floor((finishedTime - startedTime - (active.awayMs ?? 0)) / 1000));
 
     let completedSetsCount = 0;
     let totalVolume = 0;

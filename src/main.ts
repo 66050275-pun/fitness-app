@@ -71,6 +71,7 @@ import { renderWeeklyProgramEditorModal } from './components/Fitness/WeeklyProgr
 import { renderPlannerDateDetailModal } from './components/Fitness/PlannerDateDetailModal';
 import { readTrainingPlaceForm, renderTrainingPlaceModal, showTrainingPlaceNameError, tickStarterEquipment } from './components/Fitness/TrainingPlaceModal.ts';
 import { renderRestTimerDialog, updateRestTimerDisplay } from './components/Fitness/RestTimerDialog';
+import { renderUnfinishedWorkoutDialog } from './components/Fitness/UnfinishedWorkoutDialog.ts';
 import { updateWorkoutAssistantTip } from './components/Fitness/WorkoutAssistantTip';
 import { renderFillMyDaySheet } from './components/BottomSheets/FillMyDaySheet.ts';
 import { bindFillMyDay } from './screens/fillMyDayController.ts';
@@ -204,6 +205,8 @@ declare global {
     removeDraftExercise: (exerciseIndex: number) => void;
     addExerciseToDraft: (name: string, muscleGroup: string, sets?: number, reps?: number, restSeconds?: number) => void;
     startWorkout: () => void;
+    resumeUnfinishedWorkout: () => void;
+    discardUnfinishedWorkout: () => void;
     togglePauseWorkout: () => void;
     updateActiveSetInput: (exerciseIndex: number, setIndex: number, weightVal: string | null, repsVal: string | null) => void;
     completeActiveSet: (exerciseIndex: number, setIndex: number) => void;
@@ -647,6 +650,9 @@ window.startWorkout = () => {
   store.startWorkout();
 };
 
+window.resumeUnfinishedWorkout = () => { store.resumeUnfinishedWorkout(); };
+window.discardUnfinishedWorkout = () => { store.discardUnfinishedWorkout(); };
+
 window.togglePauseWorkout = () => {
   store.togglePauseActiveWorkout();
 };
@@ -662,7 +668,7 @@ window.updateActiveSetInput = (exerciseIndex: number, setIndex: number, weightVa
   store.updateActiveSetData(exerciseIndex, setIndex, newWeight, newReps);
   updateWorkoutAssistantTip(state.activeWorkout);
   // The discs and chips show the number too. A moment later, so a tap on the next field keeps its focus.
-  if (isPlateLook()) window.setTimeout(renderApp, 0);
+  if (isPlateLook()) window.setTimeout(() => { if (isVaultUnlocked()) renderApp(); }, 0);
 };
 
 window.completeActiveSet = (exerciseIndex: number, setIndex: number) => {
@@ -2356,6 +2362,7 @@ function renderApp() {
     ${renderMealPhotoViewer()}
     ${renderFoodInfoDialog(state.foodInfo)}
     ${renderProfileConfirmationModal()}
+    ${renderUnfinishedWorkoutDialog()}
     ${renderSharedTableToast()}
   `);
   syncPlateMotion(app, state);
@@ -2391,6 +2398,16 @@ document.addEventListener('nutriai:billing-change', () => {
 document.addEventListener('nutriai:off-library-change', () => {
   if (isVaultUnlocked() && store) store.refreshOffCopy();
 });
+
+// A workout outlives the lock: its sets, and the clock up to when the app locked, go into the vault while it is still open.
+document.addEventListener('nutriai:lock-start', event => {
+  if (!isVaultUnlocked()) return;
+  // A weight or a number of reps that was typed, in a field that was never left.
+  const field = document.activeElement;
+  if (field instanceof HTMLInputElement && /^active-set-(?:weight|reps)-/.test(field.id) && field.value !== field.defaultValue) field.dispatchEvent(new Event('change'));
+  store.holdWorkoutForLock((event as CustomEvent<{ at: number } | null>).detail?.at);
+}, true); // Before the listeners that may draw the page again, without what was typed.
+document.addEventListener('nutriai:lock-end', () => { if (isVaultUnlocked()) store.releaseWorkoutAfterLock(); });
 
 // Initialize health/profile state only after the local vault is unlocked.
 void startPrivateApp(() => {

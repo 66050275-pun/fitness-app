@@ -78,11 +78,12 @@ export async function startPrivateApp(activate: () => void, deactivate: () => vo
     bar.dataset.saveStatus = status;
   });
   retry.onclick = () => { void retryPrivateStorage().catch(() => alert(tr("ยังบันทึกไม่ได้ กรุณาสำรองข้อมูลก่อนปิดแท็บ / Save failed. Export before closing."))); };
-  const lock = async () => {
+  /** `at`: when it should have locked. A phone that slept gets here late, and that time is no use of the app. */
+  const lock = async (at = Date.now()) => {
     if (!active || locking) return;
     locking = true; shield.style.display = 'grid';
     // Cancel delayed UI actions before awaiting encryption/storage flush.
-    document.dispatchEvent(new Event('nutriai:lock-start'));
+    document.dispatchEvent(new CustomEvent('nutriai:lock-start', { detail: { at } }));
     try {
       await lockPrivateStorage();
       deactivate(); active = false; app.replaceChildren(); bar.style.display = 'none'; app.classList.remove('vault-open');
@@ -108,12 +109,15 @@ export async function startPrivateApp(activate: () => void, deactivate: () => vo
     if (!active) return;
     if (document.hidden) { hiddenAt = Date.now(); shield.textContent = tr("ข้อมูลถูกซ่อนไว้ / Private screen hidden"); shield.style.display = 'grid'; }
     else {
-      if (hiddenAt && Date.now() - hiddenAt >= inactivityMs) void lock();
+      if (hiddenAt && Date.now() - hiddenAt >= inactivityMs) void lock(hiddenAt + inactivityMs);
       else if (!locking) shield.style.display = 'none';
       hiddenAt = 0;
     }
   });
-  setInterval(() => { if (active && Date.now() - (hiddenAt || lastActivity) >= inactivityMs) void lock(); }, 1000);
+  setInterval(() => {
+    const due = (hiddenAt || lastActivity) + inactivityMs;
+    if (active && Date.now() >= due) void lock(due);
+  }, 1000);
   window.addEventListener('beforeunload', event => {
     if (saveStatus === 'saving' || saveStatus === 'error') { event.preventDefault(); event.returnValue = ''; }
   });
@@ -173,7 +177,7 @@ export async function startPrivateApp(activate: () => void, deactivate: () => vo
         <p>${trHtml("There is no passcode recovery. Keep an encrypted backup before clearing browser storage or changing devices.")}</p>
         <p>${trHtml("Choose a passcode you do not use elsewhere. Six-digit passcodes have fewer possible combinations than long passphrases.")}</p>
         <p>${trHtml("Local lockouts cannot prevent offline guessing of an exported vault.")}</p>
-        <p>${trHtml("การล็อกจะยกเลิกงานที่ยังไม่ได้กดบันทึก ขณะปลดล็อก สคริปต์ของแอปเข้าถึงข้อมูลได้")}</p>
+        <p>${trHtml("การล็อกจะยกเลิกงานที่ยังไม่ได้กดบันทึก ยกเว้นการออกกำลังกายที่ยังไม่จบ ซึ่งเก็บแบบเข้ารหัสไว้ให้ทำต่อ ขณะปลดล็อก สคริปต์ของแอปเข้าถึงข้อมูลได้")}</p>
         ${access.exists ? '' : `<p>${trHtml("ข้อมูลเดิมใน browser นี้จะย้ายไปเก็บแบบเข้ารหัสเมื่อสร้าง vault")}</p>`}
         <p>${trHtml("Public repo contains application code, not your browser vault. Hosting services still receive normal page requests and network metadata.")}</p>
       </div></details>

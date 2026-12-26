@@ -6432,9 +6432,9 @@
     "en": "There is no passphrase recovery. A forgotten passphrase means the vault cannot be opened. Export an encrypted backup from Data & Privacy before clearing browser storage, changing the app URL or switching phones. Data does not automatically sync across devices.",
     "th": "ไม่มีบริการกู้รหัสผ่าน หากลืมรหัสจะเปิดข้อมูลไม่ได้ สำรองไฟล์เข้ารหัสจากข้อมูลและความเป็นส่วนตัวก่อนล้างเบราว์เซอร์ เปลี่ยน URL หรือเปลี่ยนโทรศัพท์ ข้อมูลไม่ซิงก์ข้ามเครื่องอัตโนมัติ"
   },
-  "การล็อกจะยกเลิกงานที่ยังไม่ได้กดบันทึก ขณะปลดล็อก สคริปต์ของแอปเข้าถึงข้อมูลได้": {
-    "en": "Locking discards work that has not been explicitly saved. App scripts can access your data while unlocked.",
-    "th": "การล็อกจะยกเลิกงานที่ยังไม่ได้กดบันทึก ขณะปลดล็อก สคริปต์ของแอปเข้าถึงข้อมูลได้"
+  "การล็อกจะยกเลิกงานที่ยังไม่ได้กดบันทึก ยกเว้นการออกกำลังกายที่ยังไม่จบ ซึ่งเก็บแบบเข้ารหัสไว้ให้ทำต่อ ขณะปลดล็อก สคริปต์ของแอปเข้าถึงข้อมูลได้": {
+    "en": "Locking discards work you have not saved, except an unfinished workout, which is kept encrypted so you can continue it. While unlocked, app scripts can access the data.",
+    "th": "การล็อกจะยกเลิกงานที่ยังไม่ได้กดบันทึก ยกเว้นการออกกำลังกายที่ยังไม่จบ ซึ่งเก็บแบบเข้ารหัสไว้ให้ทำต่อ ขณะปลดล็อก สคริปต์ของแอปเข้าถึงข้อมูลได้"
   },
   "Public repo contains application code, not your browser vault. Hosting services still receive normal page requests and network metadata.": {
     "en": "Public repo contains application code, not your browser vault. Hosting services still receive normal page requests and network metadata.",
@@ -11890,6 +11890,13 @@
   "See how many credits are on hold while a food scan is in progress": { "en": "See how many credits are on hold while a food scan is in progress", "th": "ดูจำนวนเครดิตที่กันไว้ระหว่างสแกนอาหารได้ในประวัติเครดิต" },
   "Learn how to move your diary to a new web address with an encrypted backup": { "en": "Learn how to move your diary to a new web address with an encrypted backup", "th": "ดูวิธีย้ายบันทึกอาหารไปยังที่อยู่เว็บใหม่ด้วยไฟล์สำรองที่เข้ารหัส" },
   "Windows open from where you tap": { "en": "Windows open from where you tap", "th": "หน้าต่างเปิดจากจุดที่แตะ" },
+  "Continue your workout?": { "en": "Continue your workout?", "th": "ออกกำลังกายต่อไหม" },
+  "This workout is not saved yet": { "en": "This workout is not saved yet", "th": "การออกกำลังกายนี้ยังไม่ได้บันทึก" },
+  "{0}, started {1}. {2} of {3} sets done.": { "en": "{0}, started {1}. {2} of {3} sets done.", "th": "{0} เริ่มเมื่อ {1} ทำไปแล้ว {2} จาก {3} เซต" },
+  "Time away from the app is not counted.": { "en": "Time away from the app is not counted.", "th": "เวลาที่ไม่ได้อยู่ในแอปไม่นับเป็นเวลาออกกำลังกาย" },
+  "Resume opens the summary, where you can save it.": { "en": "Resume opens the summary, where you can save it.", "th": "กดทำต่อเพื่อเปิดหน้าสรุปแล้วบันทึกได้" },
+  "Continue your workout after the app locks, with every exercise, set and weight in place": { "en": "Continue your workout after the app locks, with every exercise, set and weight in place", "th": "ออกกำลังกายต่อได้หลังแอปล็อก ท่า เซต และน้ำหนักยังอยู่ครบ" },
+  "Find a workout summary you have not saved yet waiting after your passcode": { "en": "Find a workout summary you have not saved yet waiting after your passcode", "th": "สรุปการออกกำลังกายที่ยังไม่ได้บันทึกจะรออยู่หลังใส่รหัส" },
   "Future dates cannot be logged.": { "en": "Future dates cannot be logged.", "th": "ไม่สามารถบันทึกวันที่ในอนาคตได้" },
   "Deleting a workout or clearing workout history removes its burned calories from that day": { "en": "Deleting a workout or clearing workout history removes its burned calories from that day", "th": "ลบการออกกำลังกายหรือล้างประวัติแล้วจะหักแคลอรีที่เผาผลาญออกจากวันนั้น" },
   "Scanned meals remember your selected date, let you change it on the review screen, and open the diary on that day": { "en": "Scanned meals remember your selected date, let you change it on the review screen, and open the diary on that day", "th": "มื้อจากการสแกนจะจำวันที่ที่เลือกไว้ แก้ไขในหน้าตรวจสอบได้ และเปิดบันทึกอาหารที่วันนั้น" },
