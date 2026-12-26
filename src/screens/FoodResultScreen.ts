@@ -62,10 +62,11 @@ export function renderFoodResultScreen(): string {
         ${food.analysisProvider ? `<p>${trHtml('Analyzed with {0}', [food.analysisProvider, food.analysisModel].filter(Boolean).join(' · '))}</p>` : ''}`}
         ${food.views === 'top_side' ? `<p id="scan-both-views">${trHtml('Analyzed from top and side photos')}</p>` : ''}
         ${food.confidence !== null ? `<p>${trHtml('Analysis confidence: {0}%', formatDisplayNumber(food.confidence * 100, 0))}</p>` : ''}`;
+  const priceHint = renderPriceHint();
   const libraryActions = fromLibrary && state.foodScan.photoUrl ? `<button type="button" id="scan-reject-library" class="ui-secondary-button" ${detailed ? 'aria-describedby="scan-reject-help"' : ''} onclick="window.scanRejectLibraryMeal()">${trHtml('Not this dish')}</button>
         ${detailed ? `<p id="scan-reject-help" class="scan-help">${trHtml(bothPhotos ? 'Sends both photos to the AI.' : 'Sends this photo for a new AI analysis.')}</p>` : ''}
         ${bothPhotos ? `<button type="button" id="scan-recheck-portion" class="ui-secondary-button" aria-describedby="scan-recheck-help" onclick="window.scanRecheckPortion()">${trHtml('Re-check portion with both photos')}</button>
-        <p id="scan-recheck-help" class="scan-help">${trHtml('Sends both photos to the AI.')}</p>` : ''}${renderPriceHint()}` : '';
+        <p id="scan-recheck-help" class="scan-help">${trHtml('Sends both photos to the AI.')}</p>` : ''}${priceHint}` : '';
   const oilPresets = special && cookingKnown ? `<div class="food-scan-modes grid grid-cols-3 gap-2" role="group" aria-label="${trHtml('Adjust cooking-fat estimate')}">
             <button type="button" onclick="window.scanCookingPreset('less')">${trHtml('Less oil')}</button>
             <button type="button" onclick="window.scanCookingPreset('regular')">${trHtml('Original estimate')}</button>
@@ -115,6 +116,7 @@ export function renderFoodResultScreen(): string {
           <div class="plate-title-row"><h2 id="scan-food-title" tabindex="-1"><span id="scan-plate-name">${escapeHtml(review.name || tr('Food name'))}</span></h2><p class="ui-number"><b id="scan-total-calories" aria-live="polite">${total('calories')}</b> ${trHtml('kcal')}</p></div>
           <div class="scan-source"><p>${renderFilledIcon(fromLibrary ? 'menu_book' : food.source === 'manual' ? 'person' : 'eco')}${trHtml(fromLibrary ? 'From the NutriAI food library' : food.source === 'ai_estimate' ? 'AI estimate' : food.source === 'manual' ? 'Manual nutrition entry' : 'Demo estimate')}</p>
             ${fromLibrary && state.foodScan.photoUrl ? `<button type="button" id="scan-reject-library" onclick="window.scanRejectLibraryMeal()">${trHtml('Not this dish')}</button>` : ''}</div>
+          ${fromLibrary && state.foodScan.photoUrl ? priceHint : ''}
           ${renderPlateSteps(item)}
           ${renderNumbers([{ value: total('protein'), unit: 'g-short', label: 'plate-protein', id: 'scan-total-protein' }, { value: total('carbs'), unit: 'g-short', label: 'plate-carbs', id: 'scan-total-carbs' }, { value: total('fat'), unit: 'g-short', label: 'plate-fat', id: 'scan-total-fat' }])}
           <div id="scan-cooking-card" class="${oilText || oilPresets ? '' : 'hidden'}"><p id="scan-cooking-simple" class="empty:hidden" aria-live="polite">${escapeHtml(oilText)}</p>${oilPresets}</div>
@@ -130,7 +132,7 @@ export function renderFoodResultScreen(): string {
             ${detailed ? `<p id="scan-review-nutrition-help" class="scan-help">${trHtml('Enter nutrition for the whole portion above. Leave unknown macros blank; enter 0 only when known to be zero.')}</p>` : ''}
             <div class="scan-review-grid">${field(review, 'calories', 'Calories (kcal)', true, detailed)}${field(review, 'protein', 'Protein (g)', true, detailed)}${field(review, 'carbs', 'Carbs (g)', true, detailed)}${field(review, 'fat', 'Total fat (g)', true, detailed)}</div>
             <p class="plate-small">${trHtml(special ? 'Today’s strict fat allowance after this meal' : 'Today’s fat allowance after this meal')}: <b id="scan-fat-balance" aria-live="polite">${fatBalance === null ? trHtml('Add total fat to preview today’s allowance.') : trHtml(fatBalance < 0 ? '{0} g over the ceiling' : '{0} g remaining', formatDisplayNumber(Math.abs(fatBalance)))}</b></p></div></details>
-          ${detailed ? `<details class="plate-details plate-row" open><summary>${icon('fact_check')}<span>${trHtml('See analysis details')}</span>${icon('expand_more')}</summary><div class="scan-edit">${bothPhotos ? renderSideThumbnail(item!.sidePhotoUrl!) : ''}${source}${warningList(food.warnings)}${libraryActions.replace(/<button type="button" id="scan-reject-library"[\s\S]*?<\/button>/, '')}${hiddenFat}${extras}</div></details>` : analysisDetails}
+          ${detailed ? `<details class="plate-details plate-row" open><summary>${icon('fact_check')}<span>${trHtml('See analysis details')}</span>${icon('expand_more')}</summary><div class="scan-edit">${bothPhotos ? renderSideThumbnail(item!.sidePhotoUrl!) : ''}${source}${warningList(food.warnings)}${(bothPhotos ? libraryActions : libraryActions.replace(priceHint, '')).replace(/<button type="button" id="scan-reject-library"[\s\S]*?<\/button>/, '')}${hiddenFat}${extras}</div></details>` : analysisDetails}
           ${otherReviews.length ? `<div class="scan-others"><p>${trHtml('Other results ready to review')}</p>${otherReviews.map(other => `<button type="button" class="plate-pill" onclick="window.scanReviewPhoto('${other.id}')">${trHtml('Photo {0}', queue.indexOf(other) + 1)}</button>`).join('')}</div>` : ''}
           ${currentIndex >= 0 ? `<button type="button" class="plate-link" onclick="window.scanSkipPhoto('${queue[currentIndex]!.id}')">${trHtml('Skip this photo / duplicate dish')}</button>` : ''}
         </div>

@@ -71,6 +71,8 @@ const signIn = () => vault.privateStorage.setItem('nutriai_billing_session', JSO
 const wallet = (total: number, held = 0) => except('/v1/me', { body: { ...ME, wallet: { ...ME.wallet, other: total, total, held } } });
 
 setLanguage('en');
+/** paid-scan-queue-classic.test.ts runs all of this again in the other look: nobody may pay without seeing the price, whatever the app looks like. */
+const LOOK = (globalThis as { testLook?: 'plate' | 'classic' }).testLook ?? 'plate';
 let draws = 0;
 before(async () => {
   await vault.createPrivateVault(PIN);
@@ -80,7 +82,7 @@ before(async () => {
 });
 after(() => { scan.deactivateFoodScanner(); if (app.store?.getState()) app.disposeStore(); });
 /** As main.ts does it after every unlock. */
-function open() { app.initializeStore(); scan.activateFoodScanner(); app.store.subscribe(() => { draws++; scan.syncFoodScanLifecycle(); if (!state().countdown) unmount('scan-countdown-cancel'); }); scan.syncFoodScanLifecycle(); }
+function open() { app.initializeStore(); app.store.updateUserPreferences({ look: LOOK }); scan.activateFoodScanner(); app.store.subscribe(() => { draws++; scan.syncFoodScanLifecycle(); if (!state().countdown) unmount('scan-countdown-cancel'); }); scan.syncFoodScanLifecycle(); }
 async function lock() { emit('nutriai:lock-start'); await vault.lockPrivateStorage(); scan.deactivateFoodScanner(); app.disposeStore(); emit('nutriai:lock-end'); }
 async function unlock() { await vault.unlockPrivateVault(PIN); open(); }
 
