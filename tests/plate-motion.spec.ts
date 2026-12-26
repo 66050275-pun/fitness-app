@@ -87,11 +87,10 @@ test('the table, wheel, water, shares, fridge and weights settle on the recorded
   await expect(glass.locator('strong')).toHaveText((kcal + 480).toLocaleString('en-US'));
   const delays = await page.evaluate(() => {
     document.getElementById('nav-fab-quick-add')!.click();
-    const outer = document.querySelectorAll('.plate-add:not([data-quick-add-action="scan-food"])');
-    return Array.from(outer, item => item.getAnimations().find(a => a.effect!.getTiming().duration === 220)?.effect!.getTiming().delay);
+    return Array.from(document.querySelectorAll('.wheel-part.is-ring'), item => item.getAnimations().find(a => a.effect!.getTiming().duration === 220)?.effect!.getTiming().delay);
   });
-  expect(delays).toEqual([0, 16, 32, 48, 64, 80, 96, 112]);
-  await expect(page.locator('.add-wheel .plate-add')).toHaveCount(9);
+  expect(delays).toEqual([0, 14, 28, 42]);
+  await expect(page.locator('.add-wheel button.wheel-part')).toHaveCount(9);
   await page.locator('#quick-add-sheet-close').click();
   await page.locator('#dashboard-water-add').click();
   await expect(page.locator('.plate-water')).toHaveAttribute('data-water-ml', '250');

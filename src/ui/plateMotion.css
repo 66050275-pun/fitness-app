@@ -41,10 +41,10 @@
 }
 [data-look="plate"] .plate-peek-pill span { display: inline-block; }
 @media (prefers-reduced-motion: no-preference) {
-  [data-look="plate"]:not(.reduce-motion) :is(button .plate-dish, button.plate-pill, .plate-round, .plate-action, .plate-add, .set-chips button) {
+  [data-look="plate"]:not(.reduce-motion) :is(button .plate-dish, button.plate-pill, .plate-round, .plate-action, .set-chips button) {
     transition: scale 120ms ease-out, filter 120ms ease-out;
   }
-  [data-look="plate"]:not(.reduce-motion) :is(button:active .plate-dish, button.plate-pill:active, .plate-round:active, .plate-action:active, .plate-add:active, .set-chips button:active) {
+  [data-look="plate"]:not(.reduce-motion) :is(button:active .plate-dish, button.plate-pill:active, .plate-round:active, .plate-action:active, .set-chips button:active) {
     scale: 0.96;
     filter: brightness(1.08);
     outline: 2px solid rgb(255 255 255 / 0.6);

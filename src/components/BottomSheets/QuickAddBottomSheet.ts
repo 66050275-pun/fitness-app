@@ -6,7 +6,7 @@ import { isPlateLook } from '../../utils/look.ts';
 import { tr } from '../../i18n/index.ts';
 import { getTodayKey } from '../../utils/dateUtils.ts';
 import { whole } from '../Plate/plateParts.ts';
-import { renderFilledIcon } from '../Plate/plateIcons.ts';
+import { renderAddWheel } from './addWheel.ts';
 import { QUICK_ADD_ACTIONS, type QuickAddAction } from './quickAddActions';
 import {
   renderSpecialProgramActivationFooter,
@@ -60,18 +60,7 @@ function renderWideAction(action: QuickAddAction): string {
 
 const WIDE_ACTIONS: readonly QuickAddAction['id'][] = ['meal-prep', 'shared-table', 'more'];
 
-/** The plate look: the same nine actions on one round plate, scanning in the middle. */
-function renderPlateMenu(): string {
-  return `<div class="add-wheel"><span class="plate-glass" aria-hidden="true"></span>${QUICK_ADD_ACTIONS.map(action => {
-    const badge = action.id === 'scan-food' && getFoodAnalysisBackend() ? undefined : action.badge;
-    return `<button type="button" class="plate-add" data-quick-add-action="${action.id}" onclick="window.selectQuickAddAction('${action.id}')" aria-describedby="quick-add-description-${action.id}">
-      ${action.id === 'scan-food' ? renderFilledIcon('photo_camera') : `<span class="material-symbols-outlined" aria-hidden="true">${action.plate?.icon ?? action.icon}</span>`}<span>${trHtml(action.plate?.label ?? action.label)}</span>
-      <span id="quick-add-description-${action.id}" class="sr-only">${trHtml(action.description)}${badge ? `. ${trHtml(badge)}` : ''}</span></button>`;
-  }).join('')}</div>`;
-}
-
 function renderPrimaryMenu(): string {
-  if (isPlateLook()) return renderPlateMenu();
   return `
     <div class="quick-add-action-grid">
       ${QUICK_ADD_ACTIONS.filter((action) => !WIDE_ACTIONS.includes(action.id)).map(renderAction).join('')}
@@ -93,16 +82,18 @@ export function renderQuickAddBottomSheet(): string {
   const isSpecialView = view === 'special' || view === 'tool';
   const isUnlocked = store.isSpecialProgramUnlocked();
   const tool = view === 'tool' && isUnlocked ? getSpecialProgramAction(state.selectedSpecialProgramTool) : undefined;
-  const title = tool?.label ?? (isSpecialView ? 'Special Program: Phasic Recomp Tools' : 'Quick Add');
+  // In the plate look the tools of More are parts of the same wheel, so it stays where it is.
+  const wheel = isPlateLook() && view !== 'tool';
+  const title = tool?.label ?? (isSpecialView && !wheel ? 'Special Program: Phasic Recomp Tools' : 'Quick Add');
   const subtitle = tool
     ? 'Your diary and program targets'
     : isSpecialView
       ? 'Mini Cut / Lean Bulk extension menu'
       : 'Log nutrition in the way that works for you';
-  const wheel = isPlateLook() && !isSpecialView;
   const left = Math.round(store.getNetRemainingCalories(getTodayKey()));
-  const note = wheel ? left > 0 ? tr('{0} kcal still to eat today', whole(left)) : tr('Today is {0} kcal over', whole(-left)) : tr(subtitle);
-  const content = !isSpecialView
+  const note = wheel && !isSpecialView ? left > 0 ? tr('{0} kcal still to eat today', whole(left)) : tr('Today is {0} kcal over', whole(-left)) : tr(wheel ? isUnlocked ? 'Your program tools' : 'Tools for Mini Cut and Lean Bulk' : subtitle);
+  const content = wheel ? renderAddWheel(view === 'special' ? 'special' : 'primary', isUnlocked, !!getFoodAnalysisBackend())
+    : !isSpecialView
     ? renderPrimaryMenu()
     : tool
       ? renderPhasicRecompTool(tool.id, state.specialProgramToolError)
@@ -127,7 +118,7 @@ export function renderQuickAddBottomSheet(): string {
       >
         ${tool ? '' : '<span class="quick-add-sheet-handle" aria-hidden="true"></span>'}
         <div class="ui-dialog-header quick-add-sheet-header flex items-start justify-between gap-3">
-          ${isSpecialView ? `
+          ${isSpecialView && !wheel ? `
             <button id="quick-add-sheet-back" type="button" class="ui-icon-button quick-add-sheet-back shrink-0" onclick="window.backQuickAddMenu()" aria-label="${trHtml(tool ? 'Back to Special Program tools' : 'Back to Quick Add')}">
               <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>
             </button>
@@ -149,7 +140,7 @@ export function renderQuickAddBottomSheet(): string {
         <div id="quick-add-menu-content" class="ui-dialog-body quick-add-menu-body">
           ${content}
         </div>
-        ${isSpecialView && !isUnlocked ? renderSpecialProgramActivationFooter() : ''}
+        ${isSpecialView && !wheel && !isUnlocked ? renderSpecialProgramActivationFooter() : ''}
       </div>
     </div>
   `;

@@ -92,28 +92,23 @@ function syncTable(stage: HTMLElement, day: string) {
   }
 }
 
-let wheelOpen = false;
+let wheelView: string | undefined;
 let fabOpen = false;
 function syncWheel(app: HTMLElement, open: boolean) {
-  const wheel = app.querySelector('.plate-add-layer .add-wheel');
-  if (wheel && !wheelOpen && moving()) {
-    // Use the positions laid out by --x and --y so the radius stays in CSS.
-    let delay = 0;
-    for (const button of wheel.querySelectorAll<HTMLElement>('.plate-add')) {
-      const center = button.dataset.quickAddAction === 'scan-food';
-      const x = (wheel.clientWidth - button.offsetWidth) / 2 - button.offsetLeft;
-      const y = (wheel.clientHeight - button.offsetHeight) / 2 - button.offsetTop;
-      animate(button, [{ transform: center ? 'scale(0.9)' : `translate(${x}px,${y}px) scale(0.45)`, opacity: center ? 1 : 0 },
-        { transform: 'none', opacity: 1 }], 220, center ? 0 : delay);
-      if (!center) delay += 16;
-    }
-    if (!fabOpen) feel('selection');
+  const wheel = app.querySelector<HTMLElement>('.plate-add-layer .add-wheel');
+  const view = wheel?.dataset.wheelView;
+  if (wheel && view !== wheelView && moving()) {
+    // The whole wheel opens from its middle. After More only the ring is new, so only the ring moves.
+    const grow = (selector: string) => wheel.querySelectorAll<HTMLElement>(selector).forEach((part, index) =>
+      animate(part, [{ transform: part.matches('.is-middle') ? 'scale(0.9)' : 'scale(0.55)', opacity: 0 }, { transform: 'none', opacity: 1 }], 220, index * 14));
+    for (const kind of wheelView ? ['.is-ring'] : ['.is-middle', '.is-ring', '.is-rim']) { grow(`.wheel-shape${kind}`); grow(`.wheel-part${kind}`); }
+    feel('selection');
   }
   if (open !== fabOpen) {
     animate(app.querySelector('.app-nav-fab > .material-symbols-outlined'),
       [{ transform: open ? 'rotate(0deg)' : 'rotate(45deg)' }, { transform: open ? 'rotate(45deg)' : 'rotate(0deg)' }], 220);
   }
-  wheelOpen = !!wheel;
+  wheelView = view;
   fabOpen = open;
 }
 
@@ -223,7 +218,8 @@ function reset() {
   table = water = weight = reading = undefined;
   shares.clear();
   boxes.clear();
-  wheelOpen = fabOpen = haptics = false;
+  wheelView = undefined;
+  fabOpen = haptics = false;
 }
 
 export function initPlateMotion() {

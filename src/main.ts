@@ -922,8 +922,10 @@ window.closeQuickAdd = () => {
 
 window.selectQuickAddAction = (actionId: QuickAddActionId) => {
   const state = store.getState();
-  if (!state.quickAddOpen || state.quickAddView !== 'primary' || !QUICK_ADD_ACTIONS.some(action => action.id === actionId)) return;
-  if (actionId === 'more') { transitionQuickAddMenu('special'); return; }
+  // In the plate look the rim stays while More is open, so its actions work there too.
+  const isMoreOpen = isPlateLook() && state.quickAddView === 'special';
+  if (!state.quickAddOpen || !(state.quickAddView === 'primary' || isMoreOpen) || !QUICK_ADD_ACTIONS.some(action => action.id === actionId)) return;
+  if (actionId === 'more') { transitionQuickAddMenu(isMoreOpen ? 'primary' : 'special'); return; }
   // A single dispatcher makes it easy to replace the menu's actions without
   // putting navigation logic into the presentation component.
   screenTransitions.dismissDialog('quick-add-backdrop', () => {
@@ -943,6 +945,8 @@ window.selectQuickAddAction = (actionId: QuickAddActionId) => {
 
 /** Exit and reopen through the shared dialog lifecycle, keeping one active sheet. */
 function transitionQuickAddMenu(view: 'primary' | 'special' | 'tool', toolId: SpecialProgramToolId | null = null) {
+  // The wheel only changes its ring: nothing closes, and nothing opens again.
+  if (isPlateLook() && view !== 'tool' && store.getState().quickAddView !== 'tool') { store.openQuickAddView(view); return; }
   screenTransitions.dismissDialog('quick-add-backdrop', () => {
     store.closeQuickAdd();
     store.openQuickAddView(view, toolId);

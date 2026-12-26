@@ -19,7 +19,7 @@ export interface QuickAddAction {
   readonly icon: string;
   readonly label: string;
   readonly description: string;
-  /** The plate look: a word or two that fits on a round button, and its own icon. */
+  /** The plate look: a word or two that fits on a part of the wheel, and its own icon. */
   readonly plate?: { readonly label: string; readonly icon?: string };
   readonly badge?: 'Setup pending' | 'Prototype';
 }
@@ -71,14 +71,14 @@ export const QUICK_ADD_ACTIONS: readonly QuickAddAction[] = [
   },
   {
     id: 'meal-prep',
-    plate: { label: 'plate-add-prep', icon: 'ac_unit' },
+    plate: { label: 'wheel-prep', icon: 'ac_unit' },
     icon: 'kitchen',
     label: 'Meal prep',
     description: 'Log a box from food you cooked ahead',
   },
   {
     id: 'shared-table',
-    plate: { label: 'Shared dishes' },
+    plate: { label: 'wheel-shared' },
     icon: 'groups',
     label: 'Shared dishes',
     description: 'Log your share of dishes everyone ate from',

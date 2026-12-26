@@ -11843,5 +11843,16 @@
   "Turn a dish you log often into your own version: less rice, an extra egg, less oil": { "en": "Turn a dish you log often into your own version: less rice, an extra egg, less oil", "th": "ปรับเมนูที่กินบ่อยเป็นแบบของฉัน เช่น ข้าวน้อยลง ไข่เพิ่ม น้ำมันน้อย" },
   "See the usual plate and yours side by side, then log yours with one tap": { "en": "See the usual plate and yours side by side, then log yours with one tap", "th": "เห็นจานปกติกับจานของคุณเทียบกัน แล้วลงมื้อได้ในกดเดียว" },
   "Plan changed that day?": { "en": "Plan changed that day?", "th": "วันนั้นแผนเปลี่ยนไหม" },
-  "Logged protein averaged {0} g on {1} days with complete values, below your target. Greek yogurt, eggs or chicken can add protein.": { "en": "Logged protein averaged {0} g on {1} days with complete values, below your target. Greek yogurt, eggs or chicken can add protein.", "th": "โปรตีนที่บันทึกเฉลี่ย {0} กรัม จาก {1} วันที่มีค่าครบ ยังต่ำกว่าเป้า ลองเพิ่มกรีกโยเกิร์ต ไข่ หรือไก่" }
+  "Logged protein averaged {0} g on {1} days with complete values, below your target. Greek yogurt, eggs or chicken can add protein.": { "en": "Logged protein averaged {0} g on {1} days with complete values, below your target. Greek yogurt, eggs or chicken can add protein.", "th": "โปรตีนที่บันทึกเฉลี่ย {0} กรัม จาก {1} วันที่มีค่าครบ ยังต่ำกว่าเป้า ลองเพิ่มกรีกโยเกิร์ต ไข่ หรือไก่" },
+  "wheel-unlock": { "en": "Unlock\nin goals", "th": "ปลดล็อก\nในเป้าหมาย" },
+  "wheel-hidden-fat-scanner": { "en": "Hidden fat", "th": "ไขมันแฝง" },
+  "wheel-protein-splitter": { "en": "Split\nprotein", "th": "แบ่งโปรตีน" },
+  "wheel-protein-radar": { "en": "Protein\nradar", "th": "เรดาร์\nโปรตีน" },
+  "wheel-fat-gauge": { "en": "Fat\ngauge", "th": "มาตรวัด\nไขมัน" },
+  "wheel-phase-cycle": { "en": "Phase\n& cycle", "th": "ช่วง\nโปรแกรม" },
+  "wheel-recomp-matrix": { "en": "Recomp", "th": "ปรับสัดส่วน" },
+  "wheel-prep": { "en": "In the\nfridge", "th": "ในตู้เย็น" },
+  "wheel-shared": { "en": "Shared\ndishes", "th": "จานแชร์" },
+  "wheel-back": { "en": "Back", "th": "กลับ" },
+  "Tools for Mini Cut and Lean Bulk": { "en": "Tools for Mini Cut and Lean Bulk", "th": "เครื่องมือสำหรับ Mini Cut และ Lean Bulk" }
 }

@@ -24,23 +24,6 @@
 
 /* quick add opens on the leaf */
 :root:root[data-look="plate"] #quick-add-sheet { background: var(--plate-leaf-soft); }
-.add-wheel { position: relative; width: 100%; max-width: 356px; aspect-ratio: 1; margin: 2px auto 20px; container-type: inline-size; }
-.add-wheel > .plate-glass { inset: 0; }
-.add-wheel > .plate-glass::before { inset: 27%; }
-:root:root[data-look="plate"] .add-wheel > .quick-add-action-tile { position: absolute; z-index: 2; left: calc(50% + 36.5cqw * var(--x, 0)); top: calc(50% + 36.5cqw * var(--y, 0)); width: 25cqw; height: 25cqw; min-height: 0; margin: -12.5cqw 0 0 -12.5cqw; padding: 0 2px; gap: 1px; justify-content: center; border-radius: 50%; border: 1px solid var(--lg-edge); background: rgb(255 255 255 / 0.62); box-shadow: 0 4px 10px rgb(40 60 10 / 0.20); }
-:root:root.dark[data-look="plate"] .add-wheel > .quick-add-action-tile { background: rgb(9 32 22 / 0.78); }
-.add-wheel > :nth-child(3) { --y: -1; } .add-wheel > :nth-child(4) { --x: .707; --y: -.707; } .add-wheel > :nth-child(5) { --x: 1; } .add-wheel > :nth-child(6) { --x: .707; --y: .707; }
-.add-wheel > :nth-child(7) { --y: 1; } .add-wheel > :nth-child(8) { --x: -.707; --y: .707; } .add-wheel > :nth-child(9) { --x: -1; } .add-wheel > :nth-child(10) { --x: -.707; --y: -.707; }
-:root:root[data-look="plate"] .add-wheel > .quick-add-action-tile:nth-child(2) { width: 40cqw; height: 40cqw; margin: -20cqw 0 0 -20cqw; background: var(--ui-action); color: var(--ui-on-action); border-color: transparent; }
-.add-wheel .quick-add-action-icon { width: auto; height: auto; padding: 0; background: none; box-shadow: none; border: 0; color: inherit; }
-.add-wheel .quick-add-action-label { font-size: 12px; line-height: 1.25; text-align: center; }
-.add-wheel > :nth-child(2) .quick-add-action-label { font-size: 17px; } .add-wheel > :nth-child(2) .quick-add-action-icon .material-symbols-outlined { font-size: 38px; }
-:root[data-look="plate"] .add-wheel .quick-add-action-badge { position: static; padding: 0 5px; font-size: 11px; line-height: 1.35; background: none; border: 0; color: inherit; margin: 0; }
-@media (max-width: 374px) {
-  .add-wheel { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 8px; aspect-ratio: auto; } .add-wheel > .plate-glass { display: none; }
-  :root:root[data-look="plate"] .add-wheel > .quick-add-action-tile, :root:root[data-look="plate"] .add-wheel > .quick-add-action-tile:nth-child(2) { position: static; width: auto; height: auto; min-height: 92px; margin: 0; border-radius: 28px; }
-  .add-wheel > :nth-child(2) .quick-add-action-label { font-size: 12px; } .add-wheel > :nth-child(2) .quick-add-action-icon .material-symbols-outlined { font-size: 25px; }
-}
 
 /* fill my day */
 .fill-plate { position: relative; display: grid; place-items: center; width: 104px; aspect-ratio: 1; }
