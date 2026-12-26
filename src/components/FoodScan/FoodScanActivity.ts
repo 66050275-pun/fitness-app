@@ -3,12 +3,28 @@ import { store } from '../../store/appState.ts';
 import { escapeHtml } from '../../utils/sanitize.ts';
 import { creditsAtStake, scanActivityDetail, scanActivityLabel, scanQueuePercent } from '../../utils/foodScanQueue.ts';
 import { paysWithCredits } from '../../services/scanCredits.ts';
+import { COUNTDOWN_SECONDS } from '../../utils/scanCountdown.ts';
 import { foodScanActivityLayout } from './FoodScanActivityLayout.ts';
 import type { FoodScanItem, FoodScanState } from '../../types/index.ts';
 
 /** With credits, until the photo has left: a slow look into the food library, for example. */
 export function isFreeToCancel({ status, paid, choices, selectedCandidateId }: FoodScanItem): boolean {
   return status === 'analyzing' && (choices ? !selectedCandidateId : !paid?.isSent) && paysWithCredits();
+}
+
+/** Fills up in the 3 seconds before a photo is sent. The style sheet moves it, so the page is not drawn again for it. */
+export const COUNTDOWN_BAR = '<span class="countdown-bar" aria-hidden="true"><span></span></span>';
+/** A bar that was drawn late goes on from where the time is. Without motion it grows once a second. */
+function runCountdownBars({ countdown }: FoodScanState): void {
+  if (!countdown) return;
+  for (const bar of document.querySelectorAll<HTMLElement>('.countdown-bar > span')) {
+    bar.style.setProperty('--countdown-part', String(1 - countdown.seconds / COUNTDOWN_SECONDS));
+    if (bar.dataset.start === String(countdown.startedAt)) continue;
+    bar.dataset.start = String(countdown.startedAt);
+    // Another press starts the 3 seconds again, also for a bar that is there already.
+    bar.style.animation = 'none'; void bar.offsetWidth; bar.style.animation = '';
+    bar.style.animationDelay = `${Math.round(countdown.startedAt - performance.now())}ms`;
+  }
 }
 
 /** What the pill says. With credits it also has the countdown, what a cancel would cost, and what one has cost. */
@@ -49,6 +65,7 @@ export function renderFoodScanActivity(): string {
       <span class="min-w-0 flex-1 text-left">
         <span class="block font-heading font-bold text-sm leading-snug" id="scan-activity-label" role="status">${escapeHtml(label)}</span>
         <span class="block text-xs text-ui-muted" id="scan-activity-detail">${escapeHtml(detail)}</span>
+        ${scan.countdown ? COUNTDOWN_BAR : ''}
         <span class="sr-only" id="scan-activity-progress">${trHtml('Workflow progress: {0}%. Open the queue for individual results.', percent)}</span>
       </span>
       <span class="material-symbols-outlined shrink-0" aria-hidden="true">chevron_right</span>
@@ -76,4 +93,5 @@ export function refreshFoodScanActivity(): void {
   if (accessibleProgress) accessibleProgress.textContent = tr('Workflow progress: {0}%. Open the queue for individual results.', percent);
   const detail = document.getElementById('scan-activity-detail');
   if (detail) detail.textContent = texts.detail;
+  runCountdownBars(scan);
 }

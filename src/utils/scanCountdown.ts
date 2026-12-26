@@ -9,6 +9,8 @@ export interface ScanGate {
   /** Resolves when the time is over, or rejects with ScanGateStopped. */
   readonly done: Promise<void>;
   readonly secondsLeft: number;
+  /** On the clock that came from outside. */
+  readonly startedAt: number;
   readonly state: 'running' | 'over' | 'stopped';
   /** Does nothing when it is over or stopped already. */
   cancel(reason: string): void;
@@ -22,8 +24,9 @@ interface ScanGateOptions {
   onTick?: (secondsLeft: number) => void;
 }
 
-export function createScanGate({ feature, seconds = 3, now, setTimer, clearTimer, onTick }: ScanGateOptions): ScanGate {
-  const end = now() + seconds * 1000;
+export const COUNTDOWN_SECONDS = 3;
+export function createScanGate({ feature, seconds = COUNTDOWN_SECONDS, now, setTimer, clearTimer, onTick }: ScanGateOptions): ScanGate {
+  const startedAt = now(), end = startedAt + seconds * 1000;
   let state: ScanGate['state'] = 'running', timer: unknown;
   let open!: () => void, close!: (error: Error) => void;
   const done = new Promise<void>((resolve, reject) => { open = resolve; close = reject; });
@@ -38,7 +41,7 @@ export function createScanGate({ feature, seconds = 3, now, setTimer, clearTimer
   };
   wait();
   return {
-    feature, done,
+    feature, done, startedAt,
     get secondsLeft() { return secondsLeft(); },
     get state() { return state; },
     cancel(reason) {

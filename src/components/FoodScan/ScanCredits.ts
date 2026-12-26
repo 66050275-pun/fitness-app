@@ -5,7 +5,7 @@ import { escapeHtml } from '../../utils/sanitize.ts';
 import { creditsProblem, CREDITS_PROBLEMS, paysWithCredits, scanPrice, type CreditsProblem } from '../../services/scanCredits.ts';
 import { creditsAtStake } from '../../utils/foodScanQueue.ts';
 import { getFoodAnalysisBackend } from '../../services/foodAnalysisBackend.ts';
-import { isFreeToCancel } from './FoodScanActivity.ts';
+import { COUNTDOWN_BAR, isFreeToCancel } from './FoodScanActivity.ts';
 import type { FoodScanItem, FoodScanState } from '../../types/index.ts';
 
 function renderCreditsButton(problem: CreditsProblem | null, id: string): string {
@@ -41,6 +41,7 @@ export function renderCheckingCredits(): string { return `<p class="scan-help" r
 export function renderCountdown({ countdown }: FoodScanState): string {
   return countdown ? `<section id="scan-countdown" class="phasic-tool-note scan-countdown" aria-label="${trHtml('Countdown before the AI')}">
     <span id="scan-countdown-number" class="scan-countdown-number ui-number" aria-hidden="true">${countdown.seconds}</span>
+    ${COUNTDOWN_BAR}
     <p id="scan-countdown-text" role="status">${trHtml('Sending your photo to the AI in 3 seconds. Cancel now and no credits are used. After it is sent, canceling does not return them.')}</p>
     <p class="scan-help">${countdown.items.length > 1 ? upTo(countdown.price, countdown.items.length)
       : trHtml('Uses {0} credits.', countdown.price)}</p>

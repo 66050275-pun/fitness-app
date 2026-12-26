@@ -581,6 +581,19 @@ test('the number runs on the page itself, on the scanner and in the pill', async
   for (let second = 0; second < 3; second++) { seen.push(`${big.textContent} ${small.textContent}`); await pass(1000); } assert.deepEqual(seen, ['3 3', '2 2', '1 1']);
 });
 
+test('a bar fills up in the 3 seconds, on the scanner and in the pill, and a bar that is drawn late goes on from there', async () => {
+  const { refreshFoodScanActivity } = await import('../src/components/FoodScan/FoodScanActivity.ts'), before = document.querySelectorAll, bars: { dataset: Record<string, string>; part: string; style: Record<string, unknown> }[] = [];
+  const draw = () => { const bar = { dataset: {}, part: '', style: { setProperty: (_name: string, value: string) => { bar.part = value; } } as Record<string, unknown> }; bars.push(bar); };
+  Object.assign(document, { querySelectorAll: (selector: string) => selector === '.countdown-bar > span' ? bars : [] });
+  try {
+    library(); await addPhotos(); draw(); assert.doesNotMatch(screens.scanner(), /countdown-bar/); window.scanAnalyzePhoto(); assert.match(screens.scanner(), /class="countdown-bar" aria-hidden="true"/);
+    await pass(1500); app.store.setScreen('diary'); assert.match(screens.pill(), /class="countdown-bar" aria-hidden="true"/); draw(); refreshFoodScanActivity(); await pass(1000); refreshFoodScanActivity();
+    assert.deepEqual(bars.map(bar => [bar.style.animationDelay, Number(bar.part).toFixed(2)]), [['0ms', '0.67'], ['-1500ms', '0.67']]);
+    app.store.openScannerMode('food'); window.scanCancelCountdown(); await settle(); assert.doesNotMatch(screens.scanner(), /countdown-bar/); clock.now += 60_000;
+    window.scanAnalyzePhoto(); assert.deepEqual(bars.map(bar => bar.style.animationDelay), ['0ms', '0ms'], 'another countdown begins at the left');
+  } finally { Object.assign(document, { querySelectorAll: before }); }
+});
+
 test('what a cancel costs is on the open scanner as soon as the photo has left, then with the price of the server', async () => {
   library(); await addPhotos(); window.scanAnalyzePhoto(); app.store.setScreen('diary'); app.store.openScannerMode('food'); await pass(2900); assert.doesNotMatch(screens.scanner(), /you lose/); await pass(100); app.store.openScannerMode('food'); await settle(); assert.match(screens.scanner(), CREDITS_LOST);
   const before = draws; start(uploads()[0]!.id, 5); assert.ok(draws > before, 'the open scanner is drawn again'); assert.match(screens.scanner(), /If you cancel now, you lose 5 credits\./);

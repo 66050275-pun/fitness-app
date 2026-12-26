@@ -720,7 +720,7 @@ export interface FoodScanState {
   started: boolean;
   running: boolean;
   /** Only while scans use credits: the seconds before these photos go to the AI, and what one of them costs. */
-  countdown?: { seconds: number; items: string[]; price: number } | null;
+  countdown?: { seconds: number; items: string[]; price: number; startedAt: number } | null;
   /** The app asks whether there are enough credits. The countdown comes after that. */
   checkingCredits?: boolean;
   /** What became of the last cancel, for example. */
