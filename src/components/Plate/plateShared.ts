@@ -1,3 +1,4 @@
+import { shareTagPosition } from '../../utils/shareTagPosition.ts';
 import { tr, trHtml } from '../../i18n/index.ts';
 import { store } from '../../store/appState.ts';
 import type { MealType, SharedDish, SharedTableDraft } from '../../types/index.ts';
@@ -49,12 +50,10 @@ function choices(dish: SharedDish, people: number): string {
 function dishOnTable(dish: SharedDish, people: number, style: string, on: boolean): string {
   const fraction = shareFraction(dish.choice, people);
   const kcal = myShare(dish, people).calories;
-  // The slice starts at twelve o'clock and goes clockwise; the number stands in the middle of it.
-  const turn = fraction * Math.PI;
-  const at = fraction > 0.94 || fraction === 0 ? [50, 50] : [50 + 33 * Math.sin(turn), 50 - 33 * Math.cos(turn)];
+  const { left, top } = shareTagPosition(fraction);
   return `<li class="plate-item" style="${style}"><button type="button" id="shared-dish-${escapeHtml(dish.id)}" aria-pressed="${on}" onclick="window.pickPlateDish(${htmlJsArg(dish.id)})"
     aria-label="${escapeHtml(`${dish.name}. ${fraction > 0 ? tr('Your share: {0} kcal', kcal === null ? tr('unknown') : whole(kcal)) : tr('Your share: nothing')}`)}">${renderSharePlate(dish, people)}
-    <b class="plate-share-tag ui-number" aria-hidden="true" style="left:${at[0]!.toFixed(1)}%;top:${at[1]!.toFixed(1)}%">${fraction === 0 ? '0' : kcal === null ? '?' : whole(kcal)}</b></button></li>`;
+    <b class="plate-share-tag ui-number" aria-hidden="true" style="left:${left};top:${top}">${fraction === 0 ? '0' : kcal === null ? '?' : whole(kcal)}</b></button></li>`;
 }
 
 /** The sheet at the bottom: what of the table is the user's. Redrawn alone while the percent slider moves. */

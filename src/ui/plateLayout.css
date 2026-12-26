@@ -50,13 +50,13 @@
 .plate-head::before { content: ''; position: absolute; inset: 0 0 -14px; z-index: -1; pointer-events: none; -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); -webkit-mask: linear-gradient(#000 62%, transparent); mask: linear-gradient(#000 62%, transparent); }
 .plate-head-title { flex: 1; min-width: 0; } .plate-head h1 { font: 700 22px/1.25 var(--ui-font-heading); overflow-wrap: anywhere; } .plate-head.is-tab h1 { padding-left: 8px; font-size: 24px; }
 .plate-head p { font-size: 14px; line-height: 1.35; font-weight: 600; }
-:root:root[data-look="plate"] .plate-header { padding: 10px 12px; }
+:root:root[data-look="plate"] .plate-header { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; padding: 10px 12px; }
 :root:root[data-look="plate"] .plate-tabs { min-height: 46px; padding: 0 9px; } :root:root[data-look="plate"] .plate-tabs button { min-height: 46px; padding: 0 7px; font-size: 18px; font-weight: 500; color: var(--ui-text); }
 :root:root[data-look="plate"] .plate-tabs [aria-current="page"] { font-weight: 700; text-decoration: none; }
 :root:root[data-look="plate"] .plate-header-actions { min-height: 46px; padding: 0 5px; } :root:root[data-look="plate"] .plate-header-actions button { width: 41px; height: 46px; } .plate-header-actions .material-symbols-outlined { font-size: 24px; }
 :root:root[data-look="plate"] .plate-header-actions img { width: 30px; height: 30px; }
-:root:root[data-look="plate"] .plate-date { position: absolute; left: 0; right: 0; top: calc(var(--ui-shell-top-inset, 0px) + 10px); justify-content: center; min-height: 46px; padding: 0 0 0 80px; pointer-events: none; flex-direction: column; flex-wrap: nowrap; gap: 0; }
-:root:root[data-look="plate"] .plate-date h1 { font: 600 13.5px/1.4 var(--ui-font-body); white-space: nowrap; } .plate-date button { pointer-events: auto; font-size: 12.5px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; min-height: 24px; } .plate-date p { font-size: 11.5px; font-weight: 600; } .plate-date p .material-symbols-outlined { font-size: 13px; }
+:root:root[data-look="plate"] .plate-date { justify-content: center; min-height: 46px; padding: 0; text-align: center; flex-direction: column; flex-wrap: nowrap; gap: 0; }
+:root:root[data-look="plate"] .plate-date h1 { font: 600 13.5px/1.4 var(--ui-font-body); text-wrap: balance; } .plate-date button { font-size: 12.5px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; min-height: 24px; } .plate-date p { font-size: 11.5px; font-weight: 600; } .plate-date p .material-symbols-outlined { font-size: 13px; }
 
 /* bottom bar: one glass pill, the add button inside */
 :root:root[data-look="plate"] .app-bottom-nav { width: calc(100% - 28px); max-width: 402px; min-height: 66px; padding: 5px 6px; align-items: center; gap: 0; border: 0; border-radius: 33px; background: rgb(255 255 255 / 0.50); color: var(--ui-text);
@@ -70,7 +70,7 @@
 
 /* Home */
 :root:root[data-look="plate"] .dashboard-main { gap: 14px; padding: 0 12px 28px; }
-.dashboard-main > .plate-table { margin-top: -26px; }
+.dashboard-main > .plate-table { margin-top: -8px; }
 .plate-label.is-beside { bottom: auto; transform: translate(-50%, -50%); padding: 0; background: none; box-shadow: none; color: var(--ui-text); font-size: 14px; } .plate-label.is-beside b { font-size: 17px; }
 .plate-burned { text-align: center; font-size: 14px; font-weight: 600; margin-top: 2px; } .plate-burned b { font: 700 17px var(--ui-font-heading); }
 .plate-stage .plate-glass > strong { font-size: clamp(32px, 13.4cqw, 53px); } .plate-stage .plate-glass > span { font-size: 14px; }
@@ -84,7 +84,12 @@
 .plate-water button { display: grid; place-items: center; width: 38px; height: 46px; }
 .plate-ideas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 10px; } .plate-ideas button { display: flex; flex-direction: column; align-items: center; width: 100%; text-align: center; font: 600 14.5px/1.35 var(--ui-font-heading); }
 .plate-ideas .plate-dish { width: min(100%, var(--dish)); margin-bottom: 7px; } .plate-ideas li { display: flex; align-items: end; } .plate-ideas button > span:nth-child(2) { overflow-wrap: anywhere; } .plate-ideas small { font: 500 13px/1.4 var(--ui-font-body); }
-@media (max-width: 359px) { :root:root[data-look="plate"] .plate-tabs button { font-size: 16px; padding: 0 5px; } :root:root[data-look="plate"] .plate-date { padding-left: 62px; } :root:root[data-look="plate"] .plate-date h1 { font-size: 12px; } }
+@media (max-width: 411px) {
+  :root:root[data-look="plate"] .plate-header { padding-inline: 8px; gap: 4px; }
+  :root:root[data-look="plate"] .plate-tabs { padding-inline: 5px; }
+  :root:root[data-look="plate"] .plate-tabs button { font-size: clamp(15px, 4.3vw, 17px); padding-inline: 5px; }
+  :root:root[data-look="plate"] .plate-date h1 { font-size: clamp(12px, 3.35vw, 13px); }
+}
 .plate-icon { width: 1em; height: 1em; font-size: 25px; fill: currentColor; }
 .plate-water-drop { display: grid; } .plate-water-drop .plate-icon { font-size: 20px; }
 
@@ -169,7 +174,7 @@ html:has(.plate-add-layer) :is(.plate-header, .plate-date, .plate-head) { visibi
 .share-plate { position: relative; display: block; width: 100%; aspect-ratio: 1; }
 .share-rest { position: absolute; inset: 0; border-radius: 50%; background: rgb(211 227 138 / 0.74); -webkit-mask: conic-gradient(transparent var(--share), #000 0); mask: conic-gradient(transparent var(--share), #000 0); } .dark .share-rest { background: rgb(28 72 52 / 0.78); }
 .share-plate::after { content: ''; position: absolute; inset: 0; z-index: 1; border-radius: 50%; background: conic-gradient(from -1deg, #fff 0.6%, transparent 0 var(--share), #fff 0 calc(var(--share) + 0.6%), transparent 0); }
-.share-plate[style*=":100.0%"]::after, .share-plate[style*=":0.0%"]::after { display: none; }
+.share-plate.is-unsliced::after { display: none; }
 .plate-shared .plate-item > button[aria-pressed="true"] { outline: 3px solid var(--ui-action); outline-offset: 3px; } .plate-shared .plate-item:only-child > button { outline: 0; }
 .plate-share-tag { position: absolute; z-index: 2; transform: translate(-50%, -50%); padding: 1px 10px; border-radius: 15px; background: #133a29; color: #fff; font: 700 17px/1.5 var(--ui-font-heading); }
 .plate-shared-row { display: flex; align-items: center; justify-content: space-between; } .plate-shared-row .plate-link { font-size: 14px; padding: 0 8px; }

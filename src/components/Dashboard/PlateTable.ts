@@ -33,12 +33,18 @@ export function renderPlateTable(data: DashboardEnergy, meals: readonly MealItem
   const label = (dish: PlacedDish, html: string) => `<span class="plate-label${dish.text ? ' is-beside' : table.plate && dish.y < table.plate.y ? ' is-above' : ''}" aria-hidden="true"${dish.text
     ? ` style="left:${((dish.text.x - dish.x) / dish.d * 100 + 50).toFixed(1)}%;top:${((dish.text.y - dish.y) / dish.d * 100 + 50).toFixed(1)}%"` : ''}>${html}</span>`;
   const items = table.dishes.map(dish => {
-    if (dish.id === 'earlier') return `<li class="plate-item" style="${box(dish)}"><button id="plate-earlier" type="button" onclick="window.navigateApp('diary')"
+    if (dish.id === 'earlier') return `<li class="plate-item" data-dish-id="earlier" style="${box(dish)}"><button id="plate-earlier" type="button" onclick="window.navigateApp('diary')"
       aria-label="${trHtml('{0} earlier meals, {1} kcal. View Diary', earlier.length, formatDisplayNumber(dish.kcal, 0))}"><span class="plate-dish is-plain"><strong>+${earlier.length}</strong></span>
       ${label(dish, `<b class="ui-number">${formatDisplayNumber(dish.kcal, 0)}</b>`)}</button></li>`;
     const meal = shown.find(item => item.id === dish.id)!;
     const name = mealLabel(meal, meal.name);
-    return `<li class="plate-item" style="${box(dish)}"><button id="plate-meal-${escapeHtml(meal.id)}" type="button" onclick="window.openMealDetail(${htmlJsArg(meal.id)})"
+    const macros = (['protein', 'carbs', 'fat'] as const).flatMap(key => {
+      const grams = getMealNutrientForDisplay(meal, key);
+      return grams === null ? [] : [`${tr('plate-' + key)} ${formatDisplayNumber(grams, 0)} ${tr('g-short')}`];
+    }).join(' · ');
+    return `<li class="plate-item" data-dish-id="${escapeHtml(meal.id)}" style="${box(dish)}">
+      <button id="plate-meal-${escapeHtml(meal.id)}" type="button" data-peek-title="${escapeHtml(name)}" data-peek-macros="${escapeHtml(macros)}"
+      aria-description="${escapeHtml(macros)}" onclick="window.openMealDetail(${htmlJsArg(meal.id)})"
       aria-label="${trHtml('{0}, {1}, {2} kcal. Open details', name, tr(meal.mealType), dish.kcal === null ? tr('unknown') : formatDisplayNumber(dish.kcal, 0))}">${renderPlateDish(meal, sharp.has(meal.id))}
       ${label(dish, `<b class="ui-number">${dish.kcal === null ? '?' : formatDisplayNumber(dish.kcal, 0)}</b> ${trHtml(`plate-${meal.mealType}`)}`)}</button></li>`;
   }).join('');
@@ -48,7 +54,7 @@ export function renderPlateTable(data: DashboardEnergy, meals: readonly MealItem
     <h2 id="dashboard-energy-title" class="sr-only" tabindex="-1">${trHtml('Daily Energy Budget')}</h2>
     <div class="plate-stage" style="aspect-ratio:${table.width}/${table.height.toFixed(1)}">
       ${dishes.length ? `<ul>${items}</ul>` : ''}
-      ${table.plate ? `<div class="plate-glass" style="${box(table.plate)}">${reading}</div>` : ''}
+      ${table.plate ? `<div class="plate-glass" data-kcal="${balance.value}" style="${box(table.plate)}">${reading}</div>` : ''}
     </div>
     ${table.plate ? '' : `<p class="plate-over ${balance.isOver ? 'is-over' : ''}">${reading}</p>`}
     ${data.burned > 0 ? `<p class="plate-burned"><b class="ui-number">+${formatDisplayNumber(data.burned, 0)}</b> ${trHtml('from exercise')}</p>` : ''}

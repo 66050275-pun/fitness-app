@@ -8,13 +8,19 @@ Reference date: 2026-10-24. Shared semantic tokens live in `src/ui/theme.css`; T
 
 - **App Settings → App look** switches between the glass plate look and the classic look described in the rest of this file. The choice is separate from light, dark and system. `src/utils/look.ts` holds it; `DEFAULT_LOOK` there is the look of everyone who has not chosen.
 - The choice is `userPreferences.look` in the encrypted vault (`null` means not chosen). `nutriai_ui_look` in localStorage holds only `plate` or `classic`, so the lock screen has the right colours. `html[data-look]` is what CSS reads.
-- The plate look is four style sheets after `liquidGlass.css`: `plate.css` (colours, scan review), `plateFood.css` (dishes and food pages), `platePages.css` (weight plates, scanner photo) and `plateLayout.css` (the leaf, glass, page heads, the bar at the bottom and every page layout). They set the same `--ui-*` and `--lg-*` tokens as the classic look plus `--c-*`, the Tailwind colours. A new page that uses the shared tokens therefore works in both looks without extra CSS.
+- The plate look starts with four style sheets after `liquidGlass.css`: `plate.css` (colours, scan review), `plateFood.css` (dishes and food pages), `platePages.css` (weight plates, scanner photo) and `plateLayout.css` (the leaf, glass, page heads, the bar at the bottom and every page layout). They set the same `--ui-*` and `--lg-*` tokens as the classic look plus `--c-*`, the Tailwind colours. A new page that uses the shared tokens therefore works in both looks without extra CSS.
 - Idea: food is a round plate, its area follows its calories, and the empty glass plate is what is left today. A picture is never the only place a number appears.
 - The plate look lays its pages out itself. Each screen starts with `if (isPlateLook()) return …`, and those functions are in `src/components/Plate/` or at the end of the screen's file. They keep the ids and the `window.*` actions of the classic page, and everything a classic page can do has a place in the plate look; `tests/plate-look.test.ts` checks that. Do not remove the classic branch, and check a UI change in both looks, light and dark.
 - Page parts: `renderPlateTabs` (Home and Fitness) and `renderPlateHead` (every other page) in `PlateHeader.ts`; `.plate-pane` is a glass card, `.plate-sheet` the sheet at the bottom, `.plate-pill` and `.plate-round` glass buttons, `.plate-action` the one dark button. Dishes and discs stand on the leaf, not in cards. Text is Anuphan, headings and numbers K2D. The icon font has no filled style, so filled icons are drawings in `plateIcons.ts`.
 - The encryption bar shows only when something is not saved. The lock is in the head of Home, Fitness and Data & Privacy, and on the first page of a new user.
 - User photos keep their background and sit in a white rim. Nothing is cut out of a photo.
 - Leaf green is light, so text on it is dark ink (`--ui-text`, `--ui-muted`) and red, amber and blue have darker values than in the classic look. Keep 4.5:1.
+
+### Glass plate motion (2026-12-26)
+
+- `plateMotion.css` follows the layout sheets. On Home, the date occupies the space between the two controls. Tap a dish to open it, or hold for 260 ms, hover or focus it to preview the recorded macros. Only known nutrient amounts appear. Scrolling, Escape and vault lock dismiss the preview.
+- `syncPlateMotion` compares the new table with the last layout for the same day. The wheel opens from its centre, shared slices follow the selected portion, and the scale moves under a stationary needle. Keep the final value in the rendered markup. Cancel pending effects and discard session measurements on vault lock.
+- Respect both Reduce Motion settings. Keep the static water level, portion, weight and meal preview available. Haptic Feedback can also be turned off separately. These effects belong only to the plate look.
 
 ## Liquid Glass layer (2026-12-21)
 

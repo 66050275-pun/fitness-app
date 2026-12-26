@@ -5,7 +5,8 @@ import { renderSharedResults, renderSharedSummary, shareLineText } from './Share
 import { pickPlateDish } from '../components/Plate/plateShared.ts';
 import { getTodayKey, mealTypeForTime } from '../utils/dateUtils.ts';
 import { cleanShareChoice } from '../services/sharedTableDraft.ts';
-import { shareFraction } from '../utils/sharedTable.ts';
+import { previewPlateShare } from '../ui/plateMotion.ts';
+import { shareFraction, myShare } from '../utils/sharedTable.ts';
 import type { MealType, ShareChoice, SharedDishSheet } from '../types/index.ts';
 
 declare global {
@@ -73,7 +74,8 @@ export function bindSharedTable(): void {
     paint(`shared-readout-${id}`, `${Number(value)}%`);
     const line = document.getElementById(`shared-share-${id}`);
     if (line) line.textContent = shareLineText(next, current.people);
-    document.getElementById(`shared-plate-${id}`)?.setAttribute('style', `--share:${Number(value)}%`);
+    const plate = document.getElementById(`shared-plate-${id}`);
+    if (plate) previewPlateShare(plate, shareFraction(next.choice, current.people), myShare(next, current.people).calories);
     paint('shared-summary', renderSharedSummary({ ...current, dishes: current.dishes.map(item => item.id === id ? next : item) }));
   };
   window.setSharedPercent = (id, value) => { store.updateSharedDish(id, { choice: { kind: 'percent', value: Number(value) } }); };

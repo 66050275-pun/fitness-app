@@ -17,15 +17,15 @@ export function renderPlateTabs(state: AppHeaderState, section: 'nutrition' | 'f
     `<button id="dashboard-tab-${id}" type="button"${id === section ? ' aria-current="page"' : ''} onclick="window.navigateApp('${screen}')">${trHtml(label)}</button>`;
   return `<header class="plate-header sticky top-0">
     <nav class="plate-tabs" aria-label="${trHtml('Tracking sections')}">${tab('nutrition', 'dashboard', 'Nutrition')}${tab('fitness', 'fitness', 'Fitness')}</nav>
+    <div class="plate-date"><h1><span class="plate-weekday">${escapeHtml(weekday)}</span> ${escapeHtml(date)}</h1>
+      ${selectedDate !== today ? `<button id="app-header-today" type="button" onclick="window.selectDate(${htmlJsArg(today)})">${trHtml('Show today')}</button>`
+        : streak > 1 ? `<p>${icon('local_fire_department', true)}${escapeHtml(tr('{0} day streak', formatDisplayNumber(streak, 0)))}</p>` : ''}</div>
     <div class="plate-header-actions">
       <button id="plate-lock" type="button" onclick="document.getElementById('vault-lock')?.click()" aria-label="${trHtml('Lock NutriAI / ล็อกแอป')}">${icon('lock')}</button>
       <button id="app-header-profile" type="button" onclick="window.navigateApp('profile')" aria-label="${trHtml('Open Profile')}">${state.profileImageUrl
         ? `<img src="${escapeHtml(state.profileImageUrl)}" width="30" height="30" alt="">` : icon('account_circle')}</button>
     </div>
-  </header>
-  <div class="plate-date"><h1><span class="plate-weekday">${escapeHtml(weekday)}</span> ${escapeHtml(date)}</h1>
-    ${selectedDate !== today ? `<button id="app-header-today" type="button" onclick="window.selectDate(${htmlJsArg(today)})">${trHtml('Show today')}</button>`
-      : streak > 1 ? `<p>${icon('local_fire_department', true)}${escapeHtml(tr('{0} day streak', formatDisplayNumber(streak, 0)))}</p>` : ''}</div>`;
+  </header>`;
 }
 
 export interface PlateHeadOptions {

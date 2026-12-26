@@ -51,6 +51,8 @@ import './ui/plate.css';
 import './ui/plateFood.css';
 import './ui/platePages.css';
 import './ui/plateLayout.css';
+import './ui/plateMotion.css';
+import { initPlateMotion, syncPlateMotion } from './ui/plateMotion.ts';
 import { store, initializeStore, disposeStore } from './store/appState';
 import { ActiveScreen, DashboardWidgetId, FitnessObjective, MealType, RecommendationFocus, TrainingPlaceKind } from './types/index.ts';
 import type { EnergyLevel, FullnessLevel } from './types/index.ts';
@@ -2147,6 +2149,7 @@ document.addEventListener('backbutton', (e) => {
 });
 
 const screenTransitions = new ScreenTransitions();
+initPlateMotion();
 
 function renderApp() {
   const app = document.getElementById('app');
@@ -2303,6 +2306,7 @@ function renderApp() {
     ${renderProfileConfirmationModal()}
     ${renderSharedTableToast()}
   `);
+  syncPlateMotion(app, state);
   hydrateMealPhotos();
 
   if (currentScreen === 'onboarding') refreshOnboardingFeedback();

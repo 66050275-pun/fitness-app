@@ -47,7 +47,8 @@ export function renderPlateHydration(date: string, glasses: number, targetMl: nu
   const ideas = showFill && date === getTodayKey() && store.getState().userPreferences.fillMyDaySuggestions
     && store.getState().fillMyDayDismissedOn !== date ? store.getFillSuggestions(now).slice(0, 3) : [];
   const amount = glasses * 250;
-  const water = showWater ? `<div class="plate-water plate-pill" role="group" aria-label="${trHtml('Hydration Level')}">
+  const fill = targetMl > 0 ? clampProgressRatio(amount / targetMl) * 100 : 0;
+  const water = showWater ? `<div class="plate-water plate-pill" data-water-ml="${amount}" style="--water-fill:${fill}%" role="group" aria-label="${trHtml('Hydration Level')}">
       <span class="plate-water-drop">${renderFilledIcon('water_drop')}</span>
       <p id="dashboard-hydration-summary" role="status" aria-live="polite" aria-atomic="true"><b class="ui-number">${whole(amount)}</b> ${trHtml('ml')}<span class="sr-only"> ${targetMl > 0 ? trHtml('Target: {0} ml', whole(targetMl)) : ''}</span></p>
       ${glasses > 0 ? `<button id="dashboard-water-remove" type="button" onclick="window.removeWater(${htmlJsArg(date)})" aria-label="${trHtml('Remove 250 ml of water')}">${icon('remove')}</button>` : ''}

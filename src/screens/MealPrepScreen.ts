@@ -61,7 +61,7 @@ function renderPlatePrep(active: readonly MealPrepBatch[], finished: readonly Me
     const box = boxNutrition(batch, nextOpenBox(batch)!);
     const uneven = batch.shares.some(share => share !== batch.shares[0]);
     const id = escapeHtml(batch.id);
-    return `<li class="plate-shelf">
+    return `<li class="plate-shelf" data-batch-id="${id}">
       <div class="plate-shelf-top"><div><h2>${escapeHtml(batch.name)}</h2><p>${escapeHtml(cookedLabel(batch.cookedOn))}</p></div>
         <p class="plate-shelf-left"><b class="ui-number">${boxesLeft(batch)}</b> ${trHtml('of {0} boxes', batch.shares.length)}</p></div>
       ${renderPrepBoxes(batch)}

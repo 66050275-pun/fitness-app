@@ -2,6 +2,7 @@ import type { FoodDefinition, MealPrepBatch, SharedDish } from '../../types/inde
 import type { FillSuggestion } from '../../utils/fillMyDay.ts';
 import { store } from '../../store/appState.ts';
 import { shareFraction } from '../../utils/sharedTable.ts';
+import { escapeHtml } from '../../utils/sanitize.ts';
 import { renderFoodThumbnail, renderPhotoImage } from './FoodThumbnail.ts';
 import { renderPlateDish } from './PlateDish.ts';
 
@@ -32,7 +33,8 @@ export function renderFillPlate(item: FillSuggestion, left: number): string {
 export function renderSharePlate(dish: SharedDish, people: number): string {
   const food = dish.foodId ? store.getFoodDefinitionById(dish.foodId) : undefined;
   const plate = dish.photoId ? renderPlateDish({ photoId: dish.photoId, icon: 'restaurant' }) : foodPlate(food, 'restaurant');
-  return `<span class="share-plate" id="shared-plate-${dish.id.replace(/[^\w-]/g, '')}" style="--share:${(shareFraction(dish.choice, people) * 100).toFixed(1)}%" aria-hidden="true">${plate}<i class="share-rest"></i></span>`;
+  const fraction = shareFraction(dish.choice, people);
+  return `<span class="share-plate${fraction === 0 || fraction === 1 ? ' is-unsliced' : ''}" id="shared-plate-${escapeHtml(dish.id)}" style="--share:${(fraction * 100).toFixed(1)}%" aria-hidden="true">${plate}<i class="share-rest"></i></span>`;
 }
 
 /** A batch has a picture when it is one known food; a mixed dish shows a plain plate instead of one of its ingredients. */

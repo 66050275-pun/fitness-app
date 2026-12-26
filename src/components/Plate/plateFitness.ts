@@ -102,7 +102,7 @@ export function renderPlateActiveWorkout(workout: ActiveWorkoutSessionState): st
     </header>
     <main class="plate-main">
       <h1 class="plate-h2 is-large" tabindex="-1">${escapeHtml(exerciseLabel(exercise.name))}</h1>
-      <section class="set-stage" aria-label="${trHtml('Set {0} of {1}', set.setNumber, exercise.sets.length)}">
+      <section class="set-stage" data-set="${at}-${setIndex}" data-weight="${weighted ? set.weightKg : 0}" aria-label="${trHtml('Set {0} of {1}', set.setNumber, exercise.sets.length)}">
         ${renderSetDiscs(weighted && set.weightKg > 0 ? set.weightKg : null, reps, barbell)}
         <p><strong class="ui-number">${weighted && set.weightKg > 0 ? kg(set.weightKg) : reps}</strong> <span>${trHtml(weighted && set.weightKg > 0 ? 'kg' : 'reps')}</span>
           ${side ? `<small>${trHtml('{0} kg on each side', side.map(kg).join(' + '))}</small>` : ''}</p>
@@ -129,7 +129,7 @@ export function renderPlateActiveWorkout(workout: ActiveWorkoutSessionState): st
         <button type="button" id="active-workout-finish" onclick="window.finishActiveWorkout()">${trHtml('Finish')}</button></div>
       ${resting ? `<div class="set-rest" style="--rest:${restLeft.toFixed(1)}%"><button type="button" onclick="window.openRestTimer()" aria-label="${trHtml('Open rest timer')}">${trHtml(workout.restTimerPaused || isPaused ? 'Rest paused' : 'Rest left')} <b id="active-rest-timer-compact" class="ui-number">${store.formatTimerString(restTimerSeconds)}</b></button>
         <button type="button" onclick="window.skipRestTimer()">${trHtml('Skip Rest')}</button></div>`
-        : open >= 0 ? `<button type="button" id="active-set-done" class="plate-action" onclick="window.completeActiveSet(${at}, ${setIndex})">${trHtml('Set {0} done', set.setNumber)}</button>`
+        : open >= 0 ? `<button type="button" id="active-set-done" data-complete-set class="plate-action" onclick="window.completeActiveSet(${at}, ${setIndex})">${trHtml('Set {0} done', set.setNumber)}</button>`
           : `<button type="button" id="active-set-done" class="plate-action" onclick="window.${last ? 'finishActiveWorkout' : 'nextActiveExercise'}()">${trHtml(last ? 'Finish Workout' : 'Next Exercise')}</button>`}
     </div>
   </div>`;

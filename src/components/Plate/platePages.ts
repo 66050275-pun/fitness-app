@@ -32,7 +32,7 @@ export function renderWeightDial(value: number | null, unit: 'kg' | 'lb', label:
     }
   }
   return `<div class="weight-dial"><span class="plate-glass" aria-hidden="true"></span>
-    <svg viewBox="0 0 300 300" aria-hidden="true" focusable="false">${ticks}${numbers}${value === null ? '' : '<path class="weight-needle" d="M150 8l8 24h-16Z"/>'}</svg>
+    <svg viewBox="0 0 300 300" aria-hidden="true" focusable="false"><g class="weight-dial-scale">${ticks}${numbers}</g>${value === null ? '' : '<path class="weight-needle" d="M150 8l8 24h-16Z"/>'}</svg>
     <p><strong class="ui-number">${value === null ? '--' : value.toFixed(1)}</strong><span>${trHtml(unit)}${note ? ` ${escapeHtml(note)}` : ''}</span><span class="sr-only">${trHtml(label)}</span></p></div>`;
 }
 
@@ -75,8 +75,8 @@ export function renderSetDiscs(weightKg: number | null, reps: number, barbell: b
   const plates = barbell && weightKg ? platesPerSide(weightKg) : null;
   const different = plates ? [...new Set(plates)].slice(0, 3) : [];
   const tone = (load: number) => load >= 20 ? 'is-ink' : load >= 15 ? 'is-blue' : load >= 10 ? 'is-red' : load >= 5 ? 'is-green' : 'is-amber';
-  if (different.length) return `<div class="set-discs" aria-hidden="true">${different.map((load, i) => `<span class="weight-plate ${tone(load)}" style="width:${[100, 44, 27][different.length === 2 ? i : i === 1 ? 1 : i]}%">${i < 2 ? `<strong>${formatDisplayNumber(load, 2)}</strong>` : ''}${i === different.length - 1 ? '<i></i>' : ''}</span>`).join('')}</div>`;
-  return `<div class="set-discs" aria-hidden="true"><span class="weight-plate is-ink is-only" style="width:100%"><strong>${weightKg ? formatDisplayNumber(weightKg, 2) : formatDisplayNumber(reps, 0)}</strong><i></i><span>${trHtml(weightKg ? 'kg' : 'reps')}</span></span></div>`;
+  if (different.length) return `<div class="set-discs" aria-hidden="true">${different.map((load, i) => `<span class="weight-plate ${tone(load)}" data-plate-load="${load}" style="width:${[100, 44, 27][different.length === 2 ? i : i === 1 ? 1 : i]}%">${i < 2 ? `<strong>${formatDisplayNumber(load, 2)}</strong>` : ''}${i === different.length - 1 ? '<i></i>' : ''}</span>`).join('')}</div>`;
+  return `<div class="set-discs" aria-hidden="true"><span class="weight-plate is-ink is-only" data-plate-load="${weightKg ?? 0}" style="width:100%"><strong>${weightKg ? formatDisplayNumber(weightKg, 2) : formatDisplayNumber(reps, 0)}</strong><i></i><span>${trHtml(weightKg ? 'kg' : 'reps')}</span></span></div>`;
 }
 
 /** Profile: the day's target written on an empty plate, beside who it is for. */

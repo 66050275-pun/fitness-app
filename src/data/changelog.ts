@@ -19,6 +19,16 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    version: '1.13.0',
+    date: '2026-12-26',
+    build: 230,
+    title: 'A closer look at your plate',
+    highlights: [
+      'Hold a dish on Home to see its name, protein, carbs and fat.',
+      'Watch plates, water and weights respond as you log meals, drinks and sets.',
+    ]
+  },
+  {
     version: '1.12.1',
     date: '2026-12-25',
     build: 221,
