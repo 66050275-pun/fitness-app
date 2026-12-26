@@ -2644,9 +2644,7 @@ class Store {
     const draft = this.state.mealPrepDraft;
     if (!draft) return false;
     const shares = draft.equalShares && !draft.sharesLocked ? draft.shares.map(() => 1) : draft.shares;
-    // The scan of the finished dish is the batch, unless there are ingredients already: then nothing is counted twice unseen.
-    const scanned = !draft.ingredients.length && draft.scan ? this.manualMealPrepIngredient() : null;
-    const ingredients = scanned ? [scanned] : draft.ingredients;
+    const ingredients = this.mealPrepIngredients();
     const error = isFormScanOpen(this.formScanItem('mealPrep')) ? SCAN_NOT_FINISHED : !draft.name.trim() ? 'Give this dish a name first.'
       : !draft.cookedOn ? 'Choose the day you cooked it.'
         : ingredients.length === 0 ? 'Add at least one ingredient.'
@@ -2720,6 +2718,13 @@ class Store {
     if (!draft || !name) return null;
     return { id: `ingredient-${crypto.randomUUID()}`, name,
       amountLabel: isStillScanned(draft.manual, draft.scan) ? draft.scan.fields.amountLabel : '', nutrition: formNutrition(draft.manual, draft.scan) };
+  }
+
+  /** What a save takes. The scan of the finished dish is the batch, unless there are ingredients already: then nothing is counted twice unseen. */
+  public mealPrepIngredients(): MealPrepIngredient[] {
+    const draft = this.state.mealPrepDraft;
+    const scanned = draft?.scan && !draft.ingredients.length ? this.manualMealPrepIngredient() : null;
+    return scanned ? [scanned] : draft?.ingredients ?? [];
   }
 
   // --- Shared dishes ---

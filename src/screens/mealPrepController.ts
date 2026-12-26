@@ -90,6 +90,7 @@ export function bindMealPrep(): void {
   window.setMealPrepManual = (key, value) => {
     const current = draft();
     if (current) store.updateMealPrepDraft({ manual: { ...current.manual, [key]: value } }, false);
+    if (current?.scan) paintSummary();
   };
   window.addManualMealPrepIngredient = () => {
     const current = draft();

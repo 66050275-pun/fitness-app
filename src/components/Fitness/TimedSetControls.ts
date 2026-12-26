@@ -15,7 +15,7 @@ export function renderTimedSetControls(workout: ActiveWorkoutSessionState): stri
   const action = (id: string, label: string, onclick: string, klass: string, disabled = false) =>
     `<button type="button" id="${id}" class="${klass} min-h-12 py-3 px-3 disabled:opacity-40" onclick="${onclick}"${disabled ? ' disabled' : ''}>${trHtml(label)}</button>`;
 
-  return `<section class="plate-pane flex flex-col gap-3 p-4 rounded-2xl bg-surface-container-lowest dark:bg-dark-surface-card border border-outline-variant/30 text-center" aria-labelledby="hold-timer-heading">
+  return `<section class="plate-pane text-ui-text flex flex-col gap-3 p-4 rounded-2xl bg-surface-container-lowest dark:bg-dark-surface-card border border-outline-variant/30 text-center" aria-labelledby="hold-timer-heading">
     <p id="hold-timer-heading" class="text-sm font-bold">${trHtml('Hold for {0} seconds', target)} · ${trHtml('Set {0} of {1}', nextSet + 1, exercise.sets.length)}</p>
     <p id="active-hold-countdown" role="timer" class="font-display font-extrabold text-5xl tabular-nums">${store.formatTimerString(remaining)}</p>
     <p class="text-xs text-ui-muted">${trHtml(timer ? (workout.isPaused || timer.paused ? 'Hold paused' : 'Hold in progress') : workout.restTimerSeconds !== null ? 'Finish resting before starting the next hold.' : 'Start the timer when you begin the hold.')}</p>

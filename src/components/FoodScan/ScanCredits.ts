@@ -56,7 +56,7 @@ function renderPlateCountdown({ items }: FoodScanState, countdown: Countdown): s
 export function renderCountdown(scan: FoodScanState, isInForm = false): string {
   const { countdown } = scan;
   if (countdown && isPlateLook() && !isInForm) return renderPlateCountdown(scan, countdown);
-  return countdown ? `<section id="scan-countdown" class="phasic-tool-note scan-countdown" aria-label="${trHtml('Countdown before the AI')}">
+  return countdown ? `<section id="scan-countdown" class="${isInForm ? '' : 'phasic-tool-note '}scan-countdown" aria-label="${trHtml('Countdown before the AI')}">
     <span id="scan-countdown-number" class="scan-countdown-number ui-number" aria-hidden="true">${countdown.seconds}</span>
     ${COUNTDOWN_BAR}
     <p id="scan-countdown-text" role="status">${trHtml('Sending your photo to the AI in 3 seconds. Cancel now and no credits are used. After it is sent, canceling does not return them.')}</p>

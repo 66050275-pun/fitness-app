@@ -593,7 +593,7 @@ function renderActiveWorkoutView(activeWorkout: ActiveWorkoutSessionState | null
                 </div>` : ''}
 
                 <!-- Reps Input or measured duration -->
-                ${timed ? `<div class="min-w-0 text-center ui-number">
+                ${timed ? `<div class="min-w-0 text-center ui-number text-ui-text">
                   <strong>${set.completed ? set.actualDurationSeconds ?? '–' : set.targetDurationSeconds ?? currentEx.targetDurationSeconds ?? 45} ${trHtml('s')}</strong>
                   ${set.completed ? `<span class="block text-xs text-ui-muted">${trHtml('Hold target: {0} seconds', set.targetDurationSeconds ?? currentEx.targetDurationSeconds ?? 45)}</span>` : ''}
                 </div>` : `<div class="min-w-0 flex flex-col items-center justify-center gap-1">

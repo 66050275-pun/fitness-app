@@ -132,7 +132,7 @@
 @container (max-width: 260px) { .nutrition-field-grid, .diary-summary-grid, .diary-micro-grid { grid-template-columns: minmax(0,1fr); } }
 
 /* 280 × 2 = 560 kcal, under the recorded portion */
-.meal-calorie-math { font-size: 16px; font-weight: 700; line-height: 1.5; }
+.meal-calorie-math { color: var(--ui-text); font-size: 16px; font-weight: 700; line-height: 1.5; }
 
 /* the search in New batch and Add a dish */
 .picker-results { display: flex; flex-direction: column; gap: 6px; }

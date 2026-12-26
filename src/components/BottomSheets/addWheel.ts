@@ -56,7 +56,7 @@ export function rimShapes(count: number): PartShape[] {
 
 /** A word is a box and a part is not: away from the corner it would touch. By position in the ring of tools, and in the rim. */
 const TOOL_NUDGE: readonly Point[] = [[0, 0], [1.2, -0.6], [-0.4, -1.4], [0, 0], [0.7, -1.4], [-1.2, -0.6]];
-const RIM_NUDGE: readonly Point[] = [[0.1, -1.6], [0.6, -0.6], [-0.6, -0.6], [-0.5, -1.6]];
+const RIM_NUDGE: readonly Point[] = [[0.1, -1.6], [0.6, -0.6], [-0.6, -0.6], [-0.3, -1.5]];
 const nudged = ([x, y]: Point, [dx, dy]: Point = [0, 0]): Point => [x + dx, y + dy];
 
 /** Clockwise from the top. */

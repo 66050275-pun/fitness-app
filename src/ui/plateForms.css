@@ -76,7 +76,7 @@
 
   /* fields: the edge shows where to write */
   :is(input:not([type="checkbox"], [type="radio"], [type="hidden"], [type="file"], [type="range"]), select, textarea) { min-height: 50px; padding: 8px 14px; border: 1.5px solid var(--plate-field-edge); border-radius: 15px; background-color: var(--plate-field); box-shadow: var(--plate-field-well); font: 600 17px/1.4 var(--ui-font-heading); color: var(--ui-text); }
-  :is([type="date"], [type="time"]) { font-size: 15.5px; }
+  input:is([type="date"], [type="time"]):not([type="hidden"]) { padding-inline: 12px 8px; font-size: 15.5px; } :is([type="date"], [type="time"])::-webkit-calendar-picker-indicator { margin-inline-start: 4px; }
   :is(input, select, textarea)[aria-invalid="true"] { border-color: var(--ui-error); } :is(input, select, textarea):focus-visible { outline: 2px solid var(--ui-focus); outline-offset: 2px; }
   :is(input, textarea)::placeholder { font-size: 15.5px; font-weight: 500; color: var(--ui-muted); opacity: 1; }
   .relative:has(> .absolute + input) > input { padding-left: 42px; } .relative > :is(.absolute.left-3\.5, .absolute.left-3) { left: 13px; } .relative > :is(.absolute.right-3\.5, .absolute.right-4) { top: 50%; right: 14px; transform: translateY(-50%); }

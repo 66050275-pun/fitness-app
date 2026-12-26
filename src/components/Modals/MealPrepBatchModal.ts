@@ -20,14 +20,15 @@ function nutritionLine(nutrition: NutritionValues): string {
 
 /** Live totals: redrawn alone while the user types a box size. */
 export function renderMealPrepSummary(draft: MealPrepDraft): string {
-  const totalNutrition = sumIngredients(draft.ingredients);
+  const ingredients = store.mealPrepIngredients();
+  const totalNutrition = sumIngredients(ingredients);
   const shares = draft.equalShares && !draft.sharesLocked ? draft.shares.map(() => 1) : draft.shares;
   const error = validateShares(shares);
   const boxes = error ? `<p class="nutrition-field-error">${trHtml(error)}</p>`
     : draft.equalShares && shares.every(share => share === shares[0])
       ? `<h4>${trHtml('Each box')}</h4><dl class="meal-prep-nutrition">${nutritionLine(boxNutrition({ totalNutrition, shares }, 0))}</dl>`
       : shares.map((_, i) => `<h4>${trHtml('Box {0}', i + 1)}</h4><dl class="meal-prep-nutrition">${nutritionLine(boxNutrition({ totalNutrition, shares }, i))}</dl>`).join('');
-  return `<h4>${trHtml('Whole batch')}</h4><dl class="meal-prep-nutrition">${nutritionLine(totalNutrition)}</dl>${draft.ingredients.length ? boxes : ''}`;
+  return `<h4>${trHtml('Whole batch')}</h4><dl class="meal-prep-nutrition">${nutritionLine(totalNutrition)}</dl>${ingredients.length ? boxes : ''}`;
 }
 
 const field = (id: string, label: string, value: string, key: string, numeric: boolean) =>

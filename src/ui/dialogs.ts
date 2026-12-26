@@ -89,6 +89,10 @@ export class Dialogs {
       if (event.shiftKey && index <= 0) { event.preventDefault(); targets.at(-1)!.focus({ preventScroll: true }); }
       else if (!event.shiftKey && (index < 0 || index === targets.length - 1)) {
         event.preventDefault(); targets[0].focus({ preventScroll: true });
+      } else {
+        // The lock and the add button are not next to the dialog in the page, so the browser would leave the page first.
+        const next = targets[index + (event.shiftKey ? -1 : 1)]!;
+        if (!this.active.contains(next) || !this.active.contains(targets[index]!)) { event.preventDefault(); next.focus({ preventScroll: true }); }
       }
     });
     document.addEventListener('focusin', event => {
@@ -251,7 +255,8 @@ export class Dialogs {
     if (next) {
       const saved = this.snapshots.get(key)?.focus;
       const fields = this.focusable();
-      const target = saved?.id ? fields.find(element => element.id === saved.id)
+      // A title that was focused by the app is no field, and stays focused all the same.
+      const target = saved?.id ? fields.find(element => element.id === saved.id) ?? next.querySelector<HTMLElement>(`#${CSS.escape(saved.id)}[tabindex="-1"]`)
         : saved?.action ? fields.find(element => element.getAttribute('onclick') === saved.action)
           : saved ? fields[saved.index] : null;
       if (target) {
