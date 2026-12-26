@@ -26,6 +26,8 @@ export const CHANGELOG: readonly ChangelogEntry[] = [
     highlights: [
       'See how many credits are on hold while a food scan is in progress',
       'Learn how to move your diary to a new web address with an encrypted backup',
+      'Continue your workout after the app locks, with every exercise, set and weight in place',
+      'Find a workout summary you have not saved yet waiting after your passcode',
     ]
   },
   {

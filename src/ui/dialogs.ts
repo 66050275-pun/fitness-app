@@ -13,7 +13,7 @@ type Snapshot = {
 const controls = 'button:not(:disabled), a[href], input:not([type="hidden"]):not(:disabled), textarea:not(:disabled), select:not(:disabled), [tabindex="0"]';
 
 /** A window that asks before something is lost. It fades: it belongs to no button, and nothing should pull the eye from it. */
-const questions = new Set(['profile-confirm-modal-backdrop', 'delete-workout-modal-backdrop', 'custom-food-discard-backdrop', 'planner-overwrite-modal-backdrop']);
+const questions = new Set(['profile-confirm-modal-backdrop', 'delete-workout-modal-backdrop', 'custom-food-discard-backdrop', 'planner-overwrite-modal-backdrop', 'unfinished-workout-backdrop']);
 /** A window that opens later than this after a tap was not opened by it. */
 const TAP_MS = 1000;
 

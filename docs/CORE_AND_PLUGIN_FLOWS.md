@@ -12,7 +12,7 @@ Related documents: [USER_FLOWS.md](USER_FLOWS.md), [PRODUCT_IDEAS.md](PRODUCT_ID
 - **Rectangles (`["..."]`)**: Screens, services, or processing steps.
 - **Diamonds (`{"..."}`)**: Decisions or validation checks.
 - **`(planned)` in a label, or Section 0.2**: No code exists yet. Other dashed boxes are plugins that already work; Section 6 has the status of each one.
-- **`gap G1`–`gap G5` in a label**: The diagram shows what the app does today, but that behaviour is a known gap and not the intended design. See Section 8.
+- **`gap G1`, `G2`, `G3` or `G5` in a label**: The diagram shows what the app does today, but that behaviour is a known gap and not the intended design. See Section 8.
 
 > [!IMPORTANT]
 > **Non-Negotiable Core–Plugin Boundary Rules (for all contributors and AI agents)**
@@ -208,12 +208,12 @@ flowchart TD
   lock_evt -->|"App backgrounded"| shield["Show Background Shield immediately"]
   shield -->|"Back within 5m"| active_app
   shield -->|"5m passed (timer, or check on return)"| lock_start
-  lock_evt -->|"Manual Lock or 5m idle"| lock_start["1. Cancel pending scans & plugin requests"]
+  lock_evt -->|"Manual Lock or 5m idle"| lock_start["1. Cancel pending scans & plugin requests; save the workout draft"]
   lock_start --> lock_flush{"2. Pending writes flushed?"}
   lock_flush -->|"No"| lock_help["Stay covered: Retry / Export backup / Return to app"]
   lock_help -->|"Retry"| lock_start
   lock_flush -->|"Yes"| lock_clean["3. Clear RAM key, photo URLs, private DOM & callbacks; dispose store"]
-  lock_clean --> lock_loss["Unsaved in-memory work is dropped, including an active workout (gap G4)"]
+  lock_clean --> lock_loss["Unsaved in-memory work is dropped, except a workout: its encrypted draft waits in the vault (Section 4)"]
   lock_loss --> locked_end(["Return to 6-digit PIN screen"])
 ```
 
@@ -510,22 +510,27 @@ The repository is public, so the import stores no data file there and its log ha
 
 ## 4. Fitness Planning, Live Workout Session & Google Health Connect Sync Flow
 
-Code references: `src/services/trainingPlaces.ts`, `src/screens/FitnessScreen.ts`, `src/services/progressiveOverloadService.ts`, `src/store/appState.ts`, `src/screens/WorkoutDetailScreen.ts`, `src/screens/profile/HealthConnectionsScreen.ts`.
+Code references: `src/services/trainingPlaces.ts`, `src/services/workoutDraft.ts`, `src/components/Fitness/UnfinishedWorkoutDialog.ts`, `src/screens/FitnessScreen.ts`, `src/services/progressiveOverloadService.ts`, `src/store/appState.ts`, `src/screens/WorkoutDetailScreen.ts`, `src/screens/profile/HealthConnectionsScreen.ts`.
 
 ```mermaid
 flowchart TD
   f_start(["Open Fitness from Home"]) --> places["Core: Training places & available equipment (src/services/trainingPlaces.ts)"]
   places --> plan["Core: Weekly program/routine setup (src/screens/FitnessScreen.ts), 254 exercises & 19-muscle map"]
-  plan --> session["Core: Live workout session, set logging & rest timer (in memory only)"]
+  plan --> session["Core: Live workout session, set logging & rest timer (in memory, with an encrypted draft in the vault)"]
 
   session --> overload["Core: Next-weight progression suggestions (src/services/progressiveOverloadService.ts)"]
   overload --> session
 
-  session -->|"Vault locks"| wo_lost(["After 5m idle or in background, the unfinished workout is discarded without a warning (gap G4)"])
+  session -->|"Start, a changed set or exercise, and just before the vault locks"| wo_draft[("Encrypted vault: nutriai_workout_draft (src/services/workoutDraft.ts)")]
+  wo_draft -->|"Unlocked with the PIN"| wo_ask{"Core: Continue or discard? (UnfinishedWorkoutDialog.ts)"}
+  wo_ask -->|"Continue: same exercises & sets, rest and hold timers paused, time away not counted"| session
+  wo_ask -->|"Continue an unsaved summary"| summary
+  wo_ask -->|"Discard: the draft is deleted"| wo_dropped(["Stay on Home"])
   session -.->|"App backgrounded"| rest_notif["Plugin: Native Haptics & Background Rest Timer Notification; vibrates & alerts when rest ends on Android (planned)"]
   rest_notif -.-> session
 
   session --> summary{"Core: Workout summary. Save or discard?"}
+  summary -->|"Not answered yet"| wo_draft
   summary -->|"Discard"| f_home(["Back to Fitness"])
   summary -->|"Save"| save_wo["Core: Persist workout history; Personal Records are recalculated from it (src/store/appState.ts)"]
   save_wo --> burn_est["Core: Add estimated burned kcal to that day's energy budget"]
@@ -629,12 +634,11 @@ Billing has its own four phases in [PAYMENT_AND_CREDIT_PLAN.md](PAYMENT_AND_CRED
 
 ## 8. Known App Gaps (not the intended design)
 
-The diagrams above show what v1.12.0 really does. These five places are gaps in the app, so do not copy them into new work. The fixes in the last column are options; none has been decided yet. When one is fixed, update its diagram and remove its row.
+The diagrams above show what v1.12.0 really does. These four places are gaps in the app, so do not copy them into new work. The fixes in the last column are options; none has been decided yet. When one is fixed, update its diagram and remove its row. G4 (an unfinished workout was lost at the lock) was fixed on 2026-12-26 and its number is not used again.
 
 | Gap | What happens today | Where | Possible fix (not decided) |
 | --- | --- | --- | --- |
 | **G1** | Deleting a workout leaves its burned kcal in that day, so Home shows too many remaining calories | `saveWorkoutSummary` and `confirmDeleteWorkout` in `src/store/appState.ts` | Subtract the workout's estimate from that day when it is deleted |
 | **G2** | A scanned meal is always logged to today, even when the scan was opened from a past day in Diary; the review has no date field | `logReviewedScannedFood` in `src/store/appState.ts`, `scanSaveReviewedMeal` in `src/screens/foodScanController.ts` | Start from the selected date and let the user change it |
 | **G3** | The eating window reminder switch is saved, but no code sends a reminder | `src/screens/profile/EatingScheduleScreen.ts`, `toggleEatingReminders` in `src/main.ts` | Hide the switch or mark it as coming soon until reminders exist |
-| **G4** | An unfinished workout is lost when the vault locks after 5 minutes. PRIVACY_AUDIT.md lists this as current behaviour, but the user gets no warning | `src/security/vaultUI.ts`, `disposeStore` in `src/store/appState.ts` | Keep an encrypted draft in the vault, or warn before it is lost |
 | **G5** | Leaving a food screen always goes to Home, not back to the screen it was opened from | `goBackFromScreen` in `src/main.ts`, `FoodEntryHeader.ts`, `FoodScanHeader.ts` | Remember the origin screen and return to it |

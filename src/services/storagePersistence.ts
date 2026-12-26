@@ -11,6 +11,7 @@ import { sanitizeMealPrepBatches, sanitizeMealPrepRef } from './mealPrepBatches.
 import { cleanPercent, cleanPicks } from '../utils/mealVariant.ts';
 import { sanitizeSharedTableDraft, sanitizeSharedTableRef } from './sharedTableDraft.ts';
 import { DEVICE_ONLY_KEYS, privateStorage } from './privateStorage.ts';
+import { WORKOUT_DRAFT_KEY } from './workoutDraft.ts';
 /**
  * Storage Persistence & Data Migration Service
  * 
@@ -877,6 +878,7 @@ export function deleteNutriAILocalData(target: 'meals' | 'workouts' | 'weights' 
       privateStorage.removeItem(APP_STORAGE_KEY);
       privateStorage.removeItem(LEGACY_MEALS_KEY);
       privateStorage.removeItem('nutriai_workout_history');
+      privateStorage.removeItem(WORKOUT_DRAFT_KEY);
       privateStorage.removeItem('nutriai_recent_food_searches');
       privateStorage.removeItem('nutriai_insight_range');
       privateStorage.removeItem('nutriai_dashboard_layout');
