@@ -11,7 +11,7 @@ Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
   removeItem: (name: string) => legacy.delete(name),
   setItem: (name: string, value: string) => legacy.set(name, value),
 }});
-const passphrase = 'test-only-long-passphrase-2026';
+const pin = '135792';
 async function record() {
   const db = await new Promise<IDBDatabase>((resolve, reject) => {
     const req = indexedDB.open(VAULT_DB, 1); req.onsuccess = () => resolve(req.result); req.onerror = () => reject(req.error);
@@ -47,34 +47,34 @@ test('vault encryption, migration, recovery, conflicts and failure handling', as
     tx.objectStore('profile_images').put(new Blob(['private-photo']), 'current_profile_photo');
     tx.oncomplete = () => { photoDB.close(); resolve(); };
   });
-  await assert.rejects(createPrivateVault('short'), /12/);
+  await assert.rejects(createPrivateVault('short'), /6 numeric digits/);
   const originalPut = IDBObjectStore.prototype.put;
   IDBObjectStore.prototype.put = function () { throw new DOMException('Test quota', 'QuotaExceededError'); };
-  await assert.rejects(createPrivateVault(passphrase));
+  await assert.rejects(createPrivateVault(pin));
   assert.ok(legacy.has('nutriai_app_data_v2'), 'plaintext is preserved until encrypted migration commits');
   IDBObjectStore.prototype.put = originalPut;
-  await createPrivateVault(passphrase);
+  await createPrivateVault(pin);
   assert.equal(legacy.has('nutriai_app_data_v2'), false);
   assert.equal(legacy.get('unrelated_application'), 'leave-alone');
   assert.ok(privateStorage.getItem(PHOTO_KEY));
   assert.ok(privateStorage.getItem('nutriai_app_data_v2')?.includes('PRIVATE-TEST-NAME'));
   const first = await record();
   assert.ok(!JSON.stringify(first).includes('PRIVATE-TEST-NAME'));
-  assert.ok(!JSON.stringify(first).includes(passphrase));
+  assert.ok(!JSON.stringify(first).includes(pin));
   privateStorage.setItem('profile', 'PRIVATE-TEST-EMAIL'); await flushPrivateStorage();
   const second = await record(); assert.notEqual(first.iv, second.iv);
   assert.ok(!JSON.stringify(second).includes('PRIVATE-TEST-EMAIL'));
   await lockPrivateStorage(); assert.throws(() => privateStorage.getItem('profile'), /Unlock/);
-  await assert.rejects(unlockPrivateVault('wrong-passphrase'), /Incorrect/);
+  await assert.rejects(unlockPrivateVault('246813'), /Incorrect/);
   assert.deepEqual(await record(), second, 'wrong password never modifies ciphertext');
   const tampered = { ...second, ciphertext: second.ciphertext.slice(0, -8) + 'AAAAAAAA' };
   await replaceRecord(tampered);
-  await assert.rejects(unlockPrivateVault(passphrase), /damaged/);
-  await replaceRecord(second); await unlockPrivateVault(passphrase);
+  await assert.rejects(unlockPrivateVault(pin), /damaged/);
+  await replaceRecord(second); await unlockPrivateVault(pin);
   assert.equal(privateStorage.getItem('profile'), 'PRIVATE-TEST-EMAIL');
   // An independently loaded module simulates a second tab with its own key and snapshot.
   const tab = await import('../src/services/privateStorage.ts?second-tab');
-  await tab.unlockPrivateVault(passphrase);
+  await tab.unlockPrivateVault(pin);
   privateStorage.setItem('profile', 'FIRST-TAB-UPDATE'); await flushPrivateStorage();
   tab.privateStorage.setItem('profile', 'SECOND-TAB-UPDATE');
   await assert.rejects(tab.flushPrivateStorage());
@@ -87,11 +87,11 @@ test('vault encryption, migration, recovery, conflicts and failure handling', as
   const emergency = await encryptedBackup(); assert.ok(!emergency.includes('UNSAVED-PRIVATE-DATA'));
   IDBObjectStore.prototype.put = originalPut;
   await retryPrivateStorage(); await lockPrivateStorage(); await removeVault();
-  await restoreEncryptedBackup(emergency); await unlockPrivateVault(passphrase);
+  await restoreEncryptedBackup(emergency); await unlockPrivateVault(pin);
   assert.equal(privateStorage.getItem('profile'), 'UNSAVED-PRIVATE-DATA');
   assert.ok(privateStorage.getItem(PHOTO_KEY));
   privateStorage.removeItem('profile'); privateStorage.removeItem(PHOTO_KEY); await flushPrivateStorage();
-  await lockPrivateStorage(); await unlockPrivateVault(passphrase);
+  await lockPrivateStorage(); await unlockPrivateVault(pin);
   assert.equal(privateStorage.getItem('profile'), null); assert.equal(privateStorage.getItem(PHOTO_KEY), null);
   await lockPrivateStorage();
 });

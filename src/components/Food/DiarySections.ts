@@ -3,7 +3,7 @@ import { mealLabel, mealDescription, portionLabel } from '../../i18n/foodLabels.
 import { escapeHtml, htmlJsArg } from '../../utils/sanitize.ts';
 import { formatDisplayNumber } from '../../utils/safeNumbers.ts';
 import { getMealMicronutrientsForDisplay, getMealNutrientForDisplay } from '../../utils/mealNutritionDisplay.ts';
-import { getTodayKey, getWeekDates, getYesterdayKey, parseLocalDateKey } from '../../utils/dateUtils.ts';
+import { formatDiaryDate, getTodayKey, getWeekDates, getYesterdayKey, parseLocalDateKey } from '../../utils/dateUtils.ts';
 import { aggregateDailyMicronutrients } from '../../utils/nutrientCalculations.ts';
 import { ENERGY_LABELS, FULLNESS_LABELS } from '../../utils/mealCheckIn.ts';
 import { store } from '../../store/appState.ts';
@@ -45,6 +45,7 @@ export function renderDiaryMicros(meals: MealItem[]): string {
     <span class="nutrition-badge">${trHtml('{0} of {1} meals with nutrient data', summary.mealsWithMicronutrients, summary.totalMealsInDay)}</span></div>
     ${items.length ? `<div class="diary-micro-grid">${items.slice(0, 6).join('')}</div>${items.length > 6 ? `<details class="diary-more-micros"><summary>${trHtml('Show {0} more nutrients', items.length - 6)}</summary><div class="diary-micro-grid">${items.slice(6).join('')}</div></details>` : ''}`
       : `<p class="nutrition-help">${trHtml(meals.length ? 'No nutrient values recorded for this date.' : 'No meals logged for this date. Log meals to view trace minerals and vitamins.')}</p>`}
+    ${items.length ? `<p class="nutrition-help">${trHtml('Recorded nutrient values may include recipe or AI estimates.')}</p>` : ''}
     ${foldNote(`<p class="nutrition-help">${trHtml('Values come from logged portions and may include AI estimates. Missing values are not counted as zero.')}</p>`, 'Where these numbers come from')}
   </section>`;
 }
@@ -53,7 +54,7 @@ export function renderDiaryMeals(meals: MealItem[], date: string): string {
   const groups = (['breakfast', 'lunch', 'dinner', 'snack'] as const).filter(type => meals.some(meal => meal.mealType === type));
   return `<section class="diary-meals" aria-labelledby="diary-meals-title"><div class="nutrition-section-heading"><h2 id="diary-meals-title" tabindex="-1">${trHtml('Logged meals: {0}', meals.length)}</h2>
     <button id="diary-scan-food" type="button" class="nutrition-secondary-button ui-secondary-button" onclick="window.navigateApp('scanner')"><span class="material-symbols-outlined" aria-hidden="true">photo_camera</span>${trHtml('Scan Food')}</button></div>
-    ${!meals.length ? `<div class="nutrition-card nutrition-empty"><span class="material-symbols-outlined" aria-hidden="true">restaurant</span><h3>${trHtml('No meals recorded for this date')}</h3><p>${trHtml('Log your meals or scan food to track calories and macros for this day.')}</p>
+    ${!meals.length ? `<div class="nutrition-card nutrition-empty"><span class="material-symbols-outlined" aria-hidden="true">restaurant</span><h3>${trHtml('No meals recorded for {0}', formatDiaryDate(date))}</h3><p>${trHtml('Log your meals or scan food to track calories and macros for this day.')}</p>
       <button type="button" class="ui-primary-button" onclick="window.selectDate(${htmlJsArg(date)});window.navigateApp('quickLog')">${trHtml('Quick Log')}</button><button type="button" class="nutrition-secondary-button ui-secondary-button" onclick="window.toggleQuickActions(true)">${trHtml('Add Food')}</button></div>`
       : groups.map(type => `<section class="diary-meal-group" aria-labelledby="diary-group-${type}"><div class="nutrition-section-heading"><h3 id="diary-group-${type}">${trHtml(type)}</h3>
         <button type="button" class="nutrition-secondary-button ui-secondary-button" onclick="window.setFoodSearchMealType('${type}');window.navigateApp('foodSearch')" aria-label="${trHtml('Add food to {0}', tr(type))}"><span class="material-symbols-outlined" aria-hidden="true">add</span>${trHtml('Add Food')}</button></div>

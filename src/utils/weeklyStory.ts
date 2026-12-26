@@ -8,7 +8,7 @@
  */
 import { tr } from '../i18n/index.ts';
 import type { DayContextId, MealItem, NutritionGoals, WeeklyFocusId, WeeklyStoryCard, WorkoutHistoryEntry } from '../types/index.ts';
-import { calculateDailyNutritionTotals, calculateGoalAdherence, calculateWorkoutTotals } from './insightCalculations.ts';
+import { calculateDailyNutritionTotals, calculateGoalAdherence, calculateWorkoutTotals, calculateNutritionAverages, hasCompleteNutrition, knownDailyNutrition } from './insightCalculations.ts';
 import { formatDateKey } from './dateUtils.ts';
 
 export interface WeeklyStoryInput {
@@ -21,7 +21,7 @@ export interface WeeklyStoryInput {
   dateKeys: string[];
 }
 
-export interface WeeklyStoryDay { dateKey: string; label: string; logged: boolean; calories: number; protein: number; workouts: number }
+export interface WeeklyStoryDay { dateKey: string; label: string; logged: boolean; calories: number | null; protein: number | null; workouts: number; partial: boolean }
 
 export interface WeeklyStory {
   rangeLabel: string;
@@ -35,8 +35,6 @@ export interface WeeklyStory {
 }
 
 const LIMITED_DATA_DAYS = 3;
-
-function round(value: number): number { return Math.round(value); }
 
 export function buildWeeklyStory(input: WeeklyStoryInput): WeeklyStory {
   const dateKeys = input.dateKeys.slice(-7);
@@ -52,10 +50,12 @@ export function buildWeeklyStory(input: WeeklyStoryInput): WeeklyStory {
   }
   const days: WeeklyStoryDay[] = daily.map(d => ({
     dateKey: d.dateKey, label: d.fullDateLabel, logged: d.mealCount > 0,
-    calories: d.calories, protein: d.protein, workouts: workoutsByDay.get(d.dateKey) ?? 0,
+    calories: knownDailyNutrition(d, 'calories'), protein: knownDailyNutrition(d, 'protein'), partial: d.mealCount > 0 && (d.unknownCounts.calories > 0 || d.unknownCounts.protein > 0), workouts: workoutsByDay.get(d.dateKey) ?? 0,
   }));
   const loggedDays = daily.filter(d => d.mealCount > 0);
   const loggedKeys = loggedDays.map(d => d.dateKey);
+  const averages = calculateNutritionAverages(daily);
+  const proteinDays = loggedDays.filter(day => hasCompleteNutrition(day, 'protein'));
   const workoutKeys = dateKeys.filter(key => workoutsByDay.has(key));
   const workoutCount = workoutTotals.completedWorkoutCount;
 
@@ -107,14 +107,18 @@ export function buildWeeklyStory(input: WeeklyStoryInput): WeeklyStory {
       parts.push(tr('Only {0} day(s) were logged, so the picture is still limited.', loggedKeys.length));
       evidence = [...loggedKeys];
     } else {
-      const avgProtein = round(loggedDays.reduce((sum, d) => sum + d.protein, 0) / loggedDays.length);
-      parts.push(tr('On logged days you averaged {0} g of protein.', avgProtein));
-      const hasProteinGoal = loggedDays.some(d => (d.targets?.proteinTarget ?? 0) > 0);
-      if (hasProteinGoal) parts.push(tr('Your protein goal was reached on {0} of {1} logged days.', adherence.proteinGoalMetDays, loggedKeys.length));
+      if (proteinDays.length >= LIMITED_DATA_DAYS && averages.avgProtein !== null) {
+        if (proteinDays.length === loggedDays.length) parts.push(tr('On logged days you averaged {0} g of protein.', averages.avgProtein));
+        else parts.push(tr('Logged protein averaged {0} g on {1} days with complete protein values.', averages.avgProtein, proteinDays.length));
+        if (adherence.proteinEvaluatedDays > 0) parts.push(tr('Your protein goal was reached on {0} of {1} logged days.', adherence.proteinGoalMetDays, adherence.proteinEvaluatedDays));
+        parts.push(tr('Logged amounts may not cover everything you ate.'));
+      } else {
+        parts.push(tr('Protein is reported for all logged meals on {0} of {1} days.', proteinDays.length, dateKeys.length));
+      }
       evidence = [...loggedKeys];
     }
     const waterGoalSet = dateKeys.some(key => (input.goalsForDate(key)?.waterTarget ?? 0) > 0);
-    if (waterGoalSet && loggedKeys.length > 0) parts.push(tr('Your water goal was met on {0} of 7 days.', adherence.hydrationGoalMetDays));
+    if (waterGoalSet && adherence.hydrationLoggedDays > 0) parts.push(tr('Water goal reached in the log on {0} of {1} recorded days ({2} days in the period).', adherence.hydrationGoalMetDays, adherence.hydrationLoggedDays, 7));
     if (contextTotal > 0) {
       parts.push(tr('{0} of 7 days were marked as eating out, travelling or no time to cook.', contextTotal));
       evidence = [...new Set([...evidence, ...contextKeys])].sort();
@@ -127,7 +131,7 @@ export function buildWeeklyStory(input: WeeklyStoryInput): WeeklyStory {
   const focusOptions: WeeklyFocusId[] = [];
   const add = (id: WeeklyFocusId) => { if (!focusOptions.includes(id) && focusOptions.length < 3) focusOptions.push(id); };
   const hasProteinGoal = loggedDays.some(d => (d.targets?.proteinTarget ?? 0) > 0);
-  if (loggedKeys.length > 0 && hasProteinGoal && adherence.proteinGoalMetDays * 2 < loggedKeys.length) add('protein_breakfast');
+  if (proteinDays.length >= 4 && hasProteinGoal && adherence.proteinGoalMetDays * 2 < adherence.proteinEvaluatedDays) add('protein_breakfast');
   if (adherence.hydrationGoalMetDays < 4) add('water_by_noon');
   if (contextDays.eating_out + contextDays.travel > 0) add('plan_eating_out');
   if (loggedKeys.length < 5) add('log_one_meal');

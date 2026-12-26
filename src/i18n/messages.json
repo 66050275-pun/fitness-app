@@ -1,4 +1,26 @@
 {
+  "Edit Meal": { "en": "Edit Meal", "th": "แก้ไขมื้ออาหาร" },
+  "Save changes": { "en": "Save changes", "th": "บันทึกการแก้ไข" },
+  "Recorded nutrition basis:": { "en": "Recorded nutrition basis:", "th": "ฐานโภชนาการที่บันทึกไว้:" },
+  "Changes apply only to this log. Your photo and check-in stay with it.": { "en": "Changes apply only to this log. Your photo and check-in stay with it.", "th": "แก้ไขเฉพาะรายการบันทึกนี้ รูปภาพและบันทึกความรู้สึกหลังมื้ออาหารยังคงอยู่" },
+  "The original batch or shared dish is not changed.": { "en": "The original batch or shared dish is not changed.", "th": "ไม่เปลี่ยนแปลงชุดอาหารที่เตรียมหรือจานแชร์ต้นฉบับ" },
+  "Only the logging details can be changed for this cooking fat estimate.": { "en": "Only the logging details can be changed for this cooking fat estimate.", "th": "สำหรับรายการประมาณไขมันจากการปรุงอาหารนี้ แก้ไขได้เฉพาะรายละเอียดการบันทึก" },
+  "Changing the portion scales the previously recorded nutrition. No new AI analysis is performed.": { "en": "Changing the portion scales the previously recorded nutrition. No new AI analysis is performed.", "th": "เมื่อเปลี่ยนปริมาณ ระบบจะปรับสารอาหารตามสัดส่วนจากค่าที่บันทึกไว้ ไม่วิเคราะห์ด้วย AI ใหม่" },
+  "Edit totals for the chosen portion. Blank means unknown; zero means none. Manual totals stay as entered if you change the portion again.": { "en": "Edit totals for the chosen portion. Blank means unknown; zero means none. Manual totals stay as entered if you change the portion again.", "th": "แก้ไขยอดสารอาหารรวมของปริมาณที่เลือก ช่องว่างหมายถึงไม่ทราบค่า ศูนย์หมายถึงไม่มีสารอาหารนั้น ค่าที่กรอกเองจะไม่เปลี่ยนเมื่อปรับปริมาณอีกครั้ง" },
+  "Use scaled saved values": { "en": "Use scaled saved values", "th": "ใช้ค่าที่บันทึกไว้ตามสัดส่วน" },
+  "The original scan estimate stays in the meal details. A manual fat correction may leave the cooking fat estimate unknown.": { "en": "The original scan estimate stays in the meal details. A manual fat correction may leave the cooking fat estimate unknown.", "th": "ค่าประมาณจากการสแกนเดิมยังอยู่ในรายละเอียดมื้ออาหาร การแก้ไขไขมันด้วยตนเองอาจทำให้ไม่ทราบปริมาณไขมันจากการปรุงอาหาร" },
+  "Original AI food name: {0}": { "en": "Original AI food name: {0}", "th": "ชื่ออาหารจาก AI เดิม: {0}" },
+  "Edited after logging. The original AI estimate above is unchanged.": { "en": "Edited after logging. The original AI estimate above is unchanged.", "th": "แก้ไขหลังบันทึก ค่าประมาณจาก AI เดิมด้านบนไม่เปลี่ยนแปลง" },
+  "Micronutrients were not rescaled during the original scan review.": { "en": "Micronutrients were not rescaled during the original scan review.", "th": "สารอาหารรองไม่ได้ปรับตามสัดส่วนในตอนตรวจทานผลสแกนเดิม" },
+  "Original log: {0}": { "en": "Original log: {0}", "th": "บันทึกเดิม: {0}" },
+  "Recorded portion: {0}": { "en": "Recorded portion: {0}", "th": "ปริมาณที่บันทึก: {0}" },
+  "Edited after logging": { "en": "Edited after logging", "th": "แก้ไขหลังบันทึก" },
+  "This meal is no longer available to edit.": { "en": "This meal is no longer available to edit.", "th": "ไม่สามารถแก้ไขมื้ออาหารนี้ได้แล้ว" },
+  "Enter a food name of up to 200 characters.": { "en": "Enter a food name of up to 200 characters.", "th": "กรอกชื่ออาหารไม่เกิน 200 ตัวอักษร" },
+  "Choose a valid meal date and time.": { "en": "Choose a valid meal date and time.", "th": "เลือกวันที่และเวลามื้ออาหารให้ถูกต้อง" },
+  "Please enter a quantity greater than zero and a compatible unit.": { "en": "Please enter a quantity greater than zero and a compatible unit.", "th": "กรอกปริมาณมากกว่าศูนย์และเลือกหน่วยที่ใช้ได้" },
+  "This portion is too large. Enter a smaller amount.": { "en": "This portion is too large. Enter a smaller amount.", "th": "ปริมาณนี้มากเกินไป โปรดกรอกปริมาณให้น้อยลง" },
+  "Could not save the changes. Your original meal is unchanged.": { "en": "Could not save the changes. Your original meal is unchanged.", "th": "ไม่สามารถบันทึกการแก้ไข มื้ออาหารเดิมไม่เปลี่ยนแปลง" },
   "A closer look at your plate": { "en": "A closer look at your plate", "th": "ดูสารอาหารได้จากจาน" },
   "Hold a dish on Home to see its name, protein, carbs and fat.": { "en": "Hold a dish on Home to see its name, protein, carbs and fat.", "th": "แตะจานค้างไว้ที่หน้าแรกเพื่อดูชื่อเมนู โปรตีน คาร์บ และไขมัน" },
   "Watch plates, water and weights respond as you log meals, drinks and sets.": { "en": "Watch plates, water and weights respond as you log meals, drinks and sets.", "th": "จานอาหาร ระดับน้ำ และแผ่นน้ำหนักขยับตามที่คุณบันทึกอาหาร น้ำ และเซ็ตออกกำลังกาย" },
@@ -437,18 +459,12 @@
     "en": "Close date detail",
     "th": "ปิดรายละเอียดวัน"
   },
-  "Date Options": {
-    "en": "Date Options",
-    "th": "ตัวเลือกสำหรับวันนี้"
-  },
+  "Date Options": { "en": "Date Options", "th": "ตัวเลือกของวันที่เลือก" },
   "Assign Routine:": {
     "en": "Assign Routine:",
     "th": "กำหนดโปรแกรม:"
   },
-  "Change routine for this date": {
-    "en": "Change routine for this date",
-    "th": "เปลี่ยนโปรแกรมสำหรับวันนี้"
-  },
+  "Change routine for this date": { "en": "Change routine for this date", "th": "เปลี่ยนโปรแกรมของวันที่เลือก" },
   "-- Choose Option --": {
     "en": "-- Choose Option --",
     "th": "-- เลือกตัวเลือก --"
@@ -521,10 +537,7 @@
     "en": "No Workout Scheduled",
     "th": "ยังไม่ได้กำหนดตารางออกกำลังกาย"
   },
-  "You have not assigned a workout routine or marked this day as rest.": {
-    "en": "You have not assigned a workout routine or marked this day as rest.",
-    "th": "คุณยังไม่ได้กำหนดโปรแกรมหรือทำเครื่องหมายวันนี้เป็นวันพัก"
-  },
+  "You have not assigned a workout routine or marked this day as rest.": { "en": "You have not assigned a workout routine or marked this day as rest.", "th": "คุณยังไม่ได้กำหนดโปรแกรมหรือทำเครื่องหมายวันที่เลือกเป็นวันพัก" },
   "Set as Rest Day": {
     "en": "Set as Rest Day",
     "th": "กำหนดเป็นวันพัก"
@@ -537,6 +550,23 @@
     "en": "Workout finished for today",
     "th": "ออกกำลังกายวันนี้เสร็จแล้ว"
   },
+  "Customize sets, reps, duration and exercises": {"en": "Customize sets, reps, duration and exercises", "th": "ปรับเซ็ต จำนวนครั้ง เวลาค้างท่า และท่าออกกำลังกาย"},
+  "Adjust sets, reps or hold duration before starting.": {"en": "Adjust sets, reps or hold duration before starting.", "th": "ปรับจำนวนเซ็ต จำนวนครั้ง หรือเวลาค้างท่าก่อนเริ่ม"},
+  "Hold duration (s)": {"en": "Hold duration (s)", "th": "ค้างท่า (วินาที)"},
+  "Decrease hold duration for {0}": {"en": "Decrease hold duration for {0}", "th": "ลดเวลาค้างท่าสำหรับ {0}"},
+  "Increase hold duration for {0}": {"en": "Increase hold duration for {0}", "th": "เพิ่มเวลาค้างท่าสำหรับ {0}"},
+  "Hold for {0} seconds": {"en": "Hold for {0} seconds", "th": "ค้างท่า {0} วินาที"},
+  "Hold paused": {"en": "Hold paused", "th": "หยุดเวลาค้างท่าชั่วคราว"},
+  "Hold in progress": {"en": "Hold in progress", "th": "กำลังจับเวลาค้างท่า"},
+  "Finish resting before starting the next hold.": {"en": "Finish resting before starting the next hold.", "th": "พักให้เสร็จก่อนเริ่มค้างท่าเซ็ตถัดไป"},
+  "Start the timer when you begin the hold.": {"en": "Start the timer when you begin the hold.", "th": "เริ่มจับเวลาเมื่อเริ่มค้างท่า"},
+  "Start hold": {"en": "Start hold", "th": "เริ่มจับเวลาค้างท่า"},
+  "Pause hold": {"en": "Pause hold", "th": "หยุดเวลาค้างท่า"},
+  "Resume hold": {"en": "Resume hold", "th": "จับเวลาค้างท่าต่อ"},
+  "Finish hold early": {"en": "Finish hold early", "th": "จบการค้างท่าก่อนครบเวลา"},
+  "Reset hold": {"en": "Reset hold", "th": "เริ่มจับเวลาใหม่"},
+  "Hold target: {0} seconds": {"en": "Hold target: {0} seconds", "th": "เป้าค้างท่า: {0} วินาที"},
+  "Undo set {0}": {"en": "Undo set {0}", "th": "ยกเลิกการบันทึกเซ็ต {0}"},
   "Duration": {
     "en": "Duration",
     "th": "ระยะเวลา"
@@ -3681,10 +3711,7 @@
     "en": "Today’s Meals",
     "th": "มื้ออาหารวันนี้"
   },
-  "No meals logged for this day yet. Add your first meal to start tracking your {0}g protein target.": {
-    "en": "No meals logged for this day yet. Add your first meal to start tracking your {0}g protein target.",
-    "th": "ยังไม่มีมื้ออาหารในวันนี้ เพิ่มมื้อแรกเพื่อติดตามเป้าหมายโปรตีน {0} กรัม"
-  },
+  "No meals logged for this day yet. Add your first meal to start tracking your {0}g protein target.": { "en": "No meals logged for this day yet. Add your first meal to start tracking your {0}g protein target.", "th": "ยังไม่มีมื้ออาหารในวันที่เลือก เพิ่มมื้อแรกเพื่อติดตามเป้าหมายโปรตีน {0} กรัม" },
   "You have": {
     "en": "You have",
     "th": "คุณเหลือ"
@@ -3785,10 +3812,7 @@
     "en": "No meals recorded yet",
     "th": "ยังไม่มีมื้ออาหารที่บันทึก"
   },
-  "Tap below to add a meal for this day": {
-    "en": "Tap below to add a meal for this day",
-    "th": "แตะด้านล่างเพื่อเพิ่มมื้ออาหารวันนี้"
-  },
+  "Tap below to add a meal for this day": { "en": "Tap below to add a meal for this day", "th": "แตะด้านล่างเพื่อเพิ่มมื้ออาหารของวันที่เลือก" },
   "+ Add Food": {
     "en": "+ Add Food",
     "th": "+ เพิ่มอาหาร"
@@ -3881,10 +3905,7 @@
     "en": "Aggregated nutritional trace intake",
     "th": "ปริมาณสารอาหารรองรวม"
   },
-  "No micronutrient data for this date": {
-    "en": "No micronutrient data for this date",
-    "th": "ไม่มีข้อมูลสารอาหารรองสำหรับวันนี้"
-  },
+  "No micronutrient data for this date": { "en": "No micronutrient data for this date", "th": "ไม่มีข้อมูลสารอาหารรองของวันที่เลือก" },
   "Micronutrient data available for": {
     "en": "Micronutrient data available for",
     "th": "มีข้อมูลสารอาหารรองสำหรับ"
@@ -3895,19 +3916,20 @@
   },
   "No meals logged for this date. Log meals to view trace minerals and vitamins.": {
     "en": "No meals logged for this date. Log meals to view trace minerals and vitamins.",
-    "th": "ยังไม่มีมื้ออาหารในวันนี้ บันทึกมื้อเพื่อดูแร่ธาตุและวิตามิน"
+    "th": "ยังไม่มีมื้ออาหารในวันที่เลือก บันทึกมื้อเพื่อดูแร่ธาตุและวิตามิน"
   },
   "No verified micronutrient profiles recorded for meals on this date.": {
     "en": "No known micronutrient values recorded for meals on this date.",
     "th": "ยังไม่มีค่าสารอาหารรองที่ทราบบันทึกไว้สำหรับมื้ออาหารในวันที่นี้"
   },
+  "No meals recorded for {0}": { "en": "No meals recorded for {0}", "th": "ยังไม่ได้บันทึกมื้ออาหารของ {0}" },
   "No meals recorded for this date": {
     "en": "No meals recorded for this date",
-    "th": "ยังไม่มีมื้ออาหารสำหรับวันนี้"
+    "th": "ยังไม่มีมื้ออาหารสำหรับวันที่เลือก"
   },
   "Log your meals or scan food to track calories and macros for this day.": {
     "en": "Log your meals or scan food to track calories and macros for this day.",
-    "th": "บันทึกมื้ออาหารหรือสแกนอาหารเพื่อติดตามแคลอรีและสารอาหารหลักวันนี้"
+    "th": "บันทึกมื้ออาหารหรือสแกนอาหารเพื่อติดตามแคลอรีและสารอาหารหลักของวันที่เลือก"
   },
   "Add Food": {
     "en": "Add Food",
@@ -6725,6 +6747,34 @@
     "en": "Suggest high-protein dinner",
     "th": "แนะนำมื้อเย็นโปรตีนสูง"
   },
+  "Logged protein reached your target on {0} of {1} evaluated days ({2} days in the period).": {"en": "Logged protein reached your target on {0} of {1} evaluated days ({2} days in the period).", "th": "โปรตีนที่บันทึกไว้ถึงเป้า {0} จาก {1} วันที่ประเมินได้ (ช่วงเวลา {2} วัน)"},
+  "Protein logging coverage": {"en": "Protein logging coverage", "th": "ความครบถ้วนของบันทึกโปรตีน"},
+  "Protein is reported for all logged meals on {0} of {1} days. Log more meals to understand your intake; unlogged food is unknown.": {"en": "Protein is reported for all logged meals on {0} of {1} days. Log more meals to understand your intake; unlogged food is unknown.", "th": "มีค่าโปรตีนครบทุกมื้อที่บันทึกใน {0} จาก {1} วัน บันทึกมื้ออาหารเพิ่มเพื่อดูภาพรวม อาหารที่ไม่ได้บันทึกยังไม่ทราบค่า"},
+  "Hydration logging coverage": {"en": "Hydration logging coverage", "th": "ความครบถ้วนของบันทึกน้ำ"},
+  "Water goal reached in the log on {0} of {1} recorded days ({2} days in the period).": {"en": "Water goal reached in the log on {0} of {1} recorded days ({2} days in the period).", "th": "น้ำที่บันทึกถึงเป้า {0} จาก {1} วันที่บันทึก (ช่วงเวลา {2} วัน)"},
+  "Average logged calories increased by {0}% (+{1} kcal) compared to the preceding {2}-day window.": {"en": "Average logged calories increased by {0}% (+{1} kcal) compared to the preceding {2}-day window.", "th": "แคลอรีที่บันทึกเฉลี่ยเพิ่มขึ้น {0}% (+{1} กิโลแคลอรี) เทียบกับช่วง {2} วันก่อนหน้า"},
+  "Average logged calories decreased by {0}% (-{1} kcal) compared to the preceding {2}-day window.": {"en": "Average logged calories decreased by {0}% (-{1} kcal) compared to the preceding {2}-day window.", "th": "แคลอรีที่บันทึกเฉลี่ยลดลง {0}% (-{1} กิโลแคลอรี) เทียบกับช่วง {2} วันก่อนหน้า"},
+  "Average logged calories remained virtually unchanged from the previous period.": {"en": "Average logged calories remained virtually unchanged from the previous period.", "th": "แคลอรีที่บันทึกเฉลี่ยแทบไม่เปลี่ยนแปลงจากช่วงก่อนหน้า"},
+  "Logged calorie trend": {"en": "Logged calorie trend", "th": "แนวโน้มแคลอรีที่บันทึก"},
+  "Logged protein averaged {0} g on {1} days with complete protein values.": {"en": "Logged protein averaged {0} g on {1} days with complete protein values.", "th": "โปรตีนที่บันทึกเฉลี่ย {0} กรัม ใน {1} วันที่มีค่าโปรตีนครบ"},
+  "Logged amounts may not cover everything you ate.": {"en": "Logged amounts may not cover everything you ate.", "th": "ปริมาณที่บันทึกอาจไม่ครอบคลุมทุกอย่างที่คุณกิน"},
+  "Protein is reported for all logged meals on {0} of {1} days.": {"en": "Protein is reported for all logged meals on {0} of {1} days.", "th": "มีค่าโปรตีนครบทุกมื้อที่บันทึกใน {0} จาก {1} วัน"},
+  "Partial log": {"en": "Partial log", "th": "บันทึกไม่ครบ"},
+  "Logged calories close to target on {0} of {1} evaluated days": {"en": "Logged calories close to target on {0} of {1} evaluated days", "th": "แคลอรีที่บันทึกใกล้เป้า {0} จาก {1} วันที่ประเมินได้"},
+  "No days with complete logged calorie values": {"en": "No days with complete logged calorie values", "th": "ยังไม่มีวันที่มีค่าแคลอรีครบทุกมื้อที่บันทึก"},
+  "Logged average · {0}/{1} days": {"en": "Logged average · {0}/{1} days", "th": "เฉลี่ยจากบันทึก · {0}/{1} วัน"},
+  "Averages exclude unlogged days and days with missing values for that nutrient. Logged amounts may not cover everything you ate.": {"en": "Averages exclude unlogged days and days with missing values for that nutrient. Logged amounts may not cover everything you ate.", "th": "ค่าเฉลี่ยไม่นับวันที่ไม่มีบันทึก หรือวันที่มีค่าสารอาหารนั้นไม่ครบทุกมื้อ ปริมาณที่บันทึกอาจไม่ครอบคลุมทุกอย่างที่คุณกิน"},
+  "{0}/{1} days with values": {"en": "{0}/{1} days with values", "th": "มีค่าครบ {0}/{1} วัน"},
+  "Avg logged calories": {"en": "Avg logged calories", "th": "แคลอรีเฉลี่ยที่บันทึก"},
+  "Avg logged protein": {"en": "Avg logged protein", "th": "โปรตีนเฉลี่ยที่บันทึก"},
+  "Avg logged carbs": {"en": "Avg logged carbs", "th": "คาร์โบไฮเดรตเฉลี่ยที่บันทึก"},
+  "Avg logged fat": {"en": "Avg logged fat", "th": "ไขมันเฉลี่ยที่บันทึก"},
+  "Logged protein target met": {"en": "Logged protein target met", "th": "โปรตีนที่บันทึกถึงเป้า"},
+  "Logged water target met": {"en": "Logged water target met", "th": "น้ำที่บันทึกถึงเป้า"},
+  "Logged calorie target met (within 15%): {0} of {1} evaluated days.": {"en": "Logged calorie target met (within 15%): {0} of {1} evaluated days.", "th": "แคลอรีที่บันทึกอยู่ในช่วงเป้า (±15%) {0} จาก {1} วันที่ประเมินได้"},
+  "Period: {0} days. Missing days are not evaluated.": {"en": "Period: {0} days. Missing days are not evaluated.", "th": "ช่วงเวลา {0} วัน ไม่นับวันที่ขาดข้อมูลในการประเมิน"},
+  "— means no recorded value; + marks a partial logged amount.": {"en": "— means no recorded value; + marks a partial logged amount.", "th": "— หมายถึงไม่มีค่าที่บันทึก ส่วน + หมายถึงผลรวมเฉพาะค่าที่ทราบ"},
+  "Recorded nutrient values may include recipe or AI estimates.": {"en": "Recorded nutrient values may include recipe or AI estimates.", "th": "ค่าสารอาหารที่บันทึกอาจรวมค่าประมาณจากสูตรอาหารหรือ AI"},
   "Daily protein averaged {0}g this period. Consider adding high-protein sources like Greek yogurt, eggs, or chicken to reach your goal.": {
     "en": "Daily protein averaged {0}g this period. Consider adding high-protein sources like Greek yogurt, eggs, or chicken to reach your goal.",
     "th": "โปรตีนเฉลี่ยช่วงนี้ {0} กรัมต่อวัน ลองเพิ่มกรีกโยเกิร์ต ไข่ หรือไก่เพื่อให้ถึงเป้าหมาย"
@@ -7177,10 +7227,7 @@
     "en": "Rest day scheduled",
     "th": "กำหนดวันพักแล้ว"
   },
-  "Workout changed for this date": {
-    "en": "Workout changed for this date",
-    "th": "เปลี่ยนโปรแกรมของวันนี้แล้ว"
-  },
+  "Workout changed for this date": { "en": "Workout changed for this date", "th": "เปลี่ยนโปรแกรมของวันที่เลือกแล้ว" },
   "English": {
     "en": "English",
     "th": "อังกฤษ"
@@ -11607,6 +11654,8 @@
   "An empty plate": { "en": "An empty plate", "th": "จานยังว่าง" },
   "Yesterday {0}": { "en": "Yesterday {0}", "th": "เมื่อวาน {0}" },
   "The day before {0}": { "en": "The day before {0}", "th": "วันก่อนหน้า {0}" },
+  "Logged today": { "en": "Logged today", "th": "บันทึกวันนี้" },
+  "Logged that day": { "en": "Logged that day", "th": "บันทึกวันนั้น" },
   "Eaten today": { "en": "Eaten today", "th": "วันนี้กินไป" },
   "Eaten that day": { "en": "Eaten that day", "th": "วันนั้นกินไป" },
   "Add food to": { "en": "Add food to", "th": "เพิ่มอาหารลงมื้อ" },
@@ -11792,5 +11841,7 @@
   "The numbers for what you change are estimates. You can edit them in My Foods.": { "en": "The numbers for what you change are estimates. You can edit them in My Foods.", "th": "ตัวเลขของส่วนที่ปรับเป็นค่าประมาณ แก้เองได้ที่เมนูของฉัน" },
   "Your dish, your way": { "en": "Your dish, your way", "th": "เมนูเดิม แบบของคุณ" },
   "Turn a dish you log often into your own version: less rice, an extra egg, less oil": { "en": "Turn a dish you log often into your own version: less rice, an extra egg, less oil", "th": "ปรับเมนูที่กินบ่อยเป็นแบบของฉัน เช่น ข้าวน้อยลง ไข่เพิ่ม น้ำมันน้อย" },
-  "See the usual plate and yours side by side, then log yours with one tap": { "en": "See the usual plate and yours side by side, then log yours with one tap", "th": "เห็นจานปกติกับจานของคุณเทียบกัน แล้วลงมื้อได้ในกดเดียว" }
+  "See the usual plate and yours side by side, then log yours with one tap": { "en": "See the usual plate and yours side by side, then log yours with one tap", "th": "เห็นจานปกติกับจานของคุณเทียบกัน แล้วลงมื้อได้ในกดเดียว" },
+  "Plan changed that day?": { "en": "Plan changed that day?", "th": "วันนั้นแผนเปลี่ยนไหม" },
+  "Logged protein averaged {0} g on {1} days with complete values, below your target. Greek yogurt, eggs or chicken can add protein.": { "en": "Logged protein averaged {0} g on {1} days with complete values, below your target. Greek yogurt, eggs or chicken can add protein.", "th": "โปรตีนที่บันทึกเฉลี่ย {0} กรัม จาก {1} วันที่มีค่าครบ ยังต่ำกว่าเป้า ลองเพิ่มกรีกโยเกิร์ต ไข่ หรือไก่" }
 }

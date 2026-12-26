@@ -177,6 +177,13 @@ export function calculateDailyValuePercent(
 /**
  * Evaluates the clinical/dietary status of an intake amount relative to its reference configuration.
  */
+/** What known amounts can prove while some meals have no value: a limit that is passed, or a target that is reached, stays so
+ * whatever the rest was. Anything else needs every meal. */
+function evaluateKnownPart(amount: number | null, unit: NutrientUnit, config: NutrientReferenceConfig, isComplete: boolean) {
+  const known = evaluateNutrientStatus(amount, unit, config, true);
+  return isComplete || known.status === 'above_limit' || known.status === 'target_met' ? known : evaluateNutrientStatus(amount, unit, config, false);
+}
+
 export function evaluateNutrientStatus(
   amount: number | null, 
   unit: NutrientUnit, 
@@ -382,7 +389,7 @@ export function aggregateDailyMicronutrients(
 
     const roundedAmount = Math.round(val.totalAmount * 10_000) / 10_000;
     const dv = calculateDailyValuePercent(roundedAmount, val.unit, key);
-    const evalResult = evaluateNutrientStatus(roundedAmount, val.unit, config, true);
+    const evalResult = evaluateKnownPart(roundedAmount, val.unit, config, val.mealsCount === totalMealsInDay);
 
     aggregatedList.push({
       key,
@@ -518,7 +525,7 @@ export function calculateMicronutrientTrends(
   allConfigs.forEach(config => {
     const data = nutrientAgg.get(config.key);
     const mealsReporting = data?.mealsReporting || 0;
-    const hasEnoughCoverage = mealsReporting >= options.minMealsThreshold;
+    const hasEnoughCoverage = mealsReporting >= options.minMealsThreshold && (data?.daysWithIntake.size ?? 0) >= Math.max(3, Math.ceil(dateKeys.length * 0.6));
 
     // Average only recorded dates: an unreported day must not become zero intake.
     const daysCount = data?.daysWithIntake.size ?? 0;
@@ -526,7 +533,8 @@ export function calculateMicronutrientTrends(
       ? Math.round((data.totalAmount / daysCount) * 10_000) / 10_000
       : null;
 
-    const evalResult = evaluateNutrientStatus(avgDaily, config.defaultUnit, config, hasEnoughCoverage);
+    const evalResult = hasEnoughCoverage ? evaluateKnownPart(avgDaily, config.defaultUnit, config, mealsReporting === totalLoggedMeals)
+      : evaluateNutrientStatus(avgDaily, config.defaultUnit, config, false);
 
     const coveragePct = totalLoggedMeals > 0 
       ? Math.round((mealsReporting / totalLoggedMeals) * 100) 

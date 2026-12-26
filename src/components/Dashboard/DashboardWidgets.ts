@@ -1,6 +1,7 @@
 import { tr, trHtml } from '../../i18n/index.ts';
 import { mealLabel } from '../../i18n/foodLabels.ts';
 import type { DayContextId, MealItem } from '../../types/index.ts';
+import { getTodayKey } from '../../utils/dateUtils.ts';
 import { DAY_CONTEXT_META, getDayContextTips } from '../../data/dayContextTips.ts';
 import { DAY_CONTEXT_IDS } from '../../services/dayContext.ts';
 import { formatDisplayNumber, formatRemainingCalories, clampProgressRatio, safeRatio } from '../../utils/safeNumbers.ts';
@@ -171,7 +172,7 @@ export function renderDayContextCard(date: string, selected: DayContextId | null
   // One row until it is needed; a day with a reason always shows it.
   return `<section class="dashboard-card dashboard-day-context" aria-labelledby="dashboard-dayContext-title">
     <details${selected ? ' open' : ''}>
-      <summary><h2 id="dashboard-dayContext-title" class="ui-section-title">${trHtml('Plan changed today?')}</h2><span class="material-symbols-outlined" aria-hidden="true">expand_more</span></summary>
+      <summary><h2 id="dashboard-dayContext-title" class="ui-section-title">${trHtml(date === getTodayKey() ? 'Plan changed today?' : 'Plan changed that day?')}</h2><span class="material-symbols-outlined" aria-hidden="true">expand_more</span></summary>
       <div class="dashboard-context-chips" role="group" aria-labelledby="dashboard-dayContext-title">${chips}</div>
       <div aria-live="polite">${tips}</div>
     </details>

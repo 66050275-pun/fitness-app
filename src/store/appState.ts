@@ -1,3 +1,4 @@
+import { canEditMeal, createMealEditDraft, editLoggedMeal, EDITABLE_MEAL_NUTRIENTS, foodForMealEdit, previewMealEdit } from '../utils/mealEdit.ts';
 import { applyLook } from '../utils/look.ts';
 import { calculateProfileTargets, type ProfileTargetIssue } from '../utils/profileTargets.ts';
 import { MAX_MEAL_PREP_BATCHES, buildMealPrepBatch, sanitizeMealPrepBatches, type MealPrepBatchInput } from '../services/mealPrepBatches.ts';
@@ -30,6 +31,7 @@ import type {
   AppState, 
   ActiveWorkoutSessionState,
   MealItem, 
+  EditableMealNutrient,
   ScannedFood, 
   FoodScanState,
   FoodScanReview,
@@ -617,6 +619,7 @@ class Store {
       externalFoodSearchQuery: '',
       externalFoodResults: [],
       isSetPortionOpen: false,
+      mealEditDraft: null,
       activePortionFood: null,
       activePortionQuantity: 100,
       activePortionUnit: 'g',
@@ -733,6 +736,7 @@ class Store {
     this.state.weightGoalReturnScreen = null;
     this.state.selectedMealDetailId = null;
     this.state.activeNutrientModalSource = null;
+    this.state.mealEditDraft = null;
     this.state.isSetPortionOpen = false;
     this.state.isCustomFoodModalOpen = false;
     this.state.customFoodShowDiscardConfirm = false;
@@ -2922,15 +2926,16 @@ class Store {
     if (!swap) return;
     const [next] = createWorkoutExercisesFromPreset({
       id: `swap-${crypto.randomUUID()}`,
-      exercises: [{ name: swap.name, muscleGroup: swap.muscleGroup, defaultSets: current.targetSets, defaultReps: current.targetReps, restSeconds: current.restSeconds }]
+      exercises: [{ name: swap.name, muscleGroup: swap.muscleGroup, defaultSets: current.targetSets, defaultReps: current.measurement === 'duration' ? swap.defaultReps : current.targetReps, restSeconds: current.restSeconds }]
     });
     this.prepareStartingLoads([next]);
     // That may also raise the rep target; a swap only takes the weight from it.
-    next.targetReps = current.targetReps;
-    if (next.progressionHint) next.progressionHint.targetReps = current.targetReps;
+    const reps = current.measurement === 'duration' ? swap.defaultReps : current.targetReps;
+    next.targetReps = reps;
+    if (next.progressionHint) next.progressionHint.targetReps = reps;
     for (const set of next.sets) {
-      set.targetReps = current.targetReps;
-      set.actualReps = current.targetReps;
+      set.targetReps = reps;
+      set.actualReps = reps;
     }
     draft[exerciseIndex] = next;
     this.notify();
@@ -2945,7 +2950,7 @@ class Store {
       if (!ProgressiveOverloadService.isSupportedExercise(exercise)) continue;
       exercise.repRange ??= { minRepTarget: exercise.targetReps, maxRepTarget: Math.min(100, exercise.targetReps + 2) };
       const previous = recent.flatMap(workout => workout.exercises
-        .filter(item => identity(item.exerciseName) === identity(exercise.name))).find(item => item.sets.some(set =>
+        .filter(item => item.measurement !== 'duration' && identity(item.exerciseName) === identity(exercise.name))).find(item => item.sets.some(set =>
           set.completed && Number.isFinite(set.weightKg) && set.weightKg > 0 && Number.isInteger(set.reps) && set.reps > 0));
       if (!previous) continue;
       const previousSets = previous.sets.map(set => ({
@@ -2997,6 +3002,7 @@ class Store {
           setNumber: i + 1,
           targetReps: ex.targetReps,
           actualReps: ex.targetReps,
+          ...(ex.measurement === 'duration' ? { targetDurationSeconds: ex.targetDurationSeconds ?? 45, actualDurationSeconds: 0 } : {}),
           weightKg: ex.sets[i - 1]?.weightKg || 0,
           completed: false
         });
@@ -3011,6 +3017,7 @@ class Store {
   public updateDraftReps(exerciseIndex: number, delta: number) {
     if (!this.state.draftWorkout || !this.state.draftWorkout[exerciseIndex]) return;
     const ex = this.state.draftWorkout[exerciseIndex];
+    if (ex.measurement === 'duration') return;
     const newReps = Math.max(1, Math.min(100, ex.targetReps + delta));
     ex.targetReps = newReps;
     ex.repRange = { minRepTarget: newReps, maxRepTarget: Math.min(100, newReps + 2) };
@@ -3024,6 +3031,15 @@ class Store {
     this.notify();
   }
 
+  public updateDraftDuration(exerciseIndex: number, deltaSeconds: number) {
+    const ex = this.state.draftWorkout?.[exerciseIndex];
+    if (!ex || ex.measurement !== 'duration' || !Number.isFinite(deltaSeconds)) return;
+    const target = Math.max(5, Math.min(600, Math.round((ex.targetDurationSeconds ?? 45) + deltaSeconds)));
+    ex.targetDurationSeconds = target;
+    ex.sets.forEach(set => { set.targetDurationSeconds = target; });
+    this.notify();
+  }
+
   public removeDraftExercise(exerciseIndex: number) {
     if (!this.state.draftWorkout || this.state.draftWorkout.length <= 1) return;
     this.state.draftWorkout.splice(exerciseIndex, 1);
@@ -3032,17 +3048,21 @@ class Store {
 
   public addExerciseToDraft(name: string, muscleGroup: string, sets = 3, reps = 10, restSeconds = 60) {
     if (!this.state.draftWorkout) return;
+    const timed = name.trim().toLowerCase() === 'plank';
     const newEx: WorkoutExercise = {
       id: `ex-custom-${crypto.randomUUID()}`,
       name,
       muscleGroup,
       targetSets: sets,
-      targetReps: reps,
+      targetReps: timed ? 0 : reps,
+      measurement: timed ? 'duration' : 'reps',
+      ...(timed ? { targetDurationSeconds: 45 } : {}),
       restSeconds,
       sets: Array.from({ length: sets }, (_, i) => ({
         setNumber: i + 1,
-        targetReps: reps,
-        actualReps: reps,
+        targetReps: timed ? 0 : reps,
+        actualReps: timed ? 0 : reps,
+        ...(timed ? { targetDurationSeconds: 45, actualDurationSeconds: 0 } : {}),
         weightKg: 0,
         completed: false
       }))
@@ -3072,6 +3092,7 @@ class Store {
       restTimerPaused: false,
       restTimerOpen: false,
       restTimerEndsAt: null,
+      holdTimer: null,
       overloadSuggestion: null,
       scheduledDate: this.state.selectedPlannerDate || undefined
     };
@@ -3089,11 +3110,14 @@ class Store {
       if (!active) return;
       const now = Date.now();
       this.settleWorkoutElapsed(now);
+      const holdExpired = this.settleHoldTimer(now);
       const restExpired = this.settleRestTimer(now);
-      const timerEl = document.getElementById('active-workout-timer-display');
+      const timerEl = typeof document === 'undefined' ? null : document.getElementById('active-workout-timer-display');
       if (timerEl) timerEl.textContent = this.formatTimerString(active.elapsedSeconds);
+      const holdEl = typeof document === 'undefined' ? null : document.getElementById('active-hold-countdown');
+      if (holdEl && active.holdTimer) holdEl.textContent = this.formatTimerString(Math.ceil(active.holdTimer.remainingMs / 1000));
       this.workoutTimerListeners.forEach(listener => listener(active));
-      if (restExpired) this.notify();
+      if (holdExpired || restExpired) this.notify();
     }, 1000);
   }
 
@@ -3128,6 +3152,86 @@ class Store {
     return true;
   }
 
+  /** A hold measures elapsed wall-clock time while running; pause freezes the exact remainder. */
+  private settleHoldTimer(now = Date.now()): boolean {
+    const active = this.state.activeWorkout;
+    const timer = active?.holdTimer;
+    if (!active || !timer || timer.endsAt === null || active.isPaused || timer.paused) return false;
+    timer.remainingMs = Math.max(0, timer.endsAt - now);
+    if (timer.remainingMs > 0) return false;
+    this.finishHold(timer.totalMs / 1000, timer.endsAt);
+    return true;
+  }
+
+  private finishHold(seconds: number, restStartedAt: number) {
+    const active = this.state.activeWorkout;
+    const timer = active?.holdTimer;
+    const exercise = timer && active?.exercises[timer.exerciseIndex];
+    const set = timer && exercise?.sets[timer.setIndex];
+    if (!active || !timer || !exercise || !set || exercise.measurement !== 'duration') return;
+    active.holdTimer = null;
+    const held = Math.floor(Math.max(0, Math.min(timer.totalMs / 1000, seconds)));
+    if (held < 1) return;
+    set.actualDurationSeconds = held;
+    set.actualReps = 0;
+    set.weightKg = 0;
+    set.completed = true;
+    active.overloadSuggestion = null;
+    const rest = Math.min(3600, Math.max(1, Math.ceil(safeFiniteNumber(exercise.restSeconds, 60) || 60)));
+    active.restTimerSeconds = rest;
+    active.restTimerTotal = rest;
+    active.restTimerPaused = false;
+    active.restTimerOpen = false;
+    active.restTimerEndsAt = active.isPaused ? null : restStartedAt + rest * 1000;
+  }
+
+  public startTimedSet(exerciseIndex: number, setIndex: number) {
+    const active = this.state.activeWorkout;
+    const exercise = active?.exercises[exerciseIndex];
+    const set = exercise?.sets[setIndex];
+    if (!active || !exercise || !set || active.isPaused || active.holdTimer
+      || active.currentExerciseIndex !== exerciseIndex || exercise.measurement !== 'duration'
+      || set.completed || exercise.sets.findIndex(s => !s.completed) !== setIndex) return;
+    this.settleRestTimer();
+    if (active.restTimerSeconds !== null) return;
+    const seconds = Math.max(5, Math.min(600, Math.round(safeFiniteNumber(set.targetDurationSeconds ?? exercise.targetDurationSeconds, 45))));
+    const totalMs = seconds * 1000;
+    active.holdTimer = { exerciseIndex, setIndex, totalMs, remainingMs: totalMs, endsAt: Date.now() + totalMs, paused: false };
+    this.notify();
+  }
+
+  public toggleTimedSetPause() {
+    const active = this.state.activeWorkout;
+    if (!active?.holdTimer || active.isPaused) return;
+    const now = Date.now();
+    if (this.settleHoldTimer(now)) { this.settleRestTimer(now); this.notify(); return; }
+    const timer = active.holdTimer;
+    timer.paused = !timer.paused;
+    timer.endsAt = timer.paused ? null : now + timer.remainingMs;
+    this.notify();
+  }
+
+  public finishTimedSet() {
+    const active = this.state.activeWorkout;
+    if (!active?.holdTimer) return;
+    const now = Date.now();
+    if (this.settleHoldTimer(now)) { this.settleRestTimer(now); this.notify(); return; }
+    const timer = active.holdTimer;
+    const held = Math.floor((timer.totalMs - timer.remainingMs) / 1000);
+    if (held < 1) return;
+    this.finishHold(held, now);
+    this.notify();
+  }
+
+  public resetTimedSet() {
+    const active = this.state.activeWorkout;
+    if (!active?.holdTimer) return;
+    const now = Date.now();
+    if (this.settleHoldTimer(now)) { this.settleRestTimer(now); this.notify(); return; }
+    active.holdTimer = null;
+    this.notify();
+  }
+
   private stopWorkoutTimers() {
     this.automaticSetAdjustments.clear();
     if (this.workoutTimerInterval) {
@@ -3149,8 +3253,11 @@ class Store {
     if (!active) return;
     const now = Date.now();
     this.settleWorkoutElapsed(now);
+    this.settleHoldTimer(now);
     this.settleRestTimer(now);
     active.isPaused = !active.isPaused;
+    if (active.holdTimer) active.holdTimer.endsAt = active.isPaused || active.holdTimer.paused
+      ? null : now + active.holdTimer.remainingMs;
     this.workoutTimerLastTick = now;
     active.restTimerEndsAt = active.restTimerSeconds !== null && !active.isPaused && !active.restTimerPaused
       ? now + active.restTimerSeconds * 1000 : null;
@@ -3160,7 +3267,7 @@ class Store {
   public updateActiveSetData(exerciseIndex: number, setIndex: number, weightKg: number, actualReps: number) {
     if (!this.state.activeWorkout) return;
     const ex = this.state.activeWorkout.exercises[exerciseIndex];
-    if (!ex || !ex.sets[setIndex]) return;
+    if (!ex || !ex.sets[setIndex] || ex.measurement === 'duration') return;
     ex.sets[setIndex].weightKg = tracksWeight(ex.name) ? clampNonNegative(safeFiniteNumber(weightKg)) : 0;
     ex.sets[setIndex].actualReps = Math.floor(clampNonNegative(safeFiniteNumber(actualReps)));
     ex.sets[setIndex].isUserEdited = true;
@@ -3219,6 +3326,9 @@ class Store {
     if (!ex || !ex.sets[setIndex]) return;
 
     const currentStatus = ex.sets[setIndex].completed;
+    // A timed set must be measured by its clock. A completed set may be undone.
+    if (this.state.activeWorkout.holdTimer || (ex.measurement === 'duration' && !currentStatus)) return;
+    if (ex.measurement === 'duration' && currentStatus) ex.sets[setIndex].actualDurationSeconds = 0;
     if (currentStatus) this.restoreSuggestedNextSet(exerciseIndex, setIndex);
     ex.sets[setIndex].completed = !currentStatus;
     this.state.activeWorkout.overloadSuggestion = null;
@@ -3298,7 +3408,7 @@ class Store {
   }
 
   public nextActiveExercise() {
-    if (!this.state.activeWorkout) return;
+    if (!this.state.activeWorkout || this.state.activeWorkout.holdTimer) return;
     if (this.state.activeWorkout.currentExerciseIndex < this.state.activeWorkout.exercises.length - 1) {
       this.state.activeWorkout.currentExerciseIndex += 1;
       this.clearRestTimer();
@@ -3307,7 +3417,7 @@ class Store {
   }
 
   public prevActiveExercise() {
-    if (!this.state.activeWorkout) return;
+    if (!this.state.activeWorkout || this.state.activeWorkout.holdTimer) return;
     if (this.state.activeWorkout.currentExerciseIndex > 0) {
       this.state.activeWorkout.currentExerciseIndex -= 1;
       this.clearRestTimer();
@@ -3316,7 +3426,7 @@ class Store {
   }
 
   public finishActiveWorkout() {
-    if (!this.state.activeWorkout) return;
+    if (!this.state.activeWorkout || this.state.activeWorkout.holdTimer) return;
     this.stopWorkoutTimers();
 
     const active = this.state.activeWorkout;
@@ -3334,7 +3444,7 @@ class Store {
       const sets = ex.sets.map(s => {
         if (s.completed) {
           completedSetsCount += 1;
-          totalVolume += (s.weightKg * s.actualReps);
+          if (ex.measurement !== 'duration') totalVolume += (s.weightKg * s.actualReps);
         }
         return {
           setNumber: s.setNumber,
@@ -3342,6 +3452,10 @@ class Store {
           reps: s.actualReps,
           completed: s.completed,
           targetReps: s.targetReps,
+          ...(ex.measurement === 'duration' ? {
+            targetDurationSeconds: s.targetDurationSeconds,
+            actualDurationSeconds: s.completed ? s.actualDurationSeconds : undefined,
+          } : {}),
           restSeconds: ex.restSeconds,
           completedAt: s.completed ? finishedAt : undefined
         };
@@ -3351,6 +3465,7 @@ class Store {
         exerciseId: ex.id,
         exerciseName: ex.name,
         muscleGroups: ex.muscleGroup,
+        measurement: ex.measurement ?? 'reps',
         repRange: ex.repRange,
         sets
       };
@@ -3484,7 +3599,11 @@ class Store {
 
     this.state.draftWorkout = workout.exercises.map((ex, exIdx) => {
       const targetSets = Math.max(1, ex.sets.length);
-      const targetReps = ex.repRange?.minRepTarget || ex.sets[0]?.targetReps || ex.sets[0]?.reps || 10;
+      // Old Plank records retain reps in history. Only the new prescription uses a known default hold.
+      const timed = ex.measurement === 'duration' || ex.exerciseName.trim().toLowerCase() === 'plank';
+      const targetDurationSeconds = ex.measurement === 'duration'
+        ? Math.max(5, Math.min(600, Math.round(safeFiniteNumber(ex.sets[0]?.targetDurationSeconds, 45)))) : 45;
+      const targetReps = timed ? 0 : ex.repRange?.minRepTarget || ex.sets[0]?.targetReps || ex.sets[0]?.reps || 10;
       const restSec = ex.sets[0]?.restSeconds || 60;
 
       return {
@@ -3493,12 +3612,15 @@ class Store {
         muscleGroup: ex.muscleGroups,
         targetSets,
         targetReps,
+        measurement: timed ? 'duration' : 'reps',
+        ...(timed ? { targetDurationSeconds } : {}),
         restSeconds: restSec,
-        repRange: ex.repRange,
+        repRange: timed ? undefined : ex.repRange,
         sets: Array.from({ length: targetSets }, (_, sIdx) => ({
           setNumber: sIdx + 1,
           targetReps,
           actualReps: targetReps,
+          ...(timed ? { targetDurationSeconds, actualDurationSeconds: 0 } : {}),
           weightKg: 0,
           completed: false
         }))
@@ -3573,6 +3695,10 @@ class Store {
 
     sortedWorkouts.forEach(workout => {
       workout.exercises.forEach(ex => {
+        if (ex.measurement === 'duration') {
+          ex.sets.forEach(set => { set.isPersonalRecord = false; });
+          return;
+        }
         const normName = ex.exerciseName.trim();
         const currentPR = prMap.get(normName) || {
           exerciseName: ex.exerciseName,
@@ -3657,7 +3783,7 @@ class Store {
 
     descWorkouts.forEach(w => {
       const match = w.exercises.find(e => e.exerciseName.trim().toLowerCase() === norm);
-      if (match) {
+      if (match && match.measurement !== 'duration') {
         const completedSets = match.sets.filter(s => s.completed);
         let totalVol = 0;
         let bestWeight = 0;
@@ -3817,7 +3943,7 @@ class Store {
   public openMealInfo(mealId: string): void {
     const meal = this.state.meals.find(item => item.id === mealId);
     if (!meal) return;
-    this.state.foodInfo = { name: meal.name, productIds: offProductIds([meal.foodId]) ?? offProductIds(meal.offProductIds ?? []) ?? [], isEdited: meal.foodSource === 'custom' };
+    this.state.foodInfo = { name: meal.name, productIds: offProductIds([meal.foodId]) ?? offProductIds(meal.offProductIds ?? []) ?? [], isEdited: meal.foodSource === 'custom' || !!meal.editedAfterLogging?.some(field => ['calories', 'protein', 'carbs', 'fat'].includes(field)) };
     this.notify();
   }
 
@@ -4598,6 +4724,7 @@ class Store {
 
   private preparePortion(food: FoodDefinition, initialPortion?: Partial<LoggedFoodPortion>, mealType?: MealType, dateKey?: string, timeStr?: string): void {
     this.photoDrafts.open('portion');
+    this.state.mealEditDraft = null;
     this.state.activePortionFood = food;
 
     // The portion asked for, else the last one, else the first of the food. An edit of the food can take a portion away,
@@ -4619,6 +4746,7 @@ class Store {
 
   public closeSetPortion(): void {
     this.photoDrafts.close('portion');
+    this.state.mealEditDraft = null;
     this.state.isSetPortionOpen = false;
     this.state.activePortionFood = null;
     this.notify();
@@ -4649,6 +4777,77 @@ class Store {
     this.notify();
   }
 
+  /** Keep the meal detail underneath the familiar portion dialog; cancelling returns to it. */
+  public openMealEdit(mealId: string): boolean {
+    if (this.disposed || !isVaultUnlocked() || this.state.mealPhotoEdit?.busy || this.state.isSetPortionOpen) return false;
+    const meal = this.state.meals.find(item => item.id === mealId);
+    if (!meal || !canEditMeal(meal)) return false;
+    this.preparePortion(foodForMealEdit(meal), meal.portion, meal.mealType, meal.date, meal.time);
+    this.state.mealEditDraft = createMealEditDraft(meal);
+    this.state.isSetPortionOpen = true;
+    this.notify();
+    return true;
+  }
+
+  public getMealBeingEdited(): MealItem | null {
+    const id = this.state.mealEditDraft?.mealId;
+    return id ? this.state.meals.find(meal => meal.id === id) ?? null : null;
+  }
+
+  public setMealEditField(field: 'name' | EditableMealNutrient, value: string): void {
+    const draft = this.state.mealEditDraft;
+    if (!draft || !this.state.isSetPortionOpen) return;
+    if (field === 'name') draft.name = value.slice(0, 200);
+    else if (EDITABLE_MEAL_NUTRIENTS.includes(field)) draft.overrides[field] = value.slice(0, 80);
+    draft.saveError = undefined;
+    this.notify();
+  }
+
+  public resetMealEditNutrition(): void {
+    const draft = this.state.mealEditDraft;
+    if (!draft) return;
+    draft.overrides = {};
+    draft.saveError = undefined;
+    this.notify();
+  }
+
+  private mealEditInputs() {
+    return { quantity: this.state.activePortionQuantity, unit: this.state.activePortionUnit,
+      mealType: this.state.activePortionMealType, date: this.state.activePortionDate, time: this.state.activePortionTime };
+  }
+
+  public getMealEditPreview(validateDetails = true, useOverrides = true) {
+    const meal = this.getMealBeingEdited(), draft = this.state.mealEditDraft;
+    return meal && draft ? previewMealEdit(meal, useOverrides ? draft : { ...draft, overrides: {} }, this.mealEditInputs(), validateDetails) : null;
+  }
+
+  public saveMealEdit(): boolean {
+    if (this.disposed || !isVaultUnlocked() || !this.state.isSetPortionOpen) return false;
+    const draft = this.state.mealEditDraft, meal = this.getMealBeingEdited();
+    if (!draft || !meal) return false;
+    const replacement = editLoggedMeal(meal, draft, this.mealEditInputs());
+    if (!replacement) return false;
+    const previousMeals = this.state.meals;
+    const previousCheckIns = this.state.mealCheckIns;
+    if (replacement !== meal) {
+      this.state.meals = previousMeals.map(item => item.id === replacement.id ? replacement : item);
+      const checkIn = previousCheckIns[replacement.id];
+      if (checkIn && checkIn.date !== replacement.date)
+        this.state.mealCheckIns = { ...previousCheckIns, [replacement.id]: { ...checkIn, date: replacement.date } };
+      if (!this.persistState()) {
+        this.state.meals = previousMeals;
+        this.state.mealCheckIns = previousCheckIns;
+        draft.saveError = 'Could not save the changes. Your original meal is unchanged.';
+        this.notify();
+        return false;
+      }
+    }
+    this.closeSetPortion(); // closes edit mode, so a second click cannot save or add another meal
+    this.selectDate(replacement.date);
+    this.setScreen('diary');
+    return true;
+  }
+
   public calculateSelectedPortionNutrition(): { 
     nutrition: NutritionValues; 
     multiplier: number; 
@@ -4657,6 +4856,14 @@ class Store {
   } | null {
     const food = this.state.activePortionFood;
     if (!food) return null;
+    if (this.state.mealEditDraft) {
+      const result = this.getMealEditPreview(false);
+      return result?.preview ? { nutrition: result.preview.nutrition, multiplier: result.preview.multiplier,
+        portionDescription: result.preview.portion.servingDescription } : {
+        nutrition: scaleNutritionForPortion(food.nutrition, 0), multiplier: 0,
+        portionDescription: '', error: tr(result?.error ?? 'This meal is no longer available to edit.')
+      };
+    }
 
     const qty = this.state.activePortionQuantity;
     const unit = this.state.activePortionUnit;
@@ -4694,6 +4901,7 @@ class Store {
   }
 
   public addSelectedFoodToDiary(): MealItem | null {
+    if (this.state.mealEditDraft) return null;
     const food = this.state.activePortionFood;
     if (!food) return null;
 

@@ -1,6 +1,7 @@
 import { formatDisplayNumber } from '../utils/safeNumbers.ts';
 import { translatedMuscles, exerciseLabel, workoutTitleLabel } from '../i18n/fitnessLabels.ts';
 import { tr, trHtml, getLocale } from '../i18n/index.ts';
+import { renderTimedSetControls } from '../components/Fitness/TimedSetControls.ts';
 import { renderWorkoutMuscleMap } from '../components/Fitness/WorkoutMuscleMap';
 import { renderExerciseIllustration } from '../components/Fitness/ExerciseIllustration';
 import { store } from '../store/appState';
@@ -346,7 +347,7 @@ function renderWorkoutSetupView(state: AppState): string {
           </button>
           <div class="min-w-0 break-words">
             <h1 class="font-heading font-bold text-base text-on-surface dark:text-white leading-tight">${escapeHtml(title)}</h1>
-            <p class="text-sm text-ui-muted">${trHtml("Customize sets, reps and exercises")}</p>
+            <p class="text-sm text-ui-muted">${trHtml("Customize sets, reps, duration and exercises")}</p>
           </div>
         </div>
 
@@ -361,7 +362,7 @@ function renderWorkoutSetupView(state: AppState): string {
         <!-- Information Banner -->
         <div class="glass-panel p-3 rounded-xl bg-surface-container-low dark:bg-dark-surface-card border border-outline-variant/30 flex items-center gap-2.5 text-xs text-ui-muted">
           <span class="material-symbols-outlined text-primary text-[18px]">info</span>
-          <span>${trHtml("Adjust your sets & target reps below, or add exercises before starting.")}</span>
+          <span>${trHtml("Adjust sets, reps or hold duration before starting.")}</span>
         </div>
 
         ${renderWorkoutMuscleMap(exercises)}
@@ -410,15 +411,22 @@ function renderWorkoutSetupView(state: AppState): string {
                   </div>
                 </div>
 
-                <!-- Reps Adjuster -->
-                <div class="flex items-center justify-between gap-2 bg-surface-container-low dark:bg-dark-surface-card-high px-3 py-2 rounded-xl">
+                <!-- Reps or duration Adjuster -->
+                ${ex.measurement === 'duration' ? `<div class="flex items-center justify-between gap-2 bg-surface-container-low dark:bg-dark-surface-card-high px-3 py-2 rounded-xl">
+                  <span class="text-sm font-semibold text-ui-muted">${trHtml("Hold duration (s)")}</span>
+                  <div class="flex items-center gap-2">
+                    <button type="button" id="workout-duration-${idx}-down" aria-label="${trHtml('Decrease hold duration for {0}', exerciseLabel(ex.name))}" onclick="window.updateDraftDuration(${idx}, -5)" class="ui-icon-button"><span aria-hidden="true">−</span></button>
+                    <span aria-live="polite" class="font-heading font-bold text-sm min-w-6 shrink-0 text-center text-on-surface dark:text-white">${ex.targetDurationSeconds ?? 45}</span>
+                    <button type="button" id="workout-duration-${idx}-up" aria-label="${trHtml('Increase hold duration for {0}', exerciseLabel(ex.name))}" onclick="window.updateDraftDuration(${idx}, 5)" class="ui-icon-button"><span aria-hidden="true">+</span></button>
+                  </div>
+                </div>` : `<div class="flex items-center justify-between gap-2 bg-surface-container-low dark:bg-dark-surface-card-high px-3 py-2 rounded-xl">
                   <span class="text-sm font-semibold text-ui-muted">${trHtml("Reps")}</span>
                   <div class="flex items-center gap-2">
                     <button type="button" id="workout-reps-${idx}-down" aria-label="${trHtml('Decrease reps for {0}', exerciseLabel(ex.name))}" onclick="window.updateDraftReps(${idx}, -1)" class="ui-icon-button"><span aria-hidden="true">−</span></button>
                     <span aria-live="polite" class="font-heading font-bold text-sm w-6 shrink-0 text-center text-on-surface dark:text-white">${ex.targetReps}</span>
                     <button type="button" id="workout-reps-${idx}-up" aria-label="${trHtml('Increase reps for {0}', exerciseLabel(ex.name))}" onclick="window.updateDraftReps(${idx}, 1)" class="ui-icon-button"><span aria-hidden="true">+</span></button>
                   </div>
-                </div>
+                </div>`}
 
               </div>
 
@@ -456,7 +464,8 @@ function renderActiveWorkoutView(activeWorkout: ActiveWorkoutSessionState | null
   if (isPlateLook()) return renderPlateActiveWorkout(activeWorkout);
   const { currentExerciseIndex, exercises, isPaused, restTimerSeconds } = activeWorkout;
   const currentEx = exercises[currentExerciseIndex] || exercises[0];
-  const hasWeight = tracksWeight(currentEx.name);
+  const timed = currentEx.measurement === 'duration';
+  const hasWeight = !timed && tracksWeight(currentEx.name);
   const setColumns = hasWeight ? 'grid-cols-[28px_minmax(0,1fr)_minmax(0,1fr)_48px]' : 'grid-cols-[28px_minmax(0,1fr)_48px]';
   const timerStr = store.formatTimerString(activeWorkout.elapsedSeconds);
   const totalExercises = exercises.length;
@@ -491,7 +500,7 @@ function renderActiveWorkoutView(activeWorkout: ActiveWorkoutSessionState | null
           </button>
 
           <!-- Finish CTA -->
-          <button type="button" id="active-workout-finish" onclick="window.finishActiveWorkout()" class="min-h-12 px-4 py-2 rounded-xl bg-primary text-white text-sm font-bold active:scale-95 transition-transform shadow-sm">
+          <button type="button" id="active-workout-finish"${activeWorkout.holdTimer ? ' disabled' : ''} onclick="window.finishActiveWorkout()" class="min-h-12 px-4 py-2 rounded-xl bg-primary text-white text-sm font-bold active:scale-95 transition-transform shadow-sm">
             ${trHtml("Finish")}
           </button>
         </div>
@@ -546,13 +555,15 @@ function renderActiveWorkoutView(activeWorkout: ActiveWorkoutSessionState | null
 
           ${renderWorkoutAssistantMount(activeWorkout)}
 
+          ${timed ? renderTimedSetControls(activeWorkout) : ''}
+
           <!-- Sets Logging Table -->
           <div class="flex flex-col gap-2">
             <!-- Table Header -->
             <div class="grid ${setColumns} gap-2 text-xs font-bold text-ui-muted px-1 break-words">
               <div class="min-w-0 text-center">${trHtml("SET")}</div>
               ${hasWeight ? `<div class="min-w-0 text-center">${trHtml("WEIGHT (KG)")}</div>` : ''}
-              <div class="min-w-0 text-center">${trHtml("REPS")}</div>
+              <div class="min-w-0 text-center">${trHtml(timed ? "Duration" : "REPS")}</div>
               <div class="min-w-0 text-center">${trHtml("DONE")}</div>
             </div>
 
@@ -581,8 +592,11 @@ function renderActiveWorkoutView(activeWorkout: ActiveWorkoutSessionState | null
                   />
                 </div>` : ''}
 
-                <!-- Reps Input -->
-                <div class="min-w-0 flex flex-col items-center justify-center gap-1">
+                <!-- Reps Input or measured duration -->
+                ${timed ? `<div class="min-w-0 text-center ui-number">
+                  <strong>${set.completed ? set.actualDurationSeconds ?? '–' : set.targetDurationSeconds ?? currentEx.targetDurationSeconds ?? 45} ${trHtml('s')}</strong>
+                  ${set.completed ? `<span class="block text-xs text-ui-muted">${trHtml('Hold target: {0} seconds', set.targetDurationSeconds ?? currentEx.targetDurationSeconds ?? 45)}</span>` : ''}
+                </div>` : `<div class="min-w-0 flex flex-col items-center justify-center gap-1">
                   <input 
                     id="active-set-reps-${currentExerciseIndex}-${sIdx}"
                     type="number" 
@@ -594,13 +608,13 @@ function renderActiveWorkoutView(activeWorkout: ActiveWorkoutSessionState | null
                     class="ui-field w-full min-w-0 text-center px-1 py-2 font-bold" inputmode="numeric"
                   />
                   <span class="workout-set-target">${trHtml('Target: {0} reps', formatDisplayNumber(set.targetReps, 0))}</span>
-                </div>
+                </div>`}
 
                 <!-- Complete Checkbox Button -->
                 <div class="flex justify-center">
                   <button type="button" id="active-set-complete-${currentExerciseIndex}-${sIdx}" aria-pressed="${set.completed}"
                     onclick="window.completeActiveSet(${currentExerciseIndex}, ${sIdx})"
-                    aria-label="${trHtml("Complete set {0}", set.setNumber)}"
+                    aria-label="${trHtml(set.completed ? "Undo set {0}" : "Complete set {0}", set.setNumber)}"${activeWorkout.holdTimer || (timed && !set.completed) ? ' disabled' : ''}
                     class="w-12 h-12 rounded-xl flex items-center justify-center transition-all focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${set.completed
                         ? 'bg-primary text-white shadow-sm'
                         : 'bg-surface-container-highest dark:bg-dark-surface-card-high text-on-surface-variant hover:text-primary active:scale-95'}"
@@ -620,7 +634,7 @@ function renderActiveWorkoutView(activeWorkout: ActiveWorkoutSessionState | null
         <div class="flex items-center justify-between gap-3 pt-2">
           <button type="button" id="active-previous-exercise"
             onclick="window.prevActiveExercise()"
-            ${currentExerciseIndex === 0 ? 'disabled' : ''}
+            ${currentExerciseIndex === 0 || activeWorkout.holdTimer ? 'disabled' : ''}
             class="min-h-12 min-w-0 flex-1 py-3 px-2 rounded-xl bg-surface-container-low dark:bg-dark-surface-card border border-outline-variant/30 text-sm font-bold text-on-surface dark:text-white flex items-center justify-center gap-1 transition-all disabled:opacity-40 disabled:cursor-not-allowed"
           >
             <span class="material-symbols-outlined text-[18px]" aria-hidden="true">chevron_left</span>
@@ -629,7 +643,7 @@ function renderActiveWorkoutView(activeWorkout: ActiveWorkoutSessionState | null
 
           ${currentExerciseIndex < totalExercises - 1 ? `
             <button 
-              onclick="window.nextActiveExercise()" 
+              onclick="window.nextActiveExercise()"${activeWorkout.holdTimer ? ' disabled' : ''}
               class="min-h-12 min-w-0 flex-1 py-3 px-2 rounded-xl bg-primary text-white text-sm font-bold flex items-center justify-center gap-1 shadow-sm active:scale-95 transition-all"
             >
               <span>${trHtml("Next Exercise")}</span>
@@ -637,7 +651,7 @@ function renderActiveWorkoutView(activeWorkout: ActiveWorkoutSessionState | null
             </button>
           ` : `
             <button 
-              onclick="window.finishActiveWorkout()" 
+              onclick="window.finishActiveWorkout()"${activeWorkout.holdTimer ? ' disabled' : ''}
               class="min-h-12 min-w-0 flex-1 py-3 px-2 rounded-xl bg-gradient-to-r from-primary to-primary-container text-white text-sm font-extrabold flex items-center justify-center gap-1 shadow-glow-primary active:scale-95 transition-all"
             >
               <span>${trHtml("Finish Workout")}</span>
@@ -763,7 +777,7 @@ function renderWorkoutSummaryView(summary: WorkoutHistoryEntry | null): string {
                     <span class="ui-number px-2 py-1 rounded-md text-xs ${s.completed
                         ? 'bg-primary/10 text-primary dark:text-primary-container font-semibold' 
                         : 'bg-surface-container dark:bg-dark-surface-card-high text-on-surface-variant line-through'}">
-                      ${trHtml("Set")} ${s.setNumber}: ${s.weightKg > 0 ? tr("{0}kg &times;", formatDisplayNumber(s.weightKg)) : ''}${s.reps} ${trHtml("reps")}
+                      ${trHtml("Set")} ${s.setNumber}: ${ex.measurement === 'duration' ? `${s.completed ? s.actualDurationSeconds ?? '–' : s.targetDurationSeconds ?? '–'} ${trHtml('s')}` : `${s.weightKg > 0 ? tr("{0}kg &times;", formatDisplayNumber(s.weightKg)) : ''}${s.reps} ${trHtml("reps")}`}
                     </span>
                   `).join('')}${isPlateLook() && ex.sets.some(s => !s.completed) ? `<span class="plate-skipped">${trHtml('Skipped {0} sets', ex.sets.filter(s => !s.completed).length)}</span>` : ''}
                 </div>

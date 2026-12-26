@@ -193,6 +193,11 @@ declare global {
     cancelWorkoutSetup: () => void;
     updateDraftSets: (exerciseIndex: number, delta: number) => void;
     updateDraftReps: (exerciseIndex: number, delta: number) => void;
+    updateDraftDuration: (exerciseIndex: number, deltaSeconds: number) => void;
+    startTimedSet: (exerciseIndex: number, setIndex: number) => void;
+    toggleTimedSetPause: () => void;
+    finishTimedSet: () => void;
+    resetTimedSet: () => void;
     removeDraftExercise: (exerciseIndex: number) => void;
     addExerciseToDraft: (name: string, muscleGroup: string, sets?: number, reps?: number, restSeconds?: number) => void;
     startWorkout: () => void;
@@ -287,6 +292,10 @@ declare global {
     // Portion Units & Custom Foods & Recent Foods
     openSetPortion: (foodOrId: string | FoodDefinition, initialPortion?: Partial<LoggedFoodPortion>, mealType?: MealType, dateKey?: string, timeStr?: string) => void;
     closeSetPortionModal: () => void;
+    openMealEdit: (mealId: string) => void;
+    setMealEditField: (field: 'name' | 'calories' | 'protein' | 'carbs' | 'fat', value: string) => void;
+    resetMealEditNutrition: () => void;
+    saveMealEdit: () => void;
     setPortionQuantity: (qty: number) => void;
     setPortionUnit: (unit: string) => void;
     setPortionQuickOption: (qty: number, unit: string) => void;
@@ -613,6 +622,12 @@ window.updateDraftSets = (exerciseIndex: number, delta: number) => {
 window.updateDraftReps = (exerciseIndex: number, delta: number) => {
   store.updateDraftReps(exerciseIndex, delta);
 };
+
+window.updateDraftDuration = (exerciseIndex: number, deltaSeconds: number) => store.updateDraftDuration(exerciseIndex, deltaSeconds);
+window.startTimedSet = (exerciseIndex: number, setIndex: number) => store.startTimedSet(exerciseIndex, setIndex);
+window.toggleTimedSetPause = () => store.toggleTimedSetPause();
+window.finishTimedSet = () => store.finishTimedSet();
+window.resetTimedSet = () => store.resetTimedSet();
 
 window.removeDraftExercise = (exerciseIndex: number) => {
   store.removeDraftExercise(exerciseIndex);
@@ -1101,6 +1116,11 @@ window.openSetPortion = (foodOrId: string | FoodDefinition, initialPortion?: Par
 
   store.openSetPortion(food, initialPortion, mealType, dateKey, timeStr);
 };
+
+window.openMealEdit = mealId => { store.openMealEdit(mealId); };
+window.setMealEditField = (field, value) => store.setMealEditField(field, value);
+window.resetMealEditNutrition = () => store.resetMealEditNutrition();
+window.saveMealEdit = () => { store.saveMealEdit(); };
 
 window.closeSetPortionModal = () => {
   store.closeSetPortion();
