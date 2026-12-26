@@ -702,6 +702,7 @@ export interface FoodScanReview {
   /** Uncommitted typing is separate so rerenders cannot lose the previous amount used for delta accounting. */
   cookingFatInput: string;
   mealType: MealType;
+  date: string;
 }
 
 /** Completed workflow milestones supplied by the current analysis request. */
@@ -819,6 +820,8 @@ export interface FoodScanState {
   notice?: FoodScanNotice | null;
   /** The photo of a form that the user has agreed to send. */
   formConsent?: string | null;
+  /** Ephemeral date captured when opening the scanner from Home or Diary. */
+  targetDate?: string | null;
 }
 
 export interface ScanMealAnalysis {
@@ -863,6 +866,8 @@ export type RecommendationFocus = 'full_body' | 'upper' | 'lower' | 'push' | 'pu
 
 export interface AppState {
   currentScreen: ActiveScreen;
+  /** Ephemeral non-food origin screen to return to when leaving food screens. */
+  foodReturnScreen?: ActiveScreen | null;
   theme: 'light' | 'dark';
   streakDays: number;
   selectedDate: string; // YYYY-MM-DD synced with device

@@ -83,7 +83,7 @@ export function renderPlateShared(table: SharedTableDraft): string {
     <button type="button" id="shared-more" onclick="window.setSharedPeople(${table.people + 1})" aria-label="${trHtml('More people')}"${table.people >= MAX_PEOPLE ? ' disabled' : ''}>${icon('add')}</button></div>`;
   const food = active?.foodId ? store.getFoodDefinitionById(active.foodId) : undefined;
   return `<div class="nutrition-screen shared-table-screen plate-screen flex flex-col min-h-screen">
-    ${renderPlateHead({ title: tr('Shared dishes'), back: { onclick: "window.navigateApp('dashboard')", label: 'Back to Dashboard', id: 'food-entry-back' }, action: people })}
+    ${renderPlateHead({ title: tr('Shared dishes'), back: { onclick: 'window.goBackFromScreen()', label: 'Back', id: 'food-entry-back' }, action: people })}
     <main class="plate-main plate-shared">
       ${table.dishes.length ? `<div class="plate-stage" style="aspect-ratio:${layout.width}/${layout.height.toFixed(1)}"><ul aria-label="${trHtml('Dishes on the table')}">${layout.dishes.map(({ id, x, y, d }) => {
         const dish = table.dishes.find(item => item.id === id)!;

@@ -171,6 +171,7 @@ import { deleteProfileImage, resizeProfileImage, saveProfileImage, validateProfi
 declare global {
   interface Window {
     navigateApp: (screen: ActiveScreen) => void;
+    goBackFromScreen: () => void;
     toggleTheme: () => void;
     addWater: (dateKey?: string) => void;
     removeWater: (dateKey?: string) => void;
@@ -2082,10 +2083,14 @@ function goBackFromScreen(): boolean {
   }
   if (state.currentScreen === 'dishVariant') { store.closeDishVariant(); return true; }
   if (['foodSearch', 'quickLog', 'mealPrep', 'sharedTable', 'scanner', 'foodResult'].includes(state.currentScreen)) {
-    store.setScreen('dashboard'); return true;
+    store.setScreen(store.getFoodReturnScreen()); return true;
   }
   return false;
 }
+
+window.goBackFromScreen = () => {
+  goBackFromScreen();
+};
 
 window.addEventListener('keydown', (e) => {
   if (!isVaultUnlocked()) return;

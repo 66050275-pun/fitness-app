@@ -1,12 +1,27 @@
 import type { FoodScanReview, FoodScanReviewField, NutritionValues, ScanMealAnalysis, ScannedFood } from '../types/index.ts';
+import { formatLocalDateKey, getTodayKey, parseLocalDateKey } from '../utils/dateUtils.ts';
 import { analysisNumber, analysisTextList, normalizeCookingFat, normalizePhotoViews } from './aiFoodAnalysisAdapter.ts';
 
 export const SCAN_REVIEW_FIELDS: readonly FoodScanReviewField[] = ['name', 'servingDescription', 'calories', 'protein', 'carbs', 'fat', 'cookingFatGrams'];
 
-export function createScanReview(food: ScannedFood): FoodScanReview {
+export function validateScanDate(date: string, today = getTodayKey()): string | null {
+  const trimmed = typeof date === 'string' ? date.trim() : '';
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return 'Choose a valid log date.';
+  const parsed = parseLocalDateKey(trimmed);
+  if (!Number.isFinite(parsed.getTime()) || formatLocalDateKey(parsed) !== trimmed) return 'Choose a valid log date.';
+  if (trimmed > today) return 'Future dates cannot be logged.';
+  return null;
+}
+
+export function clampScanDate(date: string | null | undefined, today = getTodayKey()): string {
+  return date && validateScanDate(date, today) === null ? date.trim() : today;
+}
+
+export function createScanReview(food: ScannedFood, date = getTodayKey()): FoodScanReview {
   return { name: food.name, servingDescription: food.subtitle, calories: inputNumber(food.calories),
     protein: inputNumber(food.protein), carbs: inputNumber(food.carbs), fat: inputNumber(food.fat),
-    cookingFatGrams: inputNumber(food.cookingFat?.estimatedGrams ?? null), cookingFatInput: inputNumber(food.cookingFat?.estimatedGrams ?? null), mealType: food.suggestedMealType };
+    cookingFatGrams: inputNumber(food.cookingFat?.estimatedGrams ?? null), cookingFatInput: inputNumber(food.cookingFat?.estimatedGrams ?? null), mealType: food.suggestedMealType,
+    date: clampScanDate(date) };
 }
 
 export function inputNumber(value: number | null): string {
@@ -53,6 +68,8 @@ export function createManualScannedFood(): ScannedFood {
 
 export function validateScanReview(review: FoodScanReview): string | null {
   if (!review.name.trim() || !review.servingDescription.trim()) return 'Add a food name and serving description.';
+  const dateError = validateScanDate(review.date);
+  if (dateError) return dateError;
   try {
     review = resolveCookingFatDraft(review);
     const values = reviewedNutrition(review);

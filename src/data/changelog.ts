@@ -28,6 +28,10 @@ export const CHANGELOG: readonly ChangelogEntry[] = [
       'Learn how to move your diary to a new web address with an encrypted backup',
       'Continue your workout after the app locks, with every exercise, set and weight in place',
       'Find a workout summary you have not saved yet waiting after your passcode',
+      'Deleting a workout or clearing workout history removes its burned calories from that day',
+      'Scanned meals remember your selected date, let you change it on the review screen, and open the diary on that day',
+      'Hidden the eating window reminder switch until real reminders are available; your saved choice is kept',
+      'Going back from food screens returns to the screen you opened them from',
     ]
   },
   {

@@ -35,11 +35,11 @@ export function renderPlateSteps(item: FoodScanItem | undefined): string {
     `<button type="button" id="scan-portion-step-${step * 10}" data-scan-portion="${step}" aria-pressed="${portionStepGrams(meal, step) === grams}" onclick="window.scanPortionStep(${step})"><i style="width:${Math.round(42 * Math.sqrt(step))}px" aria-hidden="true"></i>${step}×</button>`).join('')}</div>`;
 }
 
-/** The glass plate is what is left today before this meal. Both areas follow calories. */
-export function scanPlateState(calories: number | null): { size: number; text: string; over: boolean } {
-  const target = store.getEffectiveNutritionGoals(getTodayKey()).calorieTarget;
+/** The glass plate is what is left on the chosen date before this meal. Both areas follow calories. */
+export function scanPlateState(calories: number | null, dateKey = getTodayKey()): { size: number; text: string; over: boolean } {
+  const target = store.getEffectiveNutritionGoals(dateKey).calorieTarget;
   if (calories === null || !Number.isFinite(target) || target <= 0) return { size: 72, text: '', over: false };
-  const left = store.getNetRemainingCalories(getTodayKey());
+  const left = store.getNetRemainingCalories(dateKey);
   const after = Math.round(left - calories);
   const size = left > 0 ? Math.sqrt(calories / left) * 100 : 100;
   return { size: Math.round(Math.min(100, Math.max(34, size))), over: after < 0,
@@ -47,11 +47,11 @@ export function scanPlateState(calories: number | null): { size: number; text: s
 }
 
 /** Called after every edit. The form and the keyboard stay mounted. */
-export function updateScanPlate(calories: number | null): void {
+export function updateScanPlate(calories: number | null, dateKey = getTodayKey()): void {
   const plate = document.getElementById('scan-plate');
   const label = document.getElementById('scan-left-after');
   if (!plate || !label) return;
-  const state = scanPlateState(calories);
+  const state = scanPlateState(calories, dateKey);
   plate.setAttribute('style', `--dish:${state.size}%`);
   label.textContent = state.text;
   label.classList.toggle('is-over', state.over);
@@ -59,14 +59,14 @@ export function updateScanPlate(calories: number | null): void {
 }
 
 /** The pill in the page's head. */
-export function renderScanLeft(calories: number | null): string {
-  const state = scanPlateState(calories);
+export function renderScanLeft(calories: number | null, dateKey = getTodayKey()): string {
+  const state = scanPlateState(calories, dateKey);
   return `<p id="scan-left-after" class="plate-pill scan-left${state.over ? ' is-over' : ''}" role="status"${state.text ? '' : ' hidden'}>${escapeHtml(state.text)}</p>`;
 }
 
-export function renderScanPlate(photoUrl: string | null, calories: number | null, item: FoodScanItem | undefined): string {
+export function renderScanPlate(photoUrl: string | null, calories: number | null, item: FoodScanItem | undefined, dateKey = getTodayKey()): string {
   return `<section class="scan-stage">
-    <div id="scan-plate" class="plate-glass" style="--dish:${scanPlateState(calories).size}%">
+    <div id="scan-plate" class="plate-glass" style="--dish:${scanPlateState(calories, dateKey).size}%">
       ${photoUrl ? `<button id="scan-photo-whole" type="button" class="plate-dish is-photo" aria-pressed="false" aria-label="${trHtml('Show the whole photo')}"
         onclick="this.setAttribute('aria-pressed', String(this.getAttribute('aria-pressed') !== 'true'))"><img src="${escapeHtml(photoUrl)}" alt="${trHtml('Selected food photo')}"></button>`
         : `<span class="plate-dish is-plain">${icon('restaurant')}</span>`}

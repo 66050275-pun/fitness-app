@@ -190,34 +190,6 @@ export function renderEatingScheduleScreen(): string {
               </div>
             </div>
 
-            <!-- Reminders Card -->
-            <div class="bg-surface-container-lowest dark:bg-dark-surface-card rounded-2xl p-4 border border-outline-variant/30 shadow-ambient flex flex-col gap-2">
-              <div class="flex items-center justify-between">
-                <div>
-                  <span class="font-heading font-bold text-xs text-on-surface dark:text-white block">
-                    ${trHtml("Window Reminder Notifications")}
-                  </span>
-                  <span class="text-xs text-ui-muted block mt-0.5">
-                    ${trHtml("Notify at window opening and closing times")}
-                  </span>
-                </div>
-
-                <button 
-                  type="button"
-                  onclick="window.toggleEatingReminders()"
-              role="switch" aria-checked="${!!schedule.remindersEnabled}" aria-label="${trHtml('Window Reminder Notifications')}"
-                  class="w-12 h-7 rounded-full transition-colors p-1 flex items-center ${schedule.remindersEnabled ? 'bg-primary justify-end' : 'bg-gray-300 dark:bg-gray-700 justify-start'}"
-                >
-                  <div class="w-5 h-5 rounded-full bg-white shadow-sm"></div>
-                </button>
-              </div>
-
-              <div class="pt-2 border-t border-outline-variant/20 flex items-center gap-2 text-xs text-ui-muted">
-                <span class="material-symbols-outlined text-[14px]">info</span>
-                <span>${trHtml("Requires active app session. Native push notifications planned for future update.")}</span>
-              </div>
-            </div>
-
           </div>
 
           <!-- Save Button -->

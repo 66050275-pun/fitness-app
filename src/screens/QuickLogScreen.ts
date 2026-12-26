@@ -44,7 +44,7 @@ export function renderQuickLogScreen(): string {
         ${renderPhotoRow('quickLog')}
         <label class="nutrition-save-option" for="ql-save-to-my-foods"><input type="checkbox" id="ql-save-to-my-foods"><span><strong>${trHtml('Save this food to My Foods')}</strong><span class="nutrition-help">${trHtml('Add to your personal custom food database so you can find, edit, and log it again with portion options anytime.')}</span></span></label>
         <button id="quicklog-save" type="submit" class="ui-primary-button">${trHtml('Save Meal to Diary')}</button>
-        <button id="quicklog-cancel" type="button" class="nutrition-secondary-button ui-secondary-button" onclick="window.navigateApp('dashboard')">${trHtml('Cancel')}</button>
+        <button id="quicklog-cancel" type="button" class="nutrition-secondary-button ui-secondary-button" onclick="window.goBackFromScreen()">${trHtml('Cancel')}</button>
       </form>
     </main>
   </div>`;

@@ -431,6 +431,32 @@ test('a summary that was not saved yet survives a lock and can still be saved, o
   assert.equal(state().workoutHistory.length, 1);
 });
 
+test('a workout that went on after a lock adds its calories once, and deleting it takes just those away', async t => {
+  const store = train(t);
+  store.updateActiveSetData(0, 0, 40, 8);
+  store.completeActiveSet(0, 0);
+  t.mock.timers.tick(10 * MINUTE);
+  await lockAndUnlock(t, 60 * MINUTE);
+  const day = '2026-12-26';
+  for (const remove of [(id: string) => { app.store.openDeleteModal(id); app.store.confirmDeleteWorkout(); }, () => app.store.deleteSelectedLocalData('workouts')]) {
+    if (question()) app.store.resumeUnfinishedWorkout();
+    else { app.store.selectWorkoutType('push-day'); app.store.startWorkout(); app.store.updateActiveSetData(0, 0, 40, 8); app.store.completeActiveSet(0, 0); t.mock.timers.tick(10 * MINUTE); }
+    app.store.finishActiveWorkout();
+    await lockAndUnlock(t, 60 * MINUTE);
+    app.store.resumeUnfinishedWorkout();
+    state().burnedByDate[day] = 100; // Another activity that day.
+    app.store.saveWorkoutSummary();
+    const [saved] = state().workoutHistory;
+    assert.equal(saved.estimatedCalories, 61); // 10 minutes and 320 kg, without the hours away.
+    assert.equal(state().burnedByDate[day], 161);
+    await lockAndUnlock(t);
+    remove(saved.id);
+    assert.equal(state().burnedByDate[day], 100);
+    await lockAndUnlock(t);
+    assert.deepEqual([state().burnedByDate[day], state().workoutHistory.length, question()], [100, 0, '']);
+  }
+});
+
 test('a summary that is in the history already is not offered again', t => {
   const store = train(t);
   store.completeActiveSet(0, 0);

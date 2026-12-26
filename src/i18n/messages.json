@@ -11896,5 +11896,10 @@
   "Time away from the app is not counted.": { "en": "Time away from the app is not counted.", "th": "เวลาที่ไม่ได้อยู่ในแอปไม่นับเป็นเวลาออกกำลังกาย" },
   "Resume opens the summary, where you can save it.": { "en": "Resume opens the summary, where you can save it.", "th": "กดทำต่อเพื่อเปิดหน้าสรุปแล้วบันทึกได้" },
   "Continue your workout after the app locks, with every exercise, set and weight in place": { "en": "Continue your workout after the app locks, with every exercise, set and weight in place", "th": "ออกกำลังกายต่อได้หลังแอปล็อก ท่า เซต และน้ำหนักยังอยู่ครบ" },
-  "Find a workout summary you have not saved yet waiting after your passcode": { "en": "Find a workout summary you have not saved yet waiting after your passcode", "th": "สรุปการออกกำลังกายที่ยังไม่ได้บันทึกจะรออยู่หลังใส่รหัส" }
+  "Find a workout summary you have not saved yet waiting after your passcode": { "en": "Find a workout summary you have not saved yet waiting after your passcode", "th": "สรุปการออกกำลังกายที่ยังไม่ได้บันทึกจะรออยู่หลังใส่รหัส" },
+  "Future dates cannot be logged.": { "en": "Future dates cannot be logged.", "th": "ไม่สามารถบันทึกวันที่ในอนาคตได้" },
+  "Deleting a workout or clearing workout history removes its burned calories from that day": { "en": "Deleting a workout or clearing workout history removes its burned calories from that day", "th": "ลบการออกกำลังกายหรือล้างประวัติแล้วจะหักแคลอรีที่เผาผลาญออกจากวันนั้น" },
+  "Scanned meals remember your selected date, let you change it on the review screen, and open the diary on that day": { "en": "Scanned meals remember your selected date, let you change it on the review screen, and open the diary on that day", "th": "มื้อจากการสแกนจะจำวันที่ที่เลือกไว้ แก้ไขในหน้าตรวจสอบได้ และเปิดบันทึกอาหารที่วันนั้น" },
+  "Hidden the eating window reminder switch until real reminders are available; your saved choice is kept": { "en": "Hidden the eating window reminder switch until real reminders are available; your saved choice is kept", "th": "ซ่อนสวิตช์แจ้งเตือนช่วงเวลากินจนกว่าจะมีระบบแจ้งเตือนจริง โดยยังเก็บค่าที่ตั้งไว้เดิม" },
+  "Going back from food screens returns to the screen you opened them from": { "en": "Going back from food screens returns to the screen you opened them from", "th": "ปุ่มย้อนกลับจากหน้าอาหารจะกลับไปยังหน้าที่เปิดมา" }
 }
