@@ -171,7 +171,7 @@ test('with credits switched on, requests go only to the announced address, and n
   const { app, asked } = await openWithCredits(page);
   await expect(app.locator('meta[http-equiv="Content-Security-Policy"]')).toHaveAttribute('content', policy.replace(' https://cas-bridge.xethub.hf.co', ` https://cas-bridge.xethub.hf.co ${billingAddress}`));
   await createVault(app);
-  await expect(app.locator('#app')).toContainText('Let’s set your goals');
+  await expect(app.locator('#app')).toContainText('Set goals in 4 steps');
   const call = (name: string, ...args: unknown[]) => app.locator('body').evaluate((_, { name, args }) => { (window as any)[name](...args); }, { name, args });
   await call('navigateApp', 'profile');
   await expect(app.locator('#profile-row-ai-credits')).toBeVisible();
@@ -185,9 +185,11 @@ test('with credits switched on, requests go only to the announced address, and n
   await app.locator('#credits-email').press('Enter');
   await expect(app.locator('#credits-code')).toBeFocused();
   await expect(app.locator('#credits-time-left')).toContainText(/Time left: (10:00|9:5\d)/);
-  await app.locator('#vault-lock').click();
+  // The glass plate look has its lock on Home, Fitness and Data & Privacy.
+  await call('navigateApp', 'dashboard');
+  await app.locator('#vault-lock:visible, #plate-lock:visible').click();
   await enterPin(app, pin);
-  await expect(app.locator('#vault-lock')).toBeVisible();
+  await expect(app.locator('#vault-lock:visible, #plate-lock:visible')).toBeVisible();
   await call('navigateApp', 'profile');
   await app.locator('#profile-row-ai-credits').click();
   // As somebody pastes it from a mail.
@@ -206,7 +208,7 @@ test('with credits switched on, requests go only to the announced address, and n
   const before = asked.length;
   await app.locator('#confirm-typing-input').fill('DELETE');
   await app.locator('#confirm-action-button').click();
-  await expect(app.locator('#app')).toContainText('Let’s set your goals');
+  await expect(app.locator('#app')).toContainText('Set goals in 4 steps');
   await call('navigateApp', 'profile');
   await call('goBackFromProfileSubpage');
   await app.locator('#profile-row-ai-credits').click();
