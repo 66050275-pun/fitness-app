@@ -194,7 +194,7 @@ test('an app that is hidden, offline or locked sends nothing, and does not start
 
 test('another screen of the app is no cancel, and the pill shows the countdown there', async () => {
   library(); await addPhotos(); window.scanAnalyzePhoto(); app.store.setScreen('diary'); await pass(1100);
-  const pill = screens.pill(); assert.match(pill, />2<\/span>/); assert.match(pill, /scanCancelCountdown\(\)" class="food-scan-activity-cancel" aria-label="Cancel \(no credits used\)"/);
+  const pill = screens.pill(); assert.match(pill, /id="scan-activity-percent"[^>]*>2</); assert.match(pill, /scanCancelCountdown\(\)" class="food-scan-activity-cancel" aria-label="Cancel \(no credits used\)"/);
   await pass(1900); assert.deepEqual([uploads().length, app.store.getState().currentScreen], [1, 'diary']);
   start(uploads()[0]!.id); assert.match(screens.pill(), /Your photo is with the AI\. If you cancel now, you lose 3 credits\. If something goes wrong on our side, we return them automatically\./);
 });
@@ -328,7 +328,7 @@ test('before a press the screen says what it costs, or why it cannot be done, an
 });
 
 test('during the countdown nothing says that the AI is already at work', async () => {
-  library('silence'); await addPhotos(); window.scanAnalyzePhoto(); await pass(2000); const html = screens.scanner(); assert.doesNotMatch(html, /Analyzing|Identifying|food-scan-queue-progress/); assert.match(html, /data-status="queued"/); assert.match(html, /scan-queue-label" class="font-bold text-sm" >Sending your photo to the AI</);
+  library('silence'); await addPhotos(); window.scanAnalyzePhoto(); await pass(2000); const html = screens.scanner(); assert.doesNotMatch(html, /Analyzing|Identifying|food-scan-queue-progress/); assert.match(html, /data-status="queued"/); assert.match(html, /scan-queue-label" (?:class="font-bold text-sm" )?>Sending your photo to the AI</);
   await pass(2000); app.store.openScannerMode('food'); assert.match(screens.scanner(), /data-status="analyzing"/);
 });
 

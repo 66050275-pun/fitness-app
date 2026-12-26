@@ -8,6 +8,9 @@ const billing = await import('../src/services/billingClient.ts');
 const screens = await import('../src/screens/profile/aiCreditsController.ts');
 const { renderAICreditsScreen } = await import('../src/screens/profile/AICreditsScreen.ts');
 const { privateStorage } = vault;
+const { applyLook } = await import('../src/utils/look.ts');
+/** ai-credits-screen-classic.test.ts runs all of this again in the other look. */
+applyLook((globalThis as { testLook?: 'plate' | 'classic' }).testLook ?? 'plate');
 const SESSION = 'nutriai_billing_session', LINK = 'nutriai_billing_link', SECOND = 1000;
 const signIn = () => privateStorage.setItem(SESSION, JSON.stringify({ api: API, token: TOKEN }));
 /** The words on screen: tags removed and the escaping undone. */

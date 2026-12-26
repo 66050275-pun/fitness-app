@@ -112,7 +112,6 @@
 [data-look="plate"] .dashboard-hydration > .dashboard-meter { grid-row: 2; grid-column: 1 / -1; margin-top: 10px; }
 [data-look="plate"] .dashboard-water-summary strong { font-size: 20px; }
 .plate-customize { align-self: center; }
-:root:root[data-look="plate"] .dashboard-widget-panel { background: var(--lg-card-strong) !important; } /* liquidGlass.css sets this one from a rule that weighs as much as an id */
 :root:root[data-look="plate"] .dashboard-water-add { background: var(--ui-action); color: var(--ui-on-action); }
 :root:root[data-look="plate"] #app :is(.glass-note, .food-scan-layout .phasic-tool-note) { background: var(--ui-panel); border-color: var(--lg-edge-soft); box-shadow: none; }
 
