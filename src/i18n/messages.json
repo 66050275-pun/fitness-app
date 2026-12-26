@@ -11719,5 +11719,5 @@
   "On": { "en": "On", "th": "เปิดอยู่" },
   "Not set": { "en": "Not set", "th": "ยังไม่ได้ตั้ง" },
   "hours to eat": { "en": "hours to eat", "th": "ชั่วโมงที่กินได้" },
-  "Enough for {0} photos": { "en": "Enough for {0} photos", "th": "สแกนได้อีก {0} รูป" }
+  "Enough for {0} photo(s)": { "en": "Enough for {0} photo(s)", "th": "สแกนได้อีก {0} รูป" }
 }

@@ -103,7 +103,7 @@ function renderPlateItem(item: FoodScanItem, options: ItemOptions): string {
       <div><h3 id="scan-item-${id}-title" tabindex="-1">${item.isResumed ? trHtml('Your last scan') : trHtml('Photo {0}', index + 1)}</h3>
         <p class="plate-photo-status" data-status="${shown.status}">${icon(STATUS_ICON[shown.status])}${escapeHtml(scanItemStatus(shown))}</p>
         ${item.status === 'review' && item.result ? `<p class="plate-photo-dish">${escapeHtml(item.review?.name || item.result.name || '')}</p>` : ''}</div>
-      ${finished ? '' : `<button type="button" id="scan-skip-${id}" class="plate-round" onclick="window.scanSkipPhoto('${id}')" aria-label="${trHtml('Skip photo {0}', index + 1)}">${icon('close')}</button>`}
+      ${finished ? '' : `<button type="button" id="scan-skip-${id}" class="plate-round" onclick="window.scanSkipPhoto('${id}')" aria-label="${item.isResumed ? trHtml('Skip this photo / duplicate dish') : trHtml('Skip photo {0}', index + 1)}">${icon('close')}</button>`}
     </div>
     ${shown.status === 'analyzing' && progress ? `<div class="plate-progress"><p id="scan-item-${id}-stage">${escapeHtml(progressLabel)}</p><b id="scan-item-${id}-percent" class="ui-number" aria-hidden="true">${progress.percent}%</b>
       ${progressBar(`scan-item-${id}`, progress.percent, 'Food analysis progress', 'plate-bar', '', progressLabel)}</div>` : ''}

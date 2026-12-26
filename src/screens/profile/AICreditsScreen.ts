@@ -118,10 +118,10 @@ function renderBalance(overview: Overview): string {
 function renderPlate({ step, overview, offer }: CreditsState): string {
   if (step === 'account' && overview) {
     const { wallet, price } = overview;
-    return renderSubjectPlate(number(wallet.total), tr('credits'), `<h2>${trHtml('Enough for {0} photos', number(Math.floor(wallet.total / price)))}</h2>
+    return renderSubjectPlate(number(wallet.total), tr('credits'), `<h2>${trHtml('Enough for {0} photo(s)', number(Math.floor(wallet.total / price)))}</h2>
       ${text('One AI photo scan uses {0} credits.', number(price))}${expiryText(overview)}${heldText(overview)}`, { id: 'credits-balance' });
   }
-  return step === 'start' && offer && offer.trialCredits > 0 ? renderSubjectPlate(number(offer.trialCredits), tr('credits'), `<h2>${trHtml('New accounts get {0} trial credits.', number(offer.trialCredits))}</h2>`) : '';
+  return step === 'start' && offer && offer.trialCredits > 0 ? renderSubjectPlate(number(offer.trialCredits), tr('Trial credits'), `<h2>${trHtml('New accounts get {0} trial credits.', number(offer.trialCredits))}</h2>`) : '';
 }
 
 function renderAccount(state: CreditsState): string {

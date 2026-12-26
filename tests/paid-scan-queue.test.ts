@@ -199,6 +199,12 @@ test('another screen of the app is no cancel, and the pill shows the countdown t
   start(uploads()[0]!.id); assert.match(screens.pill(), /Your photo is with the AI\. If you cancel now, you lose 3 credits\. If something goes wrong on our side, we return them automatically\./);
 });
 
+test('a cancel on the barcode tab says there that it was free, and the open scanner says what a lock does to a paid scan', async () => {
+  library(); await addPhotos(); assert.match(screens.scanner(), /a result you paid for can be fetched for 20 minutes/); window.scanAnalyzePhoto(); app.store.openScannerMode('barcode'); assert.match(screens.pill(), /Sending your photo to the AI/);
+  window.scanCancelCountdown(); await settle(); assert.match(screens.pill(), /Canceled\. No credits used\./); assert.match(screens.pill(), /scanCloseNotice/); app.store.openScannerMode('food'); assert.equal(screens.pill(), ''); assert.match(screens.scanner(), /Canceled\. No credits used\./);
+  app.store.updateFoodScan({ notice: null }); app.store.openScannerMode('barcode'); assert.equal(screens.pill(), '');
+});
+
 test('the barcode tab and the review of another result do not hide the countdown', async () => {
   library({ result: FOUND }); await addPhotos(2); window.scanAnalyzePhoto(); await pass(1000); assert.equal(screens.pill(), '');
   app.store.openScannerMode('barcode'); assert.match(screens.pill(), /scanCancelCountdown/); window.scanReviewPhoto(items()[0]!.id); assert.match(screens.pill(), /scanCancelCountdown/);

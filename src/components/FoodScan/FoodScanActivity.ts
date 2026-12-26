@@ -51,8 +51,9 @@ export function renderFoodScanActivity(): string {
   const { foodScan: scan, currentScreen, scannerMode } = store.getState();
   const isOpen = scan.started && scan.items.some(item => item.status !== 'saved' && item.status !== 'skipped');
   if (!(isOpen || scan.notice) || currentScreen === 'onboarding') return '';
-  // These show the queue themselves, or a result. A countdown must be seen everywhere, and stopped.
-  if (scan.countdown ? currentScreen === 'scanner' && scannerMode === 'food' : ['scanner', 'foodResult'].includes(currentScreen)) return '';
+  // These show the queue themselves, or a result. A countdown must be seen everywhere, and stopped, and so must what a cancel has cost: the barcode tab has no other place for them.
+  const isQueueShown = currentScreen === 'scanner' && scannerMode === 'food';
+  if (scan.countdown ? isQueueShown : isQueueShown || currentScreen === 'foodResult' || (currentScreen === 'scanner' && !scan.notice)) return '';
   const percent = scanQueuePercent(scan);
   const entering = !document.getElementById('food-scan-activity');
   const { ring, label, detail } = pillTexts(scan);
