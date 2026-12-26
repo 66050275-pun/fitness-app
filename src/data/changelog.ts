@@ -24,6 +24,8 @@ export const CHANGELOG: readonly ChangelogEntry[] = [
     build: 230,
     title: 'A closer look at your plate',
     highlights: [
+      'Every page has a glass plate look, where each meal is a plate sized by its calories',
+      'Switch back to the classic look any time in App Settings',
       'Hold a dish on Home to see its name, protein, carbs and fat.',
       'Watch plates, water and weights respond as you log meals, drinks and sets.',
     ]
@@ -35,8 +37,6 @@ export const CHANGELOG: readonly ChangelogEntry[] = [
     title: 'Clearer privacy text',
     highlights: [
       'Clearer privacy text about what stays on your device',
-      'Every page has a glass plate look, where each meal is a plate sized by its calories',
-      'Switch back to the classic look any time in App Settings',
     ]
   },
   {
