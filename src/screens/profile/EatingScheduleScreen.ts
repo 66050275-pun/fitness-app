@@ -70,7 +70,7 @@ export function renderEatingScheduleScreen(): string {
         <button 
           type="submit" 
           form="eating-schedule-form"
-          class="text-xs font-bold text-white px-4 py-1.5 rounded-full bg-primary hover:brightness-105 active:scale-95 transition-all shadow-xs"
+          class="min-h-11 text-xs font-bold text-white px-4 rounded-full bg-primary hover:brightness-105 active:scale-95 transition-all shadow-xs"
         >
           ${trHtml("Save")}
         </button>
@@ -92,7 +92,7 @@ export function renderEatingScheduleScreen(): string {
         <form id="eating-schedule-form" onsubmit="event.preventDefault(); window.submitEatingSchedule();" class="flex flex-col gap-4">
           
           <!-- Master Toggle Card -->
-          <div class="bg-surface-container-lowest dark:bg-dark-surface-card rounded-2xl p-4 border border-outline-variant/30 shadow-ambient flex items-center justify-between">
+          <div class="bg-surface-container-lowest dark:bg-dark-surface-card rounded-2xl p-4 border border-outline-variant/30 shadow-ambient flex items-center justify-between gap-3">
             <div>
               <span class="font-heading font-bold text-sm text-on-surface dark:text-white block">
                 ${trHtml("Use an Eating Window")}
@@ -106,7 +106,7 @@ export function renderEatingScheduleScreen(): string {
               type="button"
               onclick="window.toggleEatingWindowEnabled()"
               role="switch" aria-checked="${!!schedule.enabled}" aria-label="${trHtml('Use an Eating Window')}"
-              class="w-12 h-7 rounded-full transition-colors p-1 flex items-center ${schedule.enabled ? 'bg-primary justify-end' : 'bg-gray-300 dark:bg-gray-700 justify-start'}"
+              class="shrink-0 w-12 h-7 rounded-full transition-colors p-1 flex items-center ${schedule.enabled ? 'bg-primary justify-end' : 'bg-gray-300 dark:bg-gray-700 justify-start'}"
             >
               <div class="w-5 h-5 rounded-full bg-white shadow-sm"></div>
             </button>

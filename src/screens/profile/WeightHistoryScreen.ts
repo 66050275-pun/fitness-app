@@ -102,7 +102,7 @@ export function renderWeightHistoryScreen(): string {
         <button 
           type="button" 
           onclick="window.openWeightModal()"
-          class="px-3.5 py-1.5 rounded-full bg-primary text-white text-xs font-bold shadow-xs hover:brightness-105 active:scale-95 transition-all flex items-center gap-1"
+          class="min-h-11 px-3.5 rounded-full bg-primary text-white text-xs font-bold shadow-xs hover:brightness-105 active:scale-95 transition-all flex items-center gap-1"
         >
           <span class="material-symbols-outlined text-[16px]">add</span>
           <span>${trHtml("Log Weight")}</span>
@@ -128,14 +128,14 @@ export function renderWeightHistoryScreen(): string {
             <button 
               type="button"
               onclick="window.toggleWeightDisplayUnit('kg')"
-              class="px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${unit === 'kg' ? 'bg-primary text-white shadow-xs' : 'text-on-surface-variant hover:text-on-surface'}"
+              class="min-h-10 min-w-11 px-3 rounded-lg text-xs font-bold transition-all ${unit === 'kg' ? 'bg-primary text-white shadow-xs' : 'text-on-surface-variant hover:text-on-surface'}"
             >
               ${trHtml("kg")}
             </button>
             <button 
               type="button"
               onclick="window.toggleWeightDisplayUnit('lb')"
-              class="px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${unit === 'lb' ? 'bg-primary text-white shadow-xs' : 'text-on-surface-variant hover:text-on-surface'}"
+              class="min-h-10 min-w-11 px-3 rounded-lg text-xs font-bold transition-all ${unit === 'lb' ? 'bg-primary text-white shadow-xs' : 'text-on-surface-variant hover:text-on-surface'}"
             >
               ${trHtml("lb")}
             </button>
@@ -182,12 +182,12 @@ export function renderWeightHistoryScreen(): string {
                 const displayVal = unit === 'lb' ? kgToLb(entry.weightKg) : entry.weightKg;
 
                 return `
-                  <div class="bg-surface-container-lowest dark:bg-dark-surface-card p-3.5 rounded-2xl border border-outline-variant/30 flex items-center justify-between shadow-ambient hover:border-primary/40 transition-colors">
-                    <div class="flex items-center gap-3">
-                      <div class="w-10 h-10 rounded-xl bg-surface-container-low dark:bg-dark-surface-card-high flex items-center justify-center text-primary dark:text-primary-container font-extrabold text-xs">
+                  <div class="bg-surface-container-lowest dark:bg-dark-surface-card p-3.5 rounded-2xl border border-outline-variant/30 flex items-center justify-between gap-2 shadow-ambient hover:border-primary/40 transition-colors">
+                    <div class="flex min-w-0 flex-1 items-center gap-3">
+                      <div class="w-10 h-10 shrink-0 rounded-xl bg-surface-container-low dark:bg-dark-surface-card-high flex items-center justify-center text-primary dark:text-primary-container font-extrabold text-xs">
                         <span class="material-symbols-outlined text-[20px]">monitor_weight</span>
                       </div>
-                      <div>
+                      <div class="min-w-0">
                         <div class="flex items-baseline gap-1">
                           <span class="font-heading font-extrabold text-sm text-on-surface dark:text-white">
                             ${displayVal}
@@ -200,18 +200,18 @@ export function renderWeightHistoryScreen(): string {
                           <span>${escapeHtml(entry.date)}</span>
                           <span>&bull;</span>
                           <span>${escapeHtml(entry.time)}</span>
-                          ${entry.note ? `<span>&bull;</span> <span class="italic truncate max-w-[120px]">${escapeHtml(entry.note)}</span>` : ''}
-                        </div>
+                          </div>
+                        ${entry.note ? `<p class="text-xs text-ui-muted italic break-words">${escapeHtml(entry.note)}</p>` : ''}
                       </div>
                     </div>
 
                     <!-- Actions -->
-                    <div class="flex items-center gap-1">
+                    <div class="flex shrink-0 items-center">
                       <button 
                         type="button" 
                         onclick="window.editWeightEntry(${htmlJsArg(entry.id)})"
                         aria-label="${trHtml("Edit entry")}"
-                        class="w-8 h-8 rounded-lg text-on-surface-variant hover:text-primary hover:bg-surface-container flex items-center justify-center transition-colors"
+                        class="w-11 h-11 rounded-lg text-on-surface-variant hover:text-primary hover:bg-surface-container flex items-center justify-center transition-colors"
                       >
                         <span class="material-symbols-outlined text-[18px]">edit</span>
                       </button>
@@ -219,7 +219,7 @@ export function renderWeightHistoryScreen(): string {
                         type="button" 
                         onclick="window.confirmDeleteWeightEntry(${htmlJsArg(entry.id)})"
                         aria-label="${trHtml("Delete entry")}"
-                        class="w-8 h-8 rounded-lg text-on-surface-variant hover:text-error hover:bg-error/10 flex items-center justify-center transition-colors"
+                        class="w-11 h-11 rounded-lg text-on-surface-variant hover:text-error hover:bg-error/10 flex items-center justify-center transition-colors"
                       >
                         <span class="material-symbols-outlined text-[18px]">delete</span>
                       </button>

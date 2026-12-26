@@ -244,7 +244,7 @@ export function renderSetPortionModal(): string {
                 </span>
               </div>
               <div class="p-2.5 rounded-xl bg-surface-container-lowest dark:bg-dark-surface-card border border-outline-variant/30">
-                <span class="text-[11px] font-bold text-amber-500 block uppercase">${trHtml("Fat")}</span>
+                <span class="text-[11px] font-bold text-ui-caution block uppercase">${trHtml("Fat")}</span>
                 <span class="ui-number font-heading font-extrabold text-base text-on-surface dark:text-white block mt-0.5">
                   ${fatDisplay}
                 </span>

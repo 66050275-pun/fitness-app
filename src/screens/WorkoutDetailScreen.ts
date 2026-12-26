@@ -91,7 +91,7 @@ export function renderWorkoutDetailScreen(): string {
                     ${trHtml("Completed")}
                   </span>
                 ` : `
-                  <span class="px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 text-[11px] font-extrabold flex items-center gap-0.5">
+                  <span class="px-2 py-0.5 rounded-full bg-amber-500/10 text-ui-caution text-[11px] font-extrabold flex items-center gap-0.5">
                     <span class="material-symbols-outlined text-[12px]" aria-hidden="true">schedule</span>
                     ${trHtml("Incomplete")}
                   </span>
@@ -168,7 +168,7 @@ export function renderWorkoutDetailScreen(): string {
                         ${!s.completed ? tr("Skipped") : timed || repsOnly ? '' : tr("{0} kg", formatDisplayNumber(setVol))}
                       </span>
                       ${s.isPersonalRecord ? `
-                        <span class="px-1.5 py-0.2 rounded-md bg-amber-500/15 text-amber-600 dark:text-amber-400 font-extrabold text-[11px] border border-amber-500/30 flex items-center gap-0.5">
+                        <span class="px-1.5 py-0.2 rounded-md bg-amber-500/15 text-ui-caution font-extrabold text-[11px] border border-amber-500/30 flex items-center gap-0.5">
                           <span class="material-symbols-outlined text-[11px]" aria-hidden="true">emoji_events</span>
                           ${trHtml("PR")}
                         </span>

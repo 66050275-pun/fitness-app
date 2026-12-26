@@ -137,7 +137,7 @@ export function renderFeedbackScreen(defaultCategory: string = 'Bug'): string {
           </div>
 
           <!-- Diagnostic Info Toggle -->
-          <div class="flex items-center justify-between py-1 border-t border-outline-variant/20 pt-2.5">
+          <div class="flex items-center justify-between gap-3 py-1 border-t border-outline-variant/20 pt-2.5">
             <div>
               <span class="text-xs font-semibold text-ui-text block">${trHtml("Include Anonymous Diagnostics")}</span>
               <span class="text-xs text-ui-muted block">${trHtml("App version & device platform info")}</span>
@@ -147,7 +147,7 @@ export function renderFeedbackScreen(defaultCategory: string = 'Bug'): string {
               type="button"
               onclick="window.toggleFeedbackDiagnostics()"
               role="switch" aria-checked="${!!savedDraft.diagnostics}" aria-label="${trHtml('Include Anonymous Diagnostics')}"
-              class="w-12 h-7 rounded-full transition-colors p-1 flex items-center ${savedDraft.diagnostics ? 'bg-primary justify-end' : 'bg-gray-300 dark:bg-gray-700 justify-start'}"
+              class="shrink-0 w-12 h-7 rounded-full transition-colors p-1 flex items-center ${savedDraft.diagnostics ? 'bg-primary justify-end' : 'bg-gray-300 dark:bg-gray-700 justify-start'}"
             >
               <div class="w-5 h-5 rounded-full bg-white shadow-sm"></div>
             </button>

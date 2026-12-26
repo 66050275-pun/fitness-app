@@ -10,7 +10,7 @@ const LINK = 'class="text-primary dark:text-primary-container underline underlin
 export function renderOffAttribution(): string {
   return trHtml('Contains data from {0}, available under the {1}', '\u0001', '\u0002')
     .replace('\u0001', `<a href="https://world.openfoodfacts.org" ${LINK}>Open Food Facts</a>`)
-    .replace('\u0002', `<a href="https://opendatacommons.org/licenses/odbl/1-0/" ${LINK}>Open Database License (ODbL)</a>`);
+    .replace('\u0002', `<a href="https://opendatacommons.org/licenses/odbl/1-0/" ${LINK}>${trHtml('Open Database License (ODbL)')}</a>`);
 }
 
 /** What has to stand under every list with product photos of Open Food Facts. */

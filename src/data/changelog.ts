@@ -19,6 +19,22 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    version: '1.15.2',
+    date: '2026-12-26',
+    build: 252,
+    title: 'Easier to read and to press',
+    highlights: [
+      'Clear Draft on the feedback page empties every field',
+      'The tip for your next set shows in full while you rest',
+      'Quick Food Log shows what is missing below the header, and the whole date',
+      'Small buttons, on/off switches and unit switches are easier to press',
+      'Faint text in the classic look is clearer in light and dark',
+      'Long notes, exercise names, food units and weights are no longer cut off',
+      'Personal records show the weight in kg, not with a stray k',
+      'Units, food makers and names of days are complete in Thai',
+    ]
+  },
+  {
     version: '1.15.1',
     date: '2026-12-26',
     build: 251,

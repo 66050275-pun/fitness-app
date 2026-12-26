@@ -130,7 +130,7 @@ import { renderDataPrivacyScreen } from './screens/profile/DataPrivacyScreen';
 import { renderAICreditsScreen } from './screens/profile/AICreditsScreen.ts';
 import { bindAICreditsHandlers, forgetCredits, refreshAICredits, syncAICredits } from './screens/profile/aiCreditsController.ts';
 import { renderProfileConfirmationModal } from './components/Modals/ProfileConfirmationModal';
-import { renderWeightEntryModal } from './components/Modals/WeightEntryModal';
+import { renderWeightEntryModal, weightUnitClass } from './components/Modals/WeightEntryModal';
 import { renderInsightsScreen } from './screens/InsightsScreen';
 import { setPlateInsightsSection, type PlateInsightsSection } from './components/Plate/plateInsights.ts';
 import { renderFoodInfoDialog } from './components/Food/FoodSourceNote.ts';
@@ -1374,6 +1374,8 @@ window.filterNutrientList = (query: string) => {
       row.style.display = 'none';
     }
   });
+  const clear = document.getElementById('nutrient-search-clear');
+  if (clear) clear.style.display = query ? '' : 'none';
   const counter = document.getElementById('nutrient-active-count');
   if (counter) {
     counter.innerText = tr("{0} visible", visibleCount);
@@ -1710,13 +1712,8 @@ window.setWeightModalUnit = (unit: WeightUnit) => {
 
   if (unitInput) unitInput.value = unit;
   if (kgBtn && lbBtn) {
-    if (unit === 'kg') {
-      kgBtn.className = 'px-3 py-2 rounded-lg text-xs font-bold transition-all bg-primary text-white shadow-xs';
-      lbBtn.className = 'px-3 py-2 rounded-lg text-xs font-bold transition-all text-on-surface-variant hover:text-on-surface';
-    } else {
-      kgBtn.className = 'px-3 py-2 rounded-lg text-xs font-bold transition-all text-on-surface-variant hover:text-on-surface';
-      lbBtn.className = 'px-3 py-2 rounded-lg text-xs font-bold transition-all bg-primary text-white shadow-xs';
-    }
+    kgBtn.className = weightUnitClass(unit === 'kg');
+    lbBtn.className = weightUnitClass(unit === 'lb');
   }
 };
 
@@ -1915,6 +1912,13 @@ window.clearFeedbackDraft = () => {
   try {
     privateStorage.removeItem('nutriai_feedback_draft');
   } catch {}
+  // Typing saves the draft without drawing the page again, so an empty page can look the same as the last one drawn: empty the fields here.
+  const category = document.getElementById('feedback-category-input') as HTMLSelectElement | null;
+  if (category) category.selectedIndex = 0;
+  for (const id of ['feedback-subject-input', 'feedback-description-input', 'feedback-email-input']) {
+    const field = document.getElementById(id) as HTMLInputElement | HTMLTextAreaElement | null;
+    if (field) field.value = '';
+  }
   renderApp();
 };
 

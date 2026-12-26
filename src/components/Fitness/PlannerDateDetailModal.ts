@@ -54,7 +54,7 @@ export function renderPlannerDateDetailModal(passedState?: any): string {
       break;
     case 'rest':
       statusBadge = `
-        <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 text-xs font-extrabold uppercase tracking-wider">
+        <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-500/10 text-ui-caution text-xs font-extrabold uppercase tracking-wider">
           <span class="material-symbols-outlined text-[14px]">spa</span>
           ${trHtml("Rest Day")}
         </span>
@@ -214,7 +214,7 @@ export function renderPlannerDateDetailModal(passedState?: any): string {
           ${!completedWorkout && scheduled && scheduled.workout.type === 'rest' ? `
             <!-- Rest Day Card -->
             <div class="p-5 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-center flex flex-col items-center gap-2">
-              <div class="w-12 h-12 rounded-full bg-amber-500/20 text-amber-600 dark:text-amber-400 flex items-center justify-center">
+              <div class="w-12 h-12 rounded-full bg-amber-500/20 text-ui-caution flex items-center justify-center">
                 <span class="material-symbols-outlined text-[28px]">spa</span>
               </div>
               <h3 class="font-heading font-extrabold text-base text-on-surface dark:text-white">

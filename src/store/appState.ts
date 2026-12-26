@@ -4167,14 +4167,14 @@ class Store {
   /** Where a food comes from. An empty id: the list of products as a whole. */
   public openFoodInfo(foodId: string): void {
     const food = foodId ? this.getFoodDefinitionById(foodId) : undefined;
-    this.state.foodInfo = { name: food?.name ?? null, productIds: offProductIds([foodId]) ?? offProductIds([food?.variantOf]) ?? [], isEdited: food?.dataProvenance?.modifiedLocally === true };
+    this.state.foodInfo = { name: food ? foodLabel(food, food.name) : null, productIds: offProductIds([foodId]) ?? offProductIds([food?.variantOf]) ?? [], isEdited: food?.dataProvenance?.modifiedLocally === true };
     this.notify();
   }
 
   public openMealInfo(mealId: string): void {
     const meal = this.state.meals.find(item => item.id === mealId);
     if (!meal) return;
-    this.state.foodInfo = { name: meal.name, productIds: offProductIds([meal.foodId]) ?? offProductIds(meal.offProductIds ?? []) ?? [], isEdited: meal.foodSource === 'custom' || !!meal.editedAfterLogging?.some(field => ['calories', 'protein', 'carbs', 'fat'].includes(field)) };
+    this.state.foodInfo = { name: mealLabel(meal, meal.name), productIds: offProductIds([meal.foodId]) ?? offProductIds(meal.offProductIds ?? []) ?? [], isEdited: meal.foodSource === 'custom' || !!meal.editedAfterLogging?.some(field => ['calories', 'protein', 'carbs', 'fat'].includes(field)) };
     this.notify();
   }
 

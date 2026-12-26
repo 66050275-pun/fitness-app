@@ -61,7 +61,12 @@ function showErrors(found: FieldError[], focus = false): void {
     };
     item.append(link); return item;
   }));
-  if (focus && found.length) { banner.focus({ preventScroll: true }); banner.scrollIntoView({ block: 'start', behavior: 'auto' }); }
+  if (focus && found.length) {
+    // The header of the page stays in sight and grows with its text, so the summary stops below it.
+    const header = document.querySelector<HTMLElement>('.nutrition-screen .nutrition-header');
+    if (header) banner.style.scrollMarginTop = `${(parseFloat(getComputedStyle(header).top) || 0) + header.offsetHeight + 12}px`;
+    banner.focus({ preventScroll: true }); banner.scrollIntoView({ block: 'start', behavior: 'auto' });
+  }
 }
 
 function syncControls(): void {

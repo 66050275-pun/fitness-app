@@ -41,7 +41,7 @@ export function renderLegalDocumentScreen(docType: 'terms_of_use' | 'privacy_pol
         </div>
 
         ${doc.status === 'draft' ? `
-          <span class="px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 text-[11px] font-extrabold uppercase tracking-wider border border-amber-500/20">
+          <span class="px-2 py-0.5 rounded-full bg-amber-500/10 text-ui-caution text-[11px] font-extrabold uppercase tracking-wider border border-amber-500/20">
             ${trHtml("Draft")}
           </span>
         ` : ''}

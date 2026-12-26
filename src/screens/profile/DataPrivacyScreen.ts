@@ -132,7 +132,7 @@ export function renderDataPrivacyScreen(): string {
           </p>`, 'No password recovery: read this before you export')}
 
           <details class="text-xs text-ui-muted leading-relaxed">
-            <summary class="cursor-pointer font-semibold text-ui-text">${trHtml("Moving to a new web address?")}</summary>
+            <summary class="cursor-pointer py-3.5 font-semibold text-ui-text">${trHtml("Moving to a new web address?")}</summary>
             <p class="mt-2">${trHtml("Export here first. At the new address, restore the file from the unlock screen before creating a vault. Check your diary there before clearing this browser. Signing in for credits does not move your diary.")}</p>
           </details>
 

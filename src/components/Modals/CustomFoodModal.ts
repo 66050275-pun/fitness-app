@@ -621,9 +621,9 @@ function renderStep3(
 
       <!-- 2. Formula Info & Calculate Calories Action Bar -->
       <div class="flex flex-col gap-2 p-2.5 rounded-xl bg-surface-container-lowest dark:bg-dark-surface-card border border-outline-variant/30">
-        <div class="flex items-center justify-between gap-2">
-          <div class="flex items-center gap-2">
-            <div class="w-7 h-7 rounded-lg bg-primary/10 flex items-center justify-center text-primary">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex min-w-0 flex-1 basis-40 items-center gap-2">
+            <div class="w-7 h-7 shrink-0 rounded-lg bg-primary/10 flex items-center justify-center text-primary">
               <span class="material-symbols-outlined text-[16px]">calculate</span>
             </div>
             <div>
@@ -636,7 +636,7 @@ function renderStep3(
             id="btn-calc-calories"
             ${!macrosComplete ? 'disabled' : ''}
             onclick="window.calculateCustomFoodCalories()"
-            class="px-3 py-1.5 rounded-xl font-bold text-xs flex items-center gap-1.5 transition-all ${macrosComplete ? 'bg-primary text-white shadow-xs hover:brightness-105 active:scale-95 cursor-pointer' : 'bg-surface-container dark:bg-dark-surface-card-high text-on-surface-variant/40 cursor-not-allowed'}"
+            class="shrink-0 whitespace-nowrap ml-auto px-3 py-1.5 rounded-xl font-bold text-xs flex items-center gap-1.5 transition-all ${macrosComplete ? 'bg-primary text-white shadow-xs hover:brightness-105 active:scale-95 cursor-pointer' : 'bg-surface-container dark:bg-dark-surface-card-high text-ui-text cursor-not-allowed'}"
             title="${macrosComplete ? tr("Calculate calories using the 4-4-9 method") : tr("Please enter valid Protein, Carbs, and Fat first")}"
           >
             <span class="material-symbols-outlined text-[15px]">functions</span>
@@ -1064,8 +1064,8 @@ function renderStep4(
           ${trHtml("+ Add New Mapping")}
         </span>
 
-        <div class="grid grid-cols-12 gap-1.5 items-center">
-          <div class="col-span-3">
+        <div class="grid grid-cols-12 gap-2 items-center">
+          <div class="col-span-4">
             <input 
               type="number" 
               step="any"
@@ -1077,7 +1077,7 @@ function renderStep4(
             />
           </div>
 
-          <div class="col-span-4">
+          <div class="col-span-8">
             <select 
               id="cf-new-portion-unit" data-dialog-draft
               class="w-full px-2 py-1.5 rounded-lg bg-surface-container-low dark:bg-dark-surface-card-high border border-outline-variant/40 text-xs font-semibold text-on-surface dark:text-white capitalize"
@@ -1096,7 +1096,7 @@ function renderStep4(
             </select>
           </div>
 
-          <div class="col-span-3">
+          <div class="col-span-7">
             <input 
               type="number" 
               step="any"
@@ -1107,7 +1107,7 @@ function renderStep4(
             />
           </div>
 
-          <div class="col-span-2">
+          <div class="col-span-5">
             <button 
               type="button" 
               onclick="window.addCustomFoodDraftPortion()"

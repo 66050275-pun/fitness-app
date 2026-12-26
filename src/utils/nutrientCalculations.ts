@@ -213,14 +213,14 @@ export function evaluateNutrientStatus(
       return {
         status: 'above_limit',
         label: tr("Above Recommended Limit"),
-        guidance: tr("Intake exceeds the recommended maximum reference of {0}{1}.", config.referenceValue, config.defaultUnit)
+        guidance: tr("Intake exceeds the recommended maximum reference of {0} {1}.", config.referenceValue, tr(config.defaultUnit))
       };
     }
     if (normalized >= config.referenceValue * 0.85) {
       return {
         status: 'near_limit',
         label: tr("Near Limit"),
-        guidance: tr("Intake is approaching the upper boundary of {0}{1}.", config.referenceValue, config.defaultUnit)
+        guidance: tr("Intake is approaching the upper boundary of {0} {1}.", config.referenceValue, tr(config.defaultUnit))
       };
     }
     return {
@@ -236,7 +236,7 @@ export function evaluateNutrientStatus(
       return {
         status: 'target_met',
         label: tr("Target Met"),
-        guidance: tr("Daily reference intake target ({0}{1}) was achieved.", config.referenceValue, config.defaultUnit)
+        guidance: tr("Daily reference intake target ({0} {1}) was achieved.", config.referenceValue, tr(config.defaultUnit))
       };
     }
     if (normalized >= config.referenceValue * 0.7) {

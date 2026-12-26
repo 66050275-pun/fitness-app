@@ -114,7 +114,7 @@ export function renderMealDetailModal(): string {
                 <button
                   type="button"
                   onclick="window.openNutrientsFromMeal(${htmlJsArg(meal.id)})"
-                  class="text-xs font-bold text-primary hover:underline flex items-center gap-0.5"
+                  class="min-h-11 shrink-0 text-xs font-bold text-primary hover:underline flex items-center gap-0.5"
                 >
                   <span>${trHtml("Full Table")}</span>
                   <span class="material-symbols-outlined text-[14px]">chevron_right</span>
@@ -197,7 +197,7 @@ export function renderMealDetailModal(): string {
                     ${safeName}
                   </h2>
                   <span class="px-2 py-0.5 rounded-full text-[11px] font-extrabold uppercase border ${isDemo
-                      ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30' 
+                      ? 'bg-amber-500/10 text-ui-caution border-amber-500/30'
                       : 'bg-primary/10 text-primary dark:text-primary-container border-primary/20'}">
                     ${isDemo ? trHtml('DEMO') : trHtml(meal.scanAnalysis?.source === 'ai_estimate' ? 'AI ESTIMATE' : meal.scanAnalysis?.source === 'manual' ? 'MANUAL' : 'LOGGED MEAL')}
                   </span>
@@ -240,7 +240,7 @@ export function renderMealDetailModal(): string {
                 <span class="ui-number font-heading font-extrabold text-sm text-on-surface dark:text-white mt-0.5 block">${formatDisplayNumber(getMealNutrientForDisplay(meal, 'carbs'))} ${trHtml("g")}</span>
               </div>
               <div class="p-2.5 rounded-xl bg-surface-container-lowest dark:bg-dark-surface-card border border-outline-variant/30 text-center">
-                <span class="text-[11px] font-bold text-amber-500 block uppercase">${trHtml("Fat")}</span>
+                <span class="text-[11px] font-bold text-ui-caution block uppercase">${trHtml("Fat")}</span>
                 <span class="ui-number font-heading font-extrabold text-sm text-on-surface dark:text-white mt-0.5 block">${formatDisplayNumber(getMealNutrientForDisplay(meal, 'fat'))} ${trHtml("g")}</span>
               </div>
             </div>
