@@ -74,11 +74,15 @@
 .plate-label.is-beside { bottom: auto; transform: translate(-50%, -50%); padding: 0; background: none; box-shadow: none; color: var(--ui-text); font-size: 14px; } .plate-label.is-beside b { font-size: 17px; }
 .plate-burned { text-align: center; font-size: 14px; font-weight: 600; margin-top: 2px; } .plate-burned b { font: 700 17px var(--ui-font-heading); }
 .plate-stage .plate-glass > strong { font-size: clamp(32px, 13.4cqw, 53px); } .plate-stage .plate-glass > span { font-size: 14px; }
-.plate-macros { display: grid; gap: 9px; padding-bottom: 18px; } .plate-macros > h2 { margin-bottom: 1px; }
-.plate-macro { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 2px 12px; font-size: 15px; } .plate-macro h3 { font: 600 15px/1.4 var(--ui-font-body); } .plate-macro b { font: 700 16px var(--ui-font-heading); }
+/* protein, carbs and fat: a glass frame each, in its own colour */
+.plate-macros { display: grid; gap: 10px; padding-bottom: 18px; } .plate-macros > h2 { margin-bottom: 1px; }
+.plate-macro { --macro: var(--plate-ink); display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 4px 12px; padding: 7px 14px 11px; font-size: 15px; border: 1.5px solid color-mix(in srgb, var(--macro) 72%, transparent); border-radius: 21px;
+  background: color-mix(in srgb, var(--macro) 11%, rgb(255 255 255 / 0.30)); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.60), 0 4px 10px rgb(40 60 10 / 0.12); } .plate-macro h3 { font: 600 15px/1.4 var(--ui-font-body); } .plate-macro b { font: 700 16px var(--ui-font-heading); }
+.plate-macro.is-protein { --macro: #c0361f; } .plate-macro.is-carbs { --macro: #c99700; } .plate-macro.is-fat { --macro: #85552a; }
 .plate-macro > :is([role="progressbar"], small) { grid-column: 1 / -1; } .plate-macro small { font-size: 12px; }
-.plate-macro [role="progressbar"] { height: 8px; border-radius: 4px; overflow: hidden; background: rgb(255 255 255 / 0.72); } .plate-macro [role="progressbar"] > span { display: block; height: 100%; border-radius: 4px; background: var(--plate-ink); } .plate-macro.is-protein [role="progressbar"] > span { background: var(--plate-hot); }
-.dark .plate-macro [role="progressbar"] { background: rgb(255 255 255 / 0.14); } .dark .plate-macro:not(.is-protein) [role="progressbar"] > span { background: #c6da66; }
+.plate-macro [role="progressbar"] { height: 8px; border-radius: 4px; overflow: hidden; background: rgb(255 255 255 / 0.80); } .plate-macro [role="progressbar"] > span { display: block; height: 100%; border-radius: 4px; background: var(--macro); }
+.dark .plate-macro { background: color-mix(in srgb, var(--macro) 13%, rgb(255 255 255 / 0.03)); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12), 0 4px 10px rgb(0 0 0 / 0.24); } .dark .plate-macro [role="progressbar"] { background: rgb(255 255 255 / 0.14); }
+.dark .plate-macro.is-protein { --macro: #ff9a84; } .dark .plate-macro.is-carbs { --macro: #f3cc4d; } .dark .plate-macro.is-fat { --macro: #d8a878; }
 .plate-next-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-left: 6px; }
 .plate-water { gap: 4px; padding: 0 5px 0 14px; } .plate-water-drop { color: #1c6f98; font-variation-settings: 'FILL' 1; } .dark .plate-water-drop { color: #8fd0f0; }
 .plate-water button { display: grid; place-items: center; width: 38px; height: 46px; }

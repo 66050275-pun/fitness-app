@@ -250,10 +250,10 @@ export function renderMonthlyFitnessCalendar(passedState?: any): string {
         <button 
           type="button" 
           onclick="window.confirmResetAllFitnessPrograms()"
-          class="inline-flex items-center justify-center gap-1.5 py-2 px-3.5 rounded-full text-xs font-heading font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 active:scale-95 transition-all cursor-pointer"
+          id="fitness-reset-all" class="fitness-reset"
           aria-label="${trHtml("Reset all programs and schedules")}"
         >
-          <span class="material-symbols-outlined text-[16px]">restart_alt</span>
+          <span class="material-symbols-outlined" aria-hidden="true">restart_alt</span>
           <span>${trHtml("Reset All Program")}</span>
         </button>
       </div>

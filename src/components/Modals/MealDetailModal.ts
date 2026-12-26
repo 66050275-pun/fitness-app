@@ -9,7 +9,7 @@ import { isPlateLook } from '../../utils/look.ts';
 import { isDetailedMode } from '../../utils/displayMode.ts';
 import { renderAnalysisDetails } from '../FoodScan/AnalysisDetails.ts';
 import { formatDisplayNumber } from '../../utils/safeNumbers.ts';
-import { getMealMicronutrientsForDisplay, getMealNutrientForDisplay } from '../../utils/mealNutritionDisplay.ts';
+import { getMealMicronutrientsForDisplay, getMealNutrientForDisplay, mealCalorieMath } from '../../utils/mealNutritionDisplay.ts';
 import { mealLabel, mealDescription, portionLabel } from '../../i18n/foodLabels.ts';
 import { tr, trHtml } from '../../i18n/index.ts';
 import { escapeHtml } from '../../utils/sanitize.ts';
@@ -67,6 +67,9 @@ export function renderMealDetailModal(): string {
   const canEdit = canEditMeal(meal);
   const edited = !!meal.editedAfterLogging?.length;
   const portionText = meal.portion && typeof meal.portion.servingDescription === 'string' ? portionLabel(meal.portion, meal.foodSource === 'built_in') : meal.category;
+  const math = mealCalorieMath(meal);
+  // The total is the number shown above it; a part of a calorie in "each" would only look exact.
+  const mathLine = math ? `<p id="meal-calorie-math" class="meal-calorie-math ui-number">${formatDisplayNumber(math.each, Number.isInteger(math.each) || math.each >= 100 ? 0 : 1)} × ${formatDisplayNumber(math.count)} = ${formatDisplayNumber(math.total, 0)} ${trHtml('kcal')}</p>` : '';
   const editAction = (css: string, text = false) => canEdit ? `<button id="meal-detail-edit" type="button" class="${css}" onclick="window.openMealEdit(${htmlJsArg(meal.id)})" aria-label="${trHtml('Edit Meal')}" aria-haspopup="dialog">
     <span class="material-symbols-outlined" aria-hidden="true">edit</span>${text ? `<span>${trHtml('Edit Meal')}</span>` : ''}</button>` : '';
   const savedAnalysis = `${meal.scanAnalysis ? `
@@ -155,7 +158,7 @@ export function renderMealDetailModal(): string {
         <div class="ui-dialog-body">
           <div class="plate-meal-top">${renderMealPicture(meal, mealLabel(meal, meal.name))}</div>
           <section class="plate-sheet plate-meal-sheet">
-            <div><h2 id="meal-modal-title">${safeName}</h2><p>${escapeHtml(formatFriendlyDate(meal.date))} ${trHtml(`plate-meal-${meal.mealType}`)} ${escapeHtml(meal.time)} ${renderMealInfoButton(meal)}</p>${note ? `<p class="plate-small">${escapeHtml(note)}</p>` : ''}${portionText ? `<p class="plate-small">${trHtml('Recorded portion: {0}', portionText)}</p>` : ''}${edited ? `<p class="plate-small">${trHtml('Edited after logging')}</p>` : ''}</div>
+            <div><h2 id="meal-modal-title">${safeName}</h2><p>${escapeHtml(formatFriendlyDate(meal.date))} ${trHtml(`plate-meal-${meal.mealType}`)} ${escapeHtml(meal.time)} ${renderMealInfoButton(meal)}</p>${note ? `<p class="plate-small">${escapeHtml(note)}</p>` : ''}${portionText ? `<p class="plate-small">${trHtml('Recorded portion: {0}', portionText)}</p>` : ''}${mathLine}${edited ? `<p class="plate-small">${trHtml('Edited after logging')}</p>` : ''}</div>
             ${renderNumbers([{ value: number('calories'), label: 'kcal' }, { value: number('protein'), unit: 'g-short', label: 'plate-protein' }, { value: number('carbs'), unit: 'g-short', label: 'plate-carbs' }, { value: number('fat'), unit: 'g-short', label: 'plate-fat' }], 'is-first-large')}
             ${own ? `<div class="plate-checkin">${renderCheckInChoices('detail', meal.id, store.getState().mealCheckIns[meal.id])}${store.getState().mealCheckIns[meal.id] ? `<button id="detail-checkin-clear" type="button" class="plate-link" onclick="window.clearMealCheckIn(${htmlJsArg(meal.id)})">${trHtml('Clear check-in')}</button>` : ''}</div>` : ''}
             <details class="plate-details plate-row"><summary>${renderFilledIcon('eco')}<span>${trHtml('Vitamins and minerals')}</span>${icon('expand_more')}</summary>${nutrientSection}</details>
@@ -212,7 +215,7 @@ export function renderMealDetailModal(): string {
 
         <!-- Scrollable Content -->
         <div class="ui-dialog-body px-5 py-4 overflow-y-auto flex flex-col gap-4">
-          ${portionText || edited ? `<p class="text-xs text-ui-muted">${portionText ? trHtml('Recorded portion: {0}', portionText) : ''}${edited ? ` · ${trHtml('Edited after logging')}` : ''}</p>` : ''}
+          ${portionText || edited ? `<p class="text-xs text-ui-muted">${portionText ? trHtml('Recorded portion: {0}', portionText) : ''}${edited ? ` · ${trHtml('Edited after logging')}` : ''}</p>` : ''}${mathLine}
           ${meal.mealPrepRef ? `<p class="text-xs text-ui-muted">${escapeHtml(mealPrepOrigin(meal))}</p>` : ''}
           ${meal.sharedTableRef ? `<p class="text-xs text-ui-muted">${escapeHtml(sharedOrigin(meal))}</p>` : ''}
           

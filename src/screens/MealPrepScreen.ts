@@ -71,10 +71,10 @@ function renderPlatePrep(active: readonly MealPrepBatch[], finished: readonly Me
     </li>`;
   };
   return `<div class="nutrition-screen meal-prep-screen plate-screen flex flex-col min-h-screen">
-    ${renderPlateHead({ title: tr('plate-add-prep'), back: { onclick: "window.navigateApp('dashboard')", label: 'Back to Dashboard', id: 'food-entry-back' },
-      action: `<button id="meal-prep-new" type="button" class="plate-pill" onclick="window.openMealPrepEditor()">${icon('add')}${trHtml('New batch')}</button>` })}
+    ${renderPlateHead({ title: tr('plate-add-prep'), back: { onclick: "window.navigateApp('dashboard')", label: 'Back to Dashboard', id: 'food-entry-back' } })}
     <main class="plate-main plate-prep">
-      ${active.length ? `<ul>${active.map(shelf).join('')}</ul>` : `<section class="plate-empty"><div class="prep-boxes" aria-hidden="true">${'<span class="prep-box is-eaten"></span>'.repeat(4)}</div>
+      ${active.length ? `<ul>${active.map(shelf).join('')}</ul>
+        <button id="meal-prep-new" type="button" class="plate-action" onclick="window.openMealPrepEditor()">${icon('add')}${trHtml('New batch')}</button>` : `<section class="plate-empty"><div class="prep-boxes" aria-hidden="true">${'<span class="prep-box is-eaten"></span>'.repeat(4)}</div>
         <h2 class="plate-h2">${trHtml('Nothing in the fridge yet')}</h2><p>${trHtml('Record a dish you cooked in one batch, then log it one box at a time.')}</p>
         <button id="meal-prep-first" type="button" class="plate-action" onclick="window.openMealPrepEditor()">${trHtml('New batch')}</button></section>`}
       ${finished.length ? `<details class="plate-pane plate-details"><summary>${icon('replay')}<span><b>${trHtml('Boxes you finished')} (${finished.length})</b>${trHtml('Cook one again without typing it in')}</span>${icon('expand_more')}</summary><ul>${finished.map(finishedCard).join('')}</ul></details>`
@@ -89,7 +89,7 @@ export function renderMealPrepScreen(): string {
   const finished = batches.filter(batch => batch.archived || isFinished(batch));
   if (isPlateLook()) return renderPlatePrep(active, finished);
   return `<div class="nutrition-screen meal-prep-screen flex flex-col min-h-screen">
-    ${renderFoodEntryHeader('Meal prep', 'Cook once, eat from several boxes', `<button id="meal-prep-new" type="button" class="nutrition-secondary-button ui-secondary-button" onclick="window.openMealPrepEditor()"><span class="material-symbols-outlined" aria-hidden="true">add</span>${trHtml('New batch')}</button>`)}
+    ${renderFoodEntryHeader('Meal prep', 'Cook once, eat from several boxes', !active.length ? '' : `<button id="meal-prep-new" type="button" class="nutrition-secondary-button ui-secondary-button" onclick="window.openMealPrepEditor()"><span class="material-symbols-outlined" aria-hidden="true">add</span>${trHtml('New batch')}</button>`)}
     <main class="nutrition-main">
       ${active.length ? `<ul class="meal-prep-list">${active.map(activeCard).join('')}</ul>` : `<section class="nutrition-card meal-prep-empty">
         <span class="material-symbols-outlined" aria-hidden="true">kitchen</span>

@@ -12,6 +12,17 @@ export function getMealNutrientForDisplay(meal: MealItem, nutrient: MealNutrient
   return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : null;
 }
 
+const COUNTED_UNITS: readonly string[] = ['piece', 'slice', 'bowl', 'scoop', 'serving'];
+
+/** "280 × 2 = 560" for a portion that is counted. From the saved total, so it is right after an edit too.
+ * Nothing for one piece, for grams and millilitres, or without known calories. */
+export function mealCalorieMath(meal: MealItem): { each: number; count: number; total: number } | null {
+  const { quantity: count, unit } = meal.portion ?? {};
+  const total = getMealNutrientForDisplay(meal, 'calories');
+  if (!total || typeof count !== 'number' || !Number.isFinite(count) || count <= 0 || count === 1 || !unit || !COUNTED_UNITS.includes(unit)) return null;
+  return { each: total / count, count, total };
+}
+
 /** Use the recorded portion profile; legacy data is a fallback only if absent.
  * Fiber (g) and sodium (mg) are also saved as scalar portion values by catalog
  * and label logging. Surface them when no known detailed row already exists.

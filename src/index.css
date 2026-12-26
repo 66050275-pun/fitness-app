@@ -94,6 +94,11 @@ body { background: var(--ui-panel); color: var(--ui-text); }
 html:has(#app.has-bottom-navigation) { scroll-padding-bottom: calc(var(--ui-bottom-nav-height, 88px) + 24px); }
 :where(button[aria-label="Go Back"], button[onclick*="goBackFromProfileSubpage"], button[onclick*="closeWorkoutDetail"], button[onclick*="closePersonalRecordDetail"]) { min-width: 40px; min-height: 40px; }
 
+/* Safari on iOS draws a date or time as a control of its own, wider than its box, and wider still with a Buddhist year.
+   Without that appearance it is a plain box that keeps to its place. */
+input[type="date"], input[type="time"] { -webkit-appearance: none; appearance: none; display: block; width: 100%; min-width: 0; max-width: 100%; }
+input::-webkit-date-and-time-value { min-height: 1.4em; margin: 0; text-align: start; }
+
 .ui-primary-button {
   min-height: var(--ui-primary-height); min-width: 0; width: 100%; padding: 12px 20px;
   border-radius: var(--ui-button-radius); color: var(--ui-on-action); background: var(--ui-action);
