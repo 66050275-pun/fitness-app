@@ -1,0 +1,19 @@
+/* Windows that grow out of what was tapped (morph.ts). The motion itself is there; this is what a window gives up on its way. */
+.ui-dialog-layer.is-morphing, .ui-dialog-layer.is-morphing > .ui-dialog-panel { animation: none; }
+.ui-dialog-layer.is-morphing > .ui-dialog-panel { transform-origin: 0 0; will-change: transform, clip-path; }
+/* A plate window is as good as opaque, so nobody sees its blur, and a blur in a box that changes size costs frames. A classic window is clear and needs it. */
+[data-look="plate"] #app .ui-dialog-layer.is-morphing > .ui-dialog-panel { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+/* The wheel comes from the bar below its own sheet. */
+#app .plate-add-layer.is-morphing > .ui-dialog-panel { overflow: visible; will-change: auto; }
+.plate-add-layer.is-morphing .add-wheel { will-change: transform; }
+/* The parts come out from behind the middle. */
+.plate-add-layer.is-morphing .wheel-part.is-middle { z-index: 1; background: var(--ui-action); }
+/* A full page stands apart from the page it grows over, which looks the same. */
+.plate-page.is-morphing::before { content: ''; position: fixed; inset: 0; background: rgb(14 40 26 / 0.3); animation: morph-scrim 280ms ease-out both; }
+@keyframes morph-scrim { 0%, 100% { opacity: 0; } 40% { opacity: 1; } }
+
+/* The empty shell of a window that is already gone. It is only seen: a tap goes through to the page. */
+.morph-shell, .morph-shell > * { position: fixed; pointer-events: none; }
+.morph-shell { inset: 0; z-index: 200; overflow: hidden; }
+.morph-shell > div { inset: 0; }
+.morph-shell > span { display: block; transform-origin: 0 0; will-change: transform, clip-path; }

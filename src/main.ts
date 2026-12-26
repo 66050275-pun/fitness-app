@@ -31,6 +31,7 @@ import { startPrivateApp, downloadEncryptedBackup } from './security/vaultUI.ts'
 import { privateStorage, isVaultUnlocked } from './services/privateStorage.ts';
 import './ui/theme.css';
 import './index.css';
+import './ui/morph.css';
 import './components/Dashboard/dashboard.css';
 import './components/Food/foodEntry.css';
 import './components/Food/mealPhotos.css';
@@ -917,8 +918,8 @@ window.openQuickAdd = () => {
 };
 
 window.closeQuickAdd = () => {
-  // Keep the sheet mounted until its exit animation finishes.
-  screenTransitions.dismissDialog('quick-add-backdrop', () => store.closeQuickAdd(), true);
+  // Keep the sheet mounted until it is back in the add button.
+  screenTransitions.dismissDialog('quick-add-backdrop', () => store.closeQuickAdd(), true, true);
 };
 
 window.selectQuickAddAction = (actionId: QuickAddActionId) => {

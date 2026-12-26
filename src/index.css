@@ -274,7 +274,8 @@ html.ui-dialog-open, html.ui-dialog-open body { overflow: hidden; overscroll-beh
 .ui-dialog-panel button:has(> .material-symbols-outlined:only-child) { flex-shrink: 0; }
 .vault-status-bar { top: var(--ui-visible-top, 0px); }
 @keyframes ui-dialog-backdrop { from { opacity: 0; } to { opacity: 1; } }
-@keyframes ui-dialog-entry { from { opacity: 0.4; transform: translateY(8px) scale(0.98); } to { opacity: 1; transform: none; } }
+/* Only for a window that does not grow out of a button (ui/morph.ts): a question, or one whose button cannot be seen. */
+@keyframes ui-dialog-entry { from { opacity: 0; } to { opacity: 1; } }
 
 /* Quick Add is the one bottom-anchored menu. Other forms stay centered. */
 .ui-bottom-sheet-layer {
@@ -289,7 +290,7 @@ html.ui-dialog-open, html.ui-dialog-open body { overflow: hidden; overscroll-beh
   background: var(--ui-card); color: var(--ui-text);
   border-radius: 28px 28px 24px 24px;
   box-shadow: 0 -4px 28px rgb(0 0 0 / 12%), 0 16px 40px rgb(0 0 0 / 18%);
-  animation: ui-bottom-sheet-entry 220ms var(--ui-motion-easing) both;
+  animation: ui-dialog-entry 220ms var(--ui-motion-easing) both;
 }
 .quick-add-sheet-handle { width: 36px; height: 4px; border-radius: 999px; background: var(--ui-border); align-self: center; }
 .quick-add-sheet-subtitle { margin-top: 5px; color: var(--ui-muted); font-size: 12px; line-height: 1.5; }
@@ -364,14 +365,8 @@ html.ui-dialog-open, html.ui-dialog-open body { overflow: hidden; overscroll-beh
 .ui-bottom-sheet-closing .ui-bottom-sheet-panel { animation: ui-bottom-sheet-exit 180ms ease-in both; }
 .ui-dialog-retained:not(.ui-bottom-sheet-closing),
 .ui-dialog-retained:not(.ui-bottom-sheet-closing) .ui-dialog-panel { animation: none; }
-@keyframes ui-bottom-sheet-entry {
-  from { opacity: 0; transform: translateY(calc(100% + 24px)); }
-  to { opacity: 1; transform: translateY(0); }
-}
-@keyframes ui-bottom-sheet-exit {
-  from { opacity: 1; transform: translateY(0); }
-  to { opacity: 0; transform: translateY(calc(100% + var(--ui-bottom-nav-height, 0px) + 24px)); }
-}
+/* The way out after an action is chosen. A menu that is closed goes back into the add button instead (ui/morph.ts). */
+@keyframes ui-bottom-sheet-exit { from { opacity: 1; } to { opacity: 0; } }
 @keyframes ui-bottom-sheet-backdrop-exit { from { opacity: 1; } to { opacity: 0; } }
 
 /* Numeric readouts may wrap, but never clip or hide the full value. */
@@ -730,8 +725,7 @@ html.ui-dialog-open, html.ui-dialog-open body { overflow: hidden; overscroll-beh
 .dark { --phasic-caution: #fbbf24; }
 .phasic-tool-dialog-panel { padding: 20px; gap: 16px; background: var(--ui-card); color: var(--ui-text); overflow: hidden; }
 .phasic-tool-dialog-layer { padding-bottom: max(calc(var(--ui-bottom-nav-height, 0px) + 12px), calc(12px + env(safe-area-inset-bottom, 0px))); }
-.ui-bottom-sheet-closing .phasic-tool-dialog-panel { animation: phasic-tool-exit 180ms var(--ui-motion-easing) both; }
-@keyframes phasic-tool-exit { to { opacity: 0; transform: translateY(8px) scale(0.98); } }
+.ui-bottom-sheet-closing .phasic-tool-dialog-panel { animation: ui-bottom-sheet-exit 180ms ease-in both; }
 .phasic-tool-content { font-size: 14px; line-height: 1.6; color: var(--ui-text); }
 .phasic-tool-content :where(p, strong, span, label, th, td) { overflow-wrap: anywhere; }
 .phasic-tool-card { padding: 16px; border: 1px solid var(--ui-border); border-radius: 18px; background: var(--ui-panel); min-width: 0; }

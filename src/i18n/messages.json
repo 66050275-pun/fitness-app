@@ -11878,5 +11878,8 @@
   "A plank counts seconds, with a timer you can pause": { "en": "A plank counts seconds, with a timer you can pause", "th": "แพลงก์นับเป็นวินาที มีตัวจับเวลาที่หยุดพักได้" },
   "Averages say how many days they come from, and an unknown value is never counted as 0": { "en": "Averages say how many days they come from, and an unknown value is never counted as 0", "th": "ค่าเฉลี่ยบอกว่ามาจากกี่วัน และค่าที่ไม่ทราบไม่ถูกนับเป็น 0" },
   "Protein, carbs and fat have a frame each, and 2 pieces show 280 × 2 = 560": { "en": "Protein, carbs and fat have a frame each, and 2 pieces show 280 × 2 = 560", "th": "โปรตีน คาร์บ ไขมัน แยกกรอบกัน และอาหาร 2 ชิ้นแสดง 280 × 2 = 560" },
-  "Fields and dates match the leaf look": { "en": "Fields and dates match the leaf look", "th": "ช่องกรอกและวันที่เข้ากับธีมใบไม้" }
+  "Fields and dates match the leaf look": { "en": "Fields and dates match the leaf look", "th": "ช่องกรอกและวันที่เข้ากับธีมใบไม้" },
+  "The add button opens into the wheel and closes back into the button": { "en": "The add button opens into the wheel and closes back into the button", "th": "ปุ่มบวกกางออกเป็นวงล้อ แล้วหุบกลับเข้าปุ่มเดิม" },
+  "Windows grow out of what you tap and shrink back to it when they close": { "en": "Windows grow out of what you tap and shrink back to it when they close", "th": "หน้าต่างโตจากจุดที่แตะ แล้วหดกลับที่เดิมเมื่อปิด" },
+  "Windows open from where you tap": { "en": "Windows open from where you tap", "th": "หน้าต่างเปิดจากจุดที่แตะ" }
 }

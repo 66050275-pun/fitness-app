@@ -26,7 +26,7 @@ Reference date: 2026-10-24. Shared semantic tokens live in `src/ui/theme.css`; T
 ### Glass plate motion (2026-12-26)
 
 - `plateMotion.css` follows the layout sheets. On Home, the date occupies the space between the two controls. Tap a dish to open it, or hold for 260 ms, hover or focus it to preview the recorded macros. Only known nutrient amounts appear. Scrolling, Escape and vault lock dismiss the preview.
-- `syncPlateMotion` compares the new table with the last layout for the same day. The wheel opens from its centre, shared slices follow the selected portion, and the scale moves under a stationary needle. Keep the final value in the rendered markup. Cancel pending effects and discard session measurements on vault lock.
+- `syncPlateMotion` compares the new table with the last layout for the same day. The wheel opens out of the add button (see Navigation and motion); after More only its ring moves. Shared slices follow the selected portion, and the scale moves under a stationary needle. Keep the final value in the rendered markup. Cancel pending effects and discard session measurements on vault lock.
 - Respect both Reduce Motion settings. Keep the static water level, portion, weight and meal preview available. Haptic Feedback can also be turned off separately. These effects belong only to the plate look.
 
 ## Liquid Glass layer (2026-12-21)
@@ -102,7 +102,7 @@ Brand accents in Tailwind:
 - **Quick Add** is a bottom sheet above the navigation bar: a **2-row × 3-column** grid of six icon-and-label actions, rounded top corners, a subtle shadow and a dimmed, blurred backdrop. Keep the center Add button available to close the menu, and disable the other navigation buttons until dismissal. Other dialogs retain their centered placement.
 - Put the seventh **More** action in a separate full-width row below that grid. It opens the Special Program menu through the same exit/entry lifecycle; show one sheet at a time. Back returns from a tool dialog to the extension grid, then to Quick Add. The backdrop, X and center button close the menu.
 - The extension grid has six actions: Hidden Fat Scanner, Protein Splitter, Protein Radar, Fat Gauge, Phase & Cycle, and Recomp Matrix. Use a lock preview and a fixed **Activate in Goal Settings** footer for standard goals. Open each functional tool in a centered, scrollable dialog using the shared lifecycle. Keep the center close button clear of the panel.
-- Quick Add slides up and fades in over **220ms**, then slides down and fades out over **180ms**. Keep its mounted content and background scroll lock until exit completes. Respect Reduce Motion and cancel pending actions immediately when the vault locks. Food scanning shows **Setup pending** until a backend is registered; barcode decoding retains its **Prototype** badge.
+- Quick Add grows out of the add button in **280ms** and goes back into it in **230ms**; after an action is chosen it fades out over **180ms** and the next window grows out of the same button. Keep its mounted content and background scroll lock until exit completes. Respect Reduce Motion and cancel pending actions immediately when the vault locks. Food scanning shows **Setup pending** until a backend is registered; barcode decoding retains its **Prototype** badge.
 - Fit dialogs to the visible viewport, including keyboard and browser bar changes. Reserve the privacy status bar, 12px edge gutters and safe areas. Streamlit uses a viewport-height iframe, with scrolling inside the app rather than in the host page.
 - Show one active dialog at a time; hide and disable any underlying dialog during a drilldown or confirmation, then restore it on close. Preserve form text, focus, selection and internal scroll across data updates. Lock background scrolling while a dialog is open and restore it on close. Escape and the device Back button dismiss the active dialog before navigating; keep the privacy Lock control available.
 - Shared light card shadow: `0 4px 20px -2px rgba(23,32,27,0.04)`; dark equivalent uses `rgba(0,0,0,0.15)`.
@@ -156,8 +156,11 @@ Use `src/ui/screenTransitions.ts` for screen changes, including profile subpages
 - Ordinary data edits and workout timer ticks do not restart screen transitions.
 - Keep screen, navigation and overlays in their separate mount points. Avoid transforming an ancestor of fixed controls.
 - Shared CSS interaction timing is **180ms**, with `cubic-bezier(0.2,0.8,0.2,1)`.
-- Respect both the app's Reduce Motion setting and `prefers-reduced-motion` for JavaScript and CSS animations.
-- Locking and the privacy shield take effect immediately. Clear sensitive view markup and transition history when locked.
+- A window grows out of what was tapped (**280ms**, `cubic-bezier(0.25,1,0.5,1)`, no overshoot) and shrinks back into it (**230ms**, `cubic-bezier(0.5,1,0.89,1)`). `src/ui/dialogs.ts` does this for every window, so a new one needs no motion of its own. The box moves by `translate`, one `scale` for both sides and `clip-path`, so text is never stretched; its rows follow the box in.
+- Closing waits for nothing: the change is saved, the window is removed and focus is back before the motion starts. What shrinks is an empty shell with the window's colour, with no text, picture or handler in it, and taps go through it.
+- A question before something is lost only fades. So does a window whose button is off the screen or gone. New data in an open window does not replay its entry.
+- Respect both the app's Reduce Motion setting and `prefers-reduced-motion` for JavaScript and CSS animations. Windows then open and close at once.
+- Locking and the privacy shield take effect immediately, also in the middle of a window's motion. Clear sensitive view markup and transition history when locked.
 
 ## Fitness imagery and anatomy
 
@@ -346,6 +349,7 @@ Use `src/services/nutritionPlanService.ts` for the six public planning functions
 - `src/ui/screenTransitions.ts`: navigation motion and scroll restoration.
 - `src/ui/navigationLayout.ts`: bottom-navigation measurement, content clearance and cleanup on lock.
 - `src/ui/dialogs.ts`: active dialog, focus, background scrolling and form preservation.
+- `src/ui/morph.ts`, `morphGeometry.ts` and `morph.css`: how windows and the add wheel grow out of what was tapped and go back.
 - `src/screens/onboarding/OnboardingScreen.ts`, `onboardingController.ts` and `src/utils/onboardingGoals.ts`: four-step presentation, input lifecycle and shared target validation/calculation.
 - `src/services/nutritionPlanService.ts`: local Mini Cut and Lean Bulk calorie, macro, duration and adjustment rules.
 - `src/screens/ScannerScreen.ts`, `FoodResultScreen.ts`, `foodScanController.ts` and `src/services/foodScanService.ts`: photo preparation, nutrition review, included-fat accounting and ephemeral scan lifecycle.

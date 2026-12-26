@@ -93,23 +93,16 @@ function syncTable(stage: HTMLElement, day: string) {
 }
 
 let wheelView: string | undefined;
-let fabOpen = false;
-function syncWheel(app: HTMLElement, open: boolean) {
+/** morph.ts opens the whole wheel out of the add button. After More only the ring is new, so only the ring moves. */
+function syncWheel(app: HTMLElement) {
   const wheel = app.querySelector<HTMLElement>('.plate-add-layer .add-wheel');
   const view = wheel?.dataset.wheelView;
   if (wheel && view !== wheelView && moving()) {
-    // The whole wheel opens from its middle. After More only the ring is new, so only the ring moves.
-    const grow = (selector: string) => wheel.querySelectorAll<HTMLElement>(selector).forEach((part, index) =>
-      animate(part, [{ transform: part.matches('.is-middle') ? 'scale(0.9)' : 'scale(0.55)', opacity: 0 }, { transform: 'none', opacity: 1 }], 220, index * 14));
-    for (const kind of wheelView ? ['.is-ring'] : ['.is-middle', '.is-ring', '.is-rim']) { grow(`.wheel-shape${kind}`); grow(`.wheel-part${kind}`); }
+    if (wheelView) wheel.querySelectorAll<HTMLElement>('.wheel-shape.is-ring, .wheel-part.is-ring').forEach((part, index, parts) =>
+      animate(part, [{ transform: 'scale(0.55)', opacity: 0 }, { transform: 'none', opacity: 1 }], 220, index % (parts.length / 2) * 14));
     feel('selection');
   }
-  if (open !== fabOpen) {
-    animate(app.querySelector('.app-nav-fab > .material-symbols-outlined'),
-      [{ transform: open ? 'rotate(0deg)' : 'rotate(45deg)' }, { transform: open ? 'rotate(45deg)' : 'rotate(0deg)' }], 220);
-  }
   wheelView = view;
-  fabOpen = open;
 }
 
 let water: { day: string; amount: number } | undefined;
@@ -219,7 +212,7 @@ function reset() {
   shares.clear();
   boxes.clear();
   wheelView = undefined;
-  fabOpen = haptics = false;
+  haptics = false;
 }
 
 export function initPlateMotion() {
@@ -246,7 +239,7 @@ export function syncPlateMotion(app: HTMLElement, state: AppState) {
     }, { signal: session.signal, capture: true });
   }
   checkPeek?.();
-  syncWheel(app, state.quickAddOpen);
+  syncWheel(app);
   const view = app.querySelector<HTMLElement>('#app-screen > :first-child');
   if (!view || view.dataset.plateSynced) return;
   view.dataset.plateSynced = 'true';

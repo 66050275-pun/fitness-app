@@ -52,9 +52,13 @@ nested navigation and six callback hooks are documented in
 
 - Tapping the center button again, the backdrop or the X closes the sheet.
 - Escape and the device Back event use the shared dialog close binding.
-- The shared dialog controller keeps the menu mounted during its slide-down and
-  fade-out, then closes the store state. An action opens its destination after
-  the exit completes. Repeated taps during exit do not run duplicate actions.
+- The menu grows out of the center button in 280 ms: in the plate look the button
+  becomes the middle of the wheel, in the classic look it becomes the sheet.
+  Closing takes it back into the button in 230 ms, also from halfway open.
+- The shared dialog controller keeps the menu mounted until it is back, then
+  closes the store state. After an action is chosen the menu fades out in 180 ms
+  and the destination grows out of the center button. Repeated taps during exit
+  do not run duplicate actions.
 - Focus stays within the sheet, the center button and the privacy Lock control.
   Closing restores the opener and background scroll position.
 - Other dialogs continue to use the shared centered layout. The Quick Add CSS

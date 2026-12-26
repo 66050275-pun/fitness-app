@@ -155,7 +155,8 @@
 .plate-fill-others { display: flex; justify-content: center; gap: 14px; } .plate-fill-others label { flex: 0 1 170px; display: flex; flex-direction: column; align-items: center; text-align: center; font-size: 13.5px; line-height: 1.4; cursor: pointer; } .plate-fill-others .fill-plate { width: 120px; margin-bottom: 8px; } .plate-fill-others b { font: 600 16px/1.35 var(--ui-font-heading); }
 .plate-fill-pick:focus-visible ~ .plate-fill-others { outline: 2px solid var(--ui-focus); outline-offset: 6px; border-radius: 24px; } .plate-fill > .plate-small { text-align: center; } .plate-fill > .plate-link { align-self: center; font-size: 14.5px; }
 .plate-head { position: relative; } .plate-head.sticky { position: sticky; }
-html:has(.plate-add-layer) :is(.plate-header, .plate-date, .plate-head) { visibility: hidden; }
+:root[data-look="plate"] #app-screen :is(.plate-header, .plate-date, .plate-head) { transition: opacity 90ms ease-out; }
+html:has(.plate-add-layer:not(.ui-bottom-sheet-closing)) #app-screen :is(.plate-header, .plate-date, .plate-head) { opacity: 0; }
 
 /* search */
 .plate-search-field { width: 100%; min-height: 54px; justify-content: flex-start; gap: 10px; padding: 0 6px 0 16px; border-radius: 27px; background: var(--plate-pane); }

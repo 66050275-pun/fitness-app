@@ -19,6 +19,16 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    version: '1.15.0',
+    date: '2026-12-26',
+    build: 250,
+    title: 'Windows open from where you tap',
+    highlights: [
+      'The add button opens into the wheel and closes back into the button',
+      'Windows grow out of what you tap and shrink back to it when they close',
+    ]
+  },
+  {
     version: '1.14.0',
     date: '2026-12-26',
     build: 240,

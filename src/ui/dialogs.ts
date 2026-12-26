@@ -1,4 +1,5 @@
 import { bottomNavigationClearance } from './navigationLayout.ts';
+import { CLOSE_MS, homeOf, placeOf, WindowMorph, type Place, type Shell } from './morph.ts';
 
 type Field = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
 type FocusTarget = { id: string; action: string | null; index: number; start: number | null; end: number | null };
@@ -11,6 +12,11 @@ type Snapshot = {
 
 const controls = 'button:not(:disabled), a[href], input:not([type="hidden"]):not(:disabled), textarea:not(:disabled), select:not(:disabled), [tabindex="0"]';
 
+/** A window that asks before something is lost. It fades: it belongs to no button, and nothing should pull the eye from it. */
+const questions = new Set(['profile-confirm-modal-backdrop', 'delete-workout-modal-backdrop', 'custom-food-discard-backdrop', 'planner-overwrite-modal-backdrop']);
+/** A window that opens later than this after a tap was not opened by it. */
+const TAP_MS = 1000;
+
 /** One visible dialog, with local scrolling and no retained private DOM. */
 export class Dialogs {
   private snapshots = new Map<string, Snapshot>();
@@ -20,12 +26,22 @@ export class Dialogs {
   private pendingOpener: HTMLElement | null = null;
   private openerAction: string | null = null;
   private backgroundScroll = 0;
-  private pendingDismiss: { id: string; timer: number; afterClose: () => void } | null = null;
+  private pendingDismiss: { id: string; layer: HTMLElement; timer: number; afterClose: () => void } | null = null;
+  private morph = new WindowMorph();
+  private tap: { place: Place; at: number } | null = null;
+  /** Where each open window came from, and what is needed to send its empty shell back there. */
+  private places = new Map<string, Place | null>();
+  private mounted = new Set<string>();
+  private leaving: Shell | null = null;
+  /** The window has already gone away on the screen. */
+  private hasExited = false;
   private reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   private locking = false;
 
   constructor() {
-    document.addEventListener('nutriai:lock-start', () => { this.locking = true; this.cancelDismiss(); });
+    document.addEventListener('nutriai:lock-start', () => { this.locking = true; this.cancelDismiss(); this.stopMotion(); });
+    // Before the button's own handler. Safari does not focus a button that is tapped, so the focus alone would not say which it was.
+    document.addEventListener('click', event => this.rememberTap(event.target), true);
     document.addEventListener('nutriai:lock-end', () => { this.locking = false; });
     const updateViewport = () => {
       const viewport = window.visualViewport;
@@ -79,7 +95,7 @@ export class Dialogs {
       }
     } catch { /* Parent access is optional outside Streamlit. */ }
     this.reducedMotion.addEventListener('change', () => {
-      if (this.reducedMotion.matches) this.finishDismiss();
+      if (this.reducedMotion.matches) { this.finishDismiss(); this.morph.cancel(); }
     });
     document.addEventListener('keydown', event => {
       if (!this.active || event.key !== 'Tab') return;
@@ -134,6 +150,29 @@ export class Dialogs {
     return targets;
   }
 
+  private get isStill() { return this.reducedMotion.matches || document.documentElement.classList.contains('reduce-motion'); }
+  private get addButton() { return document.getElementById('nav-fab-quick-add'); }
+  private rememberTap(target: EventTarget | null) {
+    const element = target instanceof Element ? target.closest<HTMLElement>('button, a, summary, label, [role="button"], [onclick]') : null;
+    this.tap = null;
+    if (!element || element.matches('.ui-dialog-layer, .ui-dialog-panel') || this.locking || this.isStill) return;
+    const inside = this.active?.contains(element) ? this.active.id : null;
+    // What Quick Add opens comes out of the add button, which is where the menu has gone by then.
+    const source = inside === 'quick-add-backdrop' ? this.addButton : element;
+    if (source) this.tap = { place: placeOf(source, inside ? this.places.get(inside) ?? null : null), at: performance.now() };
+  }
+  /** The menu comes out of the add button, or of another round one that was tapped. A row of text cannot become the middle of a wheel. */
+  private originOf(layer: HTMLElement): Place | null {
+    const tapped = this.tap && performance.now() - this.tap.at < TAP_MS ? this.tap.place : null;
+    if (layer.id !== 'quick-add-backdrop' || (tapped && layer.classList.contains('phasic-tool-dialog-layer'))) return tapped;
+    if (tapped && Math.max(tapped.box.width, tapped.box.height) <= 72 && Math.abs(tapped.box.width - tapped.box.height) < 8) return tapped;
+    return this.addButton ? placeOf(this.addButton) : null;
+  }
+  private stopMotion() {
+    this.morph.cancel();
+    this.tap = null; this.leaving = null; this.hasExited = false; this.places.clear();
+  }
+
   private cancelDismiss() {
     if (this.pendingDismiss) window.clearTimeout(this.pendingDismiss.timer);
     this.pendingDismiss = null;
@@ -145,11 +184,15 @@ export class Dialogs {
     if (!pending) return;
     const stillActive = this.active?.id === pending.id && this.activeKey === pending.id;
     this.cancelDismiss();
-    if (stillActive) pending.afterClose();
+    this.morph.cancel();
+    if (!stillActive) return;
+    this.hasExited = true;
+    pending.afterClose();
+    this.hasExited = false;
   }
 
-  /** Keep this mounted sheet and its focus/scroll lock until its exit completes. */
-  dismiss(id: string, afterClose: () => void, replacePending = false): boolean {
+  /** Keep this mounted sheet and its focus/scroll lock until its exit completes. `goHome` sends it back into its button. */
+  dismiss(id: string, afterClose: () => void, replacePending = false, goHome = false): boolean {
     if (this.active?.id !== id) return false;
     if (this.locking) return true;
     if (this.pendingDismiss?.id === id) {
@@ -158,17 +201,20 @@ export class Dialogs {
       return true;
     }
     this.cancelDismiss();
-    if (this.reducedMotion.matches || document.documentElement.classList.contains('reduce-motion')) {
+    if (this.isStill) {
       afterClose();
       return true;
     }
+    const isGoing = goHome && this.morph.exit(this.active, homeOf(this.places.get(id) ?? null));
+    if (!isGoing) this.morph.fade();
     this.active.classList.add('ui-bottom-sheet-closing');
-    this.pendingDismiss = { id, afterClose, timer: window.setTimeout(() => this.finishDismiss(), 200) };
+    this.pendingDismiss = { id, layer: this.active, afterClose, timer: window.setTimeout(() => this.finishDismiss(), isGoing ? CLOSE_MS : 200) };
     return true;
   }
 
   capture() {
     if (!this.active) this.pendingOpener = document.activeElement as HTMLElement | null;
+    this.leaving = this.active?.isConnected && !this.hasExited && !this.locking && !this.isStill ? this.morph.measure(this.active) : null;
     for (const layer of document.querySelectorAll<HTMLElement>('#app-overlays .ui-dialog-layer')) {
       // A hidden parent reports zero geometry; retain its last visible scroll position.
       if (layer.hidden) continue;
@@ -198,6 +244,9 @@ export class Dialogs {
     const layers = Array.from(document.querySelectorAll<HTMLElement>('#app-overlays .ui-dialog-layer'));
     const next = layers.at(-1) ?? null;
     const key = next?.id ?? '';
+    const previousKey = this.activeKey;
+    // A window under the one that closed was here before, and does not come in again.
+    const isNew = !!next && key !== previousKey && !this.mounted.has(key);
     if (this.pendingDismiss && this.pendingDismiss.id !== key) this.cancelDismiss();
     if (next && !this.active) {
       this.opener = this.pendingOpener;
@@ -216,8 +265,8 @@ export class Dialogs {
       panel.removeAttribute('role'); panel.removeAttribute('aria-modal'); panel.tabIndex = -1;
       layer.hidden = layer !== next;
       layer.inert = layer !== next;
-      // A notification may replace the same sheet's markup; it must not replay entry.
-      layer.classList.toggle('ui-dialog-retained', layer.id === 'quick-add-backdrop' && layer === next && key === this.activeKey);
+      // New data may replace the same window's markup; it must not replay entry.
+      layer.classList.toggle('ui-dialog-retained', layer === next && !isNew);
       layer.classList.toggle('ui-bottom-sheet-closing', this.pendingDismiss?.id === layer.id);
       const saved = this.snapshots.get(layer.id);
       if (saved) {
@@ -252,6 +301,9 @@ export class Dialogs {
     for (const savedKey of this.snapshots.keys()) {
       if (!retained.has(savedKey)) this.snapshots.delete(savedKey);
     }
+    this.move(next, isNew, previousKey, layers, routeChanged);
+    this.mounted = retained;
+    for (const placed of this.places.keys()) if (!retained.has(placed)) this.places.delete(placed);
     if (next) {
       const saved = this.snapshots.get(key)?.focus;
       const fields = this.focusable();
@@ -280,10 +332,27 @@ export class Dialogs {
       this.opener = null; this.pendingOpener = null; this.openerAction = null; this.snapshots.clear();
     }
     this.activeKey = key;
-    if (this.pendingDismiss && (this.reducedMotion.matches || document.documentElement.classList.contains('reduce-motion'))) {
-      // A preference change can notify while rendering; finish after sync settles.
+    if (this.pendingDismiss && (this.isStill || this.pendingDismiss.layer !== next)) {
+      // A preference change can notify while rendering, and new markup would show a closing menu again; finish after sync settles.
       const pending = this.pendingDismiss;
       queueMicrotask(() => { if (this.pendingDismiss === pending) this.finishDismiss(); });
+    }
+  }
+
+  private move(next: HTMLElement | null, isNew: boolean, previousKey: string, layers: HTMLElement[], routeChanged: boolean) {
+    const { leaving, hasExited } = this;
+    this.leaving = null;
+    const isGone = !!previousKey && !layers.some(layer => layer.id === previousKey);
+    // Read before its place is dropped, and after the page behind was drawn: the button may be somewhere else now.
+    const home = isGone && !questions.has(previousKey) ? homeOf(this.places.get(previousKey) ?? null) : null;
+    if (this.locking || this.isStill || (routeChanged && (isNew || isGone))) { if (isNew || isGone) this.morph.cancel(); return; }
+    if (next && isNew) {
+      const place = questions.has(next.id) ? null : this.originOf(next);
+      this.places.set(next.id, place);
+      this.morph.open(next, place, !!previousKey && !hasExited);
+    } else if (isGone && leaving && !hasExited) {
+      const host = document.getElementById('app-overlays');
+      if (host) this.morph.leave(host, leaving, home, !!next);
     }
   }
 
@@ -300,6 +369,7 @@ export class Dialogs {
 
   reset() {
     this.cancelDismiss();
+    this.stopMotion(); this.mounted.clear();
     this.active = null; this.activeKey = ''; this.opener = null; this.pendingOpener = null; this.openerAction = null; this.snapshots.clear();
     document.documentElement.classList.remove('ui-dialog-open');
     for (const id of ['app-screen', 'app-navigation']) {
