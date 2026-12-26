@@ -81,6 +81,9 @@ function renderCode({ link: waiting, google, busy }: CreditsState): string {
 function describe({ kind, credits, returned, reason }: HistoryLine): [string, string] {
   if (kind === 'food_scan') {
     if (returned) return [tr(reason === 'not_started' ? 'Stopped before the AI started: {0} credits returned' : 'Something went wrong: {0} credits returned', number(returned)), ''];
+    if (reason === null) return [tr('Food scan in progress: {0} credits on hold', number(credits)), ''];
+    if (reason === 'choices') return [tr('Food scan: choices delivered'), `−${number(credits)}`];
+    if (['system', 'not_started', 'stale', 'result_lost'].includes(reason)) return [tr('Food scan stopped. No credits could be returned.'), ''];
     return reason === 'user_cancel' ? [tr('Canceled by you: {0} credits used', number(credits)), ''] : [tr('Food scan'), `−${number(credits)}`];
   }
   if (kind === 'expired') return [tr('Expired: {0} credits', number(credits)), ''];

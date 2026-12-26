@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 from collections.abc import Callable, Sequence
 from datetime import datetime, timezone
+from decimal import Decimal, InvalidOperation
 import os
 import sys
 from typing import Any
@@ -36,13 +37,13 @@ def main(arguments: Sequence[str], store: WalletStore | None = None, clock: Call
     emulator = os.environ.get("FIRESTORE_EMULATOR_HOST")
     print(f"โปรเจกต์: {store.client.project}" + (f" (emulator ที่ {emulator} ไม่ใช่ของจริง)" if emulator else ""))
     if options.command == "stats":
-        return stats(store, options.days, now)
+        return stats(store, options.days, now, options.ai_cost_thb)
     if options.command == "grant":
         return grant(store, options.account, options.credits, options.reason, now, ask)
     return check(store, options.account, now)
 
 
-def stats(store: WalletStore, days: int, now: datetime) -> int:
+def stats(store: WalletStore, days: int, now: datetime, ai_cost_thb: Decimal | None = None) -> int:
     documents = store.read_stats(days, now)
 
     def total(group: str, reason: str, field: str = "count") -> int:
@@ -54,6 +55,14 @@ def stats(store: WalletStore, days: int, now: datetime) -> int:
         print(f"{label}: {sum(counts.values())}" + (f" ({details})" if details else ""))
         return sum(counts.values())
 
+    if ai_cost_thb is not None:
+        # Refunds are counted on the day issued. This measures a window, not a cohort.
+        net = sum(total("settle", reason) for reason in SETTLED) - total("refund", "result_lost")
+        print(f"ค่า AI รวมการลองใหม่ในช่วง {days} วันตามเวลาไทย: {ai_cost_thb:,f} บาท")
+        if net <= 0:
+            print("คำนวณต้นทุนต่อสแกนไม่ได้ จำนวนสแกนสุทธิหลังคืนเครดิตไม่เป็นบวก")
+            return 1
+        print(f"สแกนสุทธิหลังคืนเครดิต: {net:,} ครั้ง ต้นทุนเฉลี่ย {ai_cost_thb / net:,.4f} บาทต่อครั้ง")
     if not documents:
         print(f"{days} วันล่าสุด: ยังไม่มีการสแกนที่ใช้เครดิต")
         return 0
@@ -116,6 +125,7 @@ def _read(arguments: Sequence[str]) -> Any:
     commands = parser.add_subparsers(dest="command", required=True)
     command = commands.add_parser("stats", help="จำนวนสแกน การยกเลิก การคืนเครดิต และค่า AI ต่อสแกน")
     command.add_argument("--days", type=_number(1, 366), default=14)
+    command.add_argument("--ai-cost-thb", type=_expense, help="ค่า AI ของสแกนกลุ่มนี้ตามบิล รวมการลองใหม่และงานที่คืนเครดิต ในช่วงวันเดียวกัน")
     command = commands.add_parser("grant", help="ให้เครดิตหนึ่งบัญชี")
     command.add_argument("account", type=_account)
     command.add_argument("credits", type=_number(1, 10_000))
@@ -123,6 +133,16 @@ def _read(arguments: Sequence[str]) -> Any:
     command = commands.add_parser("check", help="เทียบประวัติกับยอดในกระเป๋า")
     command.add_argument("account", type=_account)
     return parser.parse_args(arguments)
+
+
+def _expense(text: str) -> Decimal:
+    try:
+        amount = Decimal(text)
+        if amount.is_finite() and 0 <= amount < 10**12 and amount.as_tuple().exponent >= -8:
+            return amount
+    except InvalidOperation:
+        pass
+    raise argparse.ArgumentTypeError("ค่า AI ต้องเป็นจำนวนเงินบาทตั้งแต่ศูนย์ถึงไม่เกิน 12 หลัก ทศนิยมไม่เกิน 8 ตำแหน่ง")
 
 
 def _number(low: int, high: int) -> Callable[[str], int]:
