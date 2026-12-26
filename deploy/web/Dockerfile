@@ -18,5 +18,6 @@ COPY streamlit_app.py ./
 COPY streamlit_component/index.html streamlit_component/
 COPY --from=frontend /build/dist/ dist/
 COPY --from=frontend /build/exercise-assets/ streamlit_component/exercise-assets/
+RUN chmod -R a+rX /srv
 USER nutriai
 CMD ["sh","-c","exec streamlit run streamlit_app.py --server.headless=true --server.address=0.0.0.0 --server.port=${PORT:-8080}"]

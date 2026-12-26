@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Stage just the files the web image needs. Never upload the working tree or local secrets.
 set -euo pipefail
+umask 022
 cd "$(dirname "$0")/../.."
 dest=${1:?Pass a new directory outside the repository}
 mkdir "$dest"
