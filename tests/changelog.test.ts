@@ -110,7 +110,7 @@ test("What's New lists every release: the newest open and marked Latest, older o
   older.forEach((card, i) => {
     const release = CHANGELOG[i + 1];
     for (const line of [`v${release.version}`, release.title, ...release.highlights,
-      `${formatReleaseDate(release.date)} • Build ${release.build} • ${release.highlights.length} updates`])
+      `${formatReleaseDate(release.date)} • Build ${release.build} • ${release.highlights.length} update${release.highlights.length === 1 ? '' : 's'}`])
       assert.ok(card.includes(line), `${release.version}: ${line}`);
     assert.doesNotMatch(card, /Latest/, release.version);
   });
