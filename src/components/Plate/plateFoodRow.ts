@@ -1,9 +1,10 @@
-import { trHtml } from '../../i18n/index.ts';
+import { tr, trHtml } from '../../i18n/index.ts';
 import type { FoodDefinition } from '../../types/index.ts';
 import { formatDisplayNumber } from '../../utils/safeNumbers.ts';
 import { escapeHtml, htmlJsArg } from '../../utils/sanitize.ts';
 import { renderFoodInfoButton } from '../Food/FoodSourceNote.ts';
 import { foodPlate } from '../Food/PlateBits.ts';
+import { renderVariantTag } from '../Food/VariantBits.ts';
 import { icon, whole } from './plateParts.ts';
 
 export interface PlateFoodRow {
@@ -16,9 +17,9 @@ export interface PlateFoodRow {
 /** A food on the leaf: a plate, what it is, and a round button. The whole row opens the portion, as the button does. */
 export function renderPlateFoodRow(row: PlateFoodRow): string {
   const more = `${renderFoodInfoButton(row.food, row.place)}${row.extra ?? ''}`;
-  return `<li class="plate-food"><button type="button" id="${escapeHtml(row.id)}" onclick="window.openSetPortion(${htmlJsArg(row.foodId)})" aria-label="${escapeHtml([row.label, row.other, `${whole(row.calories)} kcal`].filter(Boolean).join(', '))}">
+  return `<li class="plate-food"><button type="button" id="${escapeHtml(row.id)}" onclick="window.openSetPortion(${htmlJsArg(row.foodId)})" aria-label="${escapeHtml([row.label, row.food?.variantOf ? tr('My version') : '', row.other, `${whole(row.calories)} kcal`].filter(Boolean).join(', '))}">
       <span class="plate-food-dish" aria-hidden="true">${foodPlate(row.food, 'nutrition')}</span>
-      <span class="plate-meal-text"><strong>${escapeHtml(row.name)}</strong>${row.other ? `<span>${escapeHtml(row.other)}</span>` : ''}<span>${escapeHtml(row.per)}</span>
+      <span class="plate-meal-text"><strong>${escapeHtml(row.name)}</strong>${renderVariantTag(row.food)}${row.other ? `<span>${escapeHtml(row.other)}</span>` : ''}<span>${escapeHtml(row.per)}</span>
         <span class="plate-meal-kcal"><b class="ui-number">${whole(row.calories)}</b> ${trHtml('kcal')}</span>
         ${row.protein === undefined ? '' : `<span>${trHtml('Protein')} ${row.protein === null ? '—' : `${formatDisplayNumber(row.protein)} ${trHtml('g-short')}`}</span>`}${row.line ? `<span>${escapeHtml(row.line)}</span>` : ''}</span>
       <span class="plate-round" aria-hidden="true">${icon('add')}</span></button>

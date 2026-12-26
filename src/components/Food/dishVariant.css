@@ -1,0 +1,46 @@
+/* "My version" of a dish. Both looks use these rules; colours come from the look's own variables. */
+.variant-plates { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.variant-plate { min-width: 0; text-align: center; }
+.variant-dish-room { display: grid; place-items: center; width: 100%; max-width: 176px; aspect-ratio: 1; margin: 0 auto 6px; }
+.variant-dish { display: block; aspect-ratio: 1; transition: width var(--ui-motion-duration) var(--ui-motion-easing); }
+.variant-dish > .food-thumbnail { display: block; width: 100%; height: 100%; border: 2px solid var(--ui-border); border-radius: 50%; }
+.variant-dish .food-thumbnail-fallback, .variant-dish .plate-dish > .material-symbols-outlined { font-size: 40px; }
+.variant-plate h2 { font-size: 15px; font-weight: 700; }
+.variant-plate b { font-size: 26px; line-height: 1.2; color: var(--ui-primary); }
+.variant-protein, .variant-note { font-size: 13px; line-height: 1.6; color: var(--ui-muted); }
+.variant-difference { margin-top: 10px; text-align: center; font-size: 15px; font-weight: 700; line-height: 1.6; }
+.variant-difference > span { white-space: nowrap; }
+
+.variant-card { display: flex; flex-direction: column; gap: 10px; }
+.variant-card > :is(h2, label), .variant-amount > label { font-size: 15px; font-weight: 700; }
+.variant-steps { display: flex; flex-direction: column; }
+.variant-step { display: flex; align-items: center; gap: 4px; min-height: 52px; border-bottom: 1px solid var(--ui-border); }
+.variant-step:last-child { border-bottom: 0; }
+.variant-step > .material-symbols-outlined { flex: 0 0 28px; font-size: 22px; color: var(--ui-muted); }
+.variant-step.is-on > .material-symbols-outlined { color: var(--ui-primary); }
+.variant-step-name { flex: 1; min-width: 0; font-size: 15px; line-height: 1.4; overflow-wrap: anywhere; }
+.variant-step.is-on > .variant-step-name { font-weight: 700; }
+.variant-step > button { display: grid; place-items: center; flex: 0 0 44px; width: 44px; height: 44px; border: 1px solid var(--ui-control-border); border-radius: 50%; color: var(--ui-text); }
+.variant-step > button:disabled { opacity: 0.4; }
+.variant-step > output { flex: 0 0 32px; text-align: center; font-size: 17px; font-weight: 800; }
+.variant-amount { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.variant-amount > output { font-size: 17px; font-weight: 800; }
+#variant-percent { width: 100%; min-height: 44px; accent-color: var(--ui-primary); }
+#variant-name { width: 100%; min-height: 48px; padding: 12px; }
+.variant-actions { display: flex; flex-direction: column; gap: 10px; }
+.variant-actions > button { width: 100%; min-height: 48px; }
+.variant-actions > button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* in the food lists and under the portion */
+.variant-tag { display: inline-block; align-self: flex-start; padding: 1px 8px; border-radius: 999px; background: var(--ui-primary-soft); color: var(--ui-primary-label); font-size: 12px; font-weight: 700; line-height: 1.6; }
+.variant-chip { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-height: 44px; padding: 0 12px; border: 1px solid var(--ui-control-border); border-radius: 999px; color: var(--ui-text); font-size: 13px; font-weight: 700; white-space: nowrap; }
+.variant-chip > .material-symbols-outlined { font-size: 18px; }
+.variant-chip.is-main { border-color: transparent; background: var(--ui-action); color: var(--ui-on-action); }
+.variant-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+/* The row under a food on the leaf is made for round buttons; with these it takes the whole width and may wrap. */
+.plate-food-more:has(.variant-chip) { flex-wrap: wrap; margin: 2px 0 8px; }
+.plate-food-more:has(.variant-chip) > div { flex: 1 0 100%; margin: 0 0 0 132px; }
+.plate-food-more > .variant-chip { display: inline-flex; flex: 0 0 auto; width: auto; }
+[data-look="plate"] .variant-result { padding-top: 14px; }
+@media (prefers-reduced-motion: reduce) { .variant-dish { transition: none; } }
+.reduce-motion .variant-dish { transition: none; }

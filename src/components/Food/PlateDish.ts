@@ -23,7 +23,7 @@ export function renderPlateDish(meal: Pick<MealItem, 'photoId' | 'foodId' | 'ico
     return `<span class="plate-dish is-photo"><span class="material-symbols-outlined">${escapeHtml(meal.icon || 'restaurant')}</span>
       <img data-meal-photo-thumb="${escapeHtml(meal.photoId)}"${fullPhoto ? ` data-meal-photo-sharp="${escapeHtml(meal.photoId)}"` : ''} alt="" decoding="async"${src ? ` src="${escapeHtml(src)}"` : ' hidden'} onerror="this.hidden=true"></span>`;
   }
-  const art = meal.foodId ? getFoodArtwork(meal.foodId) : undefined;
+  const art = meal.foodId ? getFoodArtwork(meal.foodId) ?? getFoodArtwork(store.getFoodDefinitionById(meal.foodId)?.variantOf ?? '') : undefined;
   if (art?.plate) {
     return `<span class="plate-dish is-art"><img src="${escapeHtml(exerciseImageUrl(art.src))}" alt="" decoding="async"
       style="${plateCropStyle(art.plate)}"></span>`;

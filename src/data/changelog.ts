@@ -19,6 +19,16 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    version: '1.13.1',
+    date: '2026-12-26',
+    build: 231,
+    title: 'Your dish, your way',
+    highlights: [
+      'Turn a dish you log often into your own version: less rice, an extra egg, less oil',
+      'See the usual plate and yours side by side, then log yours with one tap',
+    ]
+  },
+  {
     version: '1.13.0',
     date: '2026-12-26',
     build: 230,

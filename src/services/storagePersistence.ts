@@ -7,6 +7,7 @@ import { sanitizeDayContextMap } from './dayContext.ts';
 import { sanitizeWeeklyFocusMap } from './weeklyFocus.ts';
 import { sanitizeActiveTrainingPlaceId, sanitizeTrainingPlaces } from './trainingPlaces.ts';
 import { sanitizeMealPrepBatches, sanitizeMealPrepRef } from './mealPrepBatches.ts';
+import { cleanPercent, cleanPicks } from '../utils/mealVariant.ts';
 import { sanitizeSharedTableDraft, sanitizeSharedTableRef } from './sharedTableDraft.ts';
 import { DEVICE_ONLY_KEYS, privateStorage } from './privateStorage.ts';
 /**
@@ -253,6 +254,7 @@ export function sanitizeCustomFood(raw: any): FoodDefinition | null {
     const nonNegativeOrNull = (value: unknown): number | null => typeof value === 'number' && isFinite(value) && value >= 0 ? value : null;
     // A product's picture that had not arrived yet.
     const pictureToLoad = isMealPhotoId(raw.photoId) ? undefined : safeOpenFoodFactsImageUrl(raw.previewImageUrl, String(raw.id).replace(/^off_/, ''));
+    const variantOf = typeof raw.variantOf === 'string' && raw.variantOf ? raw.variantOf.slice(0, 200) : undefined;
     return {
       id: String(raw.id),
       name: String(raw.name),
@@ -269,7 +271,7 @@ export function sanitizeCustomFood(raw: any): FoodDefinition | null {
         license: 'ODbL-1.0',
         modifiedLocally: raw.dataProvenance.modifiedLocally === true,
         retrievedAt: typeof raw.dataProvenance.retrievedAt === 'string' ? raw.dataProvenance.retrievedAt : undefined
-      } : undefined,
+      } : variantOf ? { provider: 'user_estimate', modifiedLocally: true } : undefined,
       nutritionBasis: {
         amount: typeof raw.nutritionBasis?.amount === 'number' && raw.nutritionBasis.amount > 0 ? raw.nutritionBasis.amount : 100,
         unit: ['g', 'ml', 'serving'].includes(raw.nutritionBasis?.unit) ? raw.nutritionBasis.unit : 'g',
@@ -293,6 +295,7 @@ export function sanitizeCustomFood(raw: any): FoodDefinition | null {
       icon: raw.icon ? String(raw.icon) : 'restaurant',
       photoId: isMealPhotoId(raw.photoId) ? raw.photoId : undefined,
       ...(pictureToLoad ? { previewImageUrl: pictureToLoad } : {}),
+      ...(variantOf ? { variantOf, variantPicks: cleanPicks(raw.variantPicks), variantPercent: cleanPercent(raw.variantPercent) } : {}),
       createdAt: raw.createdAt ? String(raw.createdAt) : new Date().toISOString(),
       updatedAt: raw.updatedAt ? String(raw.updatedAt) : new Date().toISOString()
     };

@@ -13,7 +13,7 @@ import {
   DEMO_CHICKEN_BREAST_MICRONUTRIENTS, 
   DEMO_SALMON_BOWL_MICRONUTRIENTS, 
   DEMO_GREEK_YOGURT_MICRONUTRIENTS 
-} from './demoNutritionData';
+} from './demoNutritionData.ts';
 
 export const BUILT_IN_FOOD_DEFINITIONS: FoodDefinition[] = [
   ...THAI_SINGLE_DISH_CATALOG,

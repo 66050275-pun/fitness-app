@@ -49,6 +49,7 @@ import type {
   NutrientValue,
   MeasurementDimension,
   FoodDefinition,
+  DishVariantDraft,
   FoodUnit,
   LoggedFoodPortion,
   RecentFoodEntry, 
@@ -129,6 +130,7 @@ import { SPECIAL_PROGRAM_ACTIONS } from '../components/BottomSheets/specialProgr
 import { calculateAge } from '../utils/goalCalculations';
 import { estimateHiddenFat, getPhaseCycleProgress } from '../services/phasicRecompService';
 import { getOnboardingTargets, validateOnboardingDraft } from '../utils/onboardingGoals';
+import { buildVariantFood, canHaveVariant, cleanPercent, cleanPicks, MAX_VARIANT_NAME } from '../utils/mealVariant.ts';
 import { buildScanMealAnalysis, createScanReview, resolveCookingFatDraft, reviewedNutrition, sanitizeScanMealAnalysis, validateScanReview } from '../services/foodScanService.ts';
 
 /** What saving a goal or activity level did to the daily targets. */
@@ -572,6 +574,7 @@ class Store {
       mealPrepLogTarget: null,
       sharedTableDraft: sanitizeSharedTableDraft(persisted.sharedTableDraft),
       sharedDishSheet: null,
+      dishVariantDraft: null,
       sharedTableToast: null,
       mealCheckIns: sanitizeMealCheckIns(persisted.mealCheckIns),
       dismissedCheckInMealIds: sanitizeDismissedCheckIns(persisted.dismissedCheckInMealIds),
@@ -744,6 +747,7 @@ class Store {
     this.state.mealPrepDraft = null;
     this.state.mealPrepLogTarget = null;
     this.state.sharedDishSheet = null;
+    if (screen !== 'dishVariant') this.state.dishVariantDraft = null;
     this.state.sharedTableToast = null;
     this.state.foodInfo = null;
     this.state.mealPhotoViewer = null;
@@ -3806,7 +3810,7 @@ class Store {
   /** Where a food comes from. An empty id: the list of products as a whole. */
   public openFoodInfo(foodId: string): void {
     const food = foodId ? this.getFoodDefinitionById(foodId) : undefined;
-    this.state.foodInfo = { name: food?.name ?? null, productIds: offProductIds([foodId]) ?? [], isEdited: food?.dataProvenance?.modifiedLocally === true };
+    this.state.foodInfo = { name: food?.name ?? null, productIds: offProductIds([foodId]) ?? offProductIds([food?.variantOf]) ?? [], isEdited: food?.dataProvenance?.modifiedLocally === true };
     this.notify();
   }
 
@@ -4329,7 +4333,8 @@ class Store {
         barcode: draft.barcode.trim() || undefined,
         source: 'custom',
         dataProvenance: existing?.dataProvenance?.provider === 'open_food_facts'
-          ? { ...existing.dataProvenance, modifiedLocally: true } : undefined,
+          ? { ...existing.dataProvenance, modifiedLocally: true } : existing?.variantOf ? existing.dataProvenance : undefined,
+        ...(existing?.variantOf ? { variantOf: existing.variantOf, variantPicks: existing.variantPicks, variantPercent: existing.variantPercent, icon: existing.icon } : {}),
         searchAliases: existing?.searchAliases,
         photoId: existing?.photoId,
         ...(existing?.previewImageUrl ? { previewImageUrl: existing.previewImageUrl } : {}),
@@ -4519,6 +4524,66 @@ class Store {
     this.notify();
   }
 
+  // --- My version of a dish ---
+
+  /** False when the dish is not one to change, or its original is gone. */
+  public openDishVariant(foodId: string): boolean {
+    const food = this.getFoodDefinitionById(foodId);
+    const saved = food?.variantOf ? food : undefined;
+    const base = saved ? this.getFoodDefinitionById(saved.variantOf!) : food;
+    if (!base || (!saved && !canHaveVariant(base, this.state.recentFoods))) return false;
+    const { isSetPortionOpen, activePortionMealType: mealType, activePortionDate: date, activePortionTime: time, currentScreen } = this.state;
+    this.state.dishVariantDraft = {
+      baseId: base.id, editingId: saved?.id ?? null, percent: cleanPercent(saved?.variantPercent ?? 100), picks: cleanPicks(saved?.variantPicks),
+      name: saved?.name ?? tr('{0} (my version)', foodLabel(base, base.name)).slice(0, MAX_VARIANT_NAME),
+      returnScreen: currentScreen, log: isSetPortionOpen ? { mealType, date, time } : null,
+    };
+    this.closeSetPortion();
+    this.setScreen('dishVariant');
+    return true;
+  }
+
+  /** Without a notification while the slider moves or a name is typed, so that drawing the screen again takes nothing away. */
+  public updateDishVariant(patch: Partial<Pick<DishVariantDraft, 'percent' | 'picks' | 'name'>>, notify = true): void {
+    const draft = this.state.dishVariantDraft;
+    if (!draft) return;
+    const next = { ...draft, ...patch };
+    this.state.dishVariantDraft = { ...next, percent: cleanPercent(next.percent), picks: cleanPicks(next.picks), name: next.name.slice(0, MAX_VARIANT_NAME) };
+    if (notify) this.notify();
+  }
+
+  public closeDishVariant(): void {
+    if (this.state.dishVariantDraft) this.setScreen(this.state.dishVariantDraft.returnScreen);
+  }
+
+  /** Saves the version on the screen to My Foods and shows it there. `thenLog` opens its portion for the meal. */
+  public saveFoodVariant(thenLog = false): FoodDefinition | null {
+    const draft = this.state.dishVariantDraft;
+    const base = draft && this.getFoodDefinitionById(draft.baseId);
+    if (!draft || !base || !draft.name.trim() || (!draft.picks.length && draft.percent === 100)) return null;
+    let food = buildVariantFood(base, draft.picks, draft.percent, draft.name);
+    const index = this.state.customFoods.findIndex(item => item.id === draft.editingId);
+    if (index >= 0) {
+      const { id, createdAt, photoId } = this.state.customFoods[index]!;
+      food = { ...food, id, createdAt, ...(photoId ? { photoId } : {}) };
+      this.state.customFoods[index] = food;
+    } else this.state.customFoods.unshift(food);
+    this.persistState();
+    this.state.foodSearchTab = 'myFoods';
+    this.state.foodSearchQuery = '';
+    this.setScreen('foodSearch');
+    if (thenLog) this.openSetPortion(food, undefined, draft.log?.mealType ?? mealTypeForTime(), draft.log?.date, draft.log?.time);
+    return food;
+  }
+
+  /** One tap: a whole plate of a saved version goes to the chosen day, into the meal of this time of day. */
+  public logFoodVariant(foodId: string): MealItem | null {
+    const food = this.state.customFoods.find(item => item.id === foodId);
+    if (!food?.variantOf) return null;
+    this.preparePortion(food, { quantity: 1, unit: 'serving' }, mealTypeForTime());
+    return this.addSelectedFoodToDiary();
+  }
+
   public openSetPortion(
     food: FoodDefinition, 
     initialPortion?: Partial<LoggedFoodPortion>, 
@@ -4526,6 +4591,12 @@ class Store {
     dateKey?: string, 
     timeStr?: string
   ): void {
+    this.preparePortion(food, initialPortion, mealType, dateKey, timeStr);
+    this.state.isSetPortionOpen = true;
+    this.notify();
+  }
+
+  private preparePortion(food: FoodDefinition, initialPortion?: Partial<LoggedFoodPortion>, mealType?: MealType, dateKey?: string, timeStr?: string): void {
     this.photoDrafts.open('portion');
     this.state.activePortionFood = food;
 
@@ -4544,9 +4615,6 @@ class Store {
     
     // Always default time to current time
     this.state.activePortionTime = timeStr || new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: false });
-    
-    this.state.isSetPortionOpen = true;
-    this.notify();
   }
 
   public closeSetPortion(): void {
@@ -4670,6 +4738,7 @@ class Store {
       fat: calc.nutrition.fat || 0,
       icon: food.icon || 'restaurant',
       micronutrients: calc.nutrition.micronutrients,
+      ...(food.variantOf ? { offProductIds: offProductIds([food.variantOf]) } : {}),
       photoId
     };
 

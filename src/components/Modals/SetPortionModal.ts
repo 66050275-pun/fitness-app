@@ -18,6 +18,7 @@ import { htmlJsArg, escapeHtml } from '../../utils/sanitize';
 import { getAvailableUnitsForFood } from '../../utils/portionCalculations';
 import type { MealType } from '../../types/index.ts';
 import { renderPhotoRow } from '../Food/MealPhoto.ts';
+import { canHaveVariant } from '../../utils/mealVariant.ts';
 import { renderFoodInfoButton, renderFoodSourceNote } from '../Food/FoodSourceNote.ts';
 
 export function renderSetPortionModal(): string {
@@ -167,6 +168,8 @@ export function renderSetPortionModal(): string {
             <p id="set-portion-conversion-error" class="nutrition-field-error" role="alert">${errorMsg ? trHtml(errorMsg) : ''}</p>
 
           </div>
+          ${!forIngredient && canHaveVariant(food, state.recentFoods) ? `<button type="button" id="set-portion-variant" class="variant-chip" onclick="window.openDishVariant(${htmlJsArg(food.id)})">
+            <span class="material-symbols-outlined" aria-hidden="true">tune</span>${trHtml('Make it my version')}</button>` : ''}
 
           <!-- Dynamic Nutrition Calculation Card -->
           <div class="p-4 rounded-2xl bg-surface-container-low dark:bg-dark-surface-card-high border border-outline-variant/30 flex flex-col gap-2">

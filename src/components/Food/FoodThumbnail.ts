@@ -17,7 +17,7 @@ export function renderPhotoImage(photoId: string, fallback: string): string {
 /** The adjacent food name provides the accessible label; thumbnails are decorative. */
 export function renderFoodThumbnail(food?: FoodDefinition, allowOnlineImage = false): string {
   if (food?.photoId) return `<span class="food-thumbnail" aria-hidden="true">${renderPhotoImage(food.photoId, food.icon || 'nutrition')}</span>`;
-  const local = food && (food.source === 'built_in' || food.source === 'demo') ? getFoodArtwork(food.id) : undefined;
+  const local = food && (food.source === 'built_in' || food.source === 'demo' || food.variantOf) ? getFoodArtwork(food.variantOf ?? food.id) : undefined;
   const remote = allowOnlineImage && food?.source === 'database' && food.dataProvenance?.provider === 'open_food_facts'
     ? safeOpenFoodFactsImageUrl(food.previewImageUrl, food.barcode ?? '') : undefined;
   const src = local ? exerciseImageUrl(local.src) : remote;

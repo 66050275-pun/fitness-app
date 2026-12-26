@@ -1,3 +1,5 @@
+import type { DishModifierId } from '../data/dishModifiers.ts';
+
 export type ActiveScreen = 
   | 'dashboard' 
   | 'diary' 
@@ -13,6 +15,7 @@ export type ActiveScreen =
   | 'quickLog'
   | 'mealPrep'
   | 'sharedTable'
+  | 'dishVariant'
   | 'onboarding';
 
 export type MealType = 'breakfast' | 'lunch' | 'dinner' | 'snack';
@@ -143,8 +146,32 @@ export interface FoodDefinition {
   /** The product's picture in the encrypted photo store, saved when it was first logged. */
   photoId?: string;
 
+  /** "My version" of another dish: that dish's id, what was changed, and how much of its usual plate it is, in percent. */
+  variantOf?: string;
+  variantPicks?: VariantPick[];
+  variantPercent?: number;
+
   createdAt: string;
   updatedAt: string;
+}
+
+/** One add-on of src/data/dishModifiers.ts and how many times it is used. */
+export interface VariantPick {
+  modifierId: DishModifierId;
+  count: number;
+}
+
+/** The dish being changed. Not saved. */
+export interface DishVariantDraft {
+  baseId: string;
+  /** The saved version being changed; null for a new one. */
+  editingId: string | null;
+  percent: number;
+  picks: VariantPick[];
+  name: string;
+  returnScreen: ActiveScreen;
+  /** What the portion sheet was set to when it was left for this screen. */
+  log: { mealType: MealType; date: string; time: string } | null;
 }
 
 /** What the info dialog of a product, a meal or a list of products tells. */
@@ -832,6 +859,7 @@ export interface AppState {
   /** The Home check-in row being answered. Not saved. */
   homeCheckIn: { mealId: string; done: boolean } | null;
   sharedDishSheet: SharedDishSheet | null;
+  dishVariantDraft: DishVariantDraft | null;
   sharedTableToast: { count: number; mealType: MealType; date: string } | null;
   trainingPlaceEditorOpen: boolean;
   editingTrainingPlaceId: string | null; // null while adding a new place

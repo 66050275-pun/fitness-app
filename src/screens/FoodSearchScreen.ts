@@ -8,11 +8,13 @@ import { htmlJsArg, escapeHtml } from '../utils/sanitize';
 import { renderFoodInfoButton, renderFoodSourceNote, renderListInfoButton, renderOffAttribution, renderOffPhotoCredit, renderOffShortCredit } from '../components/Food/FoodSourceNote.ts';
 import { isOffLibraryOn, offCopyDate } from '../services/streamlitFoodAnalysis.ts';
 import { renderFoodThumbnail } from '../components/Food/FoodThumbnail.ts';
+import { renderAdjustChip, renderVariantChips, renderVariantTag } from '../components/Food/VariantBits.ts';
 import { isPlateLook } from '../utils/look.ts';
 import { renderPlateFoodRow } from '../components/Plate/plateFoodRow.ts';
 import { renderFilledIcon } from '../components/Plate/plateIcons.ts';
 import { renderPlateHead } from '../components/Navigation/PlateHeader.ts';
 import { renderFoodEntryHeader } from '../components/Food/FoodEntryHeader.ts';
+import { canHaveVariant } from '../utils/mealVariant.ts';
 import { calculatePortionMultiplier, scaleNutritionForPortion } from '../utils/portionCalculations.ts';
 
 function lastPortionCalories(food: FoodDefinition | undefined, entry: RecentFoodEntry): number | null {
@@ -370,19 +372,23 @@ function renderRecentFoodsTab(
     `;
   }
 
-  if (isPlateLook()) return `<ul class="plate-foods">${recentFoods.map(entry => {
+  // A version that was just saved has no log yet, and it is what the user looks for here.
+  const newVersions = store.getCustomFoods().filter(food => food.variantOf && !recentFoods.some(entry => entry.foodId === food.id));
+
+  if (isPlateLook()) return `<ul class="plate-foods">${newVersions.map(food => plateRow(food, 'new')).join('')}${recentFoods.map(entry => {
       const food = store.getFoodDefinitionById(entry.foodId);
       const name = food ? foodLabel(food, food.name) : tr('Logged Food');
       const portion = portionLabel(entry.lastPortion, food?.source === 'built_in' || food?.source === 'demo') || `${formatDisplayNumber(entry.lastPortion.quantity)} ${tr(entry.lastPortion.unit)}`;
       return renderPlateFoodRow({ food, foodId: entry.foodId, id: `food-recent-${entry.foodId}`, name, per: portion, calories: lastPortionCalories(food, entry),
         line: tr(entry.useCount === 1 ? 'Logged {0} time' : 'Logged {0} times', entry.useCount), label: tr('Log {0} again', name), place: 'recent',
         note: food ? renderFoodSourceNote(food, true) : '',
-        extra: `<button type="button" onclick="window.removeRecentFood(${htmlJsArg(entry.foodId)})" aria-label="${trHtml('Remove from recents')}"><span class="material-symbols-outlined" aria-hidden="true">close</span></button>` });
+        extra: `${renderAdjustChip(food, name, 'recent')}${renderVariantChips(food, name, 'recent')}<button type="button" onclick="window.removeRecentFood(${htmlJsArg(entry.foodId)})" aria-label="${trHtml('Remove from recents')}"><span class="material-symbols-outlined" aria-hidden="true">close</span></button>` });
     }).join('')}</ul><button type="button" onclick="window.clearRecentFoods()" class="plate-link plate-clear">${trHtml('Clear Recents')}</button>`;
 
   return `
     <div class="flex flex-col gap-4">
-      
+      ${newVersions.length ? `<section class="flex flex-col gap-2" aria-label="${trHtml('My version')}">${newVersions.map(food => renderFoodDefinitionCard(food)).join('')}</section>` : ''}
+
       <!-- Frequently Used Section (Shown if >= 2 entries with multiple uses) -->
       ${frequentlyUsed.length >= 2 ? `
         <section class="flex flex-col gap-2">
@@ -415,7 +421,9 @@ function renderRecentFoodsTab(
                     <p class="text-xs text-ui-muted mt-0.5 truncate">
                       ${escapeHtml(portionLabel(entry.lastPortion, food.source === 'built_in' || food.source === 'demo') || `${entry.lastPortion.quantity} ${tr(entry.lastPortion.unit)}`)}
                     </p>
+                    ${renderVariantTag(food)}
                     ${renderFoodSourceNote(food, true)}
+                    ${food.variantOf || canHaveVariant(food, recentFoods) ? `<div class="variant-chips mt-2">${renderAdjustChip(food, foodLabel(food, food.name), 'frequent')}${renderVariantChips(food, foodLabel(food, food.name), 'frequent')}</div>` : ''}
                   </div>
 
                   <div class="mt-3 pt-2 border-t border-outline-variant/20 flex items-center justify-between">
@@ -468,12 +476,12 @@ function renderRecentFoodCard(entry: RecentFoodEntry): string {
   return `<div class="nutrition-card food-entry-card food-recent-card">
     <button id="food-recent-${escapeHtml(entry.foodId)}" type="button" class="food-recent-open" onclick="window.openSetPortion(${htmlJsArg(entry.foodId)})" aria-label="${trHtml('Log {0} again', name)}">
       <span class="food-recent-main">${renderFoodThumbnail(food)}<span class="food-recent-text">
-      <strong>${escapeHtml(name)}</strong>${food?.brand ? `<span class="nutrition-help">${escapeHtml(foodLabel(food, food.brand))}</span>` : ''}
+      <strong>${escapeHtml(name)}</strong>${renderVariantTag(food)}${food?.brand ? `<span class="nutrition-help">${escapeHtml(foodLabel(food, food.brand))}</span>` : ''}
       <span class="nutrition-help">${escapeHtml(portion)} · ${formatDisplayNumber(lastPortionCalories(food, entry), 0)} ${trHtml('kcal')}</span>
       <span class="nutrition-help">${escapeHtml(formatRelativeTime(entry.lastUsedAt))} · ${trHtml(entry.useCount === 1 ? 'Logged {0} time' : 'Logged {0} times', entry.useCount)}</span>
       </span></span>
     </button>
-    <div class="nutrition-section-heading"><button type="button" class="nutrition-secondary-button ui-secondary-button" onclick="window.openSetPortion(${htmlJsArg(entry.foodId)})">${trHtml('Add Again')}</button>
+    <div class="nutrition-section-heading"><button type="button" class="nutrition-secondary-button ui-secondary-button" onclick="window.openSetPortion(${htmlJsArg(entry.foodId)})">${trHtml('Add Again')}</button>${renderAdjustChip(food, name, 'recent')}${renderVariantChips(food, name, 'recent')}
       ${renderFoodInfoButton(food, 'recent')}<button type="button" class="ui-icon-button" onclick="window.removeRecentFood(${htmlJsArg(entry.foodId)})" aria-label="${trHtml('Remove from recents')}"><span class="material-symbols-outlined" aria-hidden="true">close</span></button></div>
     ${food ? renderFoodSourceNote(food, true) : ''}
   </div>`;
@@ -485,7 +493,7 @@ function renderRecentFoodCard(entry: RecentFoodEntry): string {
 function renderMyFoodsTab(customFoods: FoodDefinition[]): string {
   if (isPlateLook() && customFoods.length) return `<ul class="plate-foods">${customFoods.map(food => {
     const name = foodLabel(food, food.name);
-    return plateRow(food, 'mine', '', `<button type="button" onclick="window.openCreateCustomFood(${htmlJsArg(food.id)})" aria-label="${trHtml('Edit')} ${escapeHtml(name)}"><span class="material-symbols-outlined" aria-hidden="true">edit</span></button>
+    return plateRow(food, 'mine', '', `${renderVariantChips(food, name, 'mine')}<button type="button" onclick="window.openCreateCustomFood(${htmlJsArg(food.id)})" aria-label="${trHtml('Edit')} ${escapeHtml(name)}"><span class="material-symbols-outlined" aria-hidden="true">edit</span></button>
       <button type="button" onclick="window.confirmDeleteCustomFood(${htmlJsArg(food.id)})" aria-label="${trHtml('Delete')} ${escapeHtml(name)}"><span class="material-symbols-outlined" aria-hidden="true">delete</span></button>`);
   }).join('')}</ul>`;
   return `
@@ -556,7 +564,7 @@ function renderCustomFoodCard(food: FoodDefinition): string {
           ${renderFoodThumbnail(food)}
           <div class="min-w-0">
           <div class="flex items-center gap-1.5">
-            ${isImported ? '' : `<span class="px-2 py-0.2 rounded-md bg-tertiary/10 text-tertiary dark:text-tertiary-fixed text-[11px] font-extrabold uppercase tracking-wider">
+            ${food.variantOf ? renderVariantTag(food) : isImported ? '' : `<span class="px-2 py-0.2 rounded-md bg-tertiary/10 text-tertiary dark:text-tertiary-fixed text-[11px] font-extrabold uppercase tracking-wider">
               ${trHtml("Custom")}
             </span>`}
             ${food.brand ? `
@@ -632,6 +640,8 @@ function renderCustomFoodCard(food: FoodDefinition): string {
         </div>
       ` : ''}
 
+      ${food.variantOf ? `<div class="variant-chips">${renderVariantChips(food, foodLabel(food, food.name), 'mine')}</div>` : ''}
+
       <!-- Set Portion Action Button -->
       <button 
         type="button" 
@@ -684,9 +694,10 @@ function renderAllFoodsTab(searchQuery = ''): string {
 }
 
 /** One food in the plate look's lists. It writes the same facts as the card below, on the leaf and with a round picture. */
-function plateRow(food: FoodDefinition, place: 'local' | 'packaged' | 'online' | 'mine', line = '', extra = ''): string {
+function plateRow(food: FoodDefinition, place: 'local' | 'packaged' | 'online' | 'mine' | 'new', line = '', extra = ''): string {
   const { amount, nutrition } = shownPortion(food);
   const name = foodLabel(food, food.name);
+  if (!extra) extra = renderVariantChips(food, name, place);
   return renderPlateFoodRow({ food, foodId: food.id, id: `food-card-${place}-${food.id}`, name, per: amount, calories: nutrition.calories, protein: nutrition.protein, line, extra, place,
     other: [place === 'packaged' ? food.searchAliases?.[0] : '', food.brand ? foodLabel(food, food.brand) : ''].filter(Boolean).join(' · '),
     label: `${tr('Configure portion for')} ${name}`, note: renderFoodSourceNote(food, true) });
@@ -722,7 +733,7 @@ export function renderFoodDefinitionCard(food: FoodDefinition, allowOnlineImage 
             <h4 class="font-heading font-bold text-xs text-on-surface dark:text-white group-hover:text-primary transition-colors break-words">
               ${escapeHtml(foodLabel(food, food.name))}
             </h4>
-            ${isCustom ? `
+            ${food.variantOf ? renderVariantTag(food) : isCustom ? `
               <span class="px-1.5 py-0.2 rounded bg-tertiary/10 text-tertiary dark:text-tertiary-fixed text-[11px] font-extrabold uppercase">
                 ${trHtml("Custom")}
               </span>
@@ -749,6 +760,7 @@ export function renderFoodDefinitionCard(food: FoodDefinition, allowOnlineImage 
       </div>
     </button>
     ${sourceNote ? `<div class="px-3.5 pb-3.5">${sourceNote}</div>` : ''}${info}
+    ${food.variantOf ? `<div class="variant-chips px-3.5 pb-3.5">${renderVariantChips(food, foodLabel(food, food.name), place)}</div>` : ''}
     </div>
   `;
 }

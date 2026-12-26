@@ -41,6 +41,7 @@ import './components/Fitness/workoutHistory.css';
 import './components/Fitness/trainingPlaces.css';
 import './components/Food/mealPrep.css';
 import './components/Food/sharedTable.css';
+import './components/Food/dishVariant.css';
 import './components/PhasicTools/phasicTools.css';
 import './components/Insights/insightsProfile.css';
 import './components/Coach/coach.css';
@@ -80,6 +81,8 @@ import { renderMealPrepScreen } from './screens/MealPrepScreen.ts';
 import { bindMealPrep } from './screens/mealPrepController.ts';
 import { renderSharedTableScreen, renderSharedDishSheet, renderSharedTableToast } from './screens/SharedTableScreen.ts';
 import { bindSharedTable } from './screens/sharedTableController.ts';
+import { renderDishVariantScreen } from './screens/DishVariantScreen.ts';
+import { bindDishVariant } from './screens/dishVariantController.ts';
 import { renderMealPrepBatchModal, renderMealPrepLogSheet } from './components/Modals/MealPrepBatchModal.ts';
 import { renderDashboardScreen } from './screens/DashboardScreen';
 import { renderScannerScreen } from './screens/ScannerScreen';
@@ -2017,6 +2020,7 @@ window.restartGoalSetup = () => store.restartGoalSetup();
 bindMealPrep();
 bindFillMyDay();
 bindSharedTable();
+bindDishVariant();
 bindMealPhotos();
 
 // ==========================================
@@ -2033,6 +2037,7 @@ function goBackFromScreen(): boolean {
     else store.setScreen('dashboard');
     return true;
   }
+  if (state.currentScreen === 'dishVariant') { store.closeDishVariant(); return true; }
   if (['foodSearch', 'quickLog', 'mealPrep', 'sharedTable', 'scanner', 'foodResult'].includes(state.currentScreen)) {
     store.setScreen('dashboard'); return true;
   }
@@ -2270,6 +2275,9 @@ function renderApp() {
       break;
     case 'sharedTable':
       screenHtml = renderSharedTableScreen();
+      break;
+    case 'dishVariant':
+      screenHtml = renderDishVariantScreen();
       break;
     default:
       screenHtml = renderDashboardScreen();
