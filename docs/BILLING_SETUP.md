@@ -127,7 +127,7 @@ python3 -c 'import json,sys; w=json.load(open(sys.argv[1]))["web"]; print(w["cli
 4. วาง 3 บรรทัดนั้น **เหนือ** บรรทัด `[gcp_service_account]`
 5. เปลี่ยน `BILLING_MODE` เป็น `"optional"`
 6. กด **Save** แล้ว **Reboot**
-7. เปิดแอป ไปที่ **โปรไฟล์** ต้องเห็นแถว **เครดิต AI** ถ้าไม่เห็น ดู log ของ Streamlit หาบรรทัดที่ขึ้นต้นด้วย `Credits are off:` จะบอกชื่อค่าที่ผิด
+7. ปิดแท็บแอปแล้วเปิดใหม่ ไปที่ **โปรไฟล์** ต้องเห็นแถว **เครดิต AI** ด้านบน ใต้ชื่อของคุณ ถ้าไม่เห็น ดู log ของ Streamlit หาบรรทัดที่ขึ้นต้นด้วย `Credits are off:` จะบอกชื่อค่าที่ผิด ถ้าไม่มีบรรทัดนั้น แปลว่า `BILLING_MODE` ยังเป็น `"off"` หรือ 3 บรรทัดนี้อยู่ใต้ `[gcp_service_account]`
 
 | ค่าของ `BILLING_MODE` | ผล |
 | --- | --- |

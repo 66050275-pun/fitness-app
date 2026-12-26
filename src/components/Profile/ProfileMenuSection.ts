@@ -7,7 +7,7 @@ import { escapeHtml } from '../../utils/sanitize.ts';
 
 export interface ProfileMenuSectionOptions {
   id?: string;
-  title: string;
+  title?: string;
   rowsHtml: string;
   description?: string;
 }
@@ -17,8 +17,8 @@ export function renderProfileMenuSection(options: ProfileMenuSectionOptions): st
 
   return `
     <section ${id ? `id="${escapeHtml(id)}"` : ''} class="profile-menu-section flex flex-col gap-2">
-      <!-- Section Heading -->
-      <div class="px-1 flex flex-col">
+      <!-- Section Heading. A single row says enough by itself. -->
+      ${title ? `<div class="px-1 flex flex-col">
         <h2 class="font-heading text-[11px] font-extrabold uppercase tracking-wider text-ui-muted">
           ${escapeHtml(title)}
         </h2>
@@ -27,7 +27,7 @@ export function renderProfileMenuSection(options: ProfileMenuSectionOptions): st
             ${escapeHtml(description)}
           </p>
         ` : ''}
-      </div>
+      </div>` : ''}
 
       <!-- Grouped Menu Card -->
       <div class="bg-surface-container-lowest dark:bg-dark-surface-card rounded-2xl border border-outline-variant/30 divide-y divide-outline-variant/20 overflow-hidden shadow-ambient">

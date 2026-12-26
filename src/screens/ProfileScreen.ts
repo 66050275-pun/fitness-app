@@ -202,15 +202,17 @@ export function renderProfileScreen(): string {
     })
   ].join('');
 
+  // Near the top, because people look at their balance often. Only while credits are switched on.
+  const creditsRow = isBillingAvailable() ? renderProfileMenuRow({
+    id: 'ai-credits',
+    label: tr("AI credits"),
+    description: tr("Balance, history and account"),
+    icon: 'toll',
+    action: "window.openProfileSubpage('ai_credits')"
+  }) : '';
+
   // Section D Rows
   const sectionDRows = [
-    ...(isBillingAvailable() ? [renderProfileMenuRow({
-      id: 'ai-credits',
-      label: tr("AI credits"),
-      description: tr("Balance, history and account"),
-      icon: 'toll',
-      action: "window.openProfileSubpage('ai_credits')"
-    })] : []),
     renderProfileMenuRow({
       id: 'data-privacy',
       label: tr("Data & Privacy"),
@@ -286,6 +288,8 @@ export function renderProfileScreen(): string {
             <span class="material-symbols-outlined" aria-hidden="true">chevron_right</span>
           </button>
         </section>
+
+        ${creditsRow ? renderProfileMenuSection({ id: 'section-ai-credits', rowsHtml: creditsRow }) : ''}
 
         <!-- 2. SECTION A — YOUR PROFILE -->
         ${renderProfileMenuSection({

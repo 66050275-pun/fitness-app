@@ -917,3 +917,9 @@ test('a new scan of paid choices that fails before it goes out: nothing was used
   await paidFor(); library('silence'); window.scanRetryPhoto(items()[0]!.id); await pass(4000); assert.match(screens.scanner(), /Cancel now and no credits are used\./); reply(sent('lookup_food').at(-1)!.id, { error: 'access_denied' }); await pass(1000);
   assert.deepEqual([kept(), items()[0]!.creditsNote], [['needs_choice', true, 1, 0], 'No credits were used.']); assert.match(screens.scanner(), /The AI access code is incorrect/);
 });
+
+test('the credits are at the top of the profile, and nowhere while they are off', async () => {
+  const { renderProfileScreen } = await import('../src/screens/ProfileScreen.ts'), html = renderProfileScreen(), at = (id: string) => html.indexOf(`id="${id}"`);
+  assert.equal(html.match(/id="profile-row-ai-credits"/g)?.length, 1); assert.ok(at('profile-photo-input') < at('profile-row-ai-credits') && at('profile-row-ai-credits') < at('section-your-profile'));
+  setUp(null); await settle(); assert.doesNotMatch(renderProfileScreen(), /section-ai-credits|profile-row-ai-credits/);
+});
