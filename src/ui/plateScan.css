@@ -1,0 +1,41 @@
+/* The plate look: scanning with the AI. The countdown, the photos that wait, what it costs, and the pill on the other pages. Markup: ScanCredits.ts, FoodScanQueue.ts, FoodScanActivity.ts. */
+
+/* progress */
+.plate-bar { display: block; width: 100%; height: 8px; border-radius: 4px; overflow: hidden; background: color-mix(in srgb, var(--ui-text) 16%, transparent); }
+.plate-bar > :is(div, span) { display: block; height: 100%; border-radius: 4px; background: var(--ui-primary); }
+.plate-progress { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 4px 12px; font-size: 14px; } .plate-progress > b { font: 700 18px/1.3 var(--ui-font-heading); } .plate-progress > .plate-bar { grid-column: 1 / -1; }
+
+/* 3 seconds: the photos on the plate, the number over them, the bar under them */
+.plate-countdown { display: flex; flex-direction: column; align-items: center; gap: 16px; width: 100%; }
+.plate-countdown > .plate-ring { width: min(100%, 300px, 40vh); }
+.plate-countdown > .plate-ring::before { content: ''; position: absolute; inset: 0; z-index: 1; border-radius: 50%; background: rgb(12 24 14 / 0.56); }
+.plate-ring > strong { position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; font: 700 min(38vw, 18vh, 136px)/1 var(--ui-font-heading); color: #fff; }
+.plate-ring.is-many { display: flex; align-items: flex-end; justify-content: center; gap: 1.5%; padding: 0 12% 19%; } .plate-ring.is-many > .plate-dish { flex: 0 1 25%; z-index: 2; } .plate-ring.is-many > strong { bottom: 24%; font-size: min(32vw, 15vh, 116px); }
+.plate-countdown > .countdown-bar { width: min(100%, 300px); height: 12px; background: rgb(255 255 255 / 0.26); } .plate-countdown > .countdown-bar > span { background: #d3e67a; }
+.plate-action.is-quiet { background: var(--plate-pill); color: var(--ui-text); box-shadow: inset 0 0 0 1.5px var(--ui-control-border); }
+
+/* the consent: a line of the sheet, not a box in it */
+:root:root[data-look="plate"] #app .plate-camera-sheet .scan-consent { align-items: center; padding: 2px 0; border-radius: 0; background: none; box-shadow: none; }
+
+/* the photos that wait */
+.plate-queue { display: flex; flex-direction: column; gap: 10px; } .plate-queue .plate-title-row h2 { font-size: 20px; }
+.plate-photo.plate-row > * { padding-bottom: 0; } .plate-photo { display: flex; flex-direction: column; gap: 12px; padding: 14px 0; } .plate-photo:last-child { padding-bottom: 4px; }
+.plate-photo-top { display: grid; grid-template-columns: 78px minmax(0, 1fr) 46px; align-items: center; gap: 12px; } .plate-photo h3 { font: 700 17px/1.35 var(--ui-font-heading); } .plate-photo-dish { font: 600 16px/1.4 var(--ui-font-heading); overflow-wrap: anywhere; }
+.plate-photo-status { display: flex; align-items: center; gap: 5px; font-size: 14px; line-height: 1.45; color: var(--ui-muted); } .plate-photo-status > .material-symbols-outlined { font-size: 18px; } .plate-photo-status:is([data-status="review"], [data-status="saved"]) { color: var(--ui-primary); font-weight: 700; } .plate-photo-status[data-status="error"] { color: var(--ui-error); font-weight: 700; } .plate-photo-status[data-status="needs_choice"] { color: var(--ui-caution); font-weight: 700; }
+.plate-photo-ways { display: flex; flex-wrap: wrap; gap: 8px; } .plate-photo-ways > .plate-pill { flex: 1 1 auto; } .plate-error { color: var(--ui-error); font-weight: 600; }
+.plate-photo .scan-side-photo img { width: 64px; height: 64px; border: 3px solid #fff; border-radius: 50%; box-shadow: 0 4px 9px rgb(40 60 10 / 0.26); } .plate-photo .scan-side-photo { width: 64px; }
+.plate-picks { display: flex; flex-direction: column; gap: 6px; } .plate-picks h4 { font: 700 17px/1.4 var(--ui-font-heading); }
+.plate-pick { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 60px; padding: 8px 0; border-top: 1px solid var(--plate-hair); text-align: left; font-size: 13.5px; line-height: 1.45; } .plate-pick > span:first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; } .plate-pick :is(b, span > span) { display: block; } .plate-pick b { font: 600 16px/1.4 var(--ui-font-heading); } .plate-pick:disabled { opacity: 0.5; }
+
+/* what it costs, and what a cancel has cost */
+[data-look="plate"] .plate-camera-sheet .scan-help { font-size: 13px; line-height: 1.5; }
+:root:root[data-look="plate"] #app .plate-camera-sheet .scan-notice { padding: 4px 4px 4px 18px; border: 0; border-radius: 26px; background: var(--ui-action); color: var(--ui-on-action); box-shadow: 0 6px 14px rgb(20 40 10 / 0.22); font-weight: 600; } :root:root[data-look="plate"] #app .scan-notice > button { color: inherit; background: none; border: 0; box-shadow: none; }
+
+/* on the other pages: the photo on a small plate, and how far it is */
+:root:root[data-look="plate"] .food-scan-activity { padding: 8px; border: 0; border-radius: 38px; background: var(--plate-sheet); box-shadow: inset 0 0 0 0.7px rgb(255 255 255 / 0.60), inset 1.2px 1.6px 1.5px rgb(255 255 255 / 0.85), inset -1.2px -1.6px 1.5px rgb(255 255 255 / 0.60), 0 8px 20px rgb(40 60 10 / 0.26); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
+:root:root[data-look="plate"].dark .food-scan-activity { box-shadow: inset 0 0 0 0.7px rgb(255 255 255 / 0.22), inset 1.2px 1.6px 1.5px rgb(255 255 255 / 0.45), 0 8px 20px rgb(0 0 0 / 0.4); }
+.food-scan-activity .plate-dish { flex: 0 0 58px; width: 58px; } .food-scan-activity .plate-dish::after { content: ''; position: absolute; inset: 5%; border-radius: 50%; background: rgb(12 24 14 / 0.56); }
+.food-scan-activity .plate-dish > b { position: relative; z-index: 1; font: 700 16px/1 var(--ui-font-heading); color: #fff; } .food-scan-activity:has(.countdown-bar) .plate-dish > b { font-size: 28px; }
+.food-scan-activity .plate-bar { height: 6px; margin-top: 6px; } .food-scan-activity .plate-bar > span { width: var(--scan-progress); }
+[data-look="plate"] #scan-activity-label { font-size: 15px; font-weight: 600; } [data-look="plate"] #scan-activity-detail { font-size: 12.5px; line-height: 1.45; color: var(--ui-text); }
+[data-look="plate"] .food-scan-activity-cancel { width: 46px; height: 46px; background: none; color: var(--ui-text); }

@@ -5,6 +5,7 @@ import { creditsAtStake, scanActivityDetail, scanActivityLabel, scanQueuePercent
 import { paysWithCredits } from '../../services/scanCredits.ts';
 import { COUNTDOWN_SECONDS } from '../../utils/scanCountdown.ts';
 import { foodScanActivityLayout } from './FoodScanActivityLayout.ts';
+import { isPlateLook } from '../../utils/look.ts';
 import type { FoodScanItem, FoodScanState } from '../../types/index.ts';
 
 /** With credits, until the photo has left: a slow look into the food library, for example. */
@@ -55,17 +56,20 @@ export function renderFoodScanActivity(): string {
   const percent = scanQueuePercent(scan);
   const entering = !document.getElementById('food-scan-activity');
   const { ring, label, detail } = pillTexts(scan);
+  // The photo that is counted down for, or worked on, or waits for the user.
+  const photo = (scan.items.find(item => scan.countdown ? scan.countdown.items.includes(item.id) : item.id === scan.activeItemId) ?? scan.items.find(item => item.photoUrl && item.status !== 'saved' && item.status !== 'skipped'))?.photoUrl;
   const button = scan.countdown ? { action: 'scanCancelCountdown', name: 'Cancel (no credits used)' } : scan.running ? { action: 'scanCancelAnalysis', name: 'Stop food analysis' }
     : isOpen && !scan.notice ? null : { action: 'scanCloseNotice', name: 'Close' };
-  return `<aside id="food-scan-activity" class="food-scan-activity ${entering ? 'food-scan-activity-enter' : ''}" aria-label="${trHtml('Food analysis activity')}">
+  return `<aside id="food-scan-activity" class="food-scan-activity ${entering ? 'food-scan-activity-enter' : ''}" style="--scan-progress:${percent}%" aria-label="${trHtml('Food analysis activity')}">
     <button id="scan-activity-open" type="button" class="food-scan-activity-open" onclick="window.scanOpenQueue()" aria-label="${trHtml('Open food analysis queue')}" aria-describedby="scan-activity-label scan-activity-detail scan-activity-progress">
-      ${isOpen ? `<span class="food-scan-activity-ring" style="--scan-progress:${percent}%" aria-hidden="true">
+      ${isOpen ? isPlateLook() ? `<span class="plate-dish is-photo" aria-hidden="true">${photo ? `<img src="${escapeHtml(photo)}" alt="">` : ''}<b id="scan-activity-percent" class="ui-number">${ring}</b></span>`
+        : `<span class="food-scan-activity-ring" aria-hidden="true">
         <span id="scan-activity-percent" class="tabular-nums">${ring}</span>
       </span>` : ''}
       <span class="min-w-0 flex-1 text-left">
         <span class="block font-heading font-bold text-sm leading-snug" id="scan-activity-label" role="status">${escapeHtml(label)}</span>
         <span class="block text-xs text-ui-muted" id="scan-activity-detail">${escapeHtml(detail)}</span>
-        ${scan.countdown ? COUNTDOWN_BAR : ''}
+        ${scan.countdown ? COUNTDOWN_BAR : isOpen && isPlateLook() ? '<span class="plate-bar" aria-hidden="true"><span></span></span>' : ''}
         <span class="sr-only" id="scan-activity-progress">${trHtml('Workflow progress: {0}%. Open the queue for individual results.', percent)}</span>
       </span>
       <span class="material-symbols-outlined shrink-0" aria-hidden="true">chevron_right</span>
@@ -83,8 +87,7 @@ export function refreshFoodScanActivity(): void {
   const texts = pillTexts(scan);
   const activity = document.getElementById('food-scan-activity');
   if (activity) activity.inert = document.documentElement.classList.contains('ui-dialog-open');
-  const ring = document.querySelector<HTMLElement>('.food-scan-activity-ring');
-  ring?.style.setProperty('--scan-progress', `${percent}%`);
+  activity?.style.setProperty('--scan-progress', `${percent}%`);
   const label = document.getElementById('scan-activity-label');
   if (label && label.textContent !== texts.label) label.textContent = texts.label;
   const number = document.getElementById('scan-activity-percent');

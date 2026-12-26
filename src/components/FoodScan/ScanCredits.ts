@@ -6,6 +6,7 @@ import { creditsProblem, CREDITS_PROBLEMS, paysWithCredits, scanPrice, type Cred
 import { creditsAtStake } from '../../utils/foodScanQueue.ts';
 import { getFoodAnalysisBackend } from '../../services/foodAnalysisBackend.ts';
 import { COUNTDOWN_BAR, isFreeToCancel } from './FoodScanActivity.ts';
+import { isPlateLook } from '../../utils/look.ts';
 import type { FoodScanItem, FoodScanState } from '../../types/index.ts';
 
 function renderCreditsButton(problem: CreditsProblem | null, id: string): string {
@@ -37,14 +38,29 @@ export function renderPriceHint(): string {
 
 export function renderCheckingCredits(): string { return `<p class="scan-help" role="status">${trHtml('Checking your credits…')}</p>`; }
 
-/** In place of the Scan button. The number changes in the page itself; what it means is said once. */
-export function renderCountdown({ countdown }: FoodScanState): string {
+type Countdown = NonNullable<FoodScanState['countdown']>;
+const countdownPrice = ({ items, price }: Countdown) => items.length > 1 ? upTo(price, items.length) : trHtml('Uses {0} credits.', price);
+function renderPlateCountdown({ items }: FoodScanState, countdown: Countdown): string {
+  const photos = items.filter(item => countdown.items.includes(item.id)).map(item => `<img src="${escapeHtml(item.photoUrl)}" alt="">`);
+  return `<section id="scan-countdown" class="plate-countdown" aria-label="${trHtml('Countdown before the AI')}">
+    <div class="plate-ring${photos.length > 1 ? ' is-many' : ''}" aria-hidden="true">${photos.length > 1 ? photos.map(photo => `<span class="plate-dish is-photo">${photo}</span>`).join('') : photos.join('')}
+      <strong id="scan-countdown-number" class="ui-number">${countdown.seconds}</strong></div>
+    ${COUNTDOWN_BAR}
+    <div class="plate-camera-sheet"><p id="scan-countdown-text" role="status">${trHtml('Sending your photo to the AI in 3 seconds. Cancel now and no credits are used. After it is sent, canceling does not return them.')}</p>
+      <p class="plate-small">${countdownPrice(countdown)}</p>
+      <button type="button" id="scan-countdown-cancel" class="plate-action is-quiet" aria-describedby="scan-countdown-text" onclick="window.scanCancelCountdown()">${trHtml('Cancel (no credits used)')}</button></div>
+  </section>`;
+}
+
+/** In place of the Scan button. The number changes in the page itself; what it means is said once. In the plate look the photos are on the plate, with the number over them. */
+export function renderCountdown(scan: FoodScanState): string {
+  const { countdown } = scan;
+  if (countdown && isPlateLook()) return renderPlateCountdown(scan, countdown);
   return countdown ? `<section id="scan-countdown" class="phasic-tool-note scan-countdown" aria-label="${trHtml('Countdown before the AI')}">
     <span id="scan-countdown-number" class="scan-countdown-number ui-number" aria-hidden="true">${countdown.seconds}</span>
     ${COUNTDOWN_BAR}
     <p id="scan-countdown-text" role="status">${trHtml('Sending your photo to the AI in 3 seconds. Cancel now and no credits are used. After it is sent, canceling does not return them.')}</p>
-    <p class="scan-help">${countdown.items.length > 1 ? upTo(countdown.price, countdown.items.length)
-      : trHtml('Uses {0} credits.', countdown.price)}</p>
+    <p class="scan-help">${countdownPrice(countdown)}</p>
     <button type="button" id="scan-countdown-cancel" class="ui-secondary-button phasic-tool-secondary" aria-describedby="scan-countdown-text" onclick="window.scanCancelCountdown()">${trHtml('Cancel (no credits used)')}</button>
   </section>` : '';
 }

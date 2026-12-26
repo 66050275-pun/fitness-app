@@ -51,6 +51,8 @@ import './ui/plate.css';
 import './ui/plateFood.css';
 import './ui/platePages.css';
 import './ui/plateLayout.css';
+import './ui/plateForms.css';
+import './ui/plateScan.css';
 import './ui/plateMotion.css';
 import { initPlateMotion, syncPlateMotion } from './ui/plateMotion.ts';
 import { store, initializeStore, disposeStore } from './store/appState';
