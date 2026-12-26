@@ -15,6 +15,7 @@ import { getLanguage, trHtml } from '../../i18n/index.ts';
 import { store } from '../../store/appState';
 import { getFoodAnalysisBackend } from '../../services/foodAnalysisBackend.ts';
 import { escapeHtml } from '../../utils/sanitize.ts';
+import { backupStatusLabel, getLastBackupTimestamp } from '../../services/backupStatus.ts';
 import { isPlateLook } from '../../utils/look.ts';
 import { foldNote } from '../../components/Plate/plateFold.ts';
 
@@ -131,6 +132,8 @@ export function renderDataPrivacyScreen(): string {
             ${trHtml("The backup stays encrypted with your current passphrase. Keep the passphrase separately: there is no password recovery. Restore from the unlock screen on a browser without an existing vault. Clearing browser storage, private browsing or changing the app URL can make local data unavailable.")}
           </p>`, 'No password recovery: read this before you export')}
 
+          <p id="backup-last-export" class="text-sm font-semibold" role="status">${escapeHtml(backupStatusLabel(getLastBackupTimestamp()))}</p>
+          <p class="text-xs text-ui-muted">${trHtml('The browser starts the download; check that the file was saved safely.')}</p>
           <label class="flex items-start gap-3 text-xs text-ui-text" for="backup-full-photos">
             <input id="backup-full-photos" type="checkbox" class="h-5 w-5 shrink-0">
             <span><span class="font-semibold block" data-meal-photo-usage="backup"></span>
@@ -139,7 +142,7 @@ export function renderDataPrivacyScreen(): string {
 
           <button 
             type="button" 
-            onclick="window.exportAppData()"
+            id="backup-export" onclick="window.exportAppData()"
             class="w-full py-2.5 rounded-xl bg-primary text-white text-xs font-bold shadow-xs hover:brightness-105 active:scale-95 transition-all text-center flex items-center justify-center gap-1.5"
           >
             <span class="material-symbols-outlined text-[16px]">file_download</span>

@@ -36,48 +36,32 @@ function renderAction(action: QuickAddAction): string {
   `;
 }
 
-/** A full-width row, keeping the standard actions in their existing 2×3 grid. */
-function renderWideAction(action: QuickAddAction): string {
-  return `
-    <button
-      type="button"
-      class="quick-add-more-action"
-      data-quick-add-action="${action.id}"
-      onclick="window.selectQuickAddAction('${action.id}')"
-      aria-describedby="quick-add-description-${action.id}"
-    >
-      <span class="quick-add-action-icon" aria-hidden="true">
-        <span class="material-symbols-outlined">${action.icon}</span>
-      </span>
-      <span class="quick-add-more-label">
-        <span>${trHtml(action.label)}</span>
-        <span id="quick-add-description-${action.id}">${trHtml(action.description)}</span>
-      </span>
-      <span class="material-symbols-outlined" aria-hidden="true">chevron_right</span>
-    </button>
-  `;
-}
+/** The three everyday ways to log food come first in both looks. */
+const PRIMARY_ACTIONS: readonly QuickAddAction['id'][] = ['scan-food', 'search-food', 'quick-log'];
+const primaryActions = PRIMARY_ACTIONS.map(id => QUICK_ADD_ACTIONS.find(action => action.id === id)!);
+const secondaryActions = QUICK_ADD_ACTIONS.filter(action => !PRIMARY_ACTIONS.includes(action.id));
 
-const WIDE_ACTIONS: readonly QuickAddAction['id'][] = ['meal-prep', 'shared-table', 'more'];
-
-/** The plate look: the same nine actions on one round plate, scanning in the middle. */
-function renderPlateMenu(): string {
-  return `<div class="add-wheel"><span class="plate-glass" aria-hidden="true"></span>${QUICK_ADD_ACTIONS.map(action => {
-    const badge = action.id === 'scan-food' && getFoodAnalysisBackend() ? undefined : action.badge;
-    return `<button type="button" class="plate-add" data-quick-add-action="${action.id}" onclick="window.selectQuickAddAction('${action.id}')" aria-describedby="quick-add-description-${action.id}">
-      ${action.id === 'scan-food' ? renderFilledIcon('photo_camera') : `<span class="material-symbols-outlined" aria-hidden="true">${action.plate?.icon ?? action.icon}</span>`}<span>${trHtml(action.plate?.label ?? action.label)}</span>
-      <span id="quick-add-description-${action.id}" class="sr-only">${trHtml(action.description)}${badge ? `. ${trHtml(badge)}` : ''}</span></button>`;
-  }).join('')}</div>`;
+function renderPlateAction(action: QuickAddAction): string {
+  const badge = action.id === 'scan-food' && getFoodAnalysisBackend() ? undefined : action.badge;
+  return `<button type="button" class="plate-add" data-quick-add-action="${action.id}" onclick="window.selectQuickAddAction('${action.id}')" aria-describedby="quick-add-description-${action.id}">
+    ${action.id === 'scan-food' ? renderFilledIcon('photo_camera') : `<span class="material-symbols-outlined" aria-hidden="true">${action.plate?.icon ?? action.icon}</span>`}<span>${trHtml(action.plate?.label ?? action.label)}</span>
+    ${badge ? `<small class="quick-add-action-badge">${trHtml(badge)}</small>` : ''}
+    <span id="quick-add-description-${action.id}" class="sr-only">${trHtml(action.description)}${badge ? `. ${trHtml(badge)}` : ''}</span></button>`;
 }
 
 function renderPrimaryMenu(): string {
-  if (isPlateLook()) return renderPlateMenu();
-  return `
-    <div class="quick-add-action-grid">
-      ${QUICK_ADD_ACTIONS.filter((action) => !WIDE_ACTIONS.includes(action.id)).map(renderAction).join('')}
+  const plate = isPlateLook();
+  const render = plate ? renderPlateAction : renderAction;
+  return `<div class="${plate ? 'add-wheel plate-add-menu' : 'quick-add-grouped'}">
+    ${plate ? '<span class="plate-glass" aria-hidden="true"></span>' : ''}
+    <div class="quick-add-action-grid quick-add-primary" role="group" aria-label="${trHtml('Quick meal logging')}">
+      ${primaryActions.map(render).join('')}
     </div>
-    ${QUICK_ADD_ACTIONS.filter((action) => WIDE_ACTIONS.includes(action.id)).map(renderWideAction).join('')}
-  `;
+    <h3 class="quick-add-secondary-title" id="quick-add-secondary-title">${trHtml('Other tools')}</h3>
+    <div class="quick-add-action-grid quick-add-secondary" role="group" aria-labelledby="quick-add-secondary-title">
+      ${secondaryActions.map(render).join('')}
+    </div>
+  </div>`;
 }
 
 /**

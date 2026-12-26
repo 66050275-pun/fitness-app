@@ -8,13 +8,13 @@ const DESTINATIONS = [
   { screen: 'dashboard', label: 'Home', icon: 'home' },
   { screen: 'diary', label: 'Diary', icon: 'calendar_today' },
   { screen: 'insights', label: 'Insights', icon: 'insights' },
-  { screen: 'coach', label: 'AI Coach', icon: 'smart_toy' },
+  { screen: 'fitness', label: 'Fitness', icon: 'fitness_center' },
 ] as const;
-/** The plate look's own icons, and a shorter name for the coach. */
-const PLATE: Record<string, { icon: string; label?: string }> = { diary: { icon: 'menu_book' }, insights: { icon: 'bar_chart' }, coach: { icon: 'chat', label: 'Coach' } };
+/** The plate look's own icons. */
+const PLATE: Record<string, { icon: string; label?: string }> = { diary: { icon: 'menu_book' }, insights: { icon: 'bar_chart' } };
 
 function renderDestination(item: typeof DESTINATIONS[number], currentScreen: ActiveScreen, menuOpen: boolean): string {
-  const active = currentScreen === item.screen || (item.screen === 'dashboard' && currentScreen === 'fitness');
+  const active = currentScreen === item.screen;
   const plate = isPlateLook() ? PLATE[item.screen] : undefined;
   return `
     <button type="button" id="nav-tab-${item.screen}" data-tab="${item.screen}"

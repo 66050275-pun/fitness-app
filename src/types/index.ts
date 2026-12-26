@@ -323,6 +323,19 @@ export interface MealPrepDraft {
   error: string | null;
 }
 
+export type EditableMealNutrient = 'calories' | 'protein' | 'carbs' | 'fat';
+export type MealEditField = 'name' | 'portion' | 'mealType' | 'date' | 'time' | EditableMealNutrient;
+
+/** An edit draft is in-memory only. Missing overrides use the scaled saved snapshot;
+ * empty strings deliberately set a nutrient to unknown. */
+export interface MealEditDraft {
+  mealId: string;
+  initialName: string;
+  name: string;
+  overrides: Partial<Record<EditableMealNutrient, string>>;
+  saveError?: string;
+}
+
 export interface MealItem {
   id: string;
   date: string; // YYYY-MM-DD
@@ -344,6 +357,8 @@ export interface MealItem {
   /** Points into the encrypted photo store on this device. Meals from one batch or dish share a photo. */
   photoId?: string;
   loggedAt: string;
+  /** Fields changed after logging, separate from the original scan review and nutrition source. */
+  editedAfterLogging?: MealEditField[];
 
   // Preserved for backwards compatibility with existing views
   name: string;
@@ -373,10 +388,14 @@ export interface MacroTarget {
 // Workout Types & Interfaces
 export type WorkoutCategory = 'Full Body' | 'Push Day' | 'Pull Day' | 'Leg Day';
 
+export type ExerciseMeasurement = 'reps' | 'duration';
+
 export interface ExerciseSet {
   setNumber: number;
   targetReps: number;
   actualReps: number;
+  targetDurationSeconds?: number;
+  actualDurationSeconds?: number;
   weightKg: number;
   completed: boolean;
   isUserEdited?: boolean;
@@ -387,6 +406,9 @@ export interface WorkoutExercise {
   name: string;
   muscleGroup: string;
   targetSets: number;
+  /** Missing measurement in older records means repetitions, never inferred from a name. */
+  measurement?: ExerciseMeasurement;
+  targetDurationSeconds?: number;
   targetReps: number;
   restSeconds: number;
   sets: ExerciseSet[];
@@ -412,6 +434,8 @@ export interface WorkoutPreset {
     muscleGroup: string;
     defaultSets: number;
     defaultReps: number;
+    measurement?: ExerciseMeasurement;
+    defaultDurationSeconds?: number;
     restSeconds: number;
   }[];
 }
@@ -457,6 +481,14 @@ export interface ActiveWorkoutSessionState {
   restTimerPaused: boolean;
   restTimerOpen: boolean;
   restTimerEndsAt: number | null;
+  holdTimer?: {
+    exerciseIndex: number;
+    setIndex: number;
+    totalMs: number;
+    remainingMs: number;
+    endsAt: number | null;
+    paused: boolean;
+  } | null;
   overloadSuggestion?: {
     exerciseIndex: number;
     completedSetIndex: number;
@@ -472,6 +504,8 @@ export interface CompletedSet {
   reps: number;
   completed: boolean;
   targetReps?: number;
+  targetDurationSeconds?: number;
+  actualDurationSeconds?: number;
   completedAt?: string;
   restSeconds?: number;
   isPersonalRecord?: boolean;
@@ -481,6 +515,7 @@ export interface CompletedExercise {
   exerciseId: string;
   exerciseName: string;
   muscleGroups: string;
+  measurement?: ExerciseMeasurement;
   sets: CompletedSet[];
   repRange?: { minRepTarget: number; maxRepTarget: number };
 }
@@ -894,6 +929,7 @@ export interface AppState {
   externalFoodSearchQuery: string;
   externalFoodResults: FoodDefinition[];
   isSetPortionOpen: boolean;
+  mealEditDraft: MealEditDraft | null;
   activePortionFood: FoodDefinition | null;
   activePortionQuantity: number;
   activePortionUnit: FoodUnit;

@@ -20,7 +20,7 @@ export interface PlateDiaryData {
   weekStart: string;
   meals: MealItem[];
   goals: NutritionGoals;
-  consumed: number;
+  consumed: number | null;
   /** Protein, carbs and fat as text, already "—" when unknown, with the day's target. */
   macros: { key: string; label: string; amount: number | null; target: number }[];
   notes: string[];
@@ -69,13 +69,13 @@ export function renderPlateDiary(data: PlateDiaryData): string {
     <main class="plate-main plate-diary">
       ${week(data)}
       ${ordered.length ? `<ul class="plate-meals" aria-label="${trHtml('Logged meals: {0}', meals.length)}">${ordered.map(row).join('')}</ul>`
-        : `<section class="plate-empty"><div class="plate-empty-plate"><span class="plate-glass"></span><p><b>${trHtml('An empty plate')}</b><span>${trHtml('No meals recorded for this date')}</span></p></div>
+        : `<section class="plate-empty"><div class="plate-empty-plate"><span class="plate-glass"></span><p><b>${trHtml('An empty plate')}</b><span>${trHtml('No meals recorded for {0}', formatDiaryDate(date))}</span></p></div>
           <button type="button" class="plate-action" onclick="window.toggleQuickActions(true)">${trHtml('Add Food')}</button>
           <button type="button" class="plate-pill" onclick="window.selectDate(${htmlJsArg(date)});window.navigateApp('quickLog')">${trHtml('Quick Log')}</button></section>`}
       <div class="plate-diary-more">${ordered.length ? `<button id="diary-scan-food" type="button" class="plate-link" onclick="window.navigateApp('scanner')">${icon('photo_camera')}${trHtml('Scan Food')}</button>` : '<span></span>'}
         ${beforeKcal > 0 ? `<button id="diary-day-before" type="button" class="plate-link" onclick="window.selectDate(${htmlJsArg(before)})">${date === today ? trHtml('Yesterday {0}', whole(beforeKcal)) : trHtml('The day before {0}', whole(beforeKcal))}</button>` : ''}</div>
       <section class="plate-pane plate-day-sum" aria-labelledby="diary-summary-title">
-        <div class="plate-title-row"><h2 id="diary-summary-title">${trHtml(date === today ? 'Eaten today' : 'Eaten that day')}</h2><p class="ui-number"><b>${whole(consumed)}</b> / ${whole(goals.calorieTarget)} ${trHtml('kcal')}</p></div>
+        <div class="plate-title-row"><h2 id="diary-summary-title">${trHtml(date === today ? 'Logged today' : 'Logged that day')}</h2><p class="ui-number"><b>${whole(consumed)}</b> / ${whole(goals.calorieTarget)} ${trHtml('kcal')}</p></div>
         ${renderNumbers([...data.macros.map(macro => ({ value: whole(macro.amount), unit: 'g-short', label: `plate-${macro.key}` })), { value: whole(store.getWaterGlasses(date) * 250), unit: 'ml', label: 'Water' }])}
         ${data.notes.map(note => `<p class="plate-small">${escapeHtml(note)}</p>`).join('')}
         <div class="plate-add-to"><p>${trHtml('Add food to')}</p>${TYPES.map(type => `<button type="button" onclick="window.setFoodSearchMealType('${type}');window.navigateApp('foodSearch')" aria-label="${trHtml('Add food to {0}', tr(type))}">${trHtml(`plate-${type}`)}</button>`).join('')}</div>

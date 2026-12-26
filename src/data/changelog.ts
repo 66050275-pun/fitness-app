@@ -27,6 +27,11 @@ export const CHANGELOG: readonly ChangelogEntry[] = [
       'Every topic has its own tray, and long explanations wait behind one line',
       'Insights shows a plate for every day of 7, 30 or 90 days',
       'Insights is split into summary, food, training and vitamins',
+      'Insights averages recorded days and shows how much nutrition data is available',
+      'Known fiber and sodium stay visible in your diary, and past days are labelled correctly',
+      'Correct a logged meal’s portion, time and nutrition without creating a duplicate',
+      'Time plank holds in seconds and save how long you actually held',
+      'A calmer glass Home puts everyday logging first, with faster fitness access and a local backup reminder',
     ]
   },
   {

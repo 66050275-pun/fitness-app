@@ -14,6 +14,9 @@ import { formatDateKey, parseDateKey } from './dateUtils.ts';
 import { safeRatio } from './safeNumbers.ts';
 import { getMealNutrientForDisplay } from './mealNutritionDisplay.ts';
 
+export const NUTRITION_METRICS = ['calories', 'protein', 'carbs', 'fat'] as const;
+export type NutritionMetric = typeof NUTRITION_METRICS[number];
+
 export interface DailyNutritionSummary {
   dateKey: string;
   dayLabel: string; // "Mon", "Tue"
@@ -29,10 +32,12 @@ export interface DailyNutritionSummary {
 }
 
 export interface NutritionAverages {
-  avgCalories: number;
-  avgProtein: number;
-  avgCarbs: number;
-  avgFat: number;
+  avgCalories: number | null;
+  avgProtein: number | null;
+  avgCarbs: number | null;
+  avgFat: number | null;
+  /** Dates where every logged meal reports the metric. Does not imply the whole day was logged. */
+  coverage: Record<NutritionMetric, number>;
   totalCalories: number;
   daysWithLogs: number;
   totalDays: number;
@@ -58,6 +63,9 @@ export interface GoalAdherenceStats {
   proteinGoalMetDays: number;
   hydrationGoalMetDays: number;
   calorieTargetAdherenceDays: number;
+  proteinEvaluatedDays: number;
+  calorieEvaluatedDays: number;
+  hydrationLoggedDays: number;
   totalDaysEvaluated: number;
   workoutCompletionRate: number; // 0..100
 }
@@ -118,7 +126,7 @@ export function calculateDailyNutritionTotals(
     dayMeals.forEach(m => {
       const values = { calories: getMealNutrientForDisplay(m, 'calories'), protein: getMealNutrientForDisplay(m, 'protein'),
         carbs: getMealNutrientForDisplay(m, 'carbs'), fat: getMealNutrientForDisplay(m, 'fat') };
-      for (const key of ['calories', 'protein', 'carbs', 'fat'] as const) if (values[key] === null) unknownCounts[key]++;
+      for (const key of NUTRITION_METRICS) if (values[key] === null) unknownCounts[key]++;
       cal += values.calories ?? 0;
       pro += values.protein ?? 0;
       carb += values.carbs ?? 0;
@@ -139,49 +147,48 @@ export function calculateDailyNutritionTotals(
   });
 }
 
-/**
- * Calculate nutrition averages across the period.
- */
+/** A recorded zero is data; a date with no entries or entirely unknown values is not. */
+export function knownDailyNutrition(day: DailyNutritionSummary, metric: NutritionMetric): number | null {
+  return day.mealCount > (day.unknownCounts[metric] ?? 0) ? day[metric] : null;
+}
+
+export function hasCompleteNutrition(day: DailyNutritionSummary, metric: NutritionMetric): boolean {
+  return day.mealCount > 0 && day.unknownCounts[metric] === 0;
+}
+
+/** Averages use only days with the metric known for every logged meal. Even those days
+ * may have unlogged food. Do not make them look like confirmed total intake. */
 export function calculateNutritionAverages(dailyTotals: DailyNutritionSummary[]): NutritionAverages {
-  const totalDays = dailyTotals.length;
-  if (totalDays === 0) {
-    return {
-      avgCalories: 0,
-      avgProtein: 0,
-      avgCarbs: 0,
-      avgFat: 0,
-      totalCalories: 0,
-      daysWithLogs: 0,
-      totalDays: 0
-    };
-  }
-
-  let sumCal = 0;
-  let sumPro = 0;
-  let sumCarb = 0;
-  let sumFat = 0;
-  let daysWithLogs = 0;
-
-  dailyTotals.forEach(d => {
-    sumCal += d.calories;
-    sumPro += d.protein;
-    sumCarb += d.carbs;
-    sumFat += d.fat;
-    if (d.mealCount > 0) {
-      daysWithLogs += 1;
+  const coverage = { calories: 0, protein: 0, carbs: 0, fat: 0 };
+  const sums = { calories: 0, protein: 0, carbs: 0, fat: 0 };
+  for (const day of dailyTotals) {
+    for (const metric of NUTRITION_METRICS) {
+      if (hasCompleteNutrition(day, metric)) {
+        sums[metric] += day[metric];
+        coverage[metric]++;
+      }
     }
-  });
-
-  // Calculate daily average across the total window to reflect actual intake over time
+  }
+  const average = (metric: NutritionMetric) => coverage[metric] ? Math.round(sums[metric] / coverage[metric]) : null;
   return {
-    avgCalories: Math.round(sumCal / totalDays),
-    avgProtein: Math.round(sumPro / totalDays),
-    avgCarbs: Math.round(sumCarb / totalDays),
-    avgFat: Math.round(sumFat / totalDays),
-    totalCalories: Math.round(sumCal),
-    daysWithLogs,
-    totalDays
+    avgCalories: average('calories'),
+    avgProtein: average('protein'),
+    avgCarbs: average('carbs'),
+    avgFat: average('fat'),
+    // All known logged amounts, even on partly reported days.
+    totalCalories: Math.round(dailyTotals.reduce((sum, day) => sum + day.calories, 0)),
+    daysWithLogs: dailyTotals.filter(day => day.mealCount > 0).length,
+    totalDays: dailyTotals.length,
+    coverage
   };
+}
+
+/** Compare only sufficiently covered periods, not a sparse pair of diary entries. */
+export function calculateNutritionDelta(current: NutritionAverages, previous: NutritionAverages, metric: 'calories' | 'protein'): MetricDelta | null {
+  const enough = (period: NutritionAverages) => period.coverage[metric] >= Math.max(3, Math.ceil(period.totalDays * 0.6));
+  if (!enough(current) || !enough(previous)) return null;
+  const key = metric === 'calories' ? 'avgCalories' : 'avgProtein';
+  return calculatePercentageChange(current[key], previous[key]);
 }
 
 /**
@@ -241,8 +248,8 @@ export function calculateWorkoutTotals(workouts: WorkoutHistoryEntry[], dateKeys
  * Calculate percentage and absolute change between current period and previous period.
  * Returns null if previous period has 0 or insufficient data.
  */
-export function calculatePercentageChange(current: number, previous: number): MetricDelta | null {
-  if (previous <= 0 || isNaN(previous) || isNaN(current)) {
+export function calculatePercentageChange(current: number | null, previous: number | null): MetricDelta | null {
+  if (current === null || previous === null || previous <= 0 || !Number.isFinite(previous) || !Number.isFinite(current)) {
     return null; // Not enough previous data to calculate meaningful percentage
   }
 
@@ -345,21 +352,27 @@ export function calculateGoalAdherence(
   let proteinMet = 0;
   let waterMet = 0;
   let calorieMet = 0;
+  let proteinEvaluatedDays = 0;
+  let calorieEvaluatedDays = 0;
+  let hydrationLoggedDays = 0;
 
   dailyTotals.forEach(d => {
     const calorieGoal = d.targets?.calorieTarget ?? calorieTarget;
     const proteinGoal = d.targets?.proteinTarget ?? proteinTarget;
     const waterGoalMl = d.targets?.waterTarget ?? waterTarget * 250;
-    if (proteinGoal > 0 && d.protein >= proteinGoal && d.protein > 0) {
-      proteinMet += 1;
+    if (proteinGoal > 0 && hasCompleteNutrition(d, 'protein')) {
+      proteinEvaluatedDays++;
+      if (d.protein >= proteinGoal) proteinMet++;
     }
     // Calorie adherence defined as within 15% range of target
-    if (calorieGoal > 0 && d.mealCount > 0 && d.unknownCounts.calories === 0 && d.calories > 0 && Math.abs(d.calories - calorieGoal) <= calorieGoal * 0.15) {
-      calorieMet += 1;
+    if (calorieGoal > 0 && hasCompleteNutrition(d, 'calories')) {
+      calorieEvaluatedDays++;
+      if (Math.abs(d.calories - calorieGoal) <= calorieGoal * 0.15) calorieMet++;
     }
-    const water = waterByDate[d.dateKey] || 0;
-    if (water * 250 >= waterGoalMl && waterGoalMl > 0) {
-      waterMet += 1;
+    const water = waterByDate[d.dateKey];
+    if (typeof water === 'number' && Number.isFinite(water) && water >= 0 && waterGoalMl > 0) {
+      hydrationLoggedDays++;
+      if (water * 250 >= waterGoalMl) waterMet++;
     }
   });
 
@@ -371,6 +384,7 @@ export function calculateGoalAdherence(
     proteinGoalMetDays: proteinMet,
     hydrationGoalMetDays: waterMet,
     calorieTargetAdherenceDays: calorieMet,
+    proteinEvaluatedDays, calorieEvaluatedDays, hydrationLoggedDays,
     totalDaysEvaluated: dailyTotals.length,
     workoutCompletionRate: workoutRate
   };
@@ -403,25 +417,25 @@ export function generateInsightMessages(
     ];
   }
 
-  // 1. Protein Target Rule
+  // 1. Protein facts describe only recorded data. Never prescribe more food from sparse logs.
   if (adherence.proteinGoalMetDays > 0) {
     const isHigh = adherence.proteinGoalMetDays >= Math.ceil(rangeDays * 0.6);
     messages.push({
       id: 'msg-protein-target',
       category: 'nutrition',
       title: tr(isHigh ? 'Consistent Protein Adherence' : 'Protein Goal Progress'),
-      text: tr("You met your protein target on {0} of the last {1} days ({2}% adherence).", adherence.proteinGoalMetDays, rangeDays, Math.round((adherence.proteinGoalMetDays / rangeDays) * 100)),
+      text: tr('Logged protein reached your target on {0} of {1} evaluated days ({2} days in the period).', adherence.proteinGoalMetDays, adherence.proteinEvaluatedDays, rangeDays),
       icon: 'egg_alt',
       status: isHigh ? 'positive' : 'neutral'
     });
   } else if (nutritionAvg.daysWithLogs > 0) {
     messages.push({
-      id: 'msg-protein-gap',
+      id: 'msg-protein-coverage',
       category: 'nutrition',
-      title: tr("Protein Intake Below Target"),
-      text: tr("Daily protein averaged {0}g this period. Consider adding high-protein sources like Greek yogurt, eggs, or chicken to reach your goal.", nutritionAvg.avgProtein),
+      title: tr('Protein logging coverage'),
+      text: tr('Protein is reported for all logged meals on {0} of {1} days. Log more meals to understand your intake; unlogged food is unknown.', nutritionAvg.coverage.protein, rangeDays),
       icon: 'info',
-      status: 'attention'
+      status: 'neutral'
     });
   }
 
@@ -448,39 +462,30 @@ export function generateInsightMessages(
     }
   }
 
-  // 3. Hydration Rule
-  if (adherence.hydrationGoalMetDays >= Math.ceil(rangeDays * 0.7)) {
+  // 3. Hydration tracking is not a measure of actual intake without complete logs.
+  if (adherence.hydrationLoggedDays > 0) {
     messages.push({
-      id: 'msg-hydration-optimal',
+      id: 'msg-hydration-coverage',
       category: 'hydration',
-      title: tr("Hydration Target Met Consistently"),
-      text: tr("You maintained your daily water goal on {0} of {1} days, supporting cellular recovery and metabolic balance.", adherence.hydrationGoalMetDays, rangeDays),
+      title: tr('Hydration logging coverage'),
+      text: tr('Water goal reached in the log on {0} of {1} recorded days ({2} days in the period).', adherence.hydrationGoalMetDays, adherence.hydrationLoggedDays, rangeDays),
       icon: 'water_drop',
-      status: 'positive'
-    });
-  } else if (adherence.hydrationGoalMetDays < Math.ceil(rangeDays * 0.3) && rangeDays === 7) {
-    messages.push({
-      id: 'msg-hydration-low',
-      category: 'hydration',
-      title: tr("Hydration Tracking Inconsistent"),
-      text: tr("Daily water target was met on {0} days this week. Regular hydration assists physical recovery and digestion.", adherence.hydrationGoalMetDays),
-      icon: 'water_bottle',
-      status: 'attention'
+      status: adherence.hydrationGoalMetDays >= Math.ceil(rangeDays * 0.7) ? 'positive' : 'neutral'
     });
   }
 
   // 4. Calorie intake trend
   if (deltaCal && deltaCal.hasEnoughData) {
     const text = deltaCal.direction === 'up'
-      ? tr('Daily caloric intake increased by {0}% (+{1} kcal) compared to the preceding {2}-day window.', deltaCal.percent, deltaCal.deltaAbsolute, rangeDays)
+      ? tr('Average logged calories increased by {0}% (+{1} kcal) compared to the preceding {2}-day window.', deltaCal.percent, deltaCal.deltaAbsolute, rangeDays)
       : deltaCal.direction === 'down'
-        ? tr('Daily caloric intake decreased by {0}% (-{1} kcal) compared to the preceding {2}-day window.', deltaCal.percent, Math.abs(deltaCal.deltaAbsolute), rangeDays)
-        : tr('Daily caloric intake remained virtually unchanged from the previous period.');
+        ? tr('Average logged calories decreased by {0}% (-{1} kcal) compared to the preceding {2}-day window.', deltaCal.percent, Math.abs(deltaCal.deltaAbsolute), rangeDays)
+        : tr('Average logged calories remained virtually unchanged from the previous period.');
     
     messages.push({
       id: 'msg-calorie-delta',
       category: 'nutrition',
-      title: tr("Energy Balance Trend"),
+      title: tr("Logged calorie trend"),
       text,
       icon: 'balance',
       status: 'neutral'

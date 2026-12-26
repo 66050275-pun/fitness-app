@@ -8,6 +8,7 @@ import type { ActiveWorkoutSessionState, AppState } from '../../types/index.ts';
 import { formatDisplayNumber } from '../../utils/safeNumbers.ts';
 import { escapeHtml, htmlJsArg } from '../../utils/sanitize.ts';
 import { canDoAt } from '../../utils/trainingRecommendation.ts';
+import { renderTimedSetControls } from '../Fitness/TimedSetControls.ts';
 import { renderExerciseIllustration } from '../Fitness/ExerciseIllustration.ts';
 import { renderMonthlyFitnessCalendar } from '../Fitness/MonthlyFitnessCalendar.ts';
 import { renderPlaceRecommendationCard } from '../Fitness/PlaceRecommendationCard.ts';
@@ -80,7 +81,8 @@ const WEIGHT_STEP = 2.5;
 export function renderPlateActiveWorkout(workout: ActiveWorkoutSessionState): string {
   const { currentExerciseIndex: at, exercises, isPaused, restTimerSeconds } = workout;
   const exercise = exercises[at] ?? exercises[0]!;
-  const weighted = tracksWeight(exercise.name);
+  const timed = exercise.measurement === 'duration';
+  const weighted = !timed && tracksWeight(exercise.name);
   const barbell = /barbell/i.test(exercise.name);
   const open = exercise.sets.findIndex(set => !set.completed);
   const setIndex = open < 0 ? exercise.sets.length - 1 : open;
@@ -102,23 +104,23 @@ export function renderPlateActiveWorkout(workout: ActiveWorkoutSessionState): st
     </header>
     <main class="plate-main">
       <h1 class="plate-h2 is-large" tabindex="-1">${escapeHtml(exerciseLabel(exercise.name))}</h1>
-      <section class="set-stage" data-set="${at}-${setIndex}" data-weight="${weighted ? set.weightKg : 0}" aria-label="${trHtml('Set {0} of {1}', set.setNumber, exercise.sets.length)}">
+      ${timed ? renderTimedSetControls(workout) : `<section class="set-stage" data-set="${at}-${setIndex}" data-weight="${weighted ? set.weightKg : 0}" aria-label="${trHtml('Set {0} of {1}', set.setNumber, exercise.sets.length)}">
         ${renderSetDiscs(weighted && set.weightKg > 0 ? set.weightKg : null, reps, barbell)}
         <p><strong class="ui-number">${weighted && set.weightKg > 0 ? kg(set.weightKg) : reps}</strong> <span>${trHtml(weighted && set.weightKg > 0 ? 'kg' : 'reps')}</span>
           ${side ? `<small>${trHtml('{0} kg on each side', side.map(kg).join(' + '))}</small>` : ''}</p>
         <div>${weighted ? `${step('active-weight-down', setTo(set.weightKg - WEIGHT_STEP), tr('Less weight'), 'remove')}${step('active-weight-up', setTo(set.weightKg + WEIGHT_STEP), tr('More weight'), 'add')}`
           : `${step('active-reps-down', setReps(reps - 1), tr('Fewer reps'), 'remove')}${step('active-reps-up', setReps(reps + 1), tr('More reps'), 'add')}`}</div>
-      </section>
+      </section>`}
       <section class="plate-pane set-pane">
-        <div class="set-chips">${exercise.sets.map((item, index) => `<button type="button" id="active-set-complete-${at}-${index}" class="${index === setIndex && !item.completed ? 'is-current' : ''}" aria-pressed="${item.completed}" onclick="window.completeActiveSet(${at}, ${index})" aria-label="${trHtml('Complete set {0}', item.setNumber)}">
-          ${item.completed ? icon('check') : ''}<b class="ui-number">${weighted && item.weightKg > 0 ? `${kg(item.weightKg)} × ` : ''}${item.actualReps || item.targetReps}</b><span>${trHtml('plate-set', item.setNumber)}</span></button>`).join('')}</div>
-        <details class="plate-details plate-row"><summary><span>${trHtml('Change weight or reps')}</span>${icon('expand_more')}</summary>
+        <div class="set-chips">${exercise.sets.map((item, index) => `<button type="button" id="active-set-complete-${at}-${index}" class="${index === setIndex && !item.completed ? 'is-current' : ''}" aria-pressed="${item.completed}" onclick="window.completeActiveSet(${at}, ${index})" aria-label="${trHtml(item.completed ? 'Undo set {0}' : 'Complete set {0}', item.setNumber)}"${workout.holdTimer || (timed && !item.completed) ? ' disabled' : ''}>
+          ${item.completed ? icon('check') : ''}<b class="ui-number">${timed ? `${item.completed ? item.actualDurationSeconds ?? '–' : item.targetDurationSeconds ?? exercise.targetDurationSeconds ?? 45} ${trHtml('s')}` : `${weighted && item.weightKg > 0 ? `${kg(item.weightKg)} × ` : ''}${item.actualReps || item.targetReps}`}</b><span>${trHtml('plate-set', item.setNumber)}</span></button>`).join('')}</div>
+        ${timed ? '' : `<details class="plate-details plate-row"><summary><span>${trHtml('Change weight or reps')}</span>${icon('expand_more')}</summary>
           <ul class="set-edit">${exercise.sets.map((item, index) => `<li><span>${trHtml('plate-set', item.setNumber)}</span>
             ${weighted ? `<label><input id="active-set-weight-${at}-${index}" type="number" min="0" step="0.25" inputmode="decimal" aria-label="${trHtml('Weight for set {0}', item.setNumber)}" value="${escapeHtml(item.weightKg === 0 ? '' : item.weightKg)}" placeholder="0" onchange="window.updateActiveSetInput(${at}, ${index}, this.value, null)">${trHtml('kg')}</label>` : ''}
-            <label><input id="active-set-reps-${at}-${index}" type="number" min="0" step="1" inputmode="numeric" aria-label="${trHtml('Actual reps for set {0}', item.setNumber)}" value="${escapeHtml(item.actualReps)}" placeholder="${item.targetReps}" onchange="window.updateActiveSetInput(${at}, ${index}, null, this.value)">${trHtml('reps')}</label></li>`).join('')}</ul></details>
-        <ul class="set-others" aria-label="${trHtml('Other exercises in this workout')}">${others.map(({ item }) => `<li>${escapeHtml(exerciseLabel(item.name))}<b class="ui-number">${item.sets.length} × ${item.sets[0]?.targetReps ?? 0}</b></li>`).join('')}</ul>
-        <div class="set-move"><button type="button" id="active-previous-exercise" onclick="window.prevActiveExercise()"${at === 0 ? ' disabled' : ''}>${icon('chevron_left')}${trHtml('Previous')}</button>
-          <button type="button" id="active-next-exercise" onclick="window.${last ? 'finishActiveWorkout' : 'nextActiveExercise'}()">${trHtml(last ? 'Finish Workout' : 'Next Exercise')}${icon(last ? 'flag' : 'chevron_right')}</button></div>
+            <label><input id="active-set-reps-${at}-${index}" type="number" min="0" step="1" inputmode="numeric" aria-label="${trHtml('Actual reps for set {0}', item.setNumber)}" value="${escapeHtml(item.actualReps)}" placeholder="${item.targetReps}" onchange="window.updateActiveSetInput(${at}, ${index}, null, this.value)">${trHtml('reps')}</label></li>`).join('')}</ul></details>`}
+        <ul class="set-others" aria-label="${trHtml('Other exercises in this workout')}">${others.map(({ item }) => `<li>${escapeHtml(exerciseLabel(item.name))}<b class="ui-number">${item.sets.length} × ${item.measurement === 'duration' ? `${item.targetDurationSeconds ?? 45} ${trHtml('s')}` : item.sets[0]?.targetReps ?? 0}</b></li>`).join('')}</ul>
+        <div class="set-move"><button type="button" id="active-previous-exercise" onclick="window.prevActiveExercise()"${at === 0 || workout.holdTimer ? ' disabled' : ''}>${icon('chevron_left')}${trHtml('Previous')}</button>
+          <button type="button" id="active-next-exercise"${workout.holdTimer ? ' disabled' : ''} onclick="window.${last ? 'finishActiveWorkout' : 'nextActiveExercise'}()">${trHtml(last ? 'Finish Workout' : 'Next Exercise')}${icon(last ? 'flag' : 'chevron_right')}</button></div>
       </section>
       ${renderWorkoutAssistantMount(workout)}
       <section class="plate-pane set-more"><p>${escapeHtml(translatedMuscles(exercise.muscleGroup))} ${trHtml('• Rest')} ${exercise.restSeconds} ${trHtml('s')}</p>${renderExerciseIllustration(exercise.name)}</section>
@@ -126,10 +128,10 @@ export function renderPlateActiveWorkout(workout: ActiveWorkoutSessionState): st
     <div class="set-bar">
       <div class="set-clock"><span>${trHtml(isPaused ? 'Paused at' : 'Time')} <b id="active-workout-timer-display" class="ui-number">${store.formatTimerString(workout.elapsedSeconds)}</b></span>
         <button type="button" id="active-workout-pause" onclick="window.togglePauseWorkout()">${trHtml(isPaused ? 'Resume' : 'Pause')}</button>
-        <button type="button" id="active-workout-finish" onclick="window.finishActiveWorkout()">${trHtml('Finish')}</button></div>
+        <button type="button" id="active-workout-finish"${workout.holdTimer ? ' disabled' : ''} onclick="window.finishActiveWorkout()">${trHtml('Finish')}</button></div>
       ${resting ? `<div class="set-rest" style="--rest:${restLeft.toFixed(1)}%"><button type="button" onclick="window.openRestTimer()" aria-label="${trHtml('Open rest timer')}">${trHtml(workout.restTimerPaused || isPaused ? 'Rest paused' : 'Rest left')} <b id="active-rest-timer-compact" class="ui-number">${store.formatTimerString(restTimerSeconds)}</b></button>
         <button type="button" onclick="window.skipRestTimer()">${trHtml('Skip Rest')}</button></div>`
-        : open >= 0 ? `<button type="button" id="active-set-done" data-complete-set class="plate-action" onclick="window.completeActiveSet(${at}, ${setIndex})">${trHtml('Set {0} done', set.setNumber)}</button>`
+        : timed && open >= 0 ? '' : open >= 0 ? `<button type="button" id="active-set-done" data-complete-set class="plate-action" onclick="window.completeActiveSet(${at}, ${setIndex})">${trHtml('Set {0} done', set.setNumber)}</button>`
           : `<button type="button" id="active-set-done" class="plate-action" onclick="window.${last ? 'finishActiveWorkout' : 'nextActiveExercise'}()">${trHtml(last ? 'Finish Workout' : 'Next Exercise')}</button>`}
     </div>
   </div>`;

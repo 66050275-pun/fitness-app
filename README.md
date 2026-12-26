@@ -74,6 +74,16 @@ The harmless `nutriai_ui_language` preference contains only `en` or `th` in loca
 
 Food scans request all **40 supported detailed nutrients**, with nullable amounts, canonical units, confidence and estimation notes. Confirmed profiles and reviewed calories feed the existing Diary and Insights; Mini Cut / Lean Bulk summaries use the same six tools and saved cycle goals. See [the complete nutrient inventory and data flow](docs/MICRONUTRIENTS_INSIGHTS.md).
 
+## Everyday logging and trustworthy summaries
+
+The default Home keeps the glass plate but makes daily meal and water logging easier to reach. Quick Add separates food scan, food search, and quick log from the other tools. Fitness is a main navigation destination; the local demo Coach remains available on Home. The classic look is still available in App Settings.
+
+You can edit an existing diary entry without logging it again. Changes preserve its ID, photo and check-in, and keep original AI scan estimates separate from corrections. Portion changes scale the recorded nutrition rather than fetching a fresh scan or a changed recipe. An unknown nutrient remains unknown. Existing shared-meal or meal-prep sources are not rewritten by editing the diary copy.
+
+Insights averages use only dates where every logged meal has the particular nutrient value. Coverage is shown separately for each nutrient; unlogged meals and dates are not evidence of zero intake. Known fiber and sodium from saved portions are included once in nutrient summaries. Workout holds such as the preset plank use a duration timer and store measured seconds separately from repetitions; old records keep their original units.
+
+When your local history grows, Home displays a non-interrupting backup card. The last export date is recorded in the local encrypted vault when an archive is created and the browser starts its download. This is not cloud sync or proof that a copy has been retained. Keep your encrypted archive somewhere safe.
+
 ## Releases and What's New
 
 `src/data/changelog.ts` is the one list of releases, newest first. Its top entry is the version shown in Profile, in What's New and in feedback text.

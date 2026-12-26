@@ -20,6 +20,8 @@ export function foodLabel(food: Pick<FoodDefinition, 'source'>, text: string): s
   return food.source === 'built_in' || food.source === 'demo' ? appFoodText(text) : text;
 }
 export function mealLabel(meal: MealItem, text: string): string {
+  // A locally renamed diary meal is user text, not a catalog translation.
+  if (text === meal.name && meal.editedAfterLogging?.includes('name')) return text;
   if (meal.hiddenFatEstimate && (text === 'Hidden cooking fat estimate' || text === 'Cooking fat estimate')) return tr(text);
   return meal.foodSource === 'built_in' || meal.foodSource === 'demo' ? appFoodText(text) : text;
 }

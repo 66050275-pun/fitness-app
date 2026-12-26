@@ -2,7 +2,7 @@
 export const VAULT_DB = 'nutriai_private_vault';
 export const PHOTO_KEY = 'nutriai_private_photo';
 /** The sign-in to the credits account, one on its way, and a scan on its way. They belong to this device: a backup leaves them out. */
-export const DEVICE_ONLY_KEYS = ['nutriai_billing_session', 'nutriai_billing_link', 'nutriai_paid_scan'] as const;
+export const DEVICE_ONLY_KEYS = ['nutriai_billing_session', 'nutriai_billing_link', 'nutriai_paid_scan', 'nutriai_backup_export'] as const;
 const STORE = 'vault';
 const RECORD_KEY = 'current';
 const ITERATIONS = 800_000;
@@ -49,6 +49,7 @@ let key: CryptoKey | null = null;
 let record: VaultRecord | null = null;
 let values: Record<string, string> = Object.create(null);
 let generation = 0;
+let unlockSession = 0;
 let savedGeneration = 0;
 let pending: Promise<void> = Promise.resolve();
 let failure: Error | null = null;
@@ -58,6 +59,8 @@ const listeners = new Set<(status: SaveStatus) => void>();
 function report(next: SaveStatus) { status = next; listeners.forEach(fn => fn(next)); }
 export function onSaveStatus(fn: (status: SaveStatus) => void) { listeners.add(fn); fn(status); return () => listeners.delete(fn); }
 export function isVaultUnlocked() { return key !== null; }
+/** Opaque local session version for delayed operations; no credential material is exposed. */
+export function getVaultSession(): number | null { return key === null ? null : unlockSession; }
 export function toBase64(bytes: Uint8Array): string {
   let binary = '';
   for (const byte of bytes) binary += String.fromCharCode(byte);
@@ -241,7 +244,7 @@ async function authenticate(secret: string, stored: VaultRecord): Promise<{
   }
 }
 function openVault(stored: VaultRecord, encryptionKey: CryptoKey, decoded: Record<string, string>): void {
-  key = encryptionKey; record = stored; values = decoded;
+  unlockSession++; key = encryptionKey; record = stored; values = decoded;
   generation = savedGeneration = 0; failure = null; report('saved');
 }
 function requireUnlocked() { if (!key) throw new Error('Unlock your private vault first.'); }

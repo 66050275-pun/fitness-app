@@ -1,5 +1,6 @@
 import { tr, trHtml } from '../i18n/index.ts';
 import { store } from '../store/appState';
+import { renderBackupCard } from '../components/Dashboard/BackupCard.ts';
 import { formatFriendlyDate, getTodayKey } from '../utils/dateUtils';
 import { formatDisplayNumber } from '../utils/safeNumbers';
 import { getMealNutrientForDisplay } from '../utils/mealNutritionDisplay.ts';
@@ -70,12 +71,14 @@ export function renderDashboardScreen(): string {
   const visibleWidgets = (isPlateLook() ? plateWidgetOrder(state.dashboardWidgetOrder) : state.dashboardWidgetOrder).filter(id => !state.hiddenDashboardWidgets.includes(id));
 
   const customize = (label: string, className = '') => `<button id="dashboard-customize" type="button" class="dashboard-text-action ui-text-button${className}" aria-haspopup="dialog" onclick="window.toggleDashboardWidgetDrawer(true)"><span class="material-symbols-outlined" aria-hidden="true">tune</span>${trHtml(label)}</button>`;
+  // Coach is no longer a main tab; a simple Home link remains available even if its widget is hidden.
+  const coachLink = visibleWidgets.includes('coach') ? '' : `<button id="dashboard-open-coach" class="dashboard-text-action ui-text-button" type="button" onclick="window.navigateApp('coach')">${trHtml('Demo Coach')}</button>`;
   const cards = `${visibleWidgets.map(id => widgets[id]()).join('')}
       ${visibleWidgets.length === 0 ? `<section class="dashboard-card dashboard-empty"><span class="material-symbols-outlined" aria-hidden="true">widgets</span><h2>${trHtml('Your dashboard is empty')}</h2><p>${trHtml('Choose Customize to show the widgets you want on Home.')}</p><button id="dashboard-restore-widgets" type="button" class="ui-primary-button" onclick="window.toggleDashboardWidgetDrawer(true)">${trHtml('Customize Home')}</button></section>` : ''}`;
 
   if (isPlateLook()) return `<div class="dashboard-screen flex flex-col min-h-screen">
     ${renderPlateTabs(state, 'nutrition', selectedDate)}
-    <main class="dashboard-main">${cards}${customize('Customize Home', ' plate-customize')}</main>
+    <main class="dashboard-main">${cards}${coachLink}${renderBackupCard(state)}${customize('Customize Home', ' plate-customize')}</main>
   </div>`;
 
   return `<div class="dashboard-screen flex flex-col min-h-screen">
@@ -89,7 +92,7 @@ export function renderDashboardScreen(): string {
         <p class="dashboard-note">${formatDisplayNumber(visibleWidgets.length, 0)} ${trHtml('widgets on Home')}</p>
         ${customize('Customize')}
       </div>
-      ${cards}
+      ${cards}${coachLink}${renderBackupCard(state)}
     </main>
   </div>`;
 }

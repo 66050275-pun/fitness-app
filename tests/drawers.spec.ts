@@ -1,7 +1,7 @@
 import { test, expect, type FrameLocator, type Locator, type Page } from '@playwright/test';
 
 type App = Page | FrameLocator;
-const passphrase = 'synthetic-drawer-test-passphrase';
+const pin = '135792';
 const mealId = 'drawer-fixture-meal';
 const foodId = 'food-rolled-oats';
 
@@ -27,7 +27,7 @@ async function setup(page: Page, embedded: boolean): Promise<App> {
     localStorage.setItem('nutriai_app_data_v2', JSON.stringify({ schemaVersion: 5,
       onboardingState: { status: 'completed', currentStep: 6 },
       userProfile: { displayName: 'DRAWER-SYNTHETIC-TEST', biologicalSex: 'female', birthDate: '1990-01-01', heightCm: 165, weightKg: 60 },
-      userPreferences: { language: 'en', reduceMotion: true, theme: 'light' },
+      userPreferences: { language: 'en', reduceMotion: true, theme: 'light', look: 'classic' },
       meals: [{ id: 'drawer-fixture-meal', name: 'Synthetic drawer meal', date, time: '08:00', mealType: 'breakfast',
         category: 'other', icon: 'restaurant', calories: 250, protein: 20, carbs: 30, fat: 5, micronutrients,
         ingredients: ['Synthetic oats', 'Synthetic milk', 'Synthetic fruit', 'Synthetic yogurt'] }],
@@ -36,10 +36,11 @@ async function setup(page: Page, embedded: boolean): Promise<App> {
   });
   await page.goto(embedded ? '/inline-fixture.html' : '/');
   const app: App = embedded ? page.frameLocator('#preview') : page;
-  await app.locator('#vault-password').fill(passphrase);
-  await app.locator('#vault-confirm').fill(passphrase);
-  await app.locator('#vault-form button').click();
-  await expect(app.locator('.macro-summary')).toBeVisible();
+  await expect(app.locator('#vault-keypad')).toBeVisible();
+  for (const digit of pin) await app.locator(`[data-vault-digit="${digit}"]`).click();
+  await expect(app.locator('#vault-heading')).toContainText('Re-enter your passcode');
+  for (const digit of pin) await app.locator(`[data-vault-digit="${digit}"]`).click();
+  await expect(app.locator('[aria-labelledby="dashboard-macros-title"]')).toBeVisible();
   return app;
 }
 
@@ -128,9 +129,9 @@ for (const host of ['mobile', 'Streamlit iframe'] as const) {
           await call(app, 'navigateApp', fixture.screen);
           if (fixture.name === 'Weight entry') await call(app, 'openProfileSubpage', 'weight_history');
           if (fixture.name === 'Quick Add') {
-            const diaryLink = app.locator('.macro-summary button');
+            const diaryLink = app.locator('#dashboard-view-diary');
             await expect(diaryLink).not.toContainText('&rarr;');
-            await expect(diaryLink).toContainText('→');
+            await expect(diaryLink.locator('[aria-hidden="true"]')).toHaveText('arrow_forward');
           }
           // Both initial and already-scrolled pages are represented in every viewport.
           const scrollBefore = await app.locator('body').evaluate((_, scrolled) => {
@@ -143,7 +144,7 @@ for (const host of ['mobile', 'Streamlit iframe'] as const) {
           if (fixture.name === 'Quick Add') {
             await expect(app.locator('#quick-action-modal')).toHaveCount(0);
             await expect(app.locator('[role="dialog"]:visible')).toHaveCount(1);
-            await expect(dialog.locator('button[onclick*="navigateApp(\'quickLog\')"]')).toHaveCount(1);
+            await expect(dialog.locator('[data-quick-add-action="quick-log"]')).toHaveCount(1);
           }
           await assertCenteredAndReachable(dialog);
           const lockedScroll = await app.locator('body').evaluate(() => window.scrollY);
@@ -186,7 +187,7 @@ for (const host of ['mobile', 'Streamlit iframe'] as const) {
     await expect(visible).toHaveCount(0);
     await expect(widgetOpener).toBeFocused();
     await quickOpener.click();
-    await app.locator('#quick-add-backdrop button[onclick*="navigateApp(\'foodSearch\')"]').click();
+    await app.locator('#quick-add-backdrop [data-quick-add-action="search-food"]').click();
     await expect(visible).toHaveCount(0);
     await expect(app.locator('#app-screen h1, #app-screen h2').first()).toBeFocused();
     await call(app, 'navigateApp', 'diary');

@@ -28,6 +28,6 @@ export function applyLook(choice: AppLook | null | undefined): void {
 
 /** The colour of the browser's own bar. */
 export function browserBarColor(dark: boolean): string {
-  if (look === 'plate') return dark ? '#143828' : '#c6da66';
+  if (look === 'plate') return dark ? '#172c24' : '#e5ebde';
   return dark ? '#121e19' : '#effdf4';
 }

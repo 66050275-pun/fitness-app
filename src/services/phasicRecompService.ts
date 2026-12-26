@@ -412,7 +412,7 @@ function collectWorkoutWindow(workouts: readonly WorkoutHistoryEntry[], startDat
     if (date === null || date < startDate || date > endDate) continue;
     let hasValidSet = false;
     for (const exercise of workout.exercises) {
-      if (!ProgressiveOverloadService.isSupportedExercise({ name: exercise.exerciseName })) continue;
+      if (!ProgressiveOverloadService.isSupportedExercise({ name: exercise.exerciseName, measurement: exercise.measurement })) continue;
       // Session-specific exercise IDs can differ; matching names preserves comparisons across sessions.
       const identity = (exercise.exerciseName || exercise.exerciseId).normalize('NFKC').trim().toLocaleLowerCase().replace(/\s+/g, ' ');
       if (!identity) continue;

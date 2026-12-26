@@ -5,7 +5,10 @@ import { store } from '../store/appState';
 import { 
   getDateRangeKeys, 
   calculateDailyNutritionTotals, 
-  calculateNutritionAverages, 
+  calculateNutritionAverages,
+  calculateNutritionDelta,
+  knownDailyNutrition,
+  type NutritionMetric,
   calculateWorkoutTotals, 
   calculatePercentageChange, 
   calculateLoggingStreak, 
@@ -73,8 +76,8 @@ export function renderInsightsScreen(): string {
   const prevWorkoutTotals = calculateWorkoutTotals(state.workoutHistory, prevDateKeys);
 
   // 4. Calculate Deltas
-  const deltaCalories = calculatePercentageChange(curNutritionAvg.avgCalories, prevNutritionAvg.avgCalories);
-  const deltaProtein = calculatePercentageChange(curNutritionAvg.avgProtein, prevNutritionAvg.avgProtein);
+  const deltaCalories = calculateNutritionDelta(curNutritionAvg, prevNutritionAvg, 'calories');
+  const deltaProtein = calculateNutritionDelta(curNutritionAvg, prevNutritionAvg, 'protein');
   const deltaDuration = calculatePercentageChange(curWorkoutTotals.totalDurationMinutes, prevWorkoutTotals.totalDurationMinutes);
   const deltaWorkouts = calculatePercentageChange(curWorkoutTotals.completedWorkoutCount, prevWorkoutTotals.completedWorkoutCount);
   const deltaVolume = calculatePercentageChange(curWorkoutTotals.totalVolumeKg, prevWorkoutTotals.totalVolumeKg);
@@ -109,12 +112,12 @@ export function renderInsightsScreen(): string {
     dayContextByDate: state.dayContextByDate, goalsForDate, dateKeys: getDateRangeKeys(7, 0) });
   if (isPlateLook()) return `<div class="insights-screen plate-screen flex flex-col min-h-screen">
     ${renderPlateInsightsHead(range, curDateKeys)}
-    ${renderDayPlates(curDailyTotals, curNutritionAvg.avgCalories, adherence.calorieTargetAdherenceDays)}
+    ${renderDayPlates(curDailyTotals, curNutritionAvg.avgCalories, adherence.calorieTargetAdherenceDays, curNutritionAvg.coverage.calories)}
     <main class="insights-content plate-main plate-insights">
       ${renderPlateInsightsParts({
         range, tab: activeTab, unknownEntries,
         chart: activeTab === 'calories' ? renderCaloriesChart(curDailyTotals, state.nutritionGoals.calorieTarget) : renderMacrosChart(curDailyTotals, todayGoals),
-        averages: { calories: curNutritionAvg.avgCalories, protein: curNutritionAvg.avgProtein },
+        averages: { calories: curNutritionAvg.avgCalories, protein: curNutritionAvg.avgProtein, carbs: curNutritionAvg.avgCarbs, fat: curNutritionAvg.avgFat, coverage: curNutritionAvg.coverage },
         deltas: { calories: deltaCalories, protein: deltaProtein, minutes: deltaDuration, workouts: deltaWorkouts },
         workouts: curWorkoutTotals, records: prs, streaks: { logging: loggingStreak, workouts: workoutStreak }, adherence,
         micro: microTrends, nutrients: filteredNutrients, category: selectedNutrientCategory, messages: insightMessages,
@@ -161,10 +164,12 @@ export function renderInsightsScreen(): string {
 
           <div class="ui-number-grid grid grid-cols-2 gap-2.5">
             <!-- Avg Calories -->
-            ${renderOverviewCard(tr("Avg Daily Calories"), `${formatDisplayNumber(curNutritionAvg.avgCalories, 0)}`, 'kcal', deltaCalories, 'local_fire_department', 'neutral')}
+            ${renderOverviewCard(tr('Avg logged calories'), formatDisplayNumber(curNutritionAvg.avgCalories, 0), 'kcal', deltaCalories, 'local_fire_department', 'neutral', tr('{0}/{1} days with values', curNutritionAvg.coverage.calories, range))}
             
             <!-- Avg Protein -->
-            ${renderOverviewCard(tr("Avg Daily Protein"), formatDisplayNumber(curNutritionAvg.avgProtein), 'g', deltaProtein, 'egg_alt', 'protein')}
+            ${renderOverviewCard(tr('Avg logged protein'), formatDisplayNumber(curNutritionAvg.avgProtein), 'g', deltaProtein, 'egg_alt', 'protein', tr('{0}/{1} days with values', curNutritionAvg.coverage.protein, range))}
+            ${renderOverviewCard(tr('Avg logged carbs'), formatDisplayNumber(curNutritionAvg.avgCarbs), 'g', null, 'grain', 'neutral', tr('{0}/{1} days with values', curNutritionAvg.coverage.carbs, range))}
+            ${renderOverviewCard(tr('Avg logged fat'), formatDisplayNumber(curNutritionAvg.avgFat), 'g', null, 'opacity', 'neutral', tr('{0}/{1} days with values', curNutritionAvg.coverage.fat, range))}
             
             <!-- Total Training Duration -->
             ${renderOverviewCard(tr("Training Time"), `${curWorkoutTotals.totalDurationMinutes}`, 'min', deltaDuration, 'timer', 'fitness')}
@@ -172,6 +177,7 @@ export function renderInsightsScreen(): string {
             <!-- Workouts Completed -->
             ${renderOverviewCard(tr("Workouts Completed"), `${curWorkoutTotals.completedWorkoutCount}`, 'sessions', deltaWorkouts, 'fitness_center', 'fitness')}
           </div>
+          <p class="text-xs text-ui-muted">${trHtml('Averages exclude unlogged days and days with missing values for that nutrient. Logged amounts may not cover everything you ate.')}</p>
         </section>
 
         <!-- B. NUTRITION TRENDS (CALORIES & MACROS CHART) -->
@@ -311,8 +317,8 @@ export function renderInsightsScreen(): string {
                 <span class="material-symbols-outlined text-[22px]" style="font-variation-settings: 'FILL' 1;">egg_alt</span>
               </div>
               <div>
-                <span class="font-heading font-extrabold text-base text-on-surface dark:text-white">${adherence.proteinGoalMetDays} / ${range}</span>
-                <span class="text-xs text-ui-muted block">${trHtml("Protein Target Met")}</span>
+                <span class="font-heading font-extrabold text-base text-on-surface dark:text-white">${adherence.proteinEvaluatedDays ? `${adherence.proteinGoalMetDays} / ${adherence.proteinEvaluatedDays}` : '—'}</span>
+                <span class="text-xs text-ui-muted block">${trHtml('Logged protein target met')}</span>
               </div>
             </div>
 
@@ -322,12 +328,12 @@ export function renderInsightsScreen(): string {
                 <span class="material-symbols-outlined text-[22px]" style="font-variation-settings: 'FILL' 1;">water_drop</span>
               </div>
               <div>
-                <span class="font-heading font-extrabold text-base text-on-surface dark:text-white">${adherence.hydrationGoalMetDays} / ${range}</span>
-                <span class="text-xs text-ui-muted block">${trHtml("Hydration Target Met")}</span>
+                <span class="font-heading font-extrabold text-base text-on-surface dark:text-white">${adherence.hydrationLoggedDays ? `${adherence.hydrationGoalMetDays} / ${adherence.hydrationLoggedDays}` : '—'}</span>
+                <span class="text-xs text-ui-muted block">${trHtml('Logged water target met')}</span>
               </div>
             </div>
           </div>
-          <p class="text-xs text-ui-muted">${trHtml('Calorie target met (within 15%): {0} of {1} days. Scheduled refeed targets are included.', adherence.calorieTargetAdherenceDays, range)}</p>
+          <p class="text-xs text-ui-muted">${adherence.calorieEvaluatedDays ? trHtml('Logged calorie target met (within 15%): {0} of {1} evaluated days.', adherence.calorieTargetAdherenceDays, adherence.calorieEvaluatedDays) : trHtml('No days with complete logged calorie values')} ${trHtml('Period: {0} days. Missing days are not evaluated.', range)}</p>
         </section>
 
         <!-- E. PERSONAL PROGRESS (VERIFIED RECORDS) -->
@@ -519,7 +525,8 @@ function renderOverviewCard(
   unit: string, 
   delta: MetricDelta | null, 
   icon: string,
-  semantics: 'neutral' | 'protein' | 'fitness'
+  semantics: 'neutral' | 'protein' | 'fitness',
+  coverage?: string
 ): string {
   let deltaHtml = '';
   if (delta && delta.hasEnoughData) {
@@ -543,7 +550,7 @@ function renderOverviewCard(
   } else {
     deltaHtml = `
       <span class="text-xs text-ui-muted block mt-1">
-        ${trHtml("Not enough previous data")}
+        ${trHtml('Not enough comparable data')}
       </span>
     `;
   }
@@ -560,6 +567,7 @@ function renderOverviewCard(
           <span class="ui-number font-heading font-extrabold text-xl text-on-surface dark:text-white leading-tight">${value}</span>
           <span class="text-xs font-medium text-ui-muted">${trHtml(unit)}</span>
         </div>
+        ${coverage ? `<span class="text-xs text-ui-muted block">${escapeHtml(coverage)}</span>` : ''}
         ${deltaHtml}
       </div>
     </div>
@@ -570,6 +578,19 @@ function renderOverviewCard(
 const dayLetter = (day: DailyNutritionSummary): string => isPlateLook()
   ? escapeHtml(parseLocalDateKey(day.dateKey).toLocaleDateString(getLocale(), { weekday: 'narrow' })) : day.dayLabel.charAt(0);
 
+/** A plus sign means the known total is partial, not a measured daily total. */
+function dailyValue(day: DailyNutritionSummary, metric: NutritionMetric): string {
+  const value = knownDailyNutrition(day, metric);
+  return value === null ? '—' : formatDisplayNumber(value, metric === 'calories' ? 0 : 2) + (day.unknownCounts[metric] > 0 ? '+' : '');
+}
+function calorieReading(day: DailyNutritionSummary, target: number): string {
+  return !day.mealCount ? tr('Not logged') : tr('{0} kcal logged, target {1} kcal; {2} meals, {3} with unknown calories.', dailyValue(day, 'calories'), formatDisplayNumber(target, 0), day.mealCount, day.unknownCounts.calories);
+}
+function macroReading(day: DailyNutritionSummary, target: NutritionGoals | null): string {
+  if (!day.mealCount) return tr('Not logged');
+  return tr('{0} g protein / {1} g target · {2} g carbs / {3} g target · {4} g fat / {5} g ceiling', dailyValue(day, 'protein'), formatDisplayNumber(target?.proteinTarget), dailyValue(day, 'carbs'), formatDisplayNumber(target?.carbsTarget), dailyValue(day, 'fat'), formatDisplayNumber(target?.fatTarget))
+    + ' · ' + tr('Unknown entries: {0} protein · {1} carbs · {2} fat', day.unknownCounts.protein, day.unknownCounts.carbs, day.unknownCounts.fat);
+}
 function renderCaloriesChart(dailyTotals: DailyNutritionSummary[], targetCal: number): string {
   const dayTargets = dailyTotals.map(day => day.targets?.calorieTarget ?? targetCal);
   const maxCal = Math.max(...dayTargets.map(target => target * 1.25), ...dailyTotals.map(d => d.calories), 1000);
@@ -601,13 +622,13 @@ function renderCaloriesChart(dailyTotals: DailyNutritionSummary[], targetCal: nu
           return `
             <button type="button"
               id="insight-bar-${day.dateKey}" class="insights-chart-bar flex-1 flex flex-col items-center justify-end h-full z-10 group relative cursor-pointer"
-              aria-label="${trHtml('{0}: {1} kcal logged, target {2} kcal, {3} meals with unknown calories.', day.fullDateLabel, formatDisplayNumber(day.calories, 0), formatDisplayNumber(dailyTarget, 0), day.unknownCounts.calories)}"
-              onclick="window.showDayDetailToast(${htmlJsArg(day.fullDateLabel)}, ${htmlJsArg(tr('{0} kcal logged, target {1} kcal; {2} meals, {3} with unknown calories.', formatDisplayNumber(day.calories, 0), formatDisplayNumber(dailyTarget, 0), day.mealCount, day.unknownCounts.calories))})"
+              aria-label="${escapeHtml(day.fullDateLabel + ': ' + calorieReading(day, dailyTarget))}"
+              onclick="window.showDayDetailToast(${htmlJsArg(day.fullDateLabel)}, ${htmlJsArg(calorieReading(day, dailyTarget))})"
             >
               <span class="absolute left-0 right-0 border-b border-dashed border-primary/70 pointer-events-none" style="bottom:${dailyTarget / maxCal * 100}%" aria-hidden="true"></span>
               <!-- Tooltip on hover/touch -->
               <div class="hidden group-hover:flex absolute top-1 -translate-x-1/2 w-[140px] max-w-[calc(100vw-80px)] bg-black/90 text-white text-[11px] font-bold px-1.5 py-0.5 rounded shadow-md pointer-events-none whitespace-normal [overflow-wrap:anywhere] z-20" style="left: calc(50% + ${(0.5 - (colCount > 1 ? idx / (colCount - 1) : 0.5)) * 140}px);">
-                ${formatDisplayNumber(day.calories, 0)} ${trHtml("kcal")}
+                ${day.mealCount ? escapeHtml(dailyValue(day, 'calories')) + ' ' + trHtml('kcal') : trHtml('Not logged')}
               </div>
 
               <!-- Bar Fill -->
@@ -636,6 +657,7 @@ function renderCaloriesChart(dailyTotals: DailyNutritionSummary[], targetCal: nu
       </div>
 
       ${renderDailyReadings(dailyTotals, 'calories', null, targetCal)}
+      <p class="text-xs text-ui-muted">${trHtml('— means no recorded value; + marks a partial logged amount.')}</p>
       <p class="sr-only">${trHtml("Calories chart displaying")} ${colCount} ${trHtml("days of intake against target")} ${targetCal} ${trHtml("kcal.")}</p>
     </div>
   `;
@@ -676,7 +698,7 @@ function renderMacrosChart(dailyTotals: DailyNutritionSummary[], goals: Nutritio
           const cPct = totalMacros > 0 ? (day.carbs / totalMacros) * 100 : 0;
           const fPct = totalMacros > 0 ? (day.fat / totalMacros) * 100 : 0;
           const target = day.targets ?? goals;
-          const detail = tr('{0} g protein / {1} g target · {2} g carbs / {3} g target · {4} g fat / {5} g ceiling', formatDisplayNumber(day.protein), formatDisplayNumber(target.proteinTarget), formatDisplayNumber(day.carbs), formatDisplayNumber(target.carbsTarget), formatDisplayNumber(day.fat), formatDisplayNumber(target.fatTarget));
+          const detail = macroReading(day, target);
 
           return `
             <button type="button"
@@ -686,7 +708,7 @@ function renderMacrosChart(dailyTotals: DailyNutritionSummary[], goals: Nutritio
             >
               <!-- Tooltip on hover/touch -->
               <div class="hidden group-hover:flex absolute top-1 -translate-x-1/2 w-[140px] max-w-[calc(100vw-80px)] bg-black/90 text-white text-[11px] font-bold px-1.5 py-0.5 rounded shadow-md pointer-events-none whitespace-normal [overflow-wrap:anywhere] z-20" style="left: calc(50% + ${(0.5 - (colCount > 1 ? idx / (colCount - 1) : 0.5)) * 140}px);">
-                ${trHtml("P:")}${formatDisplayNumber(day.protein)} ${trHtml("C:")}${formatDisplayNumber(day.carbs)} ${trHtml("F:")}${formatDisplayNumber(day.fat)}
+                ${day.mealCount ? `${trHtml('P:')}${dailyValue(day, 'protein')} ${trHtml('C:')}${dailyValue(day, 'carbs')} ${trHtml('F:')}${dailyValue(day, 'fat')}` : trHtml('Not logged')}
               </div>
 
               <!-- Stacked Segment -->
@@ -711,6 +733,7 @@ function renderMacrosChart(dailyTotals: DailyNutritionSummary[], goals: Nutritio
       </div>
 
       ${renderDailyReadings(dailyTotals, 'macros', goals)}
+      <p class="text-xs text-ui-muted">${trHtml('— means no recorded value; + marks a partial logged amount.')}</p>
       <p class="sr-only">${trHtml("Macronutrient distribution chart displaying Protein, Carbs, and Fats across")} ${colCount} ${trHtml("days.")}</p>
     </div>
   `;
@@ -723,10 +746,9 @@ function renderDailyReadings(days: DailyNutritionSummary[], mode: 'calories' | '
       const date = parseLocalDateKey(day.dateKey).toLocaleDateString(getLocale(), { year: 'numeric', month: 'short', day: 'numeric' });
       const target = day.targets ?? goals;
       const detail = mode === 'calories'
-        ? tr('{0} kcal logged, target {1} kcal; {2} meals, {3} with unknown calories.', formatDisplayNumber(day.calories, 0), formatDisplayNumber(day.targets?.calorieTarget ?? fallbackCalories, 0), day.mealCount, day.unknownCounts.calories)
-        : tr('{0} g protein / {1} g target · {2} g carbs / {3} g target · {4} g fat / {5} g ceiling', formatDisplayNumber(day.protein), formatDisplayNumber(target?.proteinTarget), formatDisplayNumber(day.carbs), formatDisplayNumber(target?.carbsTarget), formatDisplayNumber(day.fat), formatDisplayNumber(target?.fatTarget));
-      const unknown = mode === 'macros' ? tr('Unknown entries: {0} protein · {1} carbs · {2} fat', day.unknownCounts.protein, day.unknownCounts.carbs, day.unknownCounts.fat) : '';
-      return `<li><strong>${escapeHtml(date)}</strong><p>${escapeHtml(detail)}</p>${mode === 'macros' ? `<p>${trHtml('{0} logged entries', day.mealCount)} · ${escapeHtml(unknown)}</p>` : ''}</li>`;
+        ? calorieReading(day, day.targets?.calorieTarget ?? fallbackCalories)
+        : macroReading(day, target);
+      return `<li><strong>${escapeHtml(date)}</strong><p>${escapeHtml(detail)}</p>${day.mealCount && mode === 'macros' ? `<p>${trHtml('{0} logged entries', day.mealCount)}</p>` : ''}</li>`;
     }).join('')}</ol>
   </details>`;
 }

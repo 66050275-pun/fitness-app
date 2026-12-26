@@ -15,7 +15,7 @@ export function renderWeeklyStory(story: WeeklyStory, weekStartKey: string, focu
     const evidence = card.evidence.map(key => {
       const day = dayByKey.get(key);
       const food = day?.logged
-        ? tr('{0} kcal · {1} g protein', formatDisplayNumber(day.calories, 0), formatDisplayNumber(day.protein, 0))
+        ? tr('{0} kcal · {1} g protein', formatDisplayNumber(day.calories, 0), formatDisplayNumber(day.protein, 0)) + (day.partial ? ' · ' + tr('Partial log') : '')
         : tr('Not logged');
       const workout = day && day.workouts > 0 ? ` · ${tr('{0} workout(s)', day.workouts)}` : '';
       return `<li><strong>${escapeHtml(day?.label ?? key)}</strong><span>${escapeHtml(food + workout)}</span></li>`;

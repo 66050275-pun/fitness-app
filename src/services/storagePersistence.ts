@@ -1,3 +1,4 @@
+import { MEAL_EDIT_FIELDS } from '../utils/mealEdit.ts';
 import { normalizeLook } from '../utils/look.ts';
 import { offProductIds } from '../utils/offProductIds.ts';
 import { safeOpenFoodFactsImageUrl } from '../utils/openFoodFactsImage.ts';
@@ -215,6 +216,7 @@ export function migrateLegacyMealItem(raw: any): MealItem | null {
       nutritionSnapshot,
       foodSource: raw.foodSource || (raw.foodId ? 'built_in' : 'quick_log'),
       loggedAt: typeof raw.loggedAt === 'string' ? raw.loggedAt : new Date().toISOString(),
+      editedAfterLogging: Array.isArray(raw.editedAfterLogging) ? MEAL_EDIT_FIELDS.filter(field => raw.editedAfterLogging.includes(field)) : undefined,
 
       // Backward-compatible properties
       name: foodName,

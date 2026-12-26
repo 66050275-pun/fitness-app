@@ -1,15 +1,14 @@
 import { tr, trHtml } from '../../i18n/index.ts';
-import { foodLabel, mealLabel } from '../../i18n/foodLabels.ts';
+import { mealLabel } from '../../i18n/foodLabels.ts';
 import { store } from '../../store/appState.ts';
 import type { DashboardWidgetId, MealItem } from '../../types/index.ts';
-import { getTodayKey, mealTypeForTime } from '../../utils/dateUtils.ts';
+import { getTodayKey } from '../../utils/dateUtils.ts';
 import { getMealNutrientForDisplay } from '../../utils/mealNutritionDisplay.ts';
 import { clampProgressRatio } from '../../utils/safeNumbers.ts';
 import { escapeHtml, htmlJsArg } from '../../utils/sanitize.ts';
 import type { DashboardMacro } from '../Dashboard/DashboardWidgets.ts';
 import { icon, whole } from './plateParts.ts';
 import { renderFilledIcon } from './plateIcons.ts';
-import { renderSuggestionDish } from '../Food/PlateBits.ts';
 import { renderPlateDish } from '../Food/PlateDish.ts';
 
 /** Until someone moves the cards, the plate look shows them in its own order: what is left first, then what to add. */
@@ -18,19 +17,19 @@ const PLATE_ORDER: readonly DashboardWidgetId[] = ['energy', 'macros', 'hydratio
 export const plateWidgetOrder = (order: readonly DashboardWidgetId[]): readonly DashboardWidgetId[] =>
   order.length === APP_ORDER.length && order.every((id, i) => id === APP_ORDER[i]) ? PLATE_ORDER : order;
 
-/** The card's title says the one thing worth knowing: how much protein the next meal can still add. */
-function macrosTitle(date: string, macros: readonly DashboardMacro[], now: Date): string {
+/** The card's title states the day's remaining target, never a recommendation for one meal. */
+function macrosTitle(date: string, macros: readonly DashboardMacro[]): string {
   const protein = macros.find(macro => macro.id === 'protein');
   if (!protein || protein.missing || !(protein.target > 0)) return tr('Macronutrients');
   const left = Math.round(protein.target - (protein.amount ?? 0));
   if (left <= 0) return tr('Protein target reached for this day.');
   if (date !== getTodayKey()) return tr('{0} g of protein short that day', whole(left));
-  return tr(`plate-room-${mealTypeForTime(now)}`, whole(left));
+  return tr('Today’s protein remaining: {0} g', whole(left));
 }
 
-export function renderPlateMacros(date: string, macros: readonly DashboardMacro[], fatNote: string, now = new Date()): string {
+export function renderPlateMacros(date: string, macros: readonly DashboardMacro[], fatNote: string): string {
   return `<section class="plate-pane plate-macros" aria-labelledby="dashboard-macros-title">
-    <h2 id="dashboard-macros-title" tabindex="-1">${escapeHtml(macrosTitle(date, macros, now))}</h2>
+    <h2 id="dashboard-macros-title" tabindex="-1">${escapeHtml(macrosTitle(date, macros))}</h2>
     ${macros.map(macro => {
       const hasTarget = Number.isFinite(macro.target) && macro.target > 0;
       const value = Math.round(clampProgressRatio((macro.amount ?? 0) / (hasTarget ? macro.target : 1)) * 100);
@@ -57,12 +56,6 @@ export function renderPlateHydration(date: string, glasses: number, targetMl: nu
   if (!ideas.length && !water) return '';
   return `<section class="plate-next" aria-label="${trHtml(ideas.length ? 'Fill my day' : 'Hydration Level')}">
     <div class="plate-next-row">${ideas.length ? `<button id="home-fill-open" type="button" class="plate-link" aria-haspopup="dialog" onclick="window.openFillMyDay()">${trHtml('See what fits')}${icon('chevron_right')}</button>` : '<span></span>'}${water}</div>
-    ${ideas.length ? `<ul class="plate-ideas">${ideas.map((item, i) => {
-      const food = item.foodId ? store.getFoodDefinitionById(item.foodId) : undefined;
-      const kcal = item.nutrition.calories ?? 0;
-      return `<li><button id="home-fill-${i}" type="button" aria-haspopup="dialog" style="--dish:${Math.round(Math.min(124, Math.max(78, 7 * Math.sqrt(kcal))))}px" onclick="window.openFillMyDay()">
-        ${renderSuggestionDish(item)}<span>${escapeHtml(food ? foodLabel(food, item.name) : item.name)}</span><small class="ui-number">${whole(kcal)} ${trHtml('kcal')}</small></button></li>`;
-    }).join('')}</ul>` : ''}
   </section>`;
 }
 

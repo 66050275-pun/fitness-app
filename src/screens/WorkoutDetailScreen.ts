@@ -143,7 +143,11 @@ export function renderWorkoutDetailScreen(): string {
           <div class="flex flex-col gap-3">
             ${workout.exercises.map((ex, exIdx) => {
               const completedSets = ex.sets.filter(s => s.completed);
-              const exerciseVolume = completedSets.reduce((sum, s) => sum + (s.weightKg * s.reps), 0);
+              const timed = ex.measurement === 'duration';
+              const exerciseVolume = timed ? 0 : completedSets.reduce((sum, s) => sum + (s.weightKg * s.reps), 0);
+              // The historical number is explicitly recorded in seconds only on timed entries.
+              const durationsKnown = timed && completedSets.every(s => Number.isFinite(s.actualDurationSeconds));
+              const totalDuration = durationsKnown ? completedSets.reduce((sum, s) => sum + (s.actualDurationSeconds ?? 0), 0) : null;
               // Reps are the whole result of a bodyweight movement; "0 kg" would read like a missing entry.
               const repsOnly = exerciseVolume === 0 && !tracksWeight(ex.exerciseName);
               const totalReps = completedSets.reduce((sum, s) => sum + s.reps, 0);
@@ -156,12 +160,12 @@ export function renderWorkoutDetailScreen(): string {
                       : 'bg-surface-container-low/50 dark:bg-dark-surface-card-high/40 text-on-surface-variant line-through'}">
                     <div class="flex items-center gap-2">
                       <span class="font-heading font-bold text-on-surface-variant text-xs">${trHtml("Set")} ${s.setNumber}</span>
-                      <span class="ui-number font-medium">${s.weightKg > 0 ? tr("{0} kg &times;", formatDisplayNumber(s.weightKg)) : ''}${s.reps} ${trHtml("reps")}</span>
+                      <span class="ui-number font-medium">${timed ? `${s.completed ? s.actualDurationSeconds ?? '–' : s.targetDurationSeconds ?? '–'} ${trHtml('s')}` : `${s.weightKg > 0 ? tr("{0} kg &times;", formatDisplayNumber(s.weightKg)) : ''}${s.reps} ${trHtml("reps")}`}</span>
                     </div>
 
                     <div class="flex items-center gap-2">
                       <span class="ui-number text-xs font-semibold text-ui-muted">
-                        ${!s.completed ? tr("Skipped") : repsOnly ? '' : tr("{0} kg", formatDisplayNumber(setVol))}
+                        ${!s.completed ? tr("Skipped") : timed || repsOnly ? '' : tr("{0} kg", formatDisplayNumber(setVol))}
                       </span>
                       ${s.isPersonalRecord ? `
                         <span class="px-1.5 py-0.2 rounded-md bg-amber-500/15 text-amber-600 dark:text-amber-400 font-extrabold text-[11px] border border-amber-500/30 flex items-center gap-0.5">
@@ -189,7 +193,7 @@ export function renderWorkoutDetailScreen(): string {
                     </div>
 
                     <div class="text-right">
-                      <span class="ui-number text-xs font-bold text-primary dark:text-primary-container block">${repsOnly ? `${formatDisplayNumber(totalReps, 0)} ${trHtml("reps")}` : `${formatDisplayNumber(exerciseVolume)} ${trHtml("kg vol")}`}</span>
+                      <span class="ui-number text-xs font-bold text-primary dark:text-primary-container block">${timed ? `${totalDuration === null ? '–' : formatDisplayNumber(totalDuration, 0)} ${trHtml('s')}` : repsOnly ? `${formatDisplayNumber(totalReps, 0)} ${trHtml("reps")}` : `${formatDisplayNumber(exerciseVolume)} ${trHtml("kg vol")}`}</span>
                       <span class="text-xs text-ui-muted">${completedSets.length} ${trHtml("of")} ${ex.sets.length} ${trHtml("sets")}</span>
                     </div>
                   </div>

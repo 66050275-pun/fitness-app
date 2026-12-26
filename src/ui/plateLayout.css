@@ -4,15 +4,15 @@
  */
 :root:root[data-look="plate"] {
   --ui-font-body: 'Anuphan', 'Inter', 'Noto Sans Thai', system-ui, sans-serif;
-  --plate-pill: rgb(255 255 255 / 0.34); --plate-pane: rgb(249 252 234 / 0.84); --plate-sheet: rgb(233 243 194 / 0.80); --plate-hair: rgb(19 58 41 / 0.16);
-  --lg-field: url('../assets/plate/leaf.webp') center top / cover no-repeat #c6da66;
+  --plate-pill: #f3f4e9; --plate-pane: #faf8ee; --plate-sheet: #f3f4e9; --plate-hair: rgb(19 58 41 / 0.16);
+  --lg-field: linear-gradient(165deg, rgb(235 239 229 / 0.94), rgb(221 231 214 / 0.91)), url('../assets/plate/leaf.webp') center top / cover no-repeat #e5ebde;
 }
 :root:root[data-look="plate"].dark {
   --plate-pill: rgb(9 32 22 / 0.46); --plate-pane: rgb(9 32 22 / 0.80); --plate-sheet: rgb(12 38 27 / 0.86); --plate-hair: rgb(255 255 255 / 0.16);
-  --lg-field: url('../assets/plate/leaf-dark.webp') center top / cover no-repeat #1a4432;
+  --lg-field: linear-gradient(165deg, rgb(23 44 36 / 0.79), rgb(20 39 31 / 0.83)), url('../assets/plate/leaf-dark.webp') center top / cover no-repeat #172c24;
 }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-  :root:root[data-look="plate"] { --lg-field: #c6da66; --plate-pill: #eaf2c8; --plate-pane: #f0f6d8; --plate-sheet: #f0f6d8; }
+  :root:root[data-look="plate"] { --lg-field: #e5ebde; --plate-pill: #f3f4e9; --plate-pane: #faf8ee; --plate-sheet: #f3f4e9; }
   :root:root[data-look="plate"].dark { --lg-field: #143828; --plate-pill: #0f2b20; --plate-pane: #0f2b20; --plate-sheet: #0f2b20; }
 }
 [data-look="plate"] body { font-weight: 500; }
@@ -24,13 +24,13 @@
 /* glass */
 .plate-pill, .plate-round, :root:root[data-look="plate"] :is(.plate-tabs, .plate-header-actions) {
   background: var(--plate-pill); border: 0; border-radius: 999px;
-  box-shadow: inset 0 0 0 0.7px rgb(255 255 255 / 0.60), inset 1.2px 1.6px 1.5px rgb(255 255 255 / 0.85), inset -1.2px -1.6px 1.5px rgb(255 255 255 / 0.60), 0 6px 14px rgb(40 60 10 / 0.18);
+  box-shadow: inset 0 0 0 1px var(--plate-hair), 0 2px 6px rgb(40 60 10 / 0.08);
   -webkit-backdrop-filter: blur(4px) saturate(120%); backdrop-filter: blur(4px) saturate(120%);
 }
 .plate-pane { padding: 15px 18px; border-radius: 32px; background: var(--plate-pane);
-  box-shadow: inset 0 0 0 0.7px rgb(255 255 255 / 0.60), inset 1.2px 1.6px 1.5px rgb(255 255 255 / 0.85), inset -1.2px -1.6px 1.5px rgb(255 255 255 / 0.55), 0 8px 20px rgb(40 60 10 / 0.18); }
+  box-shadow: inset 0 0 0 1px var(--plate-hair), 0 3px 8px rgb(40 60 10 / 0.07); }
 .dark :is(.plate-pill, .plate-round, .plate-pane), :root:root[data-look="plate"].dark :is(.plate-tabs, .plate-header-actions) {
-  box-shadow: inset 0 0 0 0.7px rgb(255 255 255 / 0.22), inset 1.2px 1.6px 1.5px rgb(255 255 255 / 0.45), inset -1.2px -1.6px 1.5px rgb(255 255 255 / 0.28), 0 8px 20px rgb(0 0 0 / 0.35); }
+  box-shadow: inset 0 0 0 1px var(--plate-hair), 0 3px 9px rgb(0 0 0 / 0.22); }
 .plate-pill { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 46px; padding: 0 16px; font-size: 14.5px; font-weight: 600; white-space: nowrap; color: var(--ui-text); }
 .plate-pill .material-symbols-outlined { font-size: 21px; }
 .plate-pill b { font: 700 17px var(--ui-font-heading); }
@@ -59,9 +59,9 @@
 :root:root[data-look="plate"] .plate-date h1 { font: 600 13.5px/1.4 var(--ui-font-body); text-wrap: balance; } .plate-date button { font-size: 12.5px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; min-height: 24px; } .plate-date p { font-size: 11.5px; font-weight: 600; } .plate-date p .material-symbols-outlined { font-size: 13px; }
 
 /* bottom bar: one glass pill, the add button inside */
-:root:root[data-look="plate"] .app-bottom-nav { width: calc(100% - 28px); max-width: 402px; min-height: 66px; padding: 5px 6px; align-items: center; gap: 0; border: 0; border-radius: 33px; background: rgb(255 255 255 / 0.50); color: var(--ui-text);
-  box-shadow: inset 0 0 0 0.7px rgb(255 255 255 / 0.60), inset 1.2px 1.6px 1.5px rgb(255 255 255 / 0.85), inset -1.2px -1.6px 1.5px rgb(255 255 255 / 0.60), 0 8px 20px rgb(40 60 10 / 0.22); -webkit-backdrop-filter: blur(9px) saturate(130%); backdrop-filter: blur(9px) saturate(130%); }
-:root:root[data-look="plate"].dark .app-bottom-nav { background: rgb(9 32 22 / 0.66); box-shadow: inset 0 0 0 0.7px rgb(255 255 255 / 0.22), inset 1.2px 1.6px 1.5px rgb(255 255 255 / 0.45), inset -1.2px -1.6px 1.5px rgb(255 255 255 / 0.28), 0 8px 20px rgb(0 0 0 / 0.4); }
+:root:root[data-look="plate"] .app-bottom-nav { width: calc(100% - 28px); max-width: 402px; min-height: 66px; padding: 5px 6px; align-items: center; gap: 0; border: 0; border-radius: 33px; background: rgb(250 248 238 / 0.96); color: var(--ui-text);
+  box-shadow: inset 0 0 0 1px var(--plate-hair), 0 4px 12px rgb(40 60 10 / 0.11); -webkit-backdrop-filter: blur(9px) saturate(130%); backdrop-filter: blur(9px) saturate(130%); }
+:root:root[data-look="plate"].dark .app-bottom-nav { background: rgb(9 32 22 / 0.66); box-shadow: inset 0 0 0 1px var(--plate-hair), 0 4px 12px rgb(0 0 0 / 0.27); }
 :root:root[data-look="plate"] .app-nav-destination { min-height: 56px; min-width: 0; padding: 4px 0; gap: 1px; justify-content: center; color: var(--ui-text); } :root:root[data-look="plate"] .app-nav-destination:disabled { opacity: 1; }
 :root:root[data-look="plate"] .app-nav-destination .app-nav-icon { background: none; box-shadow: none; height: 26px; } [data-look="plate"] .app-nav-icon .material-symbols-outlined { font-size: 25px; }
 :root:root[data-look="plate"] .app-nav-label { font-size: 11.5px; line-height: 1.35; white-space: nowrap; }
@@ -69,15 +69,15 @@
 :root:root[data-look="plate"] .app-nav-fab { width: 52px; height: 52px; border: 0; background: var(--ui-action); box-shadow: inset 1px 1.5px 1.5px rgb(255 255 255 / 0.40), 0 4px 10px rgb(20 40 10 / 0.25); }
 
 /* Home */
-:root:root[data-look="plate"] .dashboard-main { gap: 14px; padding: 0 12px 28px; }
+:root:root[data-look="plate"] .dashboard-main { gap: 10px; padding: 0 12px 28px; }
 .dashboard-main > .plate-table { margin-top: -8px; }
 .plate-label.is-beside { bottom: auto; transform: translate(-50%, -50%); padding: 0; background: none; box-shadow: none; color: var(--ui-text); font-size: 14px; } .plate-label.is-beside b { font-size: 17px; }
 .plate-burned { text-align: center; font-size: 14px; font-weight: 600; margin-top: 2px; } .plate-burned b { font: 700 17px var(--ui-font-heading); }
-.plate-stage .plate-glass > strong { font-size: clamp(32px, 13.4cqw, 53px); } .plate-stage .plate-glass > span { font-size: 14px; }
-.plate-macros { display: grid; gap: 9px; padding-bottom: 18px; } .plate-macros > h2 { margin-bottom: 1px; }
-.plate-macro { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 2px 12px; font-size: 15px; } .plate-macro h3 { font: 600 15px/1.4 var(--ui-font-body); } .plate-macro b { font: 700 16px var(--ui-font-heading); }
-.plate-macro > :is([role="progressbar"], small) { grid-column: 1 / -1; } .plate-macro small { font-size: 12px; }
-.plate-macro [role="progressbar"] { height: 8px; border-radius: 4px; overflow: hidden; background: rgb(255 255 255 / 0.72); } .plate-macro [role="progressbar"] > span { display: block; height: 100%; border-radius: 4px; background: var(--plate-ink); } .plate-macro.is-protein [role="progressbar"] > span { background: var(--plate-hot); }
+.plate-stage .plate-glass > strong { font-size: clamp(27px, 10cqw, 40px); } .plate-stage .plate-glass > span { font-size: 14px; }
+.plate-macros { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 12px 16px; } .plate-macros > :is(h2, .plate-small) { grid-column: 1 / -1; } .plate-macros > h2 { margin-bottom: 1px; font-size: 17px; }
+.plate-macro { display: flex; flex-direction: column; gap: 3px; min-width: 0; font-size: 13px; } .plate-macro h3 { font: 600 14px/1.4 var(--ui-font-body); } .plate-macro b { font: 700 16px var(--ui-font-heading); }
+.plate-macro small { font-size: 11px; overflow-wrap: anywhere; }
+.plate-macro [role="progressbar"] { height: 6px; border-radius: 4px; overflow: hidden; background: rgb(19 58 41 / 0.10); } .plate-macro [role="progressbar"] > span { display: block; height: 100%; border-radius: 4px; background: var(--plate-ink); } .plate-macro.is-protein [role="progressbar"] > span { background: var(--plate-hot); }
 .dark .plate-macro [role="progressbar"] { background: rgb(255 255 255 / 0.14); } .dark .plate-macro:not(.is-protein) [role="progressbar"] > span { background: #c6da66; }
 .plate-next-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-left: 6px; }
 .plate-water { gap: 4px; padding: 0 5px 0 14px; } .plate-water-drop { color: #1c6f98; font-variation-settings: 'FILL' 1; } .dark .plate-water-drop { color: #8fd0f0; }
@@ -121,20 +121,24 @@
 .plate-empty { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 12px 0; } .plate-empty-plate { position: relative; display: grid; place-items: center; width: min(76vw, 300px); aspect-ratio: 1; margin-bottom: 8px; } .plate-empty-plate > .plate-glass { inset: 0; } .plate-empty-plate > p { position: relative; z-index: 2; display: grid; justify-items: center; max-width: 62%; text-align: center; font-size: 14px; line-height: 1.5; } .plate-empty-plate b { font: 700 24px/1.4 var(--ui-font-heading); }
 :root:root[data-look="plate"] .plate-screen .nutrition-card { border-radius: 32px; background: var(--plate-pane); }
 
-/* quick add: the wheel over the dimmed table */
-:root:root[data-look="plate"] .plate-add-layer { background: color-mix(in srgb, var(--plate-leaf) 66%, transparent); -webkit-backdrop-filter: blur(1.5px); backdrop-filter: blur(1.5px); padding: var(--vault-bar-height) 0 calc(var(--ui-bottom-nav-height, 76px) + 6px); }
-:root:root[data-look="plate"] .plate-add-layer > #quick-add-sheet { height: 100%; padding: 14px 4px 0; gap: 0; border: 0; border-radius: 0; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
-.plate-add-layer .quick-add-sheet-handle { display: none; } .plate-add-layer .quick-add-sheet-header { padding: 0 12px 0 16px; }
+/* Quick Add: three familiar food actions, then the less frequent tools. */
+:root:root[data-look="plate"] .plate-add-layer { background: color-mix(in srgb, var(--plate-leaf) 92%, transparent); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); padding: var(--vault-bar-height) 0 calc(var(--ui-bottom-nav-height, 76px) + 6px); }
+:root:root[data-look="plate"] .plate-add-layer > #quick-add-sheet { height: auto; max-height: 100%; padding: 14px 8px 8px; gap: 12px; border: 0; border-radius: 26px; background: var(--plate-pane); box-shadow: var(--lg-shadow); }
+.plate-add-layer .quick-add-sheet-handle { display: none; } .plate-add-layer .quick-add-sheet-header { padding: 0 8px; }
 .plate-add-layer #quick-add-title { font: 700 24px/1.3 var(--ui-font-heading); } .plate-add-layer .quick-add-sheet-subtitle { margin: 0; font-size: 14px; font-weight: 600; color: var(--ui-text); }
-:root:root[data-look="plate"] .plate-add-layer #quick-add-sheet-close { width: 46px; height: 46px; border: 0; border-radius: 50%; color: var(--ui-text); background: var(--plate-pill); box-shadow: inset 0 0 0 0.7px rgb(255 255 255 / 0.60), inset 1.2px 1.6px 1.5px rgb(255 255 255 / 0.85), 0 6px 14px rgb(40 60 10 / 0.18); }
-:root:root[data-look="plate"] .plate-add-layer #quick-add-menu-content { flex: 1; display: grid; align-items: center; padding: 0; overflow: visible; }
-.plate-add-layer .add-wheel { max-width: 384px; margin: 0 auto; } .plate-add-layer .add-wheel > .plate-glass::before { display: none; }
-.plate-add { position: absolute; z-index: 2; left: calc(50% + 35.7cqw * var(--x, 0)); top: calc(50% + 35.7cqw * var(--y, 0)); width: 21.9cqw; height: 21.9cqw; margin: -10.95cqw 0 0 -10.95cqw; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border-radius: 50%; text-align: center; font-size: 13px; line-height: 1.2; font-weight: 600; background: rgb(255 255 255 / 0.50);
-  box-shadow: inset 0 0 0 0.7px rgb(255 255 255 / 0.60), inset 1.2px 1.6px 1.5px rgb(255 255 255 / 0.85), inset -1.2px -1.6px 1.5px rgb(255 255 255 / 0.60), 0 6px 12px rgb(40 60 10 / 0.18); }
-.plate-add .material-symbols-outlined { font-size: 27px; } .dark .plate-add { background: rgb(9 32 22 / 0.74); }
-.plate-add[data-quick-add-action="scan-food"], .dark .plate-add[data-quick-add-action="scan-food"] { width: 36.5cqw; height: 36.5cqw; margin: -18.25cqw 0 0 -18.25cqw; background: var(--ui-action); color: var(--ui-on-action); font: 700 17px/1.3 var(--ui-font-heading); box-shadow: inset 1.5px 2px 2px rgb(255 255 255 / 0.35), 0 10px 18px rgb(20 40 10 / 0.35); } .plate-add .plate-icon { font-size: 42px; }
-@media (max-width: 374px) { .plate-add-layer .add-wheel { display: block; aspect-ratio: 1; } .plate-add-layer .add-wheel > .plate-glass { display: grid; } .plate-add { font-size: 11.5px; } .plate-add .material-symbols-outlined { font-size: 23px; } }
-
+:root:root[data-look="plate"] .plate-add-layer #quick-add-sheet-close { width: 46px; height: 46px; border: 0; border-radius: 50%; color: var(--ui-text); background: var(--plate-pill); box-shadow: var(--lg-shadow); }
+:root:root[data-look="plate"] .plate-add-layer #quick-add-menu-content { min-height: 0; display: block; padding: 0 4px 8px; overflow-y: auto; }
+.plate-add-layer .add-wheel.plate-add-menu { display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-flow: row; position: relative; gap: 12px; aspect-ratio: auto; max-width: none; margin: 0 auto; }
+.plate-add-menu > .plate-glass { display: none; }
+.plate-add-menu .quick-add-action-grid { gap: 8px; }
+.plate-add-menu .quick-add-secondary-title { font: 700 15px/1.4 var(--ui-font-heading); color: var(--ui-muted); padding-inline: 4px; }
+.plate-add-menu .plate-add { display: flex; position: relative; min-width: 0; flex-direction: column; align-items: center; justify-content: center; gap: 5px; min-height: 80px; padding: 10px 4px; border-radius: 18px; text-align: center; font: 600 13px/1.3 var(--ui-font-body); overflow-wrap: anywhere; background: var(--plate-pill); box-shadow: inset 0 0 0 1px var(--plate-hair); }
+.plate-add-menu .quick-add-primary .plate-add { min-height: 106px; font-size: 15px; font-weight: 700; border-radius: 22px; }
+.plate-add-menu .plate-add[data-quick-add-action="scan-food"] { background: var(--ui-action); color: var(--ui-on-action); }
+.plate-add-menu .plate-add :is(.material-symbols-outlined,.plate-icon) { font-size: 25px; }
+.plate-add-menu .quick-add-primary .plate-add :is(.material-symbols-outlined,.plate-icon) { font-size: 30px; }
+.plate-add-menu .quick-add-action-badge { color: inherit; background: transparent; padding: 0; margin: 0; font-size: 10px; line-height: 1.3; }
+.plate-add-menu .plate-add:active { opacity: .8; }
 /* fill my day */
 .plate-fill { display: flex; flex-direction: column; align-items: stretch; gap: 16px; padding: 4px 12px 32px; }
 .plate-fill-view { display: none; flex-direction: column; align-items: center; gap: 16px; } .plate-fill-view > .fill-plate { width: min(76vw, 290px, 40vh); } .plate-fill-view > .plate-pane { width: 100%; font-size: 14.5px; line-height: 1.55; } .plate-fill-view .plate-action { margin-top: 12px; }
@@ -300,8 +304,8 @@ html:has(.plate-add-layer) :is(.plate-header, .plate-date, .plate-head) { visibi
 :root:root[data-look="plate"] header.sticky:not(.plate-head, .plate-header) { background: none; border-color: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
 :root:root[data-look="plate"] header.sticky:not(.plate-head, .plate-header)::before { content: ''; position: absolute; inset: 0 0 -14px; z-index: -1; pointer-events: none; -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); -webkit-mask: linear-gradient(#000 62%, transparent); mask: linear-gradient(#000 62%, transparent); }
 :root:root[data-look="plate"] header.sticky:not(.plate-head, .plate-header) h1 { font: 700 21px/1.3 var(--ui-font-heading); }
-:root:root[data-look="plate"] header.sticky button.ui-icon-button, :root:root[data-look="plate"] header.sticky button.rounded-full:not(.bg-primary) { border: 0; background: var(--plate-pill); box-shadow: inset 0 0 0 0.7px rgb(255 255 255 / 0.60), inset 1.2px 1.6px 1.5px rgb(255 255 255 / 0.85), inset -1.2px -1.6px 1.5px rgb(255 255 255 / 0.60), 0 6px 14px rgb(40 60 10 / 0.18); }
-:root:root[data-look="plate"].dark header.sticky :is(button.ui-icon-button, button.rounded-full:not(.bg-primary)) { box-shadow: inset 0 0 0 0.7px rgb(255 255 255 / 0.22), inset 1.2px 1.6px 1.5px rgb(255 255 255 / 0.45), inset -1.2px -1.6px 1.5px rgb(255 255 255 / 0.28), 0 8px 20px rgb(0 0 0 / 0.35); }
+:root:root[data-look="plate"] header.sticky button.ui-icon-button, :root:root[data-look="plate"] header.sticky button.rounded-full:not(.bg-primary) { border: 0; background: var(--plate-pill); box-shadow: inset 0 0 0 1px var(--plate-hair), 0 2px 6px rgb(40 60 10 / 0.08); }
+:root:root[data-look="plate"].dark header.sticky :is(button.ui-icon-button, button.rounded-full:not(.bg-primary)) { box-shadow: inset 0 0 0 1px var(--plate-hair), 0 3px 9px rgb(0 0 0 / 0.22); }
 :root:root[data-look="plate"] button:is(.bg-primary, .from-primary, .ui-primary-button):not([aria-pressed], [aria-checked]) { background: var(--ui-action); color: var(--ui-on-action); border-radius: 999px; box-shadow: 0 6px 14px rgb(20 40 10 / 0.22); }
 :root:root[data-look="plate"] button.w-full:is(.bg-primary, .from-primary, .ui-primary-button) { min-height: 54px; font: 700 17px/1.3 var(--ui-font-heading); }
 :root:root[data-look="plate"] :is(main, form) > :is(section, div).rounded-2xl { border-radius: 28px; }

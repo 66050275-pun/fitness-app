@@ -18,9 +18,9 @@ test('renderAppHeader renders greeting and initials when no profile image', () =
     state: baseState,
     subtitleType: 'default'
   });
-  assert.ok(html.includes('Good morning, Alex Morgan'));
-  assert.ok(html.includes('<span>AM</span>'));
-  assert.ok(html.includes('5d'));
+  assert.match(html, /Good (morning|afternoon|evening), Alex Morgan/);
+  assert.match(html, /class="app-header-avatar"[^>]*>\s*AM\s*<\/span>/);
+  assert.ok(html.includes('5-day streak'));
   assert.ok(html.includes('window.toggleTheme()'));
   assert.ok(html.includes('window.toggleQuickActions(true)'));
 });
@@ -32,8 +32,8 @@ test('renderAppHeader computes single name initials properly', () => {
       userProfile: { displayName: 'Taylor' }
     }
   });
-  assert.ok(html.includes('Good morning, Taylor'));
-  assert.ok(html.includes('<span>TA</span>'));
+  assert.match(html, /Good (morning|afternoon|evening), Taylor/);
+  assert.match(html, /class="app-header-avatar"[^>]*>\s*TA\s*<\/span>/);
 });
 
 test('renderAppHeader escapes displayName preventing HTML injection', () => {
@@ -56,7 +56,7 @@ test('renderAppHeader renders profile image when profileImageUrl is present', ()
     }
   });
   assert.ok(html.includes('<img src="https://example.com/avatar.jpg"'));
-  assert.ok(html.includes('10d'));
+  assert.ok(html.includes('10-day streak'));
 });
 
 test('renderAppHeader hides Quick Add button when showQuickAdd is false (Fitness screen behavior)', () => {
@@ -94,7 +94,7 @@ test('renderAppHeader handles dashboard subtitle with Show Today button when sel
     subtitleType: 'dashboard',
     selectedDate: pastDate
   });
-  assert.ok(html.includes('(Show Today)'));
+  assert.ok(html.includes('Show today'));
   assert.ok(html.includes(`window.selectDate(&quot;${todayKey}&quot;)`));
 });
 

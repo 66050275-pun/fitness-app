@@ -97,13 +97,11 @@ let fabOpen = false;
 function syncWheel(app: HTMLElement, open: boolean) {
   const wheel = app.querySelector('.plate-add-layer .add-wheel');
   if (wheel && !wheelOpen && moving()) {
-    // Use the positions laid out by --x and --y so the radius stays in CSS.
+    // A short stagger preserves a sense of motion without the old radial wheel.
     let delay = 0;
     for (const button of wheel.querySelectorAll<HTMLElement>('.plate-add')) {
       const center = button.dataset.quickAddAction === 'scan-food';
-      const x = (wheel.clientWidth - button.offsetWidth) / 2 - button.offsetLeft;
-      const y = (wheel.clientHeight - button.offsetHeight) / 2 - button.offsetTop;
-      animate(button, [{ transform: center ? 'scale(0.9)' : `translate(${x}px,${y}px) scale(0.45)`, opacity: center ? 1 : 0 },
+      animate(button, [{ transform: center ? 'scale(0.96)' : 'translateY(8px)', opacity: center ? 1 : 0 },
         { transform: 'none', opacity: 1 }], 220, center ? 0 : delay);
       if (!center) delay += 16;
     }

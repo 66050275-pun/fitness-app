@@ -14,7 +14,7 @@ import { renderFilledIcon } from './plateIcons.ts';
 import { renderFold } from './plateFold.ts';
 import { icon, renderSegments, whole } from './plateParts.ts';
 
-interface DayTotal { dateKey: string; calories: number; mealCount: number; targets: NutritionGoals | null }
+interface DayTotal { dateKey: string; calories: number; mealCount: number; targets: NutritionGoals | null; unknownCounts?: { calories: number } }
 
 /** The part of Insights that answers "how did it go": a headline, one plate a day, and the week in three lines. */
 export function renderPlateInsightsHead(range: 7 | 30 | 90, dateKeys: readonly string[]): string {
@@ -32,23 +32,28 @@ export function renderPlateInsightsHead(range: 7 | 30 | 90, dateKeys: readonly s
 }
 
 /** One plate for every day of the range: large with its numbers for a week, a calendar for 30 days, a small plate per day by month for 90. */
-export function renderDayPlates(days: readonly DayTotal[], average: number, near: number): string {
+export function renderDayPlates(days: readonly DayTotal[], average: number | null, near: number, coverage?: number): string {
   const today = getTodayKey();
   const logged = days.filter(day => day.mealCount > 0).length;
-  const title = logged ? trHtml('Close to target on {0} of {1} days', near, logged) : trHtml('No meals logged in these days');
+  const evaluated = coverage ?? days.filter(day => day.mealCount > 0 && !day.unknownCounts?.calories).length;
+  const title = evaluated ? trHtml('Logged calories close to target on {0} of {1} evaluated days', near, evaluated)
+    : logged ? trHtml('No days with complete logged calorie values') : trHtml('No meals logged in these days');
+  const known = (day: DayTotal) => day.mealCount > (day.unknownCounts?.calories ?? 0) ? day.calories : null;
+  const reading = (day: DayTotal) => known(day) === null ? '—' : `${whole(day.calories)}${day.unknownCounts?.calories ? '+' : ''}`;
   const disc = (day: DayTotal) => renderFillDisc(day.calories, day.targets?.calorieTarget ?? 0, day.dateKey === today);
   const name = (day: DayTotal, options: Intl.DateTimeFormatOptions) => parseLocalDateKey(day.dateKey).toLocaleDateString(getLocale(), options);
-  const spoken = (day: DayTotal) => `${escapeHtml(name(day, { day: 'numeric', month: 'long' }))}, ${day.mealCount ? `${whole(day.calories)} ${trHtml('kcal')}` : trHtml('Not logged')}`;
+  const spoken = (day: DayTotal) => `${escapeHtml(name(day, { day: 'numeric', month: 'long' }))}, ${day.mealCount ? `${reading(day)} ${trHtml('kcal')} ${day.unknownCounts?.calories ? trHtml('Partial log') : ''}` : trHtml('Not logged')}`;
   // What a tap on a plate does, the same for a week and for 30 days.
   const open = (day: DayTotal) => `type="button" onclick="window.selectDate(${htmlJsArg(day.dateKey)});window.navigateApp('diary')" aria-label="${spoken(day)}"`;
-  const averageText = `<strong class="ui-number">${whole(average)}</strong><span>${trHtml('a day over {0} days', days.length)}</span>`;
+  const averageText = `<strong class="ui-number">${whole(average)}</strong><span>${trHtml('Logged average · {0}/{1} days', evaluated, days.length)}</span>`;
+  const coverageNote = `<p class="plate-small">${trHtml('Averages exclude unlogged days and days with missing values for that nutrient. Logged amounts may not cover everything you ate.')}</p>`;
   if (days.length <= 7) return `<section class="day-plates" aria-labelledby="day-plates-title"><h2 id="day-plates-title">${title}</h2>
     <ul>${days.map(day => `<li><button ${open(day)}><span class="day-plate"><span class="plate-glass" aria-hidden="true"></span>${disc(day)}</span>
-        <strong class="ui-number">${day.mealCount ? whole(day.calories) : '–'}</strong><span>${day.dateKey === today ? trHtml('Today') : name(day, { weekday: 'short', day: 'numeric' })}</span></button></li>`).join('')}
-      <li class="day-plates-average">${averageText}</li></ul></section>`;
+        <strong class="ui-number">${reading(day)}</strong><span>${day.dateKey === today ? trHtml('Today') : name(day, { weekday: 'short', day: 'numeric' })}</span></button></li>`).join('')}
+      <li class="day-plates-average">${averageText}</li></ul>${coverageNote}</section>`;
 
   const head = `<div class="day-plates-head"><h2 id="day-plates-title">${title}</h2><p>${averageText}</p></div>`;
-  const legend = `<p class="day-plates-legend"><span>${trHtml('Fuller plate, closer to target')}</span><span class="is-over">${trHtml('Over target')}</span></p>`;
+  const legend = `<p class="day-plates-legend"><span>${trHtml('Fuller plate, closer to target')}</span><span class="is-over">${trHtml('Over target')}</span></p>${coverageNote}`;
   if (days.length <= 31) {
     const week = getWeekDates(getWeekStartKey(days[0]!.dateKey));
     const lead = week.findIndex(day => day.dateKey === days[0]!.dateKey);
@@ -88,7 +93,7 @@ export function renderPlateStory(story: WeeklyStory, weekStartKey: string, focus
         ${next ? `<button type="button" class="plate-action" aria-expanded="false" aria-controls="weekly-story-focus-options" onclick="window.toggleWeeklyStoryPanel(this)">${trHtml(focus ? 'plate-change' : 'Try it')}</button>` : ''}</div>${next ? chips : ''}`;
     }).join('')}
     <details class="plate-details plate-row"><summary><span>${trHtml('See the days')}</span>${icon('expand_more')}</summary><ul>${story.days.filter(day => evidence.has(day.dateKey) || day.logged).map(day =>
-      `<li><b>${escapeHtml(day.label)}</b> ${day.logged ? trHtml('{0} kcal · {1} g protein', whole(day.calories), whole(day.protein)) : trHtml('Not logged')}${day.workouts > 0 ? ` · ${trHtml('{0} workout(s)', formatDisplayNumber(day.workouts, 0))}` : ''}</li>`).join('')}</ul></details>
+      `<li><b>${escapeHtml(day.label)}</b> ${day.logged ? trHtml('{0} kcal · {1} g protein', whole(day.calories), whole(day.protein)) + (day.partial ? ' · ' + trHtml('Partial log') : '') : trHtml('Not logged')}${day.workouts > 0 ? ` · ${trHtml('{0} workout(s)', formatDisplayNumber(day.workouts, 0))}` : ''}</li>`).join('')}</ul></details>
   </section>`;
 }
 
@@ -96,7 +101,7 @@ export interface PlateInsightsData {
   range: 7 | 30 | 90;
   /** The nutrition chart with its legend and daily values, as both looks draw it. */
   chart: string; tab: string; unknownEntries: number;
-  averages: { calories: number; protein: number };
+  averages: { calories: number | null; protein: number | null; carbs?: number | null; fat?: number | null; coverage?: Record<'calories' | 'protein' | 'carbs' | 'fat', number> };
   deltas: Record<'calories' | 'protein' | 'minutes' | 'workouts', MetricDelta | null>;
   workouts: WorkoutPeriodSummary; records: readonly PersonalRecord[];
   streaks: { logging: number; workouts: number }; adherence: GoalAdherenceStats;
@@ -115,14 +120,18 @@ function change(delta: MetricDelta | null): string {
   return `<span class="plate-change">${icon(delta.direction === 'up' ? 'trending_up' : delta.direction === 'down' ? 'trending_down' : 'trending_flat')}${sign}${formatDisplayNumber(delta.percent, 1)}%</span>`;
 }
 
-function renderCompare({ averages, deltas, workouts }: PlateInsightsData): string {
+function renderCompare({ averages, deltas, workouts, range }: PlateInsightsData): string {
   const known = Object.values(deltas).some(delta => delta?.hasEnoughData);
+  const coverage = (metric: 'calories' | 'protein' | 'carbs' | 'fat') => averages.coverage ? `<span class="plate-small block">${trHtml('{0}/{1} days with values', averages.coverage[metric], range)}</span>` : '';
   return tray('insight-compare-title', 'Average and before', `<dl class="plate-facts">
-      ${fact('Calories a day', whole(averages.calories), 'kcal', change(deltas.calories))}
-      ${fact('Protein a day', whole(averages.protein), 'g-short', change(deltas.protein))}
+      ${fact('Avg logged calories', whole(averages.calories), 'kcal', coverage('calories') + change(deltas.calories))}
+      ${fact('Avg logged protein', whole(averages.protein), 'g-short', coverage('protein') + change(deltas.protein))}
+      ${fact('Avg logged carbs', whole(averages.carbs), 'g-short', coverage('carbs'))}
+      ${fact('Avg logged fat', whole(averages.fat), 'g-short', coverage('fat'))}
       ${fact('Training Time', String(workouts.totalDurationMinutes), 'min', change(deltas.minutes))}
       ${fact('Workouts', String(workouts.completedWorkoutCount), 'sessions', change(deltas.workouts))}</dl>
-    ${known ? '' : `<p class="plate-small">${trHtml('No earlier period to compare with yet')}</p>`}`);
+    <p class="plate-small">${trHtml('Averages exclude unlogged days and days with missing values for that nutrient. Logged amounts may not cover everything you ate.')}</p>
+    ${known ? '' : `<p class="plate-small">${trHtml('Not enough comparable data')}</p>`}`);
 }
 
 function renderFitness({ workouts, records }: PlateInsightsData): string {
@@ -143,8 +152,8 @@ function renderFitness({ workouts, records }: PlateInsightsData): string {
 function renderHabits({ range, streaks, adherence }: PlateInsightsData): string {
   return tray('insight-habits-title', 'Consistency & Streaks', `<dl class="plate-facts">
       ${fact('Logging Streak', String(streaks.logging), 'days')}${fact('Workout Streak', String(streaks.workouts), 'days')}
-      ${fact('Protein Target Met', `${adherence.proteinGoalMetDays} / ${range}`, 'days')}${fact('Hydration Target Met', `${adherence.hydrationGoalMetDays} / ${range}`, 'days')}</dl>
-    <p class="plate-small">${trHtml('Calorie target met (within 15%): {0} of {1} days. Scheduled refeed targets are included.', adherence.calorieTargetAdherenceDays, range)}</p>`);
+      ${fact('Logged protein target met', adherence.proteinEvaluatedDays ? `${adherence.proteinGoalMetDays} / ${adherence.proteinEvaluatedDays}` : '—', 'days')}${fact('Logged water target met', adherence.hydrationLoggedDays ? `${adherence.hydrationGoalMetDays} / ${adherence.hydrationLoggedDays}` : '—', 'days')}</dl>
+    <p class="plate-small">${adherence.calorieEvaluatedDays ? trHtml('Logged calorie target met (within 15%): {0} of {1} evaluated days.', adherence.calorieTargetAdherenceDays, adherence.calorieEvaluatedDays) : trHtml('No days with complete logged calorie values')} ${trHtml('Period: {0} days. Missing days are not evaluated.', range)}</p>`);
 }
 
 const TONE: Record<string, string> = { target_met: 'good', within_limit: 'good', below_target: 'watch', above_limit: 'watch' };

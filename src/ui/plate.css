@@ -6,34 +6,32 @@
 :root:root[data-look="plate"] {
   /* Tailwind colour names (tailwind.config.js), as "R G B". */
   --c-primary: 19 58 41; --c-primary-container: 47 107 76; --c-on-primary-container: 19 58 41; --c-secondary: 19 58 41; --c-secondary-container: 226 238 176; --c-on-secondary-container: 19 58 41;
-  --c-tertiary: 19 76 105; --c-tertiary-container: 40 110 146; --c-surface: 198 218 102; --c-background: 198 218 102;
-  --c-surface-container-lowest: 246 250 228; --c-surface-container-low: 230 240 188; --c-surface-container: 222 234 170; --c-surface-container-high: 212 227 150; --c-surface-container-highest: 236 244 206;
+  --c-tertiary: 19 76 105; --c-tertiary-container: 40 110 146; --c-surface: 229 235 222; --c-background: 229 235 222;
+  --c-surface-container-lowest: 251 249 238; --c-surface-container-low: 242 242 231; --c-surface-container: 231 235 221; --c-surface-container-high: 220 227 210; --c-surface-container-highest: 247 248 238;
   --c-on-surface: 19 58 41; --c-on-background: 19 58 41; --c-on-surface-variant: 44 69 48; --c-outline: 74 100 64; --c-outline-variant: 74 100 64; --c-error: 143 29 16;
-  --plate-leaf: #c6da66; --plate-leaf-soft: #d5e487; --plate-ink: #133a29; --plate-hot: #b86a00;
-  --ui-surface: #c6da66; --ui-card: rgb(255 255 255 / 0.56); --ui-panel: rgb(255 255 255 / 0.40); --ui-panel-high: rgb(255 255 255 / 0.62);
+  --plate-leaf: #e5ebde; --plate-leaf-soft: #d4dfbb; --plate-ink: #133a29; --plate-hot: #b86a00;
+  --ui-surface: #e5ebde; --ui-card: #faf8ee; --ui-panel: #eef0e5; --ui-panel-high: #f8f8ef;
   --ui-text: #133a29; --ui-muted: #2c4530; --ui-border: rgb(19 58 41 / 0.18); --ui-control-border: #4a6440;
   --ui-primary: #133a29; --ui-primary-soft: rgb(255 255 255 / 0.62); --ui-primary-label: #133a29;
   --ui-action: #133a29; --ui-action-hover: #0d2c1f; --ui-action-pressed: #0a2318; --ui-info: #134c69; --ui-caution: #6b4300; --ui-error: #8f1d10; --ui-error-soft: #ffdad6;
   --ui-font-heading: 'K2D', 'Plus Jakarta Sans', 'Noto Sans Thai', sans-serif;
-  --lg-card: rgb(255 255 255 / 0.56); --lg-card-strong: rgb(246 250 228 / 0.94); --lg-panel: rgb(255 255 255 / 0.40); --lg-panel-high: rgb(255 255 255 / 0.62); --lg-chrome: rgb(200 220 108 / 0.78); --lg-blur: blur(16px); --lg-blur-strong: blur(18px) saturate(110%);
-  --lg-edge: rgb(255 255 255 / 0.75); --lg-edge-soft: rgb(255 255 255 / 0.45); --lg-sheen: linear-gradient(transparent, transparent);
-  --lg-shadow: 0 6px 18px rgb(20 35 10 / 0.16), 0 1px 3px rgb(20 35 10 / 0.14);
-  --lg-field: linear-gradient(97deg, transparent 0 62.6%, rgb(240 255 150 / 0.75) 63.1% 63.5%, transparent 64.2%),
-    repeating-linear-gradient(160deg, rgb(90 120 20 / 0.055) 0 1px, transparent 1px 7px),
-    radial-gradient(120% 70% at 20% 0%, rgb(225 240 140 / 0.55), transparent 70%), linear-gradient(170deg, #cbdd6d, #bcd259);
+  --lg-card: rgb(250 248 238 / 0.94); --lg-card-strong: #faf8ee; --lg-panel: #eef0e5; --lg-panel-high: #f8f8ef; --lg-chrome: rgb(229 235 222 / 0.94); --lg-blur: blur(16px); --lg-blur-strong: blur(18px) saturate(110%);
+  --lg-edge: rgb(19 58 41 / 0.12); --lg-edge-soft: rgb(19 58 41 / 0.07); --lg-highlight: inset 0 1px 0 rgb(255 255 255 / 0.45); --lg-sheen: linear-gradient(transparent, transparent);
+  --lg-shadow: 0 3px 9px rgb(20 35 10 / 0.09), 0 1px 2px rgb(20 35 10 / 0.06);
+  --lg-field: linear-gradient(170deg, #eef0e6, #dde7d9);
 }
 :root:root[data-look="plate"].dark {
   --c-primary: 52 112 78; --c-on-primary: 19 58 41; --c-primary-container: 211 230 122; --c-surface: 20 56 40; --c-background: 20 56 40;
   --c-surface-container-lowest: 15 43 32; --c-surface-container-low: 27 66 48; --c-surface-container: 33 75 55; --c-surface-container-high: 39 84 63; --c-surface-container-highest: 46 94 71;
   --c-on-surface: 243 248 228; --c-on-background: 243 248 228; --c-on-surface-variant: 198 214 182; --c-tertiary: 143 208 240;
   --c-dark-surface: 20 56 40; --c-dark-surface-card: 15 43 32; --c-dark-surface-card-high: 39 84 63; --c-dark-border: 74 110 90; --c-outline-variant: 143 174 140; --c-error: 255 180 171;
-  --plate-leaf: #1a4432; --plate-leaf-soft: #1f4d39; --plate-ink: #f3f8e4; --plate-hot: #f5a81c;
-  --ui-surface: #143828; --ui-card: rgb(9 32 22 / 0.60); --ui-panel: rgb(255 255 255 / 0.08); --ui-panel-high: rgb(255 255 255 / 0.16);
+  --plate-leaf: #172c24; --plate-leaf-soft: #284436; --plate-ink: #f3f8e4; --plate-hot: #f5a81c;
+  --ui-surface: #172c24; --ui-card: rgb(9 32 22 / 0.60); --ui-panel: rgb(255 255 255 / 0.08); --ui-panel-high: rgb(255 255 255 / 0.16);
   --ui-text: #f3f8e4; --ui-muted: #c6d6b6; --ui-border: rgb(255 255 255 / 0.14); --ui-control-border: #8fae8c;
   --ui-primary: #d3e67a; --ui-primary-soft: rgb(211 230 122 / 0.16); --ui-primary-label: #e4f2a4;
   --ui-action: #c6da66; --ui-action-hover: #d3e67a; --ui-action-pressed: #b4ca4f; --ui-on-action: #133a29; --ui-info: #8fd0f0; --ui-caution: #f5c05a; --ui-error: #ffb4ab; --ui-error-soft: #44241f;
   --lg-card: rgb(9 32 22 / 0.60); --lg-card-strong: rgb(9 32 22 / 0.78); --lg-panel: rgb(255 255 255 / 0.08); --lg-panel-high: rgb(255 255 255 / 0.16); --lg-chrome: rgb(20 56 40 / 0.72);
-  --lg-edge: rgb(255 255 255 / 0.30); --lg-edge-soft: rgb(255 255 255 / 0.16); --lg-shadow: 0 8px 20px rgb(0 0 0 / 0.35);
+  --lg-edge: rgb(255 255 255 / 0.30); --lg-edge-soft: rgb(255 255 255 / 0.16); --lg-shadow: 0 3px 10px rgb(0 0 0 / 0.23);
   --lg-field: linear-gradient(97deg, transparent 0 62.6%, rgb(120 180 140 / 0.35) 63.1% 63.5%, transparent 64.2%), repeating-linear-gradient(160deg, rgb(0 0 0 / 0.10) 0 1px, transparent 1px 7px), linear-gradient(170deg, #1f4d39, #14382a);
 }
 [data-look="plate"] .app-nav-fab > .material-symbols-outlined, [data-look="plate"] .ui-primary-button { color: var(--ui-on-action); }
@@ -56,7 +54,7 @@
 [data-look="plate"] :is(.font-heading, .font-display, h1, h2, h3, .ui-primary-button, .quick-add-action-label, .quick-add-more-label > :first-child) { font-family: var(--ui-font-heading); }
 [data-look="plate"] :is(.nutrition-header, .app-header, .onboarding-header, header.sticky:not(.plate-header)) { background: var(--lg-chrome); border-color: transparent; }
 .settings-look-sample { width: 44px; height: 44px; border-radius: 12px; border: 1px solid rgb(0 0 0 / 0.15); }
-.settings-look-sample.is-plate { background: radial-gradient(circle, #f6fae4 0 8px, #dcea9e 9px 12px, #f6fae4 13px 14px, #c6da66 15px); }
+.settings-look-sample.is-plate { background: radial-gradient(circle, #e5eebc 0 8px, #c4d78a 9px 12px, #f6fae4 13px 14px, #e5ebde 15px); }
 .settings-look-sample.is-classic { background: radial-gradient(circle at 20% 15%, #a9ebc6, transparent 60%), radial-gradient(circle, transparent 9px, #006d36 10px 13px, transparent 14px), #effdf4; }
 
 /* header */
@@ -84,8 +82,8 @@
 .plate-item.is-above .plate-label { bottom: auto; top: -5px; }
 .plate-label b { font: 700 15px var(--ui-font-heading); }
 .plate-glass { position: absolute; aspect-ratio: 1; z-index: 1; display: grid; place-content: center; justify-items: center; text-align: center; border-radius: 50%; pointer-events: none;
-  background: radial-gradient(circle, rgb(255 255 255 / 0.46) 0 56%, rgb(255 255 255 / 0.10) 66%, rgb(255 255 255 / 0.20) 100%);
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.65), inset 3px 5px 5px rgb(255 255 255 / 0.85), inset -3px -5px 6px rgb(255 255 255 / 0.70), inset 0 0 26px rgb(255 255 255 / 0.35), 0 12px 22px rgb(40 60 10 / 0.28);
+  background: radial-gradient(circle, #e7efc3 0 56%, #cbdc92 66%, #e5ecbc 100%);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.8), inset 2px 3px 5px rgb(255 255 255 / 0.70), inset -2px -3px 5px rgb(255 255 255 / 0.44), 0 6px 14px rgb(40 60 10 / 0.16);
   -webkit-backdrop-filter: blur(3px) saturate(125%); backdrop-filter: blur(3px) saturate(125%); }
 .plate-glass::before { content: ""; position: absolute; inset: 16.5%; border-radius: 50%; box-shadow: inset 1.5px 2px 3px rgb(60 80 10 / 0.22), inset -1.5px -2px 3px rgb(255 255 255 / 0.80); }
 .dark .plate-glass { background: radial-gradient(circle, rgb(16 48 35 / 0.72) 0 56%, rgb(255 255 255 / 0.05) 66%, rgb(255 255 255 / 0.12)); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.25), inset 2px 3px 4px rgb(255 255 255 / 0.35), inset -2px -3px 4px rgb(255 255 255 / 0.22), 0 12px 24px rgb(0 0 0 / 0.4); }
@@ -130,4 +128,4 @@
 [data-look="plate"] .scan-review-grid { gap: 10px 18px; }
 [data-look="plate"] .scan-review-grid .ui-field { padding: 4px 2px; background: none; border: 0; border-bottom: 2px solid var(--ui-control-border); border-radius: 0; box-shadow: none; font: 700 22px var(--ui-font-heading); }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .plate-glass { background-color: rgb(255 255 255 / 0.55); } }
-@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) { :root:root[data-look="plate"] { --lg-field: #c6da66; --lg-card: #f4f8e2; --lg-card-strong: #f8fbec; --lg-panel: #e8f0c8; } :root:root[data-look="plate"].dark { --lg-field: #143828; --lg-card: #0f2b20; --lg-card-strong: #0f2b20; --lg-panel: #234536; } .plate-glass { background: #f4f8e2; } .dark .plate-glass { background: #0f2b20; } }
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) { :root:root[data-look="plate"] { --lg-field: #e5ebde; --lg-card: #faf8ee; --lg-card-strong: #faf8ee; --lg-panel: #eef0e5; } :root:root[data-look="plate"].dark { --lg-field: #143828; --lg-card: #0f2b20; --lg-card-strong: #0f2b20; --lg-panel: #234536; } .plate-glass { background: #f4f8e2; } .dark .plate-glass { background: #0f2b20; } }

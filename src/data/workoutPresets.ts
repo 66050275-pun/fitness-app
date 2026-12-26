@@ -14,7 +14,7 @@ export const WORKOUT_PRESETS: WorkoutPreset[] = [
       { name: 'Bench Press', muscleGroup: 'Chest & Triceps', defaultSets: 3, defaultReps: 10, restSeconds: 90 },
       { name: 'Lat Pulldown', muscleGroup: 'Lats & Upper Back', defaultSets: 3, defaultReps: 10, restSeconds: 60 },
       { name: 'Romanian Deadlift', muscleGroup: 'Hamstrings & Glutes', defaultSets: 3, defaultReps: 10, restSeconds: 90 },
-      { name: 'Plank', muscleGroup: 'Core Stability', defaultSets: 3, defaultReps: 45, restSeconds: 45 }
+      { name: 'Plank', muscleGroup: 'Core Stability', defaultSets: 3, defaultReps: 0, measurement: 'duration', defaultDurationSeconds: 45, restSeconds: 45 }
     ]
   },
   {
@@ -76,12 +76,15 @@ export function createWorkoutExercisesFromPreset(preset: Pick<WorkoutPreset, 'id
     name: ex.name,
     muscleGroup: ex.muscleGroup,
     targetSets: ex.defaultSets,
-    targetReps: ex.defaultReps,
+    targetReps: ex.measurement === 'duration' ? 0 : ex.defaultReps,
+    measurement: ex.measurement ?? 'reps',
+    ...(ex.measurement === 'duration' ? { targetDurationSeconds: ex.defaultDurationSeconds ?? 45 } : {}),
     restSeconds: ex.restSeconds,
     sets: Array.from({ length: ex.defaultSets }, (_, sIdx) => ({
       setNumber: sIdx + 1,
-      targetReps: ex.defaultReps,
-      actualReps: ex.defaultReps,
+      targetReps: ex.measurement === 'duration' ? 0 : ex.defaultReps,
+      actualReps: ex.measurement === 'duration' ? 0 : ex.defaultReps,
+      ...(ex.measurement === 'duration' ? { targetDurationSeconds: ex.defaultDurationSeconds ?? 45, actualDurationSeconds: 0 } : {}),
       weightKg: 0,
       completed: false
     }))

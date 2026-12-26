@@ -10,7 +10,7 @@ export interface OverloadRecommendation {
   estimatedOneRepMaxKg: number;
 }
 
-type ExerciseIdentity = Pick<WorkoutExercise, 'name'> & Partial<Pick<WorkoutExercise, 'muscleGroup'>>;
+type ExerciseIdentity = Pick<WorkoutExercise, 'name'> & Partial<Pick<WorkoutExercise, 'muscleGroup' | 'measurement'>>;
 
 const MAX_WEIGHT_KG = 1_000;
 const MAX_REPS = 100;
@@ -28,7 +28,7 @@ export class ProgressiveOverloadService {
    * Preserve name-based protection for legacy/custom exercises without metadata.
    */
   public static isSupportedExercise(exercise: ExerciseIdentity): boolean {
-    if (!exercise || typeof exercise.name !== 'string' || !exercise.name.trim()) return false;
+    if (!exercise || exercise.measurement === 'duration' || typeof exercise.name !== 'string' || !exercise.name.trim()) return false;
     const catalog = findCatalogExercise(exercise.name);
     if (catalog && (catalog.exerciseType !== 'weight_reps' || ['Bodyweight', 'Resistance Band'].includes(catalog.equipment))) return false;
     const name = normalizeName(exercise.name);

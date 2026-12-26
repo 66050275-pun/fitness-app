@@ -1,3 +1,4 @@
+import { canEditMeal } from '../../utils/mealEdit.ts';
 import { renderMealInfoButton } from '../Food/FoodSourceNote.ts';
 import { renderPhotoImage } from '../Food/FoodThumbnail.ts';
 import { renderCheckInChoices } from '../Food/MealCheckInControls.ts';
@@ -9,7 +10,7 @@ import { isDetailedMode } from '../../utils/displayMode.ts';
 import { renderAnalysisDetails } from '../FoodScan/AnalysisDetails.ts';
 import { formatDisplayNumber } from '../../utils/safeNumbers.ts';
 import { getMealMicronutrientsForDisplay, getMealNutrientForDisplay } from '../../utils/mealNutritionDisplay.ts';
-import { mealLabel, mealDescription } from '../../i18n/foodLabels.ts';
+import { mealLabel, mealDescription, portionLabel } from '../../i18n/foodLabels.ts';
 import { tr, trHtml } from '../../i18n/index.ts';
 import { escapeHtml } from '../../utils/sanitize.ts';
 import { htmlJsArg } from '../../utils/sanitize.ts';
@@ -45,7 +46,8 @@ function sharedOrigin(meal: MealItem): string {
   const { fraction, amountLabel } = meal.sharedTableRef!;
   const parts = 1 / fraction;
   const share = fraction >= 1 ? tr('Whole dish') : Math.abs(parts - Math.round(parts)) < 0.001 ? `1/${Math.round(parts)}` : `${Math.round(fraction * 100)}%`;
-  return amountLabel ? tr('Shared dish: your share {0} of {1}', share, amountLabel) : tr('Shared dish: your share {0}', share);
+  const origin = amountLabel ? tr('Shared dish: your share {0} of {1}', share, amountLabel) : tr('Shared dish: your share {0}', share);
+  return meal.editedAfterLogging?.includes('portion') ? tr('Original log: {0}', origin) : origin;
 }
 
 export function renderMealDetailModal(): string {
@@ -62,6 +64,11 @@ export function renderMealDetailModal(): string {
 
   // Simple mode folds these two sections away; everything else in the dialog stays the same.
   const detailed = isDetailedMode();
+  const canEdit = canEditMeal(meal);
+  const edited = !!meal.editedAfterLogging?.length;
+  const portionText = meal.portion && typeof meal.portion.servingDescription === 'string' ? portionLabel(meal.portion, meal.foodSource === 'built_in') : meal.category;
+  const editAction = (css: string, text = false) => canEdit ? `<button id="meal-detail-edit" type="button" class="${css}" onclick="window.openMealEdit(${htmlJsArg(meal.id)})" aria-label="${trHtml('Edit Meal')}" aria-haspopup="dialog">
+    <span class="material-symbols-outlined" aria-hidden="true">edit</span>${text ? `<span>${trHtml('Edit Meal')}</span>` : ''}</button>` : '';
   const savedAnalysis = `${meal.scanAnalysis ? `
             <section class="phasic-tool-card flex flex-col gap-3">
               <h3 class="font-heading font-bold text-base">${trHtml('Saved scan analysis')}</h3>
@@ -70,6 +77,7 @@ export function renderMealDetailModal(): string {
               <p class="text-sm">${meal.scanAnalysis.reviewedCookingFatGrams === null ? trHtml('Cooking fat: not estimated')
                 : trHtml('{0} g cooking fat included', formatDisplayNumber(meal.scanAnalysis.reviewedCookingFatGrams))}</p>
               ${meal.scanAnalysis.source === 'ai_estimate' ? `
+                <p class="phasic-tool-muted text-sm">${trHtml('Original AI food name: {0}', meal.scanAnalysis.originalFoodName)}</p>
                 <p class="phasic-tool-muted text-sm">${trHtml('Original AI portion: {0}', meal.scanAnalysis.originalServingDescription)}</p>
                 <div class="overflow-x-auto"><table class="w-full text-sm text-left">
                   <caption class="sr-only">${trHtml('Original estimate and saved nutrition')}</caption>
@@ -85,7 +93,8 @@ export function renderMealDetailModal(): string {
                 ${meal.scanAnalysis.confidence !== null ? `<p class="phasic-tool-muted text-sm">${trHtml('Analysis confidence: {0}%', formatDisplayNumber(meal.scanAnalysis.confidence * 100, 0))}</p>` : ''}
               ` : ''}
               ${meal.scanAnalysis.editedFields.length ? `<p class="phasic-tool-muted text-sm">${trHtml('Edited before saving: {0}', meal.scanAnalysis.editedFields.map(field => tr({ name: 'Food name', servingDescription: 'Serving description', calories: 'Calories', protein: 'Protein', carbs: 'Carbs', fat: 'Total fat (g)', cookingFatGrams: 'Cooking fat included in total (g)' }[field])).join(' · '))}</p>` : ''}
-              ${meal.scanAnalysis.source === 'ai_estimate' && meal.scanAnalysis.editedFields.includes('servingDescription') && profile ? `<p class="phasic-tool-muted text-sm">${trHtml('Micronutrients refer to the original analyzed portion and were not rescaled after editing.')}</p>` : ''}
+              ${edited ? `<p class="phasic-tool-muted text-sm">${trHtml(meal.scanAnalysis.source === 'ai_estimate' ? 'Edited after logging. The original AI estimate above is unchanged.' : 'Edited after logging')}</p>` : ''}
+              ${meal.scanAnalysis.source === 'ai_estimate' && meal.scanAnalysis.editedFields.includes('servingDescription') && profile ? `<p class="phasic-tool-muted text-sm">${trHtml('Micronutrients were not rescaled during the original scan review.')}</p>` : ''}
               ${meal.scanAnalysis.originalCookingFat?.assumptions.length ? `<ul class="phasic-tool-muted text-sm list-disc pl-5">${meal.scanAnalysis.originalCookingFat.assumptions.map(text => `<li>${escapeHtml(text)}</li>`).join('')}</ul>` : ''}
               ${meal.scanAnalysis.warnings.length ? `<ul class="phasic-tool-muted text-sm list-disc pl-5">${meal.scanAnalysis.warnings.map(text => `<li>${escapeHtml(text)}</li>`).join('')}</ul>` : ''}
             </section>
@@ -123,6 +132,7 @@ export function renderMealDetailModal(): string {
               <div class="grid grid-cols-2 gap-2">
                 ${[...vitamins, ...minerals, ...otherNutrients].slice(0, 8).map(n => renderMiniNutrientCard(n)).join('')}
               </div>
+              <p class="text-xs text-ui-muted">${trHtml('Recorded nutrient values may include recipe or AI estimates.')}</p>
 
               ${isDemo ? `
                 <p class="text-xs text-amber-700 dark:text-amber-400 italic">
@@ -139,12 +149,13 @@ export function renderMealDetailModal(): string {
     return `<div id="meal-detail-modal-backdrop" class="ui-dialog-layer plate-page" data-dialog-close="window.closeMealDetail()" role="dialog" aria-modal="true" aria-labelledby="meal-modal-title">
       <div class="ui-dialog-panel plate-page-panel plate-meal-page">
         <header class="plate-head"><button type="button" class="plate-round" onclick="window.closeMealDetail()" aria-label="${trHtml('Close')}">${icon('arrow_back_ios_new')}</button><span class="plate-head-title"></span>
+          ${editAction('plate-round')}
           ${own ? `<button type="button" class="plate-round" onclick="window.pickMealPhoto('meal-photo-detail', false)" aria-label="${trHtml(meal.photoId ? 'Change photo' : 'Choose photo')}">${icon('image')}</button>` : ''}
           <button type="button" class="plate-round" onclick="window.deleteMeal(${htmlJsArg(meal.id)}); window.closeMealDetail();" aria-label="${trHtml('Remove Meal')}">${icon('delete')}</button></header>
         <div class="ui-dialog-body">
           <div class="plate-meal-top">${renderMealPicture(meal, mealLabel(meal, meal.name))}</div>
           <section class="plate-sheet plate-meal-sheet">
-            <div><h2 id="meal-modal-title">${safeName}</h2><p>${escapeHtml(formatFriendlyDate(meal.date))} ${trHtml(`plate-meal-${meal.mealType}`)} ${escapeHtml(meal.time)} ${renderMealInfoButton(meal)}</p>${note ? `<p class="plate-small">${escapeHtml(note)}</p>` : ''}</div>
+            <div><h2 id="meal-modal-title">${safeName}</h2><p>${escapeHtml(formatFriendlyDate(meal.date))} ${trHtml(`plate-meal-${meal.mealType}`)} ${escapeHtml(meal.time)} ${renderMealInfoButton(meal)}</p>${note ? `<p class="plate-small">${escapeHtml(note)}</p>` : ''}${portionText ? `<p class="plate-small">${trHtml('Recorded portion: {0}', portionText)}</p>` : ''}${edited ? `<p class="plate-small">${trHtml('Edited after logging')}</p>` : ''}</div>
             ${renderNumbers([{ value: number('calories'), label: 'kcal' }, { value: number('protein'), unit: 'g-short', label: 'plate-protein' }, { value: number('carbs'), unit: 'g-short', label: 'plate-carbs' }, { value: number('fat'), unit: 'g-short', label: 'plate-fat' }], 'is-first-large')}
             ${own ? `<div class="plate-checkin">${renderCheckInChoices('detail', meal.id, store.getState().mealCheckIns[meal.id])}${store.getState().mealCheckIns[meal.id] ? `<button id="detail-checkin-clear" type="button" class="plate-link" onclick="window.clearMealCheckIn(${htmlJsArg(meal.id)})">${trHtml('Clear check-in')}</button>` : ''}</div>` : ''}
             <details class="plate-details plate-row"><summary>${renderFilledIcon('eco')}<span>${trHtml('Vitamins and minerals')}</span>${icon('expand_more')}</summary>${nutrientSection}</details>
@@ -201,6 +212,7 @@ export function renderMealDetailModal(): string {
 
         <!-- Scrollable Content -->
         <div class="ui-dialog-body px-5 py-4 overflow-y-auto flex flex-col gap-4">
+          ${portionText || edited ? `<p class="text-xs text-ui-muted">${portionText ? trHtml('Recorded portion: {0}', portionText) : ''}${edited ? ` · ${trHtml('Edited after logging')}` : ''}</p>` : ''}
           ${meal.mealPrepRef ? `<p class="text-xs text-ui-muted">${escapeHtml(mealPrepOrigin(meal))}</p>` : ''}
           ${meal.sharedTableRef ? `<p class="text-xs text-ui-muted">${escapeHtml(sharedOrigin(meal))}</p>` : ''}
           
@@ -261,7 +273,8 @@ export function renderMealDetailModal(): string {
         </div>
 
         <!-- Footer Actions -->
-        <div class="ui-dialog-footer p-4 border-t border-outline-variant/20 flex items-center gap-2">
+        <div class="ui-dialog-footer p-4 border-t border-outline-variant/20 flex flex-wrap items-center gap-2">
+          ${editAction('ui-primary-button flex items-center justify-center gap-1 px-4 py-2.5', true)}
           <button 
             type="button" 
             onclick="window.deleteMeal(${htmlJsArg(meal.id)}); window.closeMealDetail();"

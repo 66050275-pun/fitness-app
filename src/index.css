@@ -332,6 +332,11 @@ html.ui-dialog-open, html.ui-dialog-open body { overflow: hidden; overscroll-beh
 .special-program-tool-preview > p:not(.special-program-tool-status) { color: var(--ui-muted); font-size: 13px; line-height: 1.7; }
 .special-program-tool-preview .special-program-status { width: 100%; text-align: left; }
 .special-program-tool-error { color: var(--ui-error); }
+.quick-add-grouped { display: grid; gap: 12px; }
+.quick-add-secondary-title { font-size: 14px; font-weight: 700; color: var(--ui-muted); }
+.quick-add-primary .quick-add-action-tile { border-color: var(--ui-control-border); background: var(--ui-card); }
+.quick-add-secondary .quick-add-action-tile { min-height: 88px; padding-block: 8px; gap: 4px; }
+.quick-add-secondary .quick-add-action-icon { width: 34px; height: 34px; }
 .quick-add-action-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .quick-add-action-tile {
   min-width: 0; min-height: 108px; padding: 14px 6px 12px;

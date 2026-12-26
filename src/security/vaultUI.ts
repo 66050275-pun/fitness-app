@@ -5,6 +5,7 @@ import { createPrivateVault, unlockPrivateVault, getVaultAccessState, migratePas
   onSaveStatus, retryPrivateStorage } from '../services/privateStorage.ts';
 import { browserBarColor } from '../utils/look.ts';
 import { buildBackupFile, restoreBackupFile, MAX_BACKUP_BYTES } from '../services/encryptedBackupFile.ts';
+import { exportWithBackupStatus } from '../services/backupStatus.ts';
 
 /** Native plugins are optional; browser vibration is a best-effort fallback. */
 function passcodeFeedback(failed = false): void {
@@ -32,7 +33,9 @@ function download(file: Blob) {
   anchor.href = url; anchor.download = `nutriai-encrypted-${new Date().toISOString().slice(0, 10)}.json`;
   anchor.click(); setTimeout(() => URL.revokeObjectURL(url), 60_000); // A file with full photos is large and slow to save.
 }
-export async function downloadEncryptedBackup(includeFullPhotos = false) { download(await buildBackupFile({ includeFullPhotos })); }
+export async function downloadEncryptedBackup(includeFullPhotos = false) {
+  await exportWithBackupStatus(async () => { download(await buildBackupFile({ includeFullPhotos })); });
+}
 
 /** The store is created only after decryption; recreated from durable data after every lock. */
 export async function startPrivateApp(activate: () => void, deactivate: () => void) {

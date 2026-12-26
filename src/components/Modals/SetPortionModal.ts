@@ -1,3 +1,5 @@
+import { canChangeMealNutrition, EDITABLE_MEAL_NUTRIENTS } from '../../utils/mealEdit.ts';
+import { inputNumber } from '../../services/foodScanService.ts';
 import { formatDisplayNumber } from '../../utils/safeNumbers.ts';
 import { foodLabel, portionOptionLabel } from '../../i18n/foodLabels.ts';
 import { tr, trHtml } from '../../i18n/index.ts';
@@ -28,6 +30,12 @@ export function renderSetPortionModal(): string {
   }
 
   const food = state.activePortionFood;
+  const editDraft = state.mealEditDraft;
+  const editingMeal = store.getMealBeingEdited();
+  const isEditing = !!editDraft && !!editingMeal;
+  const canEditNutrition = !!editingMeal && canChangeMealNutrition(editingMeal);
+  const editError = isEditing ? store.getMealEditPreview()?.error ?? editDraft.saveError : undefined;
+  const editScaled = isEditing ? store.getMealEditPreview(false, false)?.preview?.nutrition : undefined;
   const qty = state.activePortionQuantity;
   const unit = state.activePortionUnit;
   const mealType = state.activePortionMealType;
@@ -36,7 +44,7 @@ export function renderSetPortionModal(): string {
 
   const availableUnits = getAvailableUnitsForFood(food);
   const calcResult = store.calculateSelectedPortionNutrition();
-  const errorMsg = calcResult?.error;
+  const errorMsg = isEditing ? store.getMealEditPreview(false, false)?.error : calcResult?.error;
   const nutrition = calcResult?.nutrition;
 
   const calDisplay = nutrition?.calories !== null && nutrition?.calories !== undefined ? `${formatDisplayNumber(nutrition.calories, 0)}` : '—';
@@ -51,8 +59,8 @@ export function renderSetPortionModal(): string {
     : tr("per {0} {1}", formatDisplayNumber(food.nutritionBasis.amount), tr(food.nutritionBasis.unit));
 
   // Opened from the batch editor, the amount becomes an ingredient: no meal type, date or time.
-  const forDish = !!state.sharedDishSheet;
-  const forIngredient = !!state.mealPrepDraft || forDish;
+  const forDish = !isEditing && !!state.sharedDishSheet;
+  const forIngredient = !isEditing && (!!state.mealPrepDraft || forDish);
   const hasMicronutrients = food.nutrition.micronutrients && (
     food.nutrition.micronutrients.vitamins.length > 0 || 
     food.nutrition.micronutrients.minerals.length > 0
@@ -72,7 +80,7 @@ export function renderSetPortionModal(): string {
           <div class="flex-1">
             <div class="flex items-center gap-2">
               <span class="text-[11px] font-extrabold uppercase tracking-widest text-primary dark:text-primary-container">
-                ${trHtml("Set Portion")}
+                ${trHtml(isEditing ? "Edit Meal" : "Set Portion")}
               </span>
               ${food.brand ? `
                 <span class="px-2 py-0.2 rounded-md bg-surface-container-low dark:bg-dark-surface-card-high text-[11px] font-semibold text-ui-muted">
@@ -84,7 +92,7 @@ export function renderSetPortionModal(): string {
               ${escapeHtml(foodLabel(food, food.name))}
             </h2>
             <p class="text-xs text-ui-muted mt-0.5">
-              ${trHtml("Nutrition basis:")} <span class="font-semibold text-ui-text">${escapeHtml(foodLabel(food, basisText))}</span>
+              ${trHtml(isEditing ? "Recorded nutrition basis:" : "Nutrition basis:")} <span class="font-semibold text-ui-text">${escapeHtml(foodLabel(food, basisText))}</span>
             </p>
           </div>
 
@@ -96,8 +104,18 @@ export function renderSetPortionModal(): string {
         <!-- Scrollable Content -->
         <div class="ui-dialog-body px-5 py-4 overflow-y-auto flex flex-col gap-4">
 
+          ${isEditing ? `<div class="flex flex-col gap-2">
+            <label for="meal-edit-name" class="text-xs font-bold text-ui-text">${trHtml('Food name')}</label>
+            <input id="meal-edit-name" class="ui-field w-full px-3.5 py-2.5 rounded-xl text-sm" maxlength="200"
+              value="${escapeHtml(editDraft.name)}" oninput="window.setMealEditField('name', this.value)"
+              ${canEditNutrition ? '' : 'readonly'} aria-required="true" />
+            <p class="text-xs text-ui-muted">${trHtml('Changes apply only to this log. Your photo and check-in stay with it.')}</p>
+            ${editingMeal.mealPrepRef || editingMeal.sharedTableRef ? `<p class="text-xs text-ui-muted">${trHtml('The original batch or shared dish is not changed.')}</p>` : ''}
+            ${!canEditNutrition ? `<p class="text-xs text-ui-muted">${trHtml('Only the logging details can be changed for this cooking fat estimate.')}</p>` : ''}
+          </div>` : ''}
+
           <!-- Quantity & Unit Inputs -->
-          <div class="bg-surface-container-low dark:bg-dark-surface-card-high p-4 rounded-2xl border border-outline-variant/30 flex flex-col gap-3">
+          ${isEditing && !canEditNutrition ? '' : `<div class="bg-surface-container-low dark:bg-dark-surface-card-high p-4 rounded-2xl border border-outline-variant/30 flex flex-col gap-3">
             <div class="flex items-center justify-between">
               <label for="set-portion-qty-input" class="text-xs font-bold text-on-surface dark:text-white">
                 ${trHtml("Portion Size")}
@@ -167,8 +185,8 @@ export function renderSetPortionModal(): string {
             <!-- Error Banner if conversion not possible -->
             <p id="set-portion-conversion-error" class="nutrition-field-error" role="alert">${errorMsg ? trHtml(errorMsg) : ''}</p>
 
-          </div>
-          ${!forIngredient && canHaveVariant(food, state.recentFoods) ? `<button type="button" id="set-portion-variant" class="variant-chip" onclick="window.openDishVariant(${htmlJsArg(food.id)})">
+          </div>`}
+          ${!isEditing && !forIngredient && canHaveVariant(food, state.recentFoods) ? `<button type="button" id="set-portion-variant" class="variant-chip" onclick="window.openDishVariant(${htmlJsArg(food.id)})">
             <span class="material-symbols-outlined" aria-hidden="true">tune</span>${trHtml('Make it my version')}</button>` : ''}
 
           <!-- Dynamic Nutrition Calculation Card -->
@@ -177,8 +195,8 @@ export function renderSetPortionModal(): string {
               <span class="text-[11px] font-extrabold uppercase tracking-wider text-ui-muted">
                 ${trHtml("Nutrition for this portion")}
               </span>
-              ${renderFoodInfoButton(food, 'portion')}
-              ${hasMicronutrients ? `
+              ${!isEditing ? renderFoodInfoButton(food, 'portion') : ''}
+              ${!isEditing && hasMicronutrients ? `
                 <button 
                   type="button" 
                   onclick="window.openNutrientsFromCatalog(${htmlJsArg(food.id)})"
@@ -190,7 +208,22 @@ export function renderSetPortionModal(): string {
               ` : ''}
             </div>
 
-            <div class="ui-stat-grid grid grid-cols-4 gap-2 text-center pt-1">
+            ${isEditing && canEditNutrition ? `
+            <p class="text-xs text-ui-muted">${trHtml('Changing the portion scales the previously recorded nutrition. No new AI analysis is performed.')}</p>
+            <p class="text-xs text-ui-muted">${trHtml('Edit totals for the chosen portion. Blank means unknown; zero means none. Manual totals stay as entered if you change the portion again.')}</p>
+            <div class="grid grid-cols-2 gap-2">
+              ${EDITABLE_MEAL_NUTRIENTS.map(field => {
+                const label = trHtml({ calories: 'Calories', protein: 'Protein', carbs: 'Carbs', fat: 'Fat' }[field]);
+                const value = editDraft.overrides[field] ?? inputNumber(editScaled?.[field] ?? null);
+                return `<label class="flex flex-col gap-1 text-xs font-semibold text-ui-muted" for="meal-edit-${field}">${label} (${trHtml(field === 'calories' ? 'kcal' : 'g')})
+                  <input id="meal-edit-${field}" type="text" inputmode="decimal" maxlength="80" class="ui-field w-full px-3 py-2.5 rounded-xl text-sm"
+                    value="${escapeHtml(value)}" aria-describedby="meal-edit-error" oninput="window.setMealEditField('${field}', this.value)" />
+                </label>`;
+              }).join('')}
+            </div>
+            ${Object.keys(editDraft.overrides).length ? `<button id="meal-edit-reset-nutrition" type="button" class="ui-text-button self-start" onclick="window.resetMealEditNutrition()">${trHtml('Use scaled saved values')}</button>` : ''}
+            ${editingMeal.scanAnalysis ? `<p class="text-xs text-ui-muted">${trHtml('The original scan estimate stays in the meal details. A manual fat correction may leave the cooking fat estimate unknown.')}</p>` : ''}
+            ` : `<div class="ui-stat-grid grid grid-cols-4 gap-2 text-center pt-1">
               <div class="p-2.5 rounded-xl bg-surface-container-lowest dark:bg-dark-surface-card border border-outline-variant/30">
                 <span class="text-[11px] font-bold text-ui-muted block uppercase">${trHtml("Calories")}</span>
                 <span class="ui-number font-heading font-extrabold text-base text-primary dark:text-primary-container block mt-0.5">
@@ -216,14 +249,14 @@ export function renderSetPortionModal(): string {
                   ${fatDisplay}
                 </span>
               </div>
-            </div>
+            </div>`}
             ${fiberKnown || sodiumKnown ? `
               <div class="flex flex-wrap gap-x-4 gap-y-1.5 pt-1 text-xs text-ui-muted">
                 ${fiberKnown ? `<span>${trHtml('Fiber')}: <strong class="ui-number text-ui-text">${formatDisplayNumber(nutrition!.fiber!)} ${trHtml('g')}</strong></span>` : ''}
                 ${sodiumKnown ? `<span>${trHtml('Sodium')}: <strong class="ui-number text-ui-text">${formatDisplayNumber(nutrition!.sodium!, 0)} ${trHtml('mg')}</strong></span>` : ''}
               </div>
             ` : ''}
-            ${renderFoodSourceNote(food)}
+            ${!isEditing ? renderFoodSourceNote(food) : ''}
           </div>
 
           ${forIngredient ? '' : `
@@ -278,12 +311,13 @@ export function renderSetPortionModal(): string {
               </div>
             </div>
           </div>
-          ${renderPhotoRow('portion')}`}
+          ${isEditing ? '' : renderPhotoRow('portion')}`}
 
         </div>
 
         <!-- Footer Action CTA -->
-        <div class="ui-dialog-footer p-4 bg-surface-container-lowest dark:bg-dark-surface-card border-t border-outline-variant/20 flex gap-2.5">
+        <div class="ui-dialog-footer p-4 bg-surface-container-lowest dark:bg-dark-surface-card border-t border-outline-variant/20 flex flex-wrap gap-2.5">
+          ${isEditing ? `<p id="meal-edit-error" class="nutrition-field-error w-full" role="alert">${editError ? trHtml(editError) : ''}</p>` : ''}
           <button 
             type="button" 
             onclick="window.closeSetPortionModal()" 
@@ -294,12 +328,12 @@ export function renderSetPortionModal(): string {
           <button 
             type="button" 
             id="set-portion-submit-btn"
-            onclick="${forDish ? 'window.addSharedTableFood()' : forIngredient ? 'window.addMealPrepIngredient()' : 'window.confirmAddPortionToDiary()'}" 
-            ${(errorMsg || qty <= 0 || store.photoDrafts.get('portion').busy) ? 'disabled' : ''}
+            onclick="${isEditing ? 'window.saveMealEdit()' : forDish ? 'window.addSharedTableFood()' : forIngredient ? 'window.addMealPrepIngredient()' : 'window.confirmAddPortionToDiary()'}"
+            ${(isEditing ? !!store.getMealEditPreview()?.error : errorMsg || qty <= 0 || store.photoDrafts.get('portion').busy) ? 'disabled' : ''}
             class="ui-primary-button flex-1 flex items-center justify-center gap-1.5"
           >
-            <span class="material-symbols-outlined text-[18px]">add_circle</span>
-            <span>${trHtml(forDish ? 'Add dish' : forIngredient ? 'Add ingredient' : 'Add to Diary')}</span>
+            <span class="material-symbols-outlined text-[18px]">${isEditing ? 'save' : 'add_circle'}</span>
+            <span>${trHtml(isEditing ? 'Save changes' : forDish ? 'Add dish' : forIngredient ? 'Add ingredient' : 'Add to Diary')}</span>
           </button>
         </div>
 

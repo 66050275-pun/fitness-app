@@ -14,7 +14,7 @@ for (const host of ['mobile', 'Streamlit iframe'] as const) {
           calories: 234.567891, protein: 2.1, carbs: 31.5, fat: 0.2 },
       ];
       localStorage.setItem('nutriai_app_data_v2', JSON.stringify({ schemaVersion: 5,
-        onboardingState: { status: 'completed', currentStep: 6 }, meals, customFoods: [], recentFoods: [],
+        onboardingState: { status: 'completed', currentStep: 6 }, userPreferences: { look: 'classic', language: 'en' }, meals, customFoods: [], recentFoods: [],
         nutritionGoals: { calorieTarget: 2310, proteinTarget: 231, carbsTarget: 308, fatTarget: 77, waterTarget: 2000 },
         userProfile: { displayName: 'NUMERIC-TEST', biologicalSex: 'female', birthDate: '1990-01-01', heightCm: 165, weightKg: 60 },
         waterByDate: {}, burnedByDate: {}, weightHistory: [] }));
@@ -26,10 +26,11 @@ for (const host of ['mobile', 'Streamlit iframe'] as const) {
       (document.getElementById('preview') as HTMLIFrameElement).style.width = '100%';
     });
     const app = embedded ? page.frameLocator('#preview') : page;
-    await app.locator('#vault-password').fill('synthetic-numeric-passphrase');
-    await app.locator('#vault-confirm').fill('synthetic-numeric-passphrase');
-    await app.locator('#vault-form button').click();
-    await expect(app.locator('.macro-summary')).toBeVisible();
+    await expect(app.locator('#vault-keypad')).toBeVisible();
+    for (const digit of '135792') await app.locator(`[data-vault-digit="${digit}"]`).click();
+    await expect(app.locator('#vault-heading')).toContainText('Re-enter your passcode');
+    for (const digit of '135792') await app.locator(`[data-vault-digit="${digit}"]`).click();
+    await expect(app.locator('[aria-labelledby="dashboard-macros-title"]')).toBeVisible();
 
     const call = async (name: string, ...args: unknown[]) => app.locator('body').evaluate((_, { name, args }) => {
       (window as any)[name](...args);
@@ -45,10 +46,10 @@ for (const host of ['mobile', 'Streamlit iframe'] as const) {
           await call('setAppTheme', theme);
           await call('navigateApp', 'dashboard');
           await expect(app.locator('html')).toHaveAttribute('lang', language);
-          await expect(app.locator('.macro-card-reading > span:first-child')).toHaveText(['4.1', '53.8', '0.3']);
+          await expect(app.locator('.dashboard-macro-reading > strong')).toHaveText([/^4\.1\s/, /^53\.8\s/, /^0\.3\s/]);
           // Wait for the incoming screen animation before measuring geometry.
-          await app.locator('.macro-summary').evaluate(() => new Promise(resolve => setTimeout(resolve, 250)));
-          const contained = await app.locator('.macro-card').evaluateAll(cards => cards.every(card => {
+          await app.locator('[aria-labelledby="dashboard-macros-title"]').evaluate(() => new Promise(resolve => setTimeout(resolve, 250)));
+          const contained = await app.locator('.dashboard-macro').evaluateAll(cards => cards.every(card => {
             const bounds = card.getBoundingClientRect();
             return [...card.querySelectorAll('span')].every(label => {
               const range = document.createRange(); range.selectNodeContents(label);
@@ -57,8 +58,8 @@ for (const host of ['mobile', 'Streamlit iframe'] as const) {
           }));
           expect(contained).toBe(true);
           await call('navigateApp', 'diary');
-          await expect(app.locator('.ui-stat-grid').first()).toContainText('0.3');
-          await expect(app.locator('.ui-stat-grid').first()).not.toContainText('0.300000');
+          await expect(app.locator('.diary-summary-grid')).toContainText('0.3');
+          await expect(app.locator('.diary-summary-grid')).not.toContainText('0.300000');
           await call('openMealDetail', 'numeric-one');
           await expect(app.locator('#meal-detail-modal-backdrop .ui-stat-grid')).toContainText('0.1');
           await call('closeMealDetail');

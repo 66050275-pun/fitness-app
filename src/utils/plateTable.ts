@@ -15,7 +15,7 @@ const EDGE = 8;
 const MIN_DISH = 72;
 /** The number of calories left has to fit on the empty plate. */
 const MIN_PLATE = 136;
-const MAX_PLATE = 300;
+const MAX_PLATE = 225; // Compact Home: 25% smaller, without shrinking the tap targets for meal dishes.
 
 function place(dishes: readonly TableDish[], left: number, scale: number, start = -135, pull = 0.97): TableLayout {
   const plateR = left > 0 ? Math.min(MAX_PLATE, Math.max(MIN_PLATE, 2 * scale * Math.sqrt(left))) / 2 : 0;

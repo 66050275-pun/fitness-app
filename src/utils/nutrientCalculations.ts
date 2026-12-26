@@ -382,7 +382,7 @@ export function aggregateDailyMicronutrients(
 
     const roundedAmount = Math.round(val.totalAmount * 10_000) / 10_000;
     const dv = calculateDailyValuePercent(roundedAmount, val.unit, key);
-    const evalResult = evaluateNutrientStatus(roundedAmount, val.unit, config, true);
+    const evalResult = evaluateNutrientStatus(roundedAmount, val.unit, config, val.mealsCount === totalMealsInDay);
 
     aggregatedList.push({
       key,
@@ -518,7 +518,7 @@ export function calculateMicronutrientTrends(
   allConfigs.forEach(config => {
     const data = nutrientAgg.get(config.key);
     const mealsReporting = data?.mealsReporting || 0;
-    const hasEnoughCoverage = mealsReporting >= options.minMealsThreshold;
+    const hasEnoughCoverage = mealsReporting >= options.minMealsThreshold && mealsReporting === totalLoggedMeals && (data?.daysWithIntake.size ?? 0) >= Math.max(3, Math.ceil(dateKeys.length * 0.6));
 
     // Average only recorded dates: an unreported day must not become zero intake.
     const daysCount = data?.daysWithIntake.size ?? 0;
