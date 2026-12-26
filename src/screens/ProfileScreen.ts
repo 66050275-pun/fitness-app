@@ -18,6 +18,9 @@ import { APP_METADATA } from '../data/appConfig';
 import { isBillingAvailable } from '../services/streamlitFoodAnalysis';
 import { formatWeight } from '../utils/unitConversions';
 import { escapeHtml } from '../utils/sanitize';
+import { renderPlateHead } from '../components/Navigation/PlateHeader.ts';
+import { renderTargetPlate } from '../components/Plate/platePages.ts';
+import { isPlateLook } from '../utils/look.ts';
 import { renderDataSources } from '../components/Food/FoodSourceNote.ts';
 
 export function renderProfileScreen(): string {
@@ -58,6 +61,7 @@ export function renderProfileScreen(): string {
       label: tr("Personal Information"),
       description: currentWeightFormatted !== '--' ? tr("Weight: {0}", currentWeightFormatted) : tr("Profile & biometric details"),
       icon: 'person',
+      status: isPlateLook() && currentWeightFormatted !== '--' ? currentWeightFormatted : undefined,
       action: "window.openProfileSubpage('personal_info')"
     }),
     renderProfileMenuRow({
@@ -89,7 +93,7 @@ export function renderProfileScreen(): string {
       label: tr("Weight History"),
       description: tr("{0} recorded measurement{1}", weightCount, weightCount !== 1 ? 's' : ''),
       icon: 'monitoring',
-      status: `${weightCount}`,
+      status: isPlateLook() ? tr("{0} times", weightCount) : `${weightCount}`,
       action: "window.openProfileSubpage('weight_history')"
     }),
     renderProfileMenuRow({
@@ -225,7 +229,8 @@ export function renderProfileScreen(): string {
   return `
     <div class="profile-screen flex flex-col min-h-screen bg-surface dark:bg-dark-surface transition-colors">
       
-      <!-- Top App Bar -->
+      ${isPlateLook() ? renderPlateHead({ title: tr('Profile'), back: { onclick: "window.navigateApp('dashboard')", label: 'Back to Home', id: 'profile-back' },
+        action: `<button type="button" class="plate-pill" onclick="window.openProfileSubpage('personal_info')">${trHtml('Edit')}</button>` }) : `<!-- Top App Bar -->
       <header class="sticky top-0 z-40 bg-surface/90 dark:bg-dark-surface/90 backdrop-blur-md px-screen-gutter pt-4 pb-3 flex items-center justify-between border-b border-outline-variant/20">
         <div class="flex items-center gap-2">
           <button 
@@ -246,12 +251,16 @@ export function renderProfileScreen(): string {
         >
           ${trHtml("Edit Profile")}
         </button>
-      </header>
+      </header>`}
 
       <!-- Main Canvas -->
       <main class="px-screen-gutter flex flex-col gap-5 pt-4">
         
         <!-- 1. Profile Header / Identity Card -->
+        ${isPlateLook() ? `${renderTargetPlate(store.getEffectiveNutritionGoals(), displayName, goalLabel)}
+        <div class="plate-photo-row"><input id="profile-photo-input" type="file" accept="image/jpeg,image/png,image/webp" class="sr-only" onchange="window.handleProfilePhotoSelected(this)">
+          <button type="button" onclick="document.getElementById('profile-photo-input')?.click()">${profileImageUrl ? `<img src="${escapeHtml(profileImageUrl)}" width="32" height="32" alt="">${trHtml('Change profile photo')}` : trHtml('Add a profile photo')}</button>
+          ${profileImageUrl ? `<button type="button" onclick="window.removeProfilePhoto()">${trHtml('Remove photo')}</button>` : ''}</div>` : `
         <section class="bg-surface-container-lowest dark:bg-dark-surface-card rounded-2xl p-4 border border-outline-variant/30 shadow-ambient flex items-center justify-between gap-3">
           <div class="flex items-center gap-3.5 min-w-0">
             <button type="button" onclick="document.getElementById('profile-photo-input')?.click()" aria-label="${trHtml("Change profile photo")}" class="relative w-14 h-14 overflow-hidden rounded-full bg-gradient-to-tr from-primary to-primary-container text-on-primary flex items-center justify-center shadow-md border-2 border-surface dark:border-dark-surface shrink-0 cursor-pointer hover:scale-105 transition-transform">
@@ -287,7 +296,7 @@ export function renderProfileScreen(): string {
           >
             <span class="material-symbols-outlined" aria-hidden="true">chevron_right</span>
           </button>
-        </section>
+        </section>`}
 
         ${creditsRow ? renderProfileMenuSection({ id: 'section-ai-credits', rowsHtml: creditsRow }) : ''}
 

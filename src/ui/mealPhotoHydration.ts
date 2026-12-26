@@ -12,6 +12,15 @@ async function fillThumb(image: HTMLImageElement): Promise<void> {
   image.hidden = !url;
 }
 
+/** A large plate on Home: the small photo first, then the full one while it is still kept. */
+async function fillSharp(image: HTMLImageElement): Promise<void> {
+  const id = image.dataset.mealPhotoSharp!;
+  const url = (await getPhotoInfo(id).catch(() => null))?.full ? await getPhotoUrl(id).catch(() => null) : null;
+  if (!url || !image.isConnected) return;
+  image.src = url;
+  image.hidden = false;
+}
+
 async function fillFull(figure: HTMLElement): Promise<void> {
   const id = figure.dataset.mealPhotoFull!;
   const image = figure.querySelector('img')!;
@@ -50,7 +59,7 @@ export function hydrateMealPhotos(refresh = false): void {
   const pending = refresh ? '' : ':not([data-hydrated])';
   for (const image of document.querySelectorAll<HTMLImageElement>(`img[data-meal-photo-thumb]${pending}`)) {
     image.dataset.hydrated = '';
-    void fillThumb(image);
+    void fillThumb(image).then(() => image.dataset.mealPhotoSharp ? fillSharp(image) : undefined);
   }
   for (const figure of document.querySelectorAll<HTMLElement>(`[data-meal-photo-full]${pending}`)) {
     figure.dataset.hydrated = '';

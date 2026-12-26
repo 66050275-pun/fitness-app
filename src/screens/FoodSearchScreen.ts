@@ -8,6 +8,10 @@ import { htmlJsArg, escapeHtml } from '../utils/sanitize';
 import { renderFoodInfoButton, renderFoodSourceNote, renderListInfoButton, renderOffAttribution, renderOffPhotoCredit, renderOffShortCredit } from '../components/Food/FoodSourceNote.ts';
 import { isOffLibraryOn, offCopyDate } from '../services/streamlitFoodAnalysis.ts';
 import { renderFoodThumbnail } from '../components/Food/FoodThumbnail.ts';
+import { isPlateLook } from '../utils/look.ts';
+import { renderPlateFoodRow } from '../components/Plate/plateFoodRow.ts';
+import { renderFilledIcon } from '../components/Plate/plateIcons.ts';
+import { renderPlateHead } from '../components/Navigation/PlateHeader.ts';
 import { renderFoodEntryHeader } from '../components/Food/FoodEntryHeader.ts';
 import { calculatePortionMultiplier, scaleNutritionForPortion } from '../utils/portionCalculations.ts';
 
@@ -55,6 +59,7 @@ export function renderFoodSearchScreen(): string {
   const frequentlyUsed = store.getFrequentlyUsedFoods();
   const customFoods = store.getCustomFoods();
   const query = state.foodSearchQuery || '';
+  if (isPlateLook()) return renderPlateSearch(query, activeTab, recentFoods, frequentlyUsed, customFoods);
 
   return `
     <div class="nutrition-screen food-search-screen flex flex-col min-h-screen">
@@ -152,6 +157,34 @@ export function renderFoodSearchScreen(): string {
   `;
 }
 
+/** The plate look. A search looks in all foods, so that tab is the one shown as chosen. */
+const isTabOn = (tab: string, query: string, activeTab: string): boolean =>
+  query.trim() ? isPlateLook() && tab === 'allFoods' : activeTab === tab;
+
+function renderPlateSearch(query: string, activeTab: 'recent' | 'myFoods' | 'allFoods', recentFoods: RecentFoodEntry[],
+  frequentlyUsed: { food: FoodDefinition; entry: RecentFoodEntry }[], customFoods: FoodDefinition[]): string {
+  const tab = (id: 'recent' | 'myFoods' | 'allFoods', label: string) => `<button type="button" id="food-search-tab-${id}" aria-pressed="${isTabOn(id, query, activeTab)}" onclick="window.setFoodSearchTab('${id}')">${trHtml(label)}</button>`;
+  return `<div class="nutrition-screen food-search-screen plate-screen flex flex-col min-h-screen">
+    ${renderPlateHead({ title: tr('Search Food'), back: { onclick: "window.navigateApp('dashboard')", label: 'Back to Dashboard', id: 'food-entry-back' } })}
+    <main class="plate-main plate-search">
+      <div class="plate-search-field plate-pill"><span class="material-symbols-outlined" aria-hidden="true">search</span>
+        <input type="text" id="food-search-input" maxlength="120" value="${escapeHtml(query)}" aria-label="${trHtml('Search foods')}" aria-describedby="food-search-hint" enterkeyhint="search" autocomplete="off"
+          placeholder="${trHtml('Name, brand or barcode')}" oninput="window.handleFoodSearchInput(this.value)">
+        <button type="button" id="food-search-clear" aria-label="${trHtml('Clear search')}" onclick="const inp = document.getElementById('food-search-input'); if(inp){ inp.value = ''; window.handleFoodSearchInput(''); inp.focus(); }">${renderFilledIcon('cancel')}</button></div>
+      <p id="food-search-hint" class="sr-only">${trHtml('Search in Thai or English; words can be in any order.')}</p>
+      <div class="plate-segments" role="group" aria-label="${trHtml('Food collections')}">${tab('recent', 'Recent')}${tab('myFoods', 'plate-my-foods')}${tab('allFoods', 'plate-all-foods')}</div>
+      <span id="food-search-announcement" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></span>
+      <div id="food-search-content-area">${query.trim() ? renderAllFoodsTab(query) : renderTabContent(activeTab, recentFoods, frequentlyUsed, customFoods)}</div>
+      ${renderPackagedArea()}
+      <section class="plate-not-found" aria-labelledby="food-not-found"><h2 id="food-not-found" class="plate-h2">${trHtml('Not what you want?')}</h2><div>
+        <button type="button" id="food-search-online" class="plate-pill" onclick="const d = document.getElementById('online-food-search-disclosure'); if (d instanceof HTMLDetailsElement) { d.open = true; d.querySelector('summary')?.focus(); d.scrollIntoView({ block: 'nearest' }); }"><span class="material-symbols-outlined" aria-hidden="true">language</span>${trHtml('Products online')}</button>
+        <button type="button" id="food-search-new" class="plate-pill" onclick="window.openCreateCustomFood()"><span class="material-symbols-outlined" aria-hidden="true">add</span>${trHtml('Make your own')}</button></div></section>
+      <div id="online-food-search-area">${renderOnlineFoodSearch()}</div>
+      <p class="plate-small">${trHtml('Built-in food images are AI-generated illustrations; actual meals may differ.')}</p>
+    </main>
+  </div>`;
+}
+
 /** Our own copy of Open Food Facts can be searched. Without it this screen is the one it always was. */
 const isCopyShown = (): boolean => store.packagedProducts.status !== 'off';
 
@@ -181,7 +214,7 @@ function renderPackagedProducts(): string {
     <section class="flex flex-col gap-2.5" aria-labelledby="packaged-food-title">
       <div class="food-info-heading"><h2 id="packaged-food-title" class="text-[11px] font-extrabold uppercase tracking-wider text-ui-muted">${
         foods.length ? trHtml('Packaged products in Thailand ({0})', foods.length) : trHtml('Packaged products in Thailand')}</h2>${renderListInfoButton()}</div>
-      ${foods.length ? `<div id="packaged-food-list" class="flex flex-col gap-2">${foods.map(food => renderFoodDefinitionCard(food, true, true)).join('')}</div>`
+      ${foods.length ? `<div id="packaged-food-list" class="flex flex-col gap-2">${isPlateLook() ? `<ul class="plate-foods">${foods.map(food => plateRow(food, 'packaged')).join('')}</ul>` : foods.map(food => renderFoodDefinitionCard(food, true, true)).join('')}</div>`
         : `<p id="packaged-food-none" class="nutrition-help">${trHtml(status === 'loading' ? 'Searching packaged products…'
           : store.packagedProducts.foods.length ? 'The matching products are in the list above.' : 'No packaged products found. You can search online below.')}</p>`}
       <p id="packaged-food-credit" class="text-xs leading-relaxed text-ui-muted">${renderOffShortCredit()}</p>
@@ -206,7 +239,7 @@ export function updateFoodSearchContent(): void {
   const state = store.getState();
   const query = state.foodSearchQuery || '';
   for (const tab of ['recent', 'myFoods', 'allFoods']) {
-    document.getElementById(`food-search-tab-${tab}`)?.setAttribute('aria-pressed', String(!query.trim() && state.foodSearchTab === tab));
+    document.getElementById(`food-search-tab-${tab}`)?.setAttribute('aria-pressed', String(isTabOn(tab, query, state.foodSearchTab || 'recent')));
   }
   if (contentArea) {
     show(contentArea, query.trim()
@@ -219,7 +252,7 @@ export function updateFoodSearchContent(): void {
     show(packagedArea, content);
     packagedArea.hidden = !content;
     // The online search stands below our own products, and at the top when there are none to search. Never moved while in use.
-    if (onlineArea && !onlineArea.querySelector('details')?.open && !onlineArea.contains(document.activeElement)) {
+    if (!isPlateLook() && onlineArea && !onlineArea.querySelector('details')?.open && !onlineArea.contains(document.activeElement)) {
       if (isCopyShown() && packagedArea.nextElementSibling !== onlineArea) packagedArea.after(onlineArea);
       else if (!isCopyShown() && packagedArea.nextElementSibling === onlineArea) document.getElementById('food-search-announcement')?.before(onlineArea);
     }
@@ -280,7 +313,7 @@ function renderOnlineFoodSearch(): string {
       ${isCurrentQuery && status === 'loaded' && results.length > 0 ? `
         <div class="flex flex-col gap-2">
           <h3 class="text-xs font-semibold text-ui-muted">${trHtml('Online products ({0})', results.length)}</h3>
-          ${results.map(food => renderFoodDefinitionCard(food, true)).join('')}
+          ${isPlateLook() ? `<ul class="plate-foods">${results.map(food => plateRow(food, 'online')).join('')}</ul>` : results.map(food => renderFoodDefinitionCard(food, true)).join('')}
         </div>
       ` : ''}
       <p class="text-xs leading-relaxed text-ui-muted">
@@ -336,6 +369,16 @@ function renderRecentFoodsTab(
       </div>
     `;
   }
+
+  if (isPlateLook()) return `<ul class="plate-foods">${recentFoods.map(entry => {
+      const food = store.getFoodDefinitionById(entry.foodId);
+      const name = food ? foodLabel(food, food.name) : tr('Logged Food');
+      const portion = portionLabel(entry.lastPortion, food?.source === 'built_in' || food?.source === 'demo') || `${formatDisplayNumber(entry.lastPortion.quantity)} ${tr(entry.lastPortion.unit)}`;
+      return renderPlateFoodRow({ food, foodId: entry.foodId, id: `food-recent-${entry.foodId}`, name, per: portion, calories: lastPortionCalories(food, entry),
+        line: tr(entry.useCount === 1 ? 'Logged {0} time' : 'Logged {0} times', entry.useCount), label: tr('Log {0} again', name), place: 'recent',
+        note: food ? renderFoodSourceNote(food, true) : '',
+        extra: `<button type="button" onclick="window.removeRecentFood(${htmlJsArg(entry.foodId)})" aria-label="${trHtml('Remove from recents')}"><span class="material-symbols-outlined" aria-hidden="true">close</span></button>` });
+    }).join('')}</ul><button type="button" onclick="window.clearRecentFoods()" class="plate-link plate-clear">${trHtml('Clear Recents')}</button>`;
 
   return `
     <div class="flex flex-col gap-4">
@@ -440,6 +483,11 @@ function renderRecentFoodCard(entry: RecentFoodEntry): string {
  * Tab 2: My Foods (Custom Foods created by user)
  */
 function renderMyFoodsTab(customFoods: FoodDefinition[]): string {
+  if (isPlateLook() && customFoods.length) return `<ul class="plate-foods">${customFoods.map(food => {
+    const name = foodLabel(food, food.name);
+    return plateRow(food, 'mine', '', `<button type="button" onclick="window.openCreateCustomFood(${htmlJsArg(food.id)})" aria-label="${trHtml('Edit')} ${escapeHtml(name)}"><span class="material-symbols-outlined" aria-hidden="true">edit</span></button>
+      <button type="button" onclick="window.confirmDeleteCustomFood(${htmlJsArg(food.id)})" aria-label="${trHtml('Delete')} ${escapeHtml(name)}"><span class="material-symbols-outlined" aria-hidden="true">delete</span></button>`);
+  }).join('')}</ul>`;
   return `
     <div class="flex flex-col gap-3.5">
       
@@ -614,7 +662,7 @@ function renderAllFoodsTab(searchQuery = ''): string {
       </div>
 
       <div id="all-foods-list-container" class="flex flex-col gap-2">
-        ${allFoods.length > 0 ? allFoods.map(food => renderFoodDefinitionCard(food)).join('')
+        ${allFoods.length > 0 ? isPlateLook() ? `<ul class="plate-foods">${allFoods.map(food => plateRow(food, 'local')).join('')}</ul>` : allFoods.map(food => renderFoodDefinitionCard(food)).join('')
         : searchQuery.trim() && (store.packagedProducts.status === 'loading' || packagedFoods(searchQuery).length) ? `<p class="nutrition-help">${trHtml('No local foods found')}</p>` : `
           <div class="nutrition-card nutrition-empty">
             <span class="material-symbols-outlined" aria-hidden="true">search_off</span>
@@ -633,6 +681,15 @@ function renderAllFoodsTab(searchQuery = ''): string {
       </div>
     </div>
   `;
+}
+
+/** One food in the plate look's lists. It writes the same facts as the card below, on the leaf and with a round picture. */
+function plateRow(food: FoodDefinition, place: 'local' | 'packaged' | 'online' | 'mine', line = '', extra = ''): string {
+  const { amount, nutrition } = shownPortion(food);
+  const name = foodLabel(food, food.name);
+  return renderPlateFoodRow({ food, foodId: food.id, id: `food-card-${place}-${food.id}`, name, per: amount, calories: nutrition.calories, protein: nutrition.protein, line, extra, place,
+    other: [place === 'packaged' ? food.searchAliases?.[0] : '', food.brand ? foodLabel(food, food.brand) : ''].filter(Boolean).join(' · '),
+    label: `${tr('Configure portion for')} ${name}`, note: renderFoodSourceNote(food, true) });
 }
 
 /** Many products share a plain English name and differ in the Thai one only, so a list of products can show both. */

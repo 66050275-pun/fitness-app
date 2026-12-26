@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { indexedDB } from 'fake-indexeddb';
 import './support/app-modules.ts';
+import { applyLook } from '../src/utils/look.ts';
 import { foodFromCopy, foodFromProduct } from '../src/services/thaiFoodService.ts';
 import { setLanguage } from '../src/i18n/index.ts';
 import type { FoodDefinition } from '../src/types/index.ts';
@@ -228,7 +229,7 @@ const TITLE = 'Packaged products in Thailand';
 
 async function typed(t: test.TestContext, text: string, result: object | string = FOUND) {
   let now = 100_000; t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] }); t.mock.method(performance, 'now', () => now += 5000);
-  app.initializeStore(); t.after(() => app.disposeStore());
+  app.initializeStore(); applyLook('classic'); t.after(() => app.disposeStore());
   app.store.setScreen('foodSearch'); app.store.setFoodSearchQuery(text);
   t.mock.timers.tick(5000); await settle();
   if (searches().length) { answer(result); await settle(); }

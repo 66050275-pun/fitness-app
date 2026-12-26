@@ -1,4 +1,4 @@
-import { trHtml } from '../../i18n/index.ts';
+import { getLocale, tr, trHtml } from '../../i18n/index.ts';
 /**
  * Weight History Sub-Screen
  * 
@@ -13,12 +13,20 @@ import { trHtml } from '../../i18n/index.ts';
 import { store } from '../../store/appState';
 import { formatWeight, kgToLb } from '../../utils/unitConversions';
 import { htmlJsArg, escapeHtml } from '../../utils/sanitize';
+import { renderWeightDial, renderWeightLine } from '../../components/Plate/platePages.ts';
+import { renderPlateHead } from '../../components/Navigation/PlateHeader.ts';
+import { icon, renderSegments } from '../../components/Plate/plateParts.ts';
+import { getTodayKey, parseLocalDateKey } from '../../utils/dateUtils.ts';
+import type { AppState } from '../../types/index.ts';
+import { isPlateLook } from '../../utils/look.ts';
 
 export function renderWeightHistoryScreen(): string {
   const state = store.getState();
   const history = state.weightHistory || [];
   const unit = state.userPreferences?.weightUnit || 'kg';
   const currentKg = state.userProfile?.currentWeightKg || (history.length > 0 ? history[0].weightKg : null);
+
+  if (isPlateLook()) return renderPlateWeight(history, unit, currentKg);
 
   // Generate SVG trend chart if at least 2 points exist
   let chartHtml = '';
@@ -105,7 +113,7 @@ export function renderWeightHistoryScreen(): string {
       <main class="px-screen-gutter flex flex-col gap-4 pt-4">
 
         <!-- Current Weight & Unit Toggle Banner -->
-        <div class="bg-surface-container-lowest dark:bg-dark-surface-card rounded-2xl p-4 border border-outline-variant/30 shadow-ambient flex items-center justify-between">
+        <div class="weight-current bg-surface-container-lowest dark:bg-dark-surface-card rounded-2xl p-4 border border-outline-variant/30 shadow-ambient flex items-center justify-between">
           <div>
             <span class="text-[11px] font-bold uppercase tracking-wider text-ui-muted block">
               ${trHtml("Current Weight")}
@@ -227,4 +235,32 @@ export function renderWeightHistoryScreen(): string {
 
     </div>
   `;
+}
+
+const DAYS_SHOWN = 60;
+
+/** The plate look: a glass bathroom scale, then what has changed. */
+function renderPlateWeight(history: AppState['weightHistory'], unit: 'kg' | 'lb', currentKg: number | null | undefined): string {
+  const shown = (kg: number) => unit === 'lb' ? kgToLb(kg) : kg;
+  const newest = [...history].sort((a, b) => `${b.date}${b.time}`.localeCompare(`${a.date}${a.time}`));
+  const day = (key: string) => parseLocalDateKey(key).toLocaleDateString(getLocale(), { day: 'numeric', month: 'short' });
+  const latest = newest[0];
+  const recent = newest.filter(entry => parseLocalDateKey(latest!.date).getTime() - parseLocalDateKey(entry.date).getTime() <= DAYS_SHOWN * 86_400_000).slice(0, 14).reverse();
+  const change = recent.length > 1 ? Math.round((shown(recent[recent.length - 1]!.weightKg) - shown(recent[0]!.weightKg)) * 10) / 10 : 0;
+  const since = recent.length ? day(recent[0]!.date) : '';
+  const title = change === 0 ? tr('The same since {0}', since) : tr(change > 0 ? 'Up {0} {1} since {2}' : 'Down {0} {1} since {2}', Math.abs(change).toFixed(1), tr(unit), since);
+  const note = latest ? `${latest.date === getTodayKey() ? tr('Today') : day(latest.date)} ${latest.time.replace(/^0/, '')}` : '';
+  return `<div class="plate-screen plate-weight flex flex-col min-h-screen">
+    ${renderPlateHead({ title: tr('plate-weight-title'), back: { onclick: 'window.goBackFromProfileSubpage()', label: 'Back to Profile' },
+      action: renderSegments((['kg', 'lb'] as const).map(id => ({ id: `weight-unit-${id}`, label: trHtml(id), on: unit === id, onclick: `window.toggleWeightDisplayUnit('${id}')` })), 'Weight unit', 'is-small') })}
+    <main class="plate-main">
+      ${renderWeightDial(currentKg ? shown(currentKg) : null, unit, 'Current Weight', note)}
+      ${recent.length > 1 ? `<section class="plate-pane"><h2>${escapeHtml(title)}</h2>${renderWeightLine(recent.map(entry => ({ date: entry.date, value: shown(entry.weightKg) })))}</section>` : ''}
+      ${newest.length > 1 ? `<ul class="plate-weight-last">${newest.slice(1, 5).map(entry => `<li><span>${escapeHtml(day(entry.date))}</span><b class="ui-number">${shown(entry.weightKg).toFixed(1)}</b></li>`).join('')}</ul>` : ''}
+      ${newest.length ? `<details class="plate-details plate-weight-all"><summary><u>${trHtml('See all {0}', newest.length)}</u></summary><ul class="plate-pane">${newest.map(entry => `<li><p><b class="ui-number">${shown(entry.weightKg).toFixed(1)} ${trHtml(unit)}</b>${escapeHtml(day(entry.date))} ${escapeHtml(entry.time)}${entry.note ? ` · ${escapeHtml(entry.note)}` : ''}</p>
+        <button type="button" onclick="window.editWeightEntry(${htmlJsArg(entry.id)})" aria-label="${trHtml('Edit entry')}">${icon('edit')}</button><button type="button" onclick="window.confirmDeleteWeightEntry(${htmlJsArg(entry.id)})" aria-label="${trHtml('Delete entry')}">${icon('delete')}</button></li>`).join('')}</ul></details>`
+        : `<p class="plate-weight-none">${trHtml('Track your body weight progress over time by adding your measurements.')}</p>`}
+      <button type="button" class="plate-action is-sticky" onclick="window.openWeightModal()">${trHtml("Log today's weight")}</button>
+    </main>
+  </div>`;
 }

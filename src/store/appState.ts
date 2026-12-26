@@ -1,3 +1,4 @@
+import { applyLook } from '../utils/look.ts';
 import { calculateProfileTargets, type ProfileTargetIssue } from '../utils/profileTargets.ts';
 import { MAX_MEAL_PREP_BATCHES, buildMealPrepBatch, sanitizeMealPrepBatches, type MealPrepBatchInput } from '../services/mealPrepBatches.ts';
 import { boxNutrition, nextOpenBox, validateShares } from '../utils/mealPrep.ts';
@@ -684,6 +685,7 @@ class Store {
 
     // Apply persisted theme preference
     this.applyThemePreference();
+    applyLook(this.state.userPreferences.look);
 
     // Calculate and annotate PR flags on loaded history
     this.calculatePersonalRecords();
@@ -1118,6 +1120,7 @@ class Store {
     if (preferences.theme) {
       this.applyThemePreference(preferences.theme);
     }
+    if (preferences.look !== undefined) applyLook(preferences.look);
     this.persistState();
     this.notify();
   }

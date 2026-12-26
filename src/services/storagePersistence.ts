@@ -1,3 +1,4 @@
+import { normalizeLook } from '../utils/look.ts';
 import { offProductIds } from '../utils/offProductIds.ts';
 import { safeOpenFoodFactsImageUrl } from '../utils/openFoodFactsImage.ts';
 import { isDateKey, sanitizeDismissedCheckIns, sanitizeMealCheckIns } from './mealCheckInStorage.ts';
@@ -405,6 +406,7 @@ export function sanitizeUserProfile(raw: any): UserProfile {
 export function sanitizeUserPreferences(raw: any): UserPreferences {
   const defaultPrefs: UserPreferences = {
     theme: 'system',
+    look: null,
     weightUnit: 'kg',
     heightUnit: 'cm',
     preferredMassUnit: 'g',
@@ -426,6 +428,7 @@ export function sanitizeUserPreferences(raw: any): UserPreferences {
 
   return {
     theme: ['system', 'light', 'dark'].includes(raw.theme) ? raw.theme : 'system',
+    look: normalizeLook(raw.look),
     weightUnit: ['kg', 'lb'].includes(raw.weightUnit) ? raw.weightUnit : 'kg',
     heightUnit: ['cm', 'ft_in'].includes(raw.heightUnit) ? raw.heightUnit : 'cm',
     preferredMassUnit: ['g', 'oz'].includes(raw.preferredMassUnit) ? raw.preferredMassUnit : 'g',

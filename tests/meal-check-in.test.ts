@@ -2,6 +2,7 @@ import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { indexedDB } from 'fake-indexeddb';
 import './support/app-modules.ts';
+import { applyLook } from '../src/utils/look.ts';
 import { checkInInsights, pendingCheckIn } from '../src/utils/mealCheckIn.ts';
 import { sanitizeDismissedCheckIns, sanitizeMealCheckIns } from '../src/services/mealCheckInStorage.ts';
 import { calculateDailyNutritionTotals } from '../src/utils/insightCalculations.ts';
@@ -163,7 +164,7 @@ test('the reminder setting is on unless turned off, and reset turns it on', () =
 test('partial answers merge, survive a reload and change nothing else; deleting the meal removes them', async () => {
   vault.privateStorage.setItem(APP_DATA, JSON.stringify({ schemaVersion: 9, meals: [], onboardingState: { status: 'completed', currentStep: 6 } }));
   assert.deepEqual(storage.loadPersistedAppData().mealCheckIns, {});
-  app.initializeStore();
+  app.initializeStore(); applyLook('classic');
   const today = formatLocalDateKey(new Date());
   app.store.logMeal({ name: 'Rice', calories: 400, protein: 10, mealType: 'lunch', date: today });
   const id = app.store.getState().meals[0]!.id;
@@ -174,7 +175,7 @@ test('partial answers merge, survive a reload and change nothing else; deleting 
   app.store.saveMealCheckIn(id, { energy: 1 });
   assert.equal(app.store.saveMealCheckIn('missing', { energy: 1 }), false);
   assert.equal(snapshot(), before);
-  app.disposeStore(); app.initializeStore();
+  app.disposeStore(); app.initializeStore(); applyLook('classic');
   const saved = app.store.getState().mealCheckIns[id]!;
   assert.deepEqual([saved.fullness, saved.energy, saved.date], [3, 1, today]);
   app.store.deleteMeal(id);
@@ -196,7 +197,7 @@ test('Home, the Diary, meal details and Insights show the check-in', async () =>
   const { renderInsightsScreen } = await import('../src/screens/InsightsScreen.ts');
   app.disposeStore();
   vault.privateStorage.setItem(APP_DATA, JSON.stringify({ schemaVersion: 9, meals: [], onboardingState: { status: 'completed', currentStep: 6 } }));
-  app.initializeStore();
+  app.initializeStore(); applyLook('classic');
   const today = formatLocalDateKey(new Date());
   app.store.logMeal({ name: 'Pad <kra> pao', calories: 500, mealType: 'lunch', date: today });
   const logged = app.store.getState().meals[0]!;

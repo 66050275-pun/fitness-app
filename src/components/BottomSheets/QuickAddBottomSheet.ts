@@ -1,6 +1,12 @@
 import { trHtml } from '../../i18n/index.ts';
+import { escapeHtml } from '../../utils/sanitize.ts';
 import { getFoodAnalysisBackend } from '../../services/foodAnalysisBackend.ts';
 import { store } from '../../store/appState';
+import { isPlateLook } from '../../utils/look.ts';
+import { tr } from '../../i18n/index.ts';
+import { getTodayKey } from '../../utils/dateUtils.ts';
+import { whole } from '../Plate/plateParts.ts';
+import { renderFilledIcon } from '../Plate/plateIcons.ts';
 import { QUICK_ADD_ACTIONS, type QuickAddAction } from './quickAddActions';
 import {
   renderSpecialProgramActivationFooter,
@@ -54,7 +60,18 @@ function renderWideAction(action: QuickAddAction): string {
 
 const WIDE_ACTIONS: readonly QuickAddAction['id'][] = ['meal-prep', 'shared-table', 'more'];
 
+/** The plate look: the same nine actions on one round plate, scanning in the middle. */
+function renderPlateMenu(): string {
+  return `<div class="add-wheel"><span class="plate-glass" aria-hidden="true"></span>${QUICK_ADD_ACTIONS.map(action => {
+    const badge = action.id === 'scan-food' && getFoodAnalysisBackend() ? undefined : action.badge;
+    return `<button type="button" class="plate-add" data-quick-add-action="${action.id}" onclick="window.selectQuickAddAction('${action.id}')" aria-describedby="quick-add-description-${action.id}">
+      ${action.id === 'scan-food' ? renderFilledIcon('photo_camera') : `<span class="material-symbols-outlined" aria-hidden="true">${action.plate?.icon ?? action.icon}</span>`}<span>${trHtml(action.plate?.label ?? action.label)}</span>
+      <span id="quick-add-description-${action.id}" class="sr-only">${trHtml(action.description)}${badge ? `. ${trHtml(badge)}` : ''}</span></button>`;
+  }).join('')}</div>`;
+}
+
 function renderPrimaryMenu(): string {
+  if (isPlateLook()) return renderPlateMenu();
   return `
     <div class="quick-add-action-grid">
       ${QUICK_ADD_ACTIONS.filter((action) => !WIDE_ACTIONS.includes(action.id)).map(renderAction).join('')}
@@ -82,6 +99,9 @@ export function renderQuickAddBottomSheet(): string {
     : isSpecialView
       ? 'Mini Cut / Lean Bulk extension menu'
       : 'Log nutrition in the way that works for you';
+  const wheel = isPlateLook() && !isSpecialView;
+  const left = Math.round(store.getNetRemainingCalories(getTodayKey()));
+  const note = wheel ? left > 0 ? tr('{0} kcal still to eat today', whole(left)) : tr('Today is {0} kcal over', whole(-left)) : tr(subtitle);
   const content = !isSpecialView
     ? renderPrimaryMenu()
     : tool
@@ -91,7 +111,7 @@ export function renderQuickAddBottomSheet(): string {
   return `
     <div
       id="quick-add-backdrop"
-      class="ui-dialog-layer ${tool ? 'phasic-tool-dialog-layer' : 'ui-bottom-sheet-layer'} fixed inset-0 z-50 flex justify-center bg-black/60 backdrop-blur-xs"
+      class="ui-dialog-layer ${tool ? 'phasic-tool-dialog-layer' : 'ui-bottom-sheet-layer'}${wheel ? ' plate-add-layer' : ''} fixed inset-0 z-50 flex justify-center bg-black/60 backdrop-blur-xs"
       data-dialog-close="${isSpecialView ? 'window.backQuickAddMenu()' : 'window.closeQuickAdd()'}"
       onclick="if(event.target === this) window.closeQuickAdd()"
       role="dialog"
@@ -114,7 +134,7 @@ export function renderQuickAddBottomSheet(): string {
           ` : ''}
           <div class="min-w-0">
             <h2 id="quick-add-title" class="font-heading text-lg font-bold leading-tight">${trHtml(title)}</h2>
-            <p id="quick-add-subtitle" class="quick-add-sheet-subtitle">${trHtml(subtitle)}</p>
+            <p id="quick-add-subtitle" class="quick-add-sheet-subtitle">${escapeHtml(note)}</p>
           </div>
           <button
             type="button"

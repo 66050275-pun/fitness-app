@@ -6,6 +6,9 @@ import { getTodayKey, parseLocalDateKey } from '../utils/dateUtils.ts';
 import { escapeHtml, htmlJsArg } from '../utils/sanitize.ts';
 import { formatDisplayNumber } from '../utils/safeNumbers.ts';
 import { renderPhotoButton } from '../components/Food/MealPhoto.ts';
+import { renderPlateHead } from '../components/Navigation/PlateHeader.ts';
+import { renderPrepBoxes } from '../components/Food/PlateBits.ts';
+import { isPlateLook } from '../utils/look.ts';
 import type { MealPrepBatch } from '../types/index.ts';
 
 export function cookedLabel(cookedOn: string, today = getTodayKey()): string {
@@ -51,10 +54,40 @@ function finishedCard(batch: MealPrepBatch): string {
   </li>`;
 }
 
+/** The plate look: boxes on a glass shelf, and the number of boxes left as the largest thing on it. */
+function renderPlatePrep(active: readonly MealPrepBatch[], finished: readonly MealPrepBatch[]): string {
+  const icon = (name: string) => `<span class="material-symbols-outlined" aria-hidden="true">${name}</span>`;
+  const shelf = (batch: MealPrepBatch) => {
+    const box = boxNutrition(batch, nextOpenBox(batch)!);
+    const uneven = batch.shares.some(share => share !== batch.shares[0]);
+    const id = escapeHtml(batch.id);
+    return `<li class="plate-shelf" data-batch-id="${id}">
+      <div class="plate-shelf-top"><div><h2>${escapeHtml(batch.name)}</h2><p>${escapeHtml(cookedLabel(batch.cookedOn))}</p></div>
+        <p class="plate-shelf-left"><b class="ui-number">${boxesLeft(batch)}</b> ${trHtml('of {0} boxes', batch.shares.length)}</p></div>
+      ${renderPrepBoxes(batch)}
+      <div class="plate-shelf-eat"><p>${trHtml(uneven ? 'Next box' : 'Per box')} <b class="ui-number">${escapeHtml(box.calories === null ? tr('Unknown') : formatDisplayNumber(box.calories, 0))}</b> ${trHtml('kcal')}<br>${trHtml('Protein')} ${escapeHtml(known(box.protein, 0, 'g-short'))}</p>
+        <div>${photo(batch)}<button type="button" id="meal-prep-edit-${id}" class="plate-round" onclick="window.openMealPrepEditor(${htmlJsArg(batch.id)})" aria-label="${trHtml('Edit {0}', batch.name)}">${icon('edit')}</button>
+        <button type="button" id="meal-prep-log-${id}" class="plate-action" onclick="window.openMealPrepLog(${htmlJsArg(batch.id)})">${trHtml('Eat 1 box')}</button></div></div>
+    </li>`;
+  };
+  return `<div class="nutrition-screen meal-prep-screen plate-screen flex flex-col min-h-screen">
+    ${renderPlateHead({ title: tr('plate-add-prep'), back: { onclick: "window.navigateApp('dashboard')", label: 'Back to Dashboard', id: 'food-entry-back' },
+      action: `<button id="meal-prep-new" type="button" class="plate-pill" onclick="window.openMealPrepEditor()">${icon('add')}${trHtml('New batch')}</button>` })}
+    <main class="plate-main plate-prep">
+      ${active.length ? `<ul>${active.map(shelf).join('')}</ul>` : `<section class="plate-empty"><div class="prep-boxes" aria-hidden="true">${'<span class="prep-box is-eaten"></span>'.repeat(4)}</div>
+        <h2 class="plate-h2">${trHtml('Nothing in the fridge yet')}</h2><p>${trHtml('Record a dish you cooked in one batch, then log it one box at a time.')}</p>
+        <button id="meal-prep-first" type="button" class="plate-action" onclick="window.openMealPrepEditor()">${trHtml('New batch')}</button></section>`}
+      ${finished.length ? `<details class="plate-pane plate-details"><summary>${icon('replay')}<span><b>${trHtml('Boxes you finished')} (${finished.length})</b>${trHtml('Cook one again without typing it in')}</span>${icon('expand_more')}</summary><ul>${finished.map(finishedCard).join('')}</ul></details>`
+        : active.length ? `<div class="plate-pill plate-note">${icon('replay')}<p><b>${trHtml('An empty batch can be cooked again')}</b>${trHtml('With the same recipe, nothing to type in')}</p></div>` : ''}
+    </main>
+  </div>`;
+}
+
 export function renderMealPrepScreen(): string {
   const batches = store.getState().mealPrepBatches;
   const active = batches.filter(batch => !batch.archived && !isFinished(batch));
   const finished = batches.filter(batch => batch.archived || isFinished(batch));
+  if (isPlateLook()) return renderPlatePrep(active, finished);
   return `<div class="nutrition-screen meal-prep-screen flex flex-col min-h-screen">
     ${renderFoodEntryHeader('Meal prep', 'Cook once, eat from several boxes', `<button id="meal-prep-new" type="button" class="nutrition-secondary-button ui-secondary-button" onclick="window.openMealPrepEditor()"><span class="material-symbols-outlined" aria-hidden="true">add</span>${trHtml('New batch')}</button>`)}
     <main class="nutrition-main">

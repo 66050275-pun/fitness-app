@@ -2,6 +2,7 @@ import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { indexedDB } from 'fake-indexeddb';
 import './support/app-modules.ts';
+import { applyLook } from '../src/utils/look.ts';
 import { EXERCISE_CATALOG, tracksWeight } from '../src/data/exerciseCatalog.ts';
 import { WORKOUT_PRESETS } from '../src/data/workoutPresets.ts';
 import { setLanguage } from '../src/i18n/index.ts';
@@ -36,7 +37,7 @@ function start(name: string) {
   if (app.store?.getState()) app.disposeStore();
   vault.privateStorage.setItem('nutriai_workout_history', '[]');
   vault.privateStorage.setItem(APP_DATA, JSON.stringify({ schemaVersion: 9, onboardingState: { status: 'completed', currentStep: 6 } }));
-  app.initializeStore();
+  app.initializeStore(); applyLook('classic');
   const { store } = app;
   store.selectWorkoutType('full-body');
   store.addExerciseToDraft(name, 'Chest', 2, 12, 60);
@@ -86,4 +87,17 @@ test('a loaded set keeps its weight', () => {
   const store = start('Weighted Push-up');
   store.updateActiveSetData(0, 0, 10, 12);
   assert.equal(store.getState().activeWorkout!.exercises[0]!.sets[0]!.weightKg, 10);
+});
+
+test('the plate look asks for the same: reps only on a push-up, both on a bench press', () => {
+  start('Push-up'); applyLook('plate');
+  assert.match(screens.fitness(), /id="active-set-reps-0-0"/);
+  assert.match(screens.fitness(), /id="active-reps-up"/);
+  assert.doesNotMatch(screens.fitness(), /active-set-weight|active-weight-up/);
+  const store = start('Barbell Bench Press'); store.updateActiveSetData(0, 0, 65, 8); applyLook('plate');
+  assert.match(screens.fitness(), /id="active-set-weight-0-0"/);
+  assert.match(screens.fitness(), /20 \+ 2\.5 kg on each side/);
+  store.updateActiveSetData(0, 0, 61, 8);
+  assert.doesNotMatch(screens.fitness(), /on each side/, '61 kg cannot be loaded with these plates');
+  applyLook('classic');
 });

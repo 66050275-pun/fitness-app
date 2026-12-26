@@ -8,6 +8,10 @@ import { renderMealPrepReminder } from './MealPrepScreen.ts';
 import { renderMealCheckInRow } from '../components/Dashboard/MealCheckInRow.ts';
 import { renderFillMyDayRow } from '../components/Dashboard/FillMyDayRow.ts';
 import { renderAppHeader } from '../components/Navigation/AppHeader';
+import { renderPlateTabs } from '../components/Navigation/PlateHeader.ts';
+import { plateWidgetOrder, renderPlateHydration, renderPlateMacros } from '../components/Plate/plateHome.ts';
+import { renderPlateTable } from '../components/Dashboard/PlateTable.ts';
+import { isPlateLook } from '../utils/look.ts';
 import { getFatGauge } from '../services/phasicRecompService.ts';
 import { renderDayContextCard, renderEnergyCard, renderMacrosCard, renderHydrationCard, renderCoachCard, renderMealsCard } from '../components/Dashboard/DashboardWidgets.ts';
 import type { DashboardMacro } from '../components/Dashboard/DashboardWidgets.ts';
@@ -49,20 +53,30 @@ export function renderDashboardScreen(): string {
         : tr('Protein target reached for this day.');
   const mealTitle = `${selectedDate === getTodayKey() ? tr("Today's Meals") : tr('Meals for {0}', formatFriendlyDate(selectedDate))} (${formatDisplayNumber(dayMeals.length, 0)})`;
   const widgets: Record<DashboardWidgetId, () => string> = {
-    energy: () => renderEnergyCard({
+    energy: () => (isPlateLook() ? renderPlateTable : renderEnergyCard)({
       consumed: store.getConsumedCalories(selectedDate), burned: store.getBurnedCalories(selectedDate),
       target: goals.calorieTarget, remaining: store.getNetRemainingCalories(selectedDate),
       missingCalories: dayMeals.filter(meal => getMealNutrientForDisplay(meal, 'calories') === null).length,
       refeedCalories: Math.max(0, goals.calorieTarget - state.nutritionGoals.calorieTarget),
       refeedCarbs: Math.max(0, goals.carbsTarget - state.nutritionGoals.carbsTarget),
-    }),
+    }, dayMeals),
     dayContext: () => renderDayContextCard(selectedDate, store.getDayContext(selectedDate)),
-    macros: () => renderMacrosCard(macros, fatNote, renderFillMyDayRow(selectedDate)),
-    hydration: () => renderHydrationCard(selectedDate, store.getWaterGlasses(selectedDate), goals.waterTarget),
+    macros: () => isPlateLook() ? renderPlateMacros(selectedDate, macros, fatNote)
+      + (state.hiddenDashboardWidgets.includes('hydration') ? renderPlateHydration(selectedDate, 0, 0, false, true) : '') : renderMacrosCard(macros, fatNote, renderFillMyDayRow(selectedDate)),
+    hydration: () => isPlateLook() ? renderPlateHydration(selectedDate, store.getWaterGlasses(selectedDate), goals.waterTarget, true, !state.hiddenDashboardWidgets.includes('macros')) : renderHydrationCard(selectedDate, store.getWaterGlasses(selectedDate), goals.waterTarget),
     coach: () => renderCoachCard(coachMessage),
     meals: () => renderMealsCard(dayMeals, mealTitle, renderMealCheckInRow(selectedDate) + renderMealPrepReminder(state.mealPrepBatches)),
   };
-  const visibleWidgets = state.dashboardWidgetOrder.filter(id => !state.hiddenDashboardWidgets.includes(id));
+  const visibleWidgets = (isPlateLook() ? plateWidgetOrder(state.dashboardWidgetOrder) : state.dashboardWidgetOrder).filter(id => !state.hiddenDashboardWidgets.includes(id));
+
+  const customize = (label: string, className = '') => `<button id="dashboard-customize" type="button" class="dashboard-text-action ui-text-button${className}" aria-haspopup="dialog" onclick="window.toggleDashboardWidgetDrawer(true)"><span class="material-symbols-outlined" aria-hidden="true">tune</span>${trHtml(label)}</button>`;
+  const cards = `${visibleWidgets.map(id => widgets[id]()).join('')}
+      ${visibleWidgets.length === 0 ? `<section class="dashboard-card dashboard-empty"><span class="material-symbols-outlined" aria-hidden="true">widgets</span><h2>${trHtml('Your dashboard is empty')}</h2><p>${trHtml('Choose Customize to show the widgets you want on Home.')}</p><button id="dashboard-restore-widgets" type="button" class="ui-primary-button" onclick="window.toggleDashboardWidgetDrawer(true)">${trHtml('Customize Home')}</button></section>` : ''}`;
+
+  if (isPlateLook()) return `<div class="dashboard-screen flex flex-col min-h-screen">
+    ${renderPlateTabs(state, 'nutrition', selectedDate)}
+    <main class="dashboard-main">${cards}${customize('Customize Home', ' plate-customize')}</main>
+  </div>`;
 
   return `<div class="dashboard-screen flex flex-col min-h-screen">
     ${renderAppHeader({ state, subtitleType: 'dashboard', selectedDate, showQuickAdd: true })}
@@ -73,10 +87,9 @@ export function renderDashboardScreen(): string {
       </nav>
       <div class="dashboard-toolbar">
         <p class="dashboard-note">${formatDisplayNumber(visibleWidgets.length, 0)} ${trHtml('widgets on Home')}</p>
-        <button id="dashboard-customize" type="button" class="dashboard-text-action ui-text-button" aria-haspopup="dialog" onclick="window.toggleDashboardWidgetDrawer(true)"><span class="material-symbols-outlined" aria-hidden="true">tune</span>${trHtml('Customize')}</button>
+        ${customize('Customize')}
       </div>
-      ${visibleWidgets.map(id => widgets[id]()).join('')}
-      ${visibleWidgets.length === 0 ? `<section class="dashboard-card dashboard-empty"><span class="material-symbols-outlined" aria-hidden="true">widgets</span><h2>${trHtml('Your dashboard is empty')}</h2><p>${trHtml('Choose Customize to show the widgets you want on Home.')}</p><button id="dashboard-restore-widgets" type="button" class="ui-primary-button" onclick="window.toggleDashboardWidgetDrawer(true)">${trHtml('Customize Home')}</button></section>` : ''}
+      ${cards}
     </main>
   </div>`;
 }

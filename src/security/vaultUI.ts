@@ -1,14 +1,11 @@
 import { tr, trHtml, getLanguage, setLanguage, onLanguageChange } from '../i18n/index.ts';
-import { Capacitor, registerPlugin } from '@capacitor/core';
+import { Capacitor } from '@capacitor/core';
+import { nativeHaptics } from '../ui/nativeHaptics.ts';
 import { createPrivateVault, unlockPrivateVault, getVaultAccessState, migratePassphraseVault, VaultAttemptError, VaultLockoutError, lockPrivateStorage,
   onSaveStatus, retryPrivateStorage } from '../services/privateStorage.ts';
+import { browserBarColor } from '../utils/look.ts';
 import { buildBackupFile, restoreBackupFile, MAX_BACKUP_BYTES } from '../services/encryptedBackupFile.ts';
 
-interface NativeHaptics {
-  impact(options: { style: 'LIGHT' }): Promise<void>;
-  notification(options: { type: 'ERROR' }): Promise<void>;
-}
-const nativeHaptics = registerPlugin<NativeHaptics>('Haptics');
 /** Native plugins are optional; browser vibration is a best-effort fallback. */
 function passcodeFeedback(failed = false): void {
   const vibrate = () => { try { navigator.vibrate?.(failed ? [50, 40, 50] : 50); } catch { /* Optional feedback. */ } };
@@ -44,7 +41,7 @@ export async function startPrivateApp(activate: () => void, deactivate: () => vo
   const dark = window.matchMedia('(prefers-color-scheme: dark)').matches;
   document.documentElement.classList.toggle('dark', dark);
   document.documentElement.classList.toggle('light', !dark);
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#121e19' : '#effdf4');
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', browserBarColor(dark));
   const bar = document.createElement('div');
   bar.className = 'vault-status-bar';
   bar.style.display = 'none';

@@ -1,3 +1,7 @@
+// The plate look (src/ui/plate.css) gives a colour another value with --c-<name>: "R G B". Without it, a colour is the hex written here.
+const themed = colors => Object.fromEntries(Object.entries(colors).map(([name, hex]) =>
+  [name, hex[0] === '#' ? `rgb(var(--c-${name}, ${[1, 3, 5].map(at => parseInt(hex.slice(at, at + 2), 16)).join(' ')}) / <alpha-value>)` : hex]));
+
 /** @type {import('tailwindcss').Config} */
 export default {
   content: [
@@ -7,7 +11,7 @@ export default {
   darkMode: "class",
   theme: {
     extend: {
-      colors: {
+      colors: themed({
         "primary": "#006d36",
         "primary-container": "#35c76f",
         "on-primary": "#ffffff",
@@ -65,7 +69,7 @@ export default {
         "dark-surface-card": "#1a2c24",
         "dark-surface-card-high": "#233930",
         "dark-border": "#2e483d"
-      },
+      }),
       borderRadius: {
         "sm": "0.25rem",
         "DEFAULT": "0.5rem",

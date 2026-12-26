@@ -47,6 +47,7 @@ export function updateRestTimerDisplay(workout: ActiveWorkoutSessionState): void
   if (workout.restTimerSeconds === null) return;
   const compact = document.getElementById('active-rest-timer-compact');
   if (compact) compact.textContent = countdown(workout);
+  document.querySelector<HTMLElement>('.set-rest')?.style.setProperty('--rest', `${progress(workout).toFixed(1)}%`);
   const layer = document.getElementById('rest-timer-dialog');
   if (!layer) return;
   const readout = layer.querySelector('#active-rest-timer-countdown');

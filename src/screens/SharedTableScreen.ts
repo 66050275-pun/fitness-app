@@ -4,6 +4,8 @@ import { store } from '../store/appState.ts';
 import { renderFoodEntryHeader } from '../components/Food/FoodEntryHeader.ts';
 import { renderFoodThumbnail } from '../components/Food/FoodThumbnail.ts';
 import { renderPhotoButton, renderPhotoRow } from '../components/Food/MealPhoto.ts';
+import { renderPlateShared, renderPlateSharedSummary } from '../components/Plate/plateShared.ts';
+import { isPlateLook } from '../utils/look.ts';
 import { BUILT_IN_FOOD_DEFINITIONS } from '../data/foodDefinitions.ts';
 import { foodLabel } from '../i18n/foodLabels.ts';
 import { searchFoodDefinitions } from '../utils/foodSearch.ts';
@@ -66,6 +68,7 @@ function dishCard(dish: SharedDish, people: number): string {
 
 /** Redrawn alone while the percent slider moves. */
 export function renderSharedSummary(table: SharedTableDraft): string {
+  if (isPlateLook()) return renderPlateSharedSummary(table);
   const { myTotal, eatenDishes } = tableSummary(table);
   const error = validateDraft(table);
   const calories = eatenDishes && myTotal.calories === null ? tr('Unknown calories') : `${formatDisplayNumber(myTotal.calories ?? 0, 0)} ${tr('kcal')}`;
@@ -80,6 +83,7 @@ export function renderSharedTableScreen(): string {
   const header = renderFoodEntryHeader('Shared dishes', 'Log only your part of the table',
     table?.dishes.length ? `<button id="shared-start-over" type="button" class="ui-text-button" onclick="window.startSharedTableOver()">${trHtml('Start over')}</button>` : '');
   if (!table) return `<div class="nutrition-screen shared-table-screen flex flex-col min-h-screen">${header}</div>`;
+  if (isPlateLook()) return renderPlateShared(table);
   const today = getTodayKey();
   const yesterday = getYesterdayKey();
   const dates = [today, yesterday, ...(table.date === today || table.date === yesterday ? [] : [table.date])];

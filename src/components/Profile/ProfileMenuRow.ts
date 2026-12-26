@@ -12,6 +12,8 @@ import { escapeHtml } from '../../utils/sanitize.ts';
  * - Proper aria-label and disabled styling.
  */
 
+import { renderFilledIcon } from '../Plate/plateIcons.ts';
+import { isPlateLook } from '../../utils/look.ts';
 import type { ProfileMenuItem } from '../../types/index.ts';
 
 export function renderProfileMenuRow(item: ProfileMenuItem): string {
@@ -28,6 +30,9 @@ export function renderProfileMenuRow(item: ProfileMenuItem): string {
 
   const chevronIcon = external ? 'north_east' : 'chevron_right';
   const ariaLabel = [label, description, status && status !== description ? status : '', disabled ? tr('(Disabled)') : '', external ? tr('(Opens external link)') : ''].filter(Boolean).join(' · ');
+
+  if (isPlateLook()) return `<button type="button" id="profile-row-${escapeHtml(id)}" class="plate-menu-row" ${disabled ? 'disabled' : `onclick="${action}"`} aria-label="${escapeHtml(ariaLabel)}">
+    ${renderFilledIcon(icon)}<b>${escapeHtml(label)}</b><span>${escapeHtml(status ?? '')}</span><span class="material-symbols-outlined" aria-hidden="true">${chevronIcon}</span></button>`;
 
   return `
     <button

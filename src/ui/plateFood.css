@@ -1,0 +1,78 @@
+/* The plate look on the food pages: diary, search, quick add, fill my day, shared dishes, meal prep and meal details. */
+
+/* pictures of food are round, in a white rim */
+[data-look="plate"] .food-thumbnail { box-sizing: border-box; border: 3px solid #fff; border-radius: 50%; background: #fbfcf8; box-shadow: 0 4px 9px rgb(40 60 10 / 0.26), 0 1px 2px rgb(40 60 10 / 0.30); }
+[data-look="plate"] .food-thumbnail-fallback { color: #133a29; }
+[data-look="plate"] .food-thumbnail-image { border-radius: 50%; }
+[data-look="plate"] .food-thumbnail-plate { inset: auto; height: auto; max-width: none; border-radius: 0; }
+[data-look="plate"] .food-thumbnail-product { width: 74%; height: 74%; inset: 13%; border-radius: 0; background: none; }
+[data-look="plate"] .dashboard-meal { grid-template-columns: 52px minmax(0,1fr) 48px; }
+[data-look="plate"] .dashboard-meal-photo, [data-look="plate"] .dashboard-meal-photo > .food-thumbnail { width: 52px; height: 52px; flex-basis: 52px; border-radius: 50%; }
+
+/* diary */
+.fill-disc { position: relative; display: grid; place-items: center; width: 38px; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, #fff 0 60%, #eef2df 68%, #fff 76%); box-shadow: 0 2px 5px rgb(40 60 10 / 0.28); }
+.fill-disc > i { display: block; aspect-ratio: 1; max-width: 78%; border-radius: 50%; background: #1e7a4e; }
+.fill-disc.is-over > i { background: #c0361f; } .fill-disc.is-today > i { background: #86a63a; }
+.dark .fill-disc { background: radial-gradient(circle, #f3f8e4 0 60%, #d6e0c2 68%, #f3f8e4 76%); }
+[data-look="plate"] .diary-day { gap: 5px; border-radius: 24px; }
+[data-look="plate"] .diary-day[aria-pressed="true"] { background: var(--ui-action); color: var(--ui-on-action); border-color: transparent; }
+[data-look="plate"] .diary-day[aria-pressed="true"] .diary-today-marker.is-today { background: var(--ui-on-action); }
+[data-look="plate"] .diary-meal-heading { grid-template-columns: 84px minmax(0,1fr) 48px; gap: 12px; align-items: center; }
+[data-look="plate"] .diary-meal-heading > .food-thumbnail { width: var(--meal-plate, 64px); height: var(--meal-plate, 64px); border-radius: 50%; justify-self: center; }
+[data-look="plate"] .diary-delete { align-self: start; }
+@media (max-width: 350px) { [data-look="plate"] .diary-meal-heading { grid-template-columns: 64px minmax(0,1fr) 48px; gap: 8px; } [data-look="plate"] .diary-meal-heading > .food-thumbnail { max-width: 64px; max-height: 64px; } }
+
+/* quick add opens on the leaf */
+:root:root[data-look="plate"] #quick-add-sheet { background: var(--plate-leaf-soft); }
+.add-wheel { position: relative; width: 100%; max-width: 356px; aspect-ratio: 1; margin: 2px auto 20px; container-type: inline-size; }
+.add-wheel > .plate-glass { inset: 0; }
+.add-wheel > .plate-glass::before { inset: 27%; }
+:root:root[data-look="plate"] .add-wheel > .quick-add-action-tile { position: absolute; z-index: 2; left: calc(50% + 36.5cqw * var(--x, 0)); top: calc(50% + 36.5cqw * var(--y, 0)); width: 25cqw; height: 25cqw; min-height: 0; margin: -12.5cqw 0 0 -12.5cqw; padding: 0 2px; gap: 1px; justify-content: center; border-radius: 50%; border: 1px solid var(--lg-edge); background: rgb(255 255 255 / 0.62); box-shadow: 0 4px 10px rgb(40 60 10 / 0.20); }
+:root:root.dark[data-look="plate"] .add-wheel > .quick-add-action-tile { background: rgb(9 32 22 / 0.78); }
+.add-wheel > :nth-child(3) { --y: -1; } .add-wheel > :nth-child(4) { --x: .707; --y: -.707; } .add-wheel > :nth-child(5) { --x: 1; } .add-wheel > :nth-child(6) { --x: .707; --y: .707; }
+.add-wheel > :nth-child(7) { --y: 1; } .add-wheel > :nth-child(8) { --x: -.707; --y: .707; } .add-wheel > :nth-child(9) { --x: -1; } .add-wheel > :nth-child(10) { --x: -.707; --y: -.707; }
+:root:root[data-look="plate"] .add-wheel > .quick-add-action-tile:nth-child(2) { width: 40cqw; height: 40cqw; margin: -20cqw 0 0 -20cqw; background: var(--ui-action); color: var(--ui-on-action); border-color: transparent; }
+.add-wheel .quick-add-action-icon { width: auto; height: auto; padding: 0; background: none; box-shadow: none; border: 0; color: inherit; }
+.add-wheel .quick-add-action-label { font-size: 12px; line-height: 1.25; text-align: center; }
+.add-wheel > :nth-child(2) .quick-add-action-label { font-size: 17px; } .add-wheel > :nth-child(2) .quick-add-action-icon .material-symbols-outlined { font-size: 38px; }
+:root[data-look="plate"] .add-wheel .quick-add-action-badge { position: static; padding: 0 5px; font-size: 11px; line-height: 1.35; background: none; border: 0; color: inherit; margin: 0; }
+@media (max-width: 374px) {
+  .add-wheel { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 8px; aspect-ratio: auto; } .add-wheel > .plate-glass { display: none; }
+  :root:root[data-look="plate"] .add-wheel > .quick-add-action-tile, :root:root[data-look="plate"] .add-wheel > .quick-add-action-tile:nth-child(2) { position: static; width: auto; height: auto; min-height: 92px; margin: 0; border-radius: 28px; }
+  .add-wheel > :nth-child(2) .quick-add-action-label { font-size: 12px; } .add-wheel > :nth-child(2) .quick-add-action-icon .material-symbols-outlined { font-size: 25px; }
+}
+
+/* fill my day */
+.fill-plate { position: relative; display: grid; place-items: center; width: 104px; aspect-ratio: 1; }
+.fill-plate > .plate-glass { inset: 0; } .fill-plate-food { position: relative; z-index: 2; }
+.plate-dish > .food-thumbnail { width: 78%; height: 78%; border: 0; box-shadow: none; background: none; }
+[data-look="plate"] .fill-card { align-items: center; gap: 12px; border-radius: 28px; }
+[data-look="plate"] .fill-card:first-child { grid-template-columns: minmax(0,1fr); justify-items: center; text-align: center; } [data-look="plate"] .fill-card:first-child .fill-card-log { width: 100%; }
+[data-look="plate"] .fill-card:first-child .fill-plate { width: 196px; } [data-look="plate"] .fill-card:first-child h3 { font-size: 20px; }
+
+/* shared dishes */
+[data-look="plate"] .shared-dish-heading { align-items: center; } [data-look="plate"] .shared-dish-title { flex-basis: 76px; }
+[data-look="plate"] .shared-share { font: 700 17px/1.5 var(--ui-font-heading); }
+[data-look="plate"] .shared-table-screen .shared-summary { background: var(--lg-card-strong); border-radius: 28px; }
+
+/* meal prep: glass boxes on a shelf */
+.prep-boxes { display: grid; grid-template-columns: repeat(auto-fill, minmax(48px, 1fr)); gap: 8px; padding-bottom: 8px; border-bottom: 5px solid rgb(255 255 255 / 0.75); box-shadow: 0 5px 5px -4px rgb(40 60 10 / 0.30); }
+.dark .prep-boxes { border-color: rgb(255 255 255 / 0.24); }
+.prep-box { position: relative; display: grid; place-items: center; aspect-ratio: 1; overflow: hidden; border-radius: 14px; border: 2px solid rgb(255 255 255 / 0.85); background: rgb(255 255 255 / 0.55); color: #133a29; box-shadow: 0 3px 8px rgb(40 60 10 / 0.22); }
+.prep-box.is-eaten { background: rgb(255 255 255 / 0.12); border-color: rgb(255 255 255 / 0.55); box-shadow: none; } .dark .prep-box:not(.is-eaten) { background: #f3f8e4; } .dark .prep-box.is-eaten { border-color: rgb(255 255 255 / 0.28); }
+.prep-box > .plate-dish { width: 100%; border-radius: 0; box-shadow: none; background: none; } .prep-box > .plate-dish.is-art { width: 124%; }
+[data-look="plate"] .meal-prep-left { font: 700 18px/1.4 var(--ui-font-heading); }
+
+/* meal details */
+.meal-plate { position: relative; display: grid; place-items: center; width: min(100%, 232px); aspect-ratio: 1; margin: 0 auto; }
+.meal-plate > .plate-glass { inset: 0; } .meal-plate > .plate-dish { width: 72%; z-index: 2; } .meal-plate > .plate-dish > .material-symbols-outlined { font-size: 56px; }
+[data-look="plate"] .meal-plate .meal-photo-full { position: relative; z-index: 2; width: 76%; }
+[data-look="plate"] .meal-plate .meal-photo-full img { width: 100%; aspect-ratio: 1; min-height: 0; max-height: none; object-fit: cover; border: 5px solid #fff; border-radius: 50%; box-shadow: 0 7px 14px rgb(40 60 10 / 0.30); }
+.meal-plate > button { position: absolute; inset: 0; z-index: 3; border-radius: 50%; }
+
+/* how full: five plates */
+[data-look="plate"] [aria-labelledby$="-checkin-fullness-label"] { display: grid; grid-template-columns: repeat(5, minmax(0,1fr)); gap: 4px; }
+[data-look="plate"] [aria-labelledby$="-checkin-fullness-label"] > button { display: flex; flex-direction: column; align-items: center; justify-content: start; gap: 4px; min-height: 76px; padding: 6px 0; border-color: transparent; border-radius: 20px; background: none; box-shadow: none; font-size: 12px; line-height: 1.3; }
+[data-look="plate"] [aria-labelledby$="-checkin-fullness-label"] > button::before { content: ''; width: 40px; height: 40px; border-radius: 50%; background: radial-gradient(circle, #6f9a2c 0 var(--full, 4px), #fff calc(var(--full, 4px) + 1px)); box-shadow: 0 2px 5px rgb(40 60 10 / 0.28); }
+[aria-labelledby$="-checkin-fullness-label"] > :nth-child(2) { --full: 9px; } [aria-labelledby$="-checkin-fullness-label"] > :nth-child(3) { --full: 14px; } [aria-labelledby$="-checkin-fullness-label"] > :nth-child(4) { --full: 18px; } [aria-labelledby$="-checkin-fullness-label"] > :nth-child(5) { --full: 21px; }
+[data-look="plate"] [aria-labelledby$="-checkin-fullness-label"] > button[aria-checked="true"] { background: var(--ui-action); color: var(--ui-on-action); }

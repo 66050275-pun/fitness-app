@@ -17,12 +17,14 @@ import { htmlJsArg } from '../../utils/sanitize.ts';
 
 import { store } from '../../store/appState';
 import { getFoodAnalysisBackend } from '../../services/foodAnalysisBackend.ts';
+import { getLook } from '../../utils/look.ts';
 import { FOOD_RECOGNISER_DOWNLOAD_MB } from '../../services/foodEmbedding.ts';
 
 export function renderAppSettingsScreen(): string {
   const state = store.getState();
   const prefs = state.userPreferences || {
     theme: 'system',
+    look: null,
     weightUnit: 'kg',
     heightUnit: 'cm',
     preferredMassUnit: 'g',
@@ -120,6 +122,22 @@ export function renderAppSettingsScreen(): string {
           <p class="text-xs text-ui-muted" data-meal-photo-usage="total" data-meal-photo-meals="${state.meals.filter(meal => meal.photoId).length}" role="status"></p>
           <button type="button" id="settings-delete-full-photos" class="ui-secondary-button w-full" onclick="window.confirmDeleteFullPhotos()">${trHtml("Delete full-size photos now")}</button>
           <button type="button" id="settings-delete-photos" class="ui-text-button is-danger w-full" onclick="window.confirmDeleteAllPhotos()">${trHtml("Delete all meal photos")}</button>
+        </div>
+
+        <!-- Look Selection Card -->
+        <div class="bg-surface-container-lowest dark:bg-dark-surface-card rounded-2xl p-4 border border-outline-variant/30 shadow-ambient flex flex-col gap-3">
+          <span id="settings-look-title" class="font-heading font-bold text-xs uppercase tracking-wider text-ui-muted">${trHtml("App look")}</span>
+          <div class="settings-theme-options grid grid-cols-2 gap-2" role="group" aria-labelledby="settings-look-title">
+            ${([['plate', 'Glass plate'], ['classic', 'Classic']] as const).map(([id, label]) => `
+              <button type="button" id="settings-look-${id}" aria-pressed="${getLook() === id}" onclick="window.setAppLook('${id}')"
+                class="p-3 rounded-xl border flex flex-col items-center justify-center gap-1.5 transition-all ${getLook() === id
+                  ? 'bg-primary text-white border-primary shadow-xs font-bold'
+                  : 'bg-surface-container-low dark:bg-dark-surface-card-high border-outline-variant/30 text-ui-text hover:border-primary'}">
+                <span class="settings-look-sample is-${id}" aria-hidden="true"></span>
+                <span class="text-xs">${trHtml(label)}</span>
+              </button>`).join('')}
+          </div>
+          <p class="text-xs text-ui-muted">${trHtml("Both looks have the same features. Switch any time.")}</p>
         </div>
 
         <!-- Theme Selection Card -->

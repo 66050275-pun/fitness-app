@@ -2,9 +2,11 @@
 import { tr } from '../i18n/index.ts';
 import { store } from '../store/appState.ts';
 import { renderSharedResults, renderSharedSummary, shareLineText } from './SharedTableScreen.ts';
+import { pickPlateDish } from '../components/Plate/plateShared.ts';
 import { getTodayKey, mealTypeForTime } from '../utils/dateUtils.ts';
 import { cleanShareChoice } from '../services/sharedTableDraft.ts';
-import { shareFraction } from '../utils/sharedTable.ts';
+import { previewPlateShare } from '../ui/plateMotion.ts';
+import { shareFraction, myShare } from '../utils/sharedTable.ts';
 import type { MealType, ShareChoice, SharedDishSheet } from '../types/index.ts';
 
 declare global {
@@ -26,6 +28,7 @@ declare global {
     setSharedManual: (key: keyof SharedDishSheet['manual'], value: string) => void;
     saveSharedDish: () => void;
     logSharedTable: () => void;
+    pickPlateDish: (id: string) => void;
     openSharedDiary: (date: string) => void;
   }
 }
@@ -71,6 +74,8 @@ export function bindSharedTable(): void {
     paint(`shared-readout-${id}`, `${Number(value)}%`);
     const line = document.getElementById(`shared-share-${id}`);
     if (line) line.textContent = shareLineText(next, current.people);
+    const plate = document.getElementById(`shared-plate-${id}`);
+    if (plate) previewPlateShare(plate, shareFraction(next.choice, current.people), myShare(next, current.people).calories);
     paint('shared-summary', renderSharedSummary({ ...current, dishes: current.dishes.map(item => item.id === id ? next : item) }));
   };
   window.setSharedPercent = (id, value) => { store.updateSharedDish(id, { choice: { kind: 'percent', value: Number(value) } }); };
@@ -104,5 +109,6 @@ export function bindSharedTable(): void {
       try { store.showSharedTableToast(null); } catch { /* Nothing left to hide. */ }
     }, TOAST_MS);
   };
+  window.pickPlateDish = id => { pickPlateDish(id); store.updateSharedTable({}); };
   window.openSharedDiary = date => { store.selectDate(date); store.setScreen('diary'); };
 }

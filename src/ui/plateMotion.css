@@ -1,0 +1,83 @@
+/* Only Shared dishes uses this percentage. The slice mask inherits it from the plate. */
+@property --share { syntax: '<percentage>'; inherits: true; initial-value: 0%; }
+
+[data-look="plate"] .plate-water {
+  background: linear-gradient(to top, rgb(54 169 229 / 0.28) var(--water-fill), transparent var(--water-fill)), var(--plate-pill);
+}
+[data-look="plate"] .plate-water-drop { position: relative; }
+[data-look="plate"] .weight-dial-scale { transform-origin: 150px 150px; }
+[data-look="plate"] .plate-item > button[data-peek-title] {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: manipulation;
+}
+[data-look="plate"] .plate-item > button[data-peek-title] img { -webkit-user-drag: none; }
+
+[data-look="plate"] .plate-peek-pill {
+  position: fixed;
+  z-index: 45;
+  pointer-events: none;
+  width: max-content;
+  max-width: min(320px, 100vw - 24px);
+  padding: 10px 16px;
+  border-radius: 22px;
+  background: var(--plate-sheet);
+  border: 1px solid var(--lg-edge);
+  box-shadow: var(--lg-highlight), var(--lg-shadow);
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+  color: var(--ui-text);
+  text-align: center;
+  font: 600 13px/1.5 var(--ui-font-body);
+  overflow-wrap: anywhere;
+}
+[data-look="plate"] .plate-peek-pill strong {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font: 700 17px/1.4 var(--ui-font-heading);
+}
+[data-look="plate"] .plate-peek-pill span { display: inline-block; }
+@media (prefers-reduced-motion: no-preference) {
+  [data-look="plate"]:not(.reduce-motion) :is(button .plate-dish, button.plate-pill, .plate-round, .plate-action, .plate-add, .set-chips button) {
+    transition: scale 120ms ease-out, filter 120ms ease-out;
+  }
+  [data-look="plate"]:not(.reduce-motion) :is(button:active .plate-dish, button.plate-pill:active, .plate-round:active, .plate-action:active, .plate-add:active, .set-chips button:active) {
+    scale: 0.96;
+    filter: brightness(1.08);
+    outline: 2px solid rgb(255 255 255 / 0.6);
+    outline-offset: -2px;
+  }
+  [data-look="plate"]:not(.reduce-motion) .plate-table .plate-glass::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background: radial-gradient(circle at var(--glint-x, 25%) var(--glint-y, 8%), rgb(255 255 255 / 0.9), transparent 34%);
+    -webkit-mask: radial-gradient(closest-side, transparent 88%, #000 99%);
+    mask: radial-gradient(closest-side, transparent 88%, #000 99%);
+  }
+  [data-look="plate"]:not(.reduce-motion) .plate-water-ripple {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    border: 2px solid currentColor;
+    pointer-events: none;
+    animation: plate-ripple 320ms ease-out both;
+  }
+  [data-look="plate"]:not(.reduce-motion) .plate-prep .is-just-eaten {
+    animation: plate-box-snap 280ms ease-out;
+  }
+}
+@keyframes plate-ripple {
+  from { transform: scale(0.55); opacity: 0.9; }
+  to { transform: scale(2.15); opacity: 0; }
+}
+@keyframes plate-box-snap {
+  0% { background: rgb(255 255 255 / 0.55); }
+  42% { transform: scale(0.84); box-shadow: inset 0 0 8px white; }
+  100% { transform: scale(1); }
+}
+[data-look="plate"] .set-stage > p > strong { display: inline-block; }

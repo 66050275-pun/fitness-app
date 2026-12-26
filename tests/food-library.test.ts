@@ -2,6 +2,7 @@ import test, { after, before, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { indexedDB } from 'fake-indexeddb';
 import './support/app-modules.ts';
+import { applyLook } from '../src/utils/look.ts';
 import nutrientCatalog from '../src/data/foodAnalysisNutrients.json' with { type: 'json' };
 import { adaptFoodAnalysisResultToScannedFood, normalizeFoodAnalysisResult, normalizeFoodRecognitionChoices } from '../src/services/aiFoodAnalysisAdapter.ts';
 import { FOOD_EMBEDDING_MODEL_ID, FOOD_RECOGNISER_DOWNLOAD_MB, registerFoodEmbedder } from '../src/services/foodEmbedding.ts';
@@ -186,7 +187,7 @@ before(async () => {
   app = await import('../src/store/appState.ts');
   await vault.createPrivateVault(PIN);
   vault.privateStorage.setItem('nutriai_app_data_v2', JSON.stringify({ schemaVersion: 9, onboardingState: { status: 'completed', currentStep: 6 } }));
-  app.initializeStore();
+  app.initializeStore(); applyLook('classic');
 
   define('HTMLInputElement', FakeInput);
   define('Worker', class {}); define('caches', {});
@@ -1152,4 +1153,37 @@ test('manual entry in simple mode has no empty oil card, and Special Program can
   assert.doesNotMatch(screens.result(), /<details/);
   app.store.isSpecialProgramUnlocked = () => true;
   assert.match(screens.result().split('<details')[1]!, /scan-review-cookingFatGrams/);
+});
+
+// ------------------------------------------------- the same results in the plate look
+
+test('the plate look says where a result comes from, keeps "Not this dish" and the portion, and can save', async t => {
+  applyLook('plate'); t.after(() => applyLook('classic'));
+  for (const mode of [true, false]) {
+    await review(); detailed(mode);
+    const html = screens.result();
+    for (const text of ['From the NutriAI food library', 'id="scan-reject-library"', 'id="scan-portion-grams"', 'id="scan-save-meal"', 'id="scan-review-name"', 'id="scan-review-calories"',
+      'id="scan-fat-balance"', 'Skip this photo', 'Back to photo queue']) assert.ok(html.includes(text), text);
+    assert.equal([...html.matchAll(/data-scan-portion="/g)].length, 4);
+    assert.equal(new Set(html.match(/ id="[^"]+"/g)).size, html.match(/ id="[^"]+"/g)!.length, 'no id twice');
+  }
+  await review({ ...AI_MEAL, warnings: ['First warning', 'Second warning'] });
+  const html = screens.result();
+  assert.doesNotMatch(html, /food library|Not this dish|scan-portion-grams/);
+  for (const text of ['AI estimate', 'First warning', 'Second warning', 'Analysis confidence', 'Detected Ingredients', 'View All Nutrients', 'Hidden Fat Scanner']) assert.ok(html.includes(text), text);
+  mount(); const before = app.store.getState().meals.length;
+  window.scanSaveReviewedMeal();
+  assert.equal(app.store.getState().meals.length, before + 1);
+});
+
+test('the plate scanner asks before photos are sent and says what happens to them', async t => {
+  applyLook('plate'); t.after(() => applyLook('classic'));
+  configure(ON); await addPhotos();
+  app.store.openScannerMode('food');
+  const html = screens.scanner();
+  for (const text of ['id="scan-upload-consent"', 'Photo privacy', 'Keep it open and unlocked', 'kept encrypted on this device only', 'Check the values before saving']) assert.ok(html.includes(text), text);
+  window.scanConsent(false);
+  assert.match(screens.scanner(), /id="scan-analyze-photos"[^>]*disabled/);
+  window.scanConsent(true);
+  assert.doesNotMatch(screens.scanner(), /id="scan-analyze-photos"[^>]*disabled/);
 });

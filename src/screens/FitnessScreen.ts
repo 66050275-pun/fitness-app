@@ -5,6 +5,8 @@ import { renderWorkoutMuscleMap } from '../components/Fitness/WorkoutMuscleMap';
 import { renderExerciseIllustration } from '../components/Fitness/ExerciseIllustration';
 import { store } from '../store/appState';
 import { WORKOUT_PRESETS } from '../data/workoutPresets';
+import { renderPlateActiveWorkout, renderPlateFitnessHome } from '../components/Plate/plateFitness.ts';
+import { isPlateLook } from '../utils/look.ts';
 import { tracksWeight } from '../data/exerciseCatalog.ts';
 import { renderExerciseCatalog } from '../components/Fitness/ExerciseCatalog.ts';
 import { activeTrainingPlace } from '../services/trainingPlaces.ts';
@@ -39,6 +41,7 @@ export function renderFitnessScreen(passedState?: AppState): string {
 // 1. WORKOUT HOME VIEW
 // ==========================================
 function renderWorkoutHomeView(state: AppState): string {
+  if (isPlateLook()) return renderPlateFitnessHome(state);
   const history = state.workoutHistory;
   const prs = store.calculatePersonalRecords();
   const place = activeTrainingPlace(state);
@@ -450,6 +453,7 @@ function renderActiveWorkoutView(activeWorkout: ActiveWorkoutSessionState | null
     return `<div class="p-6 text-center text-sm">${trHtml("No active session.")} <button onclick="window.cancelWorkoutSetup()" class="text-primary underline">${trHtml("Return home")}</button></div>`;
   }
 
+  if (isPlateLook()) return renderPlateActiveWorkout(activeWorkout);
   const { currentExerciseIndex, exercises, isPaused, restTimerSeconds } = activeWorkout;
   const currentEx = exercises[currentExerciseIndex] || exercises[0];
   const hasWeight = tracksWeight(currentEx.name);

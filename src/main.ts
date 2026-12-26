@@ -1,4 +1,5 @@
 import { ACTIVITY_MULTIPLIERS } from './utils/goalCalculations.ts';
+import { browserBarColor, isPlateLook } from './utils/look.ts';
 import { tr, trHtml } from './i18n/index.ts';
 import { ScreenTransitions } from './ui/screenTransitions';
 import '@fontsource/inter/latin-400.css';
@@ -9,6 +10,18 @@ import '@fontsource/noto-sans-thai/thai-400.css';
 import '@fontsource/noto-sans-thai/thai-500.css';
 import '@fontsource/noto-sans-thai/thai-600.css';
 import '@fontsource/noto-sans-thai/thai-700.css';
+import '@fontsource/anuphan/latin-400.css';
+import '@fontsource/anuphan/latin-500.css';
+import '@fontsource/anuphan/latin-600.css';
+import '@fontsource/anuphan/latin-700.css';
+import '@fontsource/anuphan/thai-400.css';
+import '@fontsource/anuphan/thai-500.css';
+import '@fontsource/anuphan/thai-600.css';
+import '@fontsource/anuphan/thai-700.css';
+import '@fontsource/k2d/latin-600.css';
+import '@fontsource/k2d/latin-700.css';
+import '@fontsource/k2d/thai-600.css';
+import '@fontsource/k2d/thai-700.css';
 import '@fontsource/plus-jakarta-sans/latin-500.css';
 import '@fontsource/plus-jakarta-sans/latin-600.css';
 import '@fontsource/plus-jakarta-sans/latin-700.css';
@@ -33,6 +46,13 @@ import './components/Insights/insightsProfile.css';
 import './components/Coach/coach.css';
 // Liquid Glass layer: keep this import after every other stylesheet.
 import './ui/liquidGlass.css';
+// The plate look: after Liquid Glass, because it changes its colours. Every rule starts with [data-look="plate"].
+import './ui/plate.css';
+import './ui/plateFood.css';
+import './ui/platePages.css';
+import './ui/plateLayout.css';
+import './ui/plateMotion.css';
+import { initPlateMotion, syncPlateMotion } from './ui/plateMotion.ts';
 import { store, initializeStore, disposeStore } from './store/appState';
 import { ActiveScreen, DashboardWidgetId, FitnessObjective, MealType, RecommendationFocus, TrainingPlaceKind } from './types/index.ts';
 import type { EnergyLevel, FullnessLevel } from './types/index.ts';
@@ -117,6 +137,7 @@ import {
   FoodUnit,
   ProfileSubpage,
   ThemePreference,
+  AppLook,
   WeightUnit,
   HeightUnit,
   WeekStart,
@@ -370,6 +391,7 @@ declare global {
 
     // App Settings
     setAppTheme: (theme: ThemePreference) => void;
+    setAppLook: (look: AppLook) => void;
     setAppWeightUnit: (unit: WeightUnit) => void;
     setAppMassUnit: (unit: 'g' | 'oz') => void;
     setAppVolumeUnit: (unit: 'ml' | 'cup') => void;
@@ -613,10 +635,14 @@ window.updateActiveSetInput = (exerciseIndex: number, setIndex: number, weightVa
   const newReps = repsVal !== null ? parseInt(repsVal, 10) || 0 : currentSet.actualReps;
   store.updateActiveSetData(exerciseIndex, setIndex, newWeight, newReps);
   updateWorkoutAssistantTip(state.activeWorkout);
+  // The discs and chips show the number too. A moment later, so a tap on the next field keeps its focus.
+  if (isPlateLook()) window.setTimeout(renderApp, 0);
 };
 
 window.completeActiveSet = (exerciseIndex: number, setIndex: number) => {
   store.completeActiveSet(exerciseIndex, setIndex);
+  // In the plate look the rest runs in the bar at the bottom; tapping it opens the clock.
+  if (isPlateLook()) store.closeRestTimer();
 };
 
 window.skipRestTimer = () => {
@@ -1728,6 +1754,8 @@ window.setAppTheme = (theme: ThemePreference) => {
   store.setThemePreference(theme);
 };
 
+window.setAppLook = look => { store.updateUserPreferences({ look }); };
+
 window.setAppWeightUnit = (unit: WeightUnit) => {
   store.updateUserPreferences({ weightUnit: unit });
 };
@@ -2121,6 +2149,7 @@ document.addEventListener('backbutton', (e) => {
 });
 
 const screenTransitions = new ScreenTransitions();
+initPlateMotion();
 
 function renderApp() {
   const app = document.getElementById('app');
@@ -2130,7 +2159,7 @@ function renderApp() {
   const state = store.getState();
   const { currentScreen, fitnessSubView } = state;
   syncAICredits(currentScreen === 'profile' && state.profileSubpage === 'ai_credits' && isBillingAvailable());
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', state.theme === 'dark' ? '#121e19' : '#effdf4');
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', browserBarColor(state.theme === 'dark'));
 
   let screenHtml = '';
   switch (currentScreen) {
@@ -2244,11 +2273,14 @@ function renderApp() {
       screenHtml = renderDashboardScreen();
   }
 
+  if (isPlateLook()) screenHtml = screenHtml.replace(/>\s*arrow_back\s*</, '>arrow_back_ios_new<');
+
   // Active workout session, detail, and search screens hide bottom navigation to maximize focus.
   // Profile main screen shows Bottom Nav, but all profile subpages hide Bottom Nav.
   const isWorkoutActive = currentScreen === 'fitness' && fitnessSubView === 'active';
   const isProfileSubpage = currentScreen === 'profile' && !!store.getState().profileSubpage;
-  const showBottomNav = !isWorkoutActive && !isProfileSubpage && ['dashboard', 'diary', 'insights', 'coach', 'profile'].includes(currentScreen);
+  const showBottomNav = !isWorkoutActive && !isProfileSubpage && (['dashboard', 'diary', 'insights', 'coach', 'profile'].includes(currentScreen)
+    || (isPlateLook() && (currentScreen === 'mealPrep' || (currentScreen === 'fitness' && fitnessSubView === 'home'))));
 
   screenTransitions.render(app, state, screenHtml, showBottomNav ? renderBottomNav() : '', `
     ${renderFoodScanActivity()}
@@ -2274,6 +2306,7 @@ function renderApp() {
     ${renderProfileConfirmationModal()}
     ${renderSharedTableToast()}
   `);
+  syncPlateMotion(app, state);
   hydrateMealPhotos();
 
   if (currentScreen === 'onboarding') refreshOnboardingFeedback();

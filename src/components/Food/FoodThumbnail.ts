@@ -3,7 +3,9 @@ import { getFoodArtwork } from '../../data/foodArtwork.ts';
 import type { FoodDefinition } from '../../types/index.ts';
 import { exerciseImageUrl } from '../../utils/exerciseImageUrl.ts';
 import { safeOpenFoodFactsImageUrl } from '../../utils/openFoodFactsImage.ts';
+import { isPlateLook } from '../../utils/look.ts';
 import { escapeHtml } from '../../utils/sanitize.ts';
+import { plateCropStyle } from './PlateDish.ts';
 
 /** The stored thumbnail over `fallback`, which shows again if the photo is missing or cannot be decoded. */
 export function renderPhotoImage(photoId: string, fallback: string): string {
@@ -20,7 +22,8 @@ export function renderFoodThumbnail(food?: FoodDefinition, allowOnlineImage = fa
     ? safeOpenFoodFactsImageUrl(food.previewImageUrl, food.barcode ?? '') : undefined;
   const src = local ? exerciseImageUrl(local.src) : remote;
   const isSprite = local?.column !== undefined && local.row !== undefined;
-  const spriteStyle = isSprite ? ` style="left:-${(local?.column ?? 0) * 100}%;top:-${(local?.row ?? 0) * 100}%"` : '';
-  const image = src ? `<img class="food-thumbnail-image${isSprite ? ' food-thumbnail-sprite' : ''}${remote ? ' food-thumbnail-product' : ''}" src="${escapeHtml(src)}" alt="" loading="lazy" decoding="async"${remote ? ' crossorigin="anonymous" referrerpolicy="no-referrer"' : ''}${spriteStyle} onload="this.previousElementSibling.hidden=true" onerror="this.hidden=true">` : '';
+  const plate = isPlateLook() ? local?.plate : undefined;
+  const spriteStyle = plate ? ` style="${plateCropStyle(plate)}"` : isSprite ? ` style="left:-${(local?.column ?? 0) * 100}%;top:-${(local?.row ?? 0) * 100}%"` : '';
+  const image = src ? `<img class="food-thumbnail-image${plate ? ' food-thumbnail-plate' : isSprite ? ' food-thumbnail-sprite' : ''}${remote ? ' food-thumbnail-product' : ''}" src="${escapeHtml(src)}" alt="" loading="lazy" decoding="async"${remote ? ' crossorigin="anonymous" referrerpolicy="no-referrer"' : ''}${spriteStyle} onload="this.previousElementSibling.hidden=true" onerror="this.hidden=true">` : '';
   return `<span class="food-thumbnail" aria-hidden="true"><span class="food-thumbnail-fallback material-symbols-outlined">${escapeHtml(food?.icon || 'nutrition')}</span>${image}</span>`;
 }

@@ -5,6 +5,9 @@ import { formatDisplayNumber } from '../../utils/safeNumbers';
 import { ONBOARDING_ACTIVITIES, ONBOARDING_OBJECTIVES, getOnboardingEnergyEstimate, getOnboardingReviewMessage, getOnboardingTargets, getOnboardingWaterTarget } from '../../utils/onboardingGoals';
 import type { OnboardingTargetPreview } from '../../utils/onboardingGoals';
 import type { OnboardingDraft } from '../../types/index.ts';
+import { renderFilledIcon } from '../../components/Plate/plateIcons.ts';
+import { renderWelcomeTable } from '../../components/Plate/platePages.ts';
+import { isPlateLook } from '../../utils/look.ts';
 
 const STEP_COUNT = 4;
 const STEP_LABELS = ['Objective', 'Body metrics', 'Activity', 'Review'] as const;
@@ -55,6 +58,7 @@ function heading(title: string, description: string): string {
 
 /** Original, bundled vector artwork; no external assets or requests on first launch. */
 function renderIntroduction(): string {
+  if (isPlateLook()) return renderPlateIntroduction();
   const features = [
     { icon: 'nutrition', title: 'Food that fits your goals', description: 'Track meals and understand your daily nutrition.' },
     { icon: 'fitness_center', title: 'Training with a clear direction', description: 'Build your routine and follow your workout progress.' },
@@ -86,6 +90,27 @@ function renderIntroduction(): string {
     </ul>
     <p class="onboarding-muted text-xs leading-relaxed mb-3">${trHtml('Four simple steps, one personal starting plan.')}</p>
     <div class="onboarding-info glass-note rounded-2xl p-3 flex items-start gap-2 mb-2"><span class="material-symbols-outlined text-lg shrink-0 mt-0.5" aria-hidden="true">encrypted</span><p class="text-xs leading-relaxed">${trHtml('Your setup stays encrypted in this browser.')}</p></div>`, 0);
+}
+
+/** The plate look: a table being set, and one button. The ids are those of shell(), so the wizard's code finds its places. */
+function renderPlateIntroduction(): string {
+  const state = store.getState();
+  const canExit = state.userProfile.profileSetupCompleted === true;
+  const steps = [['flag', 'Goal'], ['person', 'Body'], ['directions_run', 'Activity'], ['check_circle', 'Review']] as const;
+  return `<div class="onboarding-wizard plate-welcome mx-auto w-full max-w-[430px] flex flex-col">
+    <main id="onboarding-main" class="flex-1">
+      <section id="onboarding-error-summary" class="onboarding-error-summary" tabindex="-1" aria-labelledby="onboarding-error-title" hidden><p id="onboarding-error-title">${trHtml('Check your details')}</p><ul id="onboarding-error-list"></ul></section>
+      ${renderWelcomeTable()}
+      <div class="plate-welcome-text"><h1 tabindex="-1">${trHtml('Welcome to NutriAI')}</h1><p>${trHtml('Log a meal and the empty plate gets smaller.')}<br>${trHtml('You see at once how much the next meal can be.')}</p></div>
+      <ol class="plate-pane plate-welcome-steps" aria-label="${trHtml('Setup steps')}">${steps.map(([icon, label]) => `<li>${renderFilledIcon(icon)}${trHtml(label)}</li>`).join('')}</ol>
+    </main>
+    <footer id="onboarding-actions">
+      <p id="onboarding-error" class="onboarding-error text-xs leading-relaxed empty:hidden mb-3" tabindex="-1" role="alert" aria-live="polite"></p>
+      <button id="onboarding-next" type="button" onclick="window.onboardingNext()" class="plate-action"><span id="onboarding-next-label">${trHtml(state.onboardingState.isCompleted ? 'Retry setup save' : 'Set goals in 4 steps')}</span></button>
+      ${canExit ? `<button type="button" onclick="window.cancelOnboarding()" class="plate-link">${trHtml('Keep my current goals')}</button>` : ''}
+      <button id="plate-lock" type="button" class="plate-welcome-lock" onclick="document.getElementById('vault-lock')?.click()">${renderFilledIcon('lock')}${trHtml('Encrypted and kept in this browser')}<span class="sr-only"> ${trHtml('Lock NutriAI / ล็อกแอป')}</span></button>
+    </footer>
+  </div>`;
 }
 
 function renderObjective(): string {

@@ -957,6 +957,8 @@ export interface CustomFoodDraft {
 }
 
 export type ThemePreference = 'system' | 'light' | 'dark';
+/** The two looks of the app. Each has a light and a dark version. */
+export type AppLook = 'plate' | 'classic';
 export type WeightUnit = 'kg' | 'lb';
 export type HeightUnit = 'cm' | 'ft_in';
 export type WeekStart = 'monday' | 'sunday';
@@ -1066,6 +1068,8 @@ export type FullPhotoDays = 30 | 60 | 90;
 
 export interface UserPreferences {
   theme: ThemePreference;
+  /** null: the user never chose a look, so DEFAULT_LOOK (utils/look.ts) applies. */
+  look: AppLook | null;
   weightUnit: WeightUnit;
   heightUnit: HeightUnit;
   preferredMassUnit: 'g' | 'oz';

@@ -1,3 +1,5 @@
+import { isPlateLook } from '../utils/look.ts';
+import { updateScanPlate } from '../components/FoodScan/ScanPlate.ts';
 import { getLanguage, tr } from '../i18n/index.ts';
 import { store } from '../store/appState.ts';
 import { isVaultUnlocked } from '../services/privateStorage.ts';
@@ -41,6 +43,7 @@ declare global {
     scanRejectLibraryMeal: () => void;
     scanPortionStep: (step: number) => void;
     scanPortionGrams: (value: string) => void;
+    scanPortionNudge: (grams: number) => void;
     scanSkipPhoto: (id: string) => void;
     scanReviewPhoto: (id: string) => void;
     scanOpenQueue: () => void;
@@ -205,6 +208,7 @@ export function refreshFoodScanFeedback(): void {
   if (item) showPortionError(item);
   const oil = simpleOilText(draft);
   setText('scan-cooking-simple', oil);
+  setText('scan-plate-name', draft.name || tr('Food name'));
   const oilCard = document.getElementById('scan-cooking-card');
   oilCard?.classList.toggle('hidden', !oil && !oilCard.querySelector('button'));
   try {
@@ -212,6 +216,7 @@ export function refreshFoodScanFeedback(): void {
     const nutrition = reviewedNutrition(review);
     for (const field of ['calories', 'protein', 'carbs', 'fat'] as const)
       setText(`scan-total-${field}`, formatDisplayNumber(nutrition[field], field === 'calories' ? 0 : 1));
+    updateScanPlate(nutrition.calories);
     const today = getTodayKey(); const state = store.getState();
     const gauge = getFatGauge(store.getMealsForDate(today), today, store.getEffectiveNutritionGoals(today).fatTarget,
       state.userProfile.dietProgram ?? 'standard', state.userProfile.currentWeightKg);
@@ -226,6 +231,7 @@ export function refreshFoodScanFeedback(): void {
     setText('scan-review-consistency', mismatch ? tr('Calories and macros differ considerably. Review the values before saving.') : '');
   } catch {
     for (const field of ['calories', 'protein', 'carbs', 'fat']) setText(`scan-total-${field}`, '—');
+    updateScanPlate(null);
     setText('scan-fat-balance', '—');
     setText('scan-cooking-total', '—');
     setText('scan-review-consistency', '');
@@ -995,10 +1001,17 @@ export function bindFoodScanHandlers(): void {
     if (!item?.libraryMeal || portionBasis(item.libraryMeal) === null) return;
     applyPortion(item, readPortionGrams(item.libraryMeal, value), value);
   };
+  window.scanPortionNudge = change => {
+    const item = itemById(store.getState().foodScan.reviewItemId ?? '');
+    const meal = item?.libraryMeal; const grams = item?.result?.servingWeightGrams;
+    if (!captureReview() || !item || !meal || !grams) return;
+    applyPortion(item, Math.min(maxPortionGrams(meal), Math.max(10, Math.round(grams) + change)));
+  };
   window.scanReviewMeal = type => {
     if (!isReview() || !['breakfast', 'lunch', 'dinner', 'snack'].includes(type)) return;
     store.updateFoodScanReview({ mealType: type });
     document.querySelectorAll<HTMLElement>('[data-scan-meal]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.scanMeal === type)));
+    if (isPlateLook()) setText('scan-save-meal', tr(`plate-save-${type}`));
   };
   window.scanSaveReviewedMeal = () => {
     if (!captureReview()) return;
