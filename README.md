@@ -1,5 +1,7 @@
 # NutriAI mobile preview on Streamlit Community Cloud
 
+For the separate Cloud Run web deployment package and local migration test, see [WEB_CLOUD_RUN.md](docs/WEB_CLOUD_RUN.md). No checkout is enabled.
+
 This repository is a Vite and TypeScript web app with a Capacitor Android project. The Streamlit entry point wraps the built web app so it can be previewed in a phone browser; it does not turn the project into a native Streamlit app or an Android APK.
 
 ## Deploy

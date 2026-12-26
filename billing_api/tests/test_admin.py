@@ -129,3 +129,26 @@ def test_a_grant_that_may_have_worked_says_so(run, store, account, monkeypatch):
     monkeypatch.setattr(store, "grant", grant)
     status, text = run("grant", account, "5", "--reason", "sorry")
     assert status == 1 and "อาจให้ไปแล้ว" in text and "ให้แล้ว" not in text
+
+
+def test_cost_uses_provider_bill_and_net_settlements(run, store, account):
+    store.grant(account, "topup", 30, "test", "lot-1", START)
+    for job, outcome in (("a", "result"), ("b", "choices"), ("c", "user_cancel"), ("d", "system")):
+        scan(store, account, job, outcome)
+    store.add_usage("free_run", USED, START)
+    store.add_usage("choice_retry", USED, START)
+    store.refund_lost("a", "run-2", START)
+    status, text = run("stats", "--ai-cost-thb", "7.25")
+    assert status == 0 and "สุทธิหลังคืนเครดิต: 2 ครั้ง ต้นทุนเฉลี่ย 3.6250 บาทต่อครั้ง" in text
+    assert account not in text
+
+
+def test_no_cost_per_scan_without_net_scans(run, store):
+    store.add_usage("free_run", USED, START)
+    assert run("stats", "--ai-cost-thb", "1.50")[0] == 1
+
+
+@pytest.mark.parametrize("amount", ["-1", "NaN", "Infinity", "oops", "1e100"])
+def test_invalid_bill(run, amount):
+    with pytest.raises(SystemExit):
+        run("stats", "--ai-cost-thb", amount)

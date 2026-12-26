@@ -1,4 +1,9 @@
 {
+  "Food scan in progress: {0} credits on hold": { "en": "Food scan in progress: {0} credits on hold", "th": "กำลังสแกนอาหาร กันไว้ {0} เครดิต" },
+  "Food scan: choices delivered": { "en": "Food scan: choices delivered", "th": "สแกนอาหาร ส่งตัวเลือกแล้ว" },
+  "Food scan stopped. No credits could be returned.": { "en": "Food scan stopped. No credits could be returned.", "th": "การสแกนหยุดลง ไม่สามารถคืนเครดิตได้" },
+  "Moving to a new web address?": { "en": "Moving to a new web address?", "th": "กำลังย้ายไปที่อยู่เว็บใหม่ใช่ไหม" },
+  "Export here first. At the new address, restore the file from the unlock screen before creating a vault. Check your diary there before clearing this browser. Signing in for credits does not move your diary.": { "en": "Export here first. At the new address, restore the file from the unlock screen before creating a vault. Check your diary there before clearing this browser. Signing in for credits does not move your diary.", "th": "ส่งออกไฟล์จากที่นี่ก่อน ที่เว็บใหม่ให้กู้คืนไฟล์จากหน้าปลดล็อกก่อนสร้างคลังข้อมูล ตรวจสอบบันทึกอาหารที่เว็บใหม่ก่อนล้างข้อมูลเบราว์เซอร์นี้ การลงชื่อเข้าใช้เครดิตจะไม่ย้ายบันทึกอาหารให้" },
   "Edit Meal": { "en": "Edit Meal", "th": "แก้ไขมื้ออาหาร" },
   "Save changes": { "en": "Save changes", "th": "บันทึกการแก้ไข" },
   "Recorded nutrition basis:": { "en": "Recorded nutrition basis:", "th": "ฐานโภชนาการที่บันทึกไว้:" },
@@ -11881,5 +11886,8 @@
   "Fields and dates match the leaf look": { "en": "Fields and dates match the leaf look", "th": "ช่องกรอกและวันที่เข้ากับธีมใบไม้" },
   "The add button opens into the wheel and closes back into the button": { "en": "The add button opens into the wheel and closes back into the button", "th": "ปุ่มบวกกางออกเป็นวงล้อ แล้วหุบกลับเข้าปุ่มเดิม" },
   "Windows grow out of what you tap and shrink back to it when they close": { "en": "Windows grow out of what you tap and shrink back to it when they close", "th": "หน้าต่างโตจากจุดที่แตะ แล้วหดกลับที่เดิมเมื่อปิด" },
+  "Credit history and moving your diary": { "en": "Credit history and moving your diary", "th": "ประวัติเครดิตและการย้ายบันทึกอาหาร" },
+  "See how many credits are on hold while a food scan is in progress": { "en": "See how many credits are on hold while a food scan is in progress", "th": "ดูจำนวนเครดิตที่กันไว้ระหว่างสแกนอาหารได้ในประวัติเครดิต" },
+  "Learn how to move your diary to a new web address with an encrypted backup": { "en": "Learn how to move your diary to a new web address with an encrypted backup", "th": "ดูวิธีย้ายบันทึกอาหารไปยังที่อยู่เว็บใหม่ด้วยไฟล์สำรองที่เข้ารหัส" },
   "Windows open from where you tap": { "en": "Windows open from where you tap", "th": "หน้าต่างเปิดจากจุดที่แตะ" }
 }

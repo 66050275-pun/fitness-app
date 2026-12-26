@@ -1,6 +1,6 @@
 # NutriAI — Future Payment, Subscription & Credit Wallet Architecture Plan
 
-Status: **Planned architecture specification.** Built: **Phase 1** (Section 6). That is the service with accounts and wallets in `billing_api/` (on Google Cloud since 2026-12-25), the two scan repairs from Section 3.2, the scan server's part in `backend/`, and in the app the account and credits screen, the 3-second countdown, cancel, and results that come back after a lost connection. No user sees any of the credits before the owner sets `BILLING_MODE` in Streamlit ([BILLING_SETUP.md](BILLING_SETUP.md)). Everything about payments is still a plan. Revised 2026-12-25 against the code at v1.10.0 and the payment providers' public pages (Section 8). Rewarded ads (Section 3.4) and hosting (Section 1.3) added the same day.
+Status: **Planned architecture specification.** Built: **Phase 1** (Section 6). That is the service with accounts and wallets in `billing_api/` (on Google Cloud since 2026-12-25), the two scan repairs from Section 3.2, the scan server's part in `backend/`, and in the app the account and credits screen, the 3-second countdown, cancel, and results that come back after a lost connection. No user sees any of the credits before the owner sets `BILLING_MODE` in Streamlit ([BILLING_SETUP.md](BILLING_SETUP.md)). Phase 2 hosting is decided (D11). The [Cloud Run package and migration test](WEB_CLOUD_RUN.md) are for local verification. Payments are still a plan. Revised 2026-12-25 against the code at v1.10.0 and the payment providers' public pages (Section 8). Rewarded ads (Section 3.4) and hosting (Section 1.3) added the same day.
 
 This document defines the privacy-preserving monetization architecture for **NutriAI**, combining **Free Core**, **NutriAI Pro Subscriptions**, and **Credit Top-up Packs** across **Web Checkout** (PromptPay QR / cards) and **Android Google Play Billing**. It follows the Core–Plugin boundary rules in [CORE_AND_PLUGIN_FLOWS.md](CORE_AND_PLUGIN_FLOWS.md).
 
@@ -128,7 +128,7 @@ The web app runs on **Streamlit Community Cloud**. Its terms (last updated Novem
 What this means for the plan, as we read it (not legal advice):
 
 - **Phase 1** takes no money and tests with trial credits. The email and the wallet are on Cloud Run, and the diary never leaves the device.
-- **Before the first sale or the first ad on the web (Open Q9)**, the web app has to run somewhere else, for example on Cloud Run under the owner's own domain. An own domain is also needed for a web ad account and to show the app's name on Google's sign-in page.
+- **Before the first sale or the first ad on the web (Decided D11)**, move the web app to Cloud Run under the owner's own domain. An own domain is also needed for a web ad account and to show the app's name on Google's sign-in page.
 - **Moving changes the web address, and the encrypted vault belongs to the address.** Users keep their diary only by exporting an encrypted backup at the old address and restoring it at the new one. So the move is easier while there are few users.
 
 ---
@@ -602,7 +602,7 @@ The prices are examples, not proposals. **(Proposed P9)**: Top-up packs **under 
    - Let the wallet hold credits with an expiry date, so that reward credits (Section 3.4) need no change to stored data later. No ad code in this phase.
    - Grant small free trial credits to validate UX and measure real provider AI cost per scan, including free retries, before finalizing pricing.
 2. **Phase 2 — Web Credit Top-ups (PromptPay QR, then Cards)**
-   - First move the web app away from Streamlit Community Cloud to the owner's own domain (Section 1.3, Open Q9). No sale before that.
+   - First move the web app away from Streamlit Community Cloud to the owner's own domain (Section 1.3, Decided D11). No sale before that.
    - Connect Stripe Thailand (Decided D2) for one-time Top-up bundles, PromptPay first.
    - Ship all payment states from Section 2.2, the reconciliation job, refunds from Section 4.3 and a clear in-app credit history before the first real sale.
    - Test in Stripe's sandbox: paid, declined, expired, closed page, late webhook, the same webhook twice, wrong amount and refund.
@@ -635,6 +635,7 @@ The prices are examples, not proposals. **(Proposed P9)**: Top-up packs **under 
 | **D8** (was the rest of P5) | Details of the 3-second step: the library is searched during the countdown and a match is free; nothing is sent if the app is hidden or closed; after a lost connection the scan is charged and its result waits 20 minutes; one countdown per photo queue; menu photos use the same countdown | Sections 3.1 and 3.3 | 2026-12-25 |
 | **D9** | Free credits from ads: the user presses a button to watch an ad, no ad ever appears by itself, and the credits expire after about a month. One finished ad gives 3 credits | Section 3.4. Daily limit, exact expiry and network are still open (P11, P12) | 2026-12-25 |
 | **D10** | 15 trial credits for each account, once. A server setting | Q6: 15 credits are 5 scans at the example price | 2026-12-25 |
+| **D11** (was Q9) | Host the web app on Cloud Run on the owner's own domain | Separate web and billing services. Prepare and test locally first. No deployment or sale yet. Users must export their encrypted vault at the old origin and restore at the new one | 2026-12-26 |
 
 ### 7.2 Proposed, Waiting for the Owner
 
@@ -662,7 +663,6 @@ Every choice needed before Phase 1 is made. None of the following is decided, an
 | **Q6** | Prices and pack sizes | The real AI cost per scan has not been measured | Prices and packs: decide after Phase 1 has measured it, free retries included. The number of trial credits is decided (D10). |
 | **Q7** | Google Play in Thailand in Phase 4 | 15% today; new model by 30 September 2027; Thailand is not on the list of regions with other billing options | Read the fee and payment policy pages again when Phase 4 starts |
 | **Q8** | What happens to the last cloud backup when Pro ends, or when the billing account is deleted? | Cloud backup is now half of what Pro sells, and it is not designed yet. The copy on the device is never affected | When Pro ends, stop new uploads and keep the last backup downloadable for at least 90 days, with a reminder before it is deleted. When the account is deleted, offer the download first and then delete the backup too. Decide before Phase 3 |
-| **Q9** | Where does the web app run once it earns money? | Streamlit Community Cloud's terms limit apps that process personal information to non-commercial use (Section 1.3). A new address means that every user has to move their vault with a backup | Own domain, with the app on Cloud Run next to the Billing API. Decide before Phase 2, and rather before inviting many users. Ask Streamlit in writing if the reading of the terms is in doubt |
 
 ---
 

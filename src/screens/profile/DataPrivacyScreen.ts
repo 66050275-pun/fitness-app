@@ -131,6 +131,11 @@ export function renderDataPrivacyScreen(): string {
             ${trHtml("The backup stays encrypted with your current passphrase. Keep the passphrase separately: there is no password recovery. Restore from the unlock screen on a browser without an existing vault. Clearing browser storage, private browsing or changing the app URL can make local data unavailable.")}
           </p>`, 'No password recovery: read this before you export')}
 
+          <details class="text-xs text-ui-muted leading-relaxed">
+            <summary class="cursor-pointer font-semibold text-ui-text">${trHtml("Moving to a new web address?")}</summary>
+            <p class="mt-2">${trHtml("Export here first. At the new address, restore the file from the unlock screen before creating a vault. Check your diary there before clearing this browser. Signing in for credits does not move your diary.")}</p>
+          </details>
+
           <label class="flex items-start gap-3 text-xs text-ui-text" for="backup-full-photos">
             <input id="backup-full-photos" type="checkbox" class="h-5 w-5 shrink-0">
             <span><span class="font-semibold block" data-meal-photo-usage="backup"></span>

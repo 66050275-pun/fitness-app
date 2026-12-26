@@ -1,4 +1,4 @@
-"""Streamlit Community Cloud entry point for the NutriAI web preview."""
+"""NutriAI web entry point for the preview and the prebuilt Cloud Run image."""
 
 from __future__ import annotations
 
@@ -161,13 +161,18 @@ st.markdown(
 )
 
 try:
-    frontend_files = [ROOT / name for name in (
-        "package.json", "package-lock.json", "index.html", "tsconfig.json",
-        "vite.config.ts", "tailwind.config.js", "postcss.config.js",
-    )] + list((ROOT / "src").rglob("*"))
-    source_signature = fingerprint(frontend_files)
-    dependency_signature = fingerprint([ROOT / "package.json", ROOT / "package-lock.json"])
-    frontend_path = prepare_frontend(source_signature, dependency_signature)
+    if os.environ.get("NUTRIAI_PREBUILT") == "1":
+        # The image contains an immutable bundle and component assets. No npm or source tree at runtime.
+        source_signature = "prebuilt"
+        frontend_path = str(DIST)
+    else:
+        frontend_files = [ROOT / name for name in (
+            "package.json", "package-lock.json", "index.html", "tsconfig.json",
+            "vite.config.ts", "tailwind.config.js", "postcss.config.js",
+        )] + list((ROOT / "src").rglob("*"))
+        source_signature = fingerprint(frontend_files)
+        dependency_signature = fingerprint([ROOT / "package.json", ROOT / "package-lock.json"])
+        frontend_path = prepare_frontend(source_signature, dependency_signature)
     frontend_html, billing_address = load_frontend_html(frontend_path, source_signature, load_billing_settings(st.secrets).api_url)
 except (FileNotFoundError, RuntimeError, subprocess.CalledProcessError) as exc:
     st.error("NutriAI could not prepare its web files. Check the app logs and try again.")
