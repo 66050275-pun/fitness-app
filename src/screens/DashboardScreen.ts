@@ -9,7 +9,7 @@ import { renderMealCheckInRow } from '../components/Dashboard/MealCheckInRow.ts'
 import { renderFillMyDayRow } from '../components/Dashboard/FillMyDayRow.ts';
 import { renderAppHeader } from '../components/Navigation/AppHeader';
 import { renderPlateTabs } from '../components/Navigation/PlateHeader.ts';
-import { plateWidgetOrder, renderPlateHydration, renderPlateMacros } from '../components/Plate/plateHome.ts';
+import { plateWidgetOrder, renderPlateHydration, renderPlateCoach, renderPlateMacros, renderPlateMeals } from '../components/Plate/plateHome.ts';
 import { renderPlateTable } from '../components/Dashboard/PlateTable.ts';
 import { isPlateLook } from '../utils/look.ts';
 import { getFatGauge } from '../services/phasicRecompService.ts';
@@ -64,8 +64,8 @@ export function renderDashboardScreen(): string {
     macros: () => isPlateLook() ? renderPlateMacros(selectedDate, macros, fatNote)
       + (state.hiddenDashboardWidgets.includes('hydration') ? renderPlateHydration(selectedDate, 0, 0, false, true) : '') : renderMacrosCard(macros, fatNote, renderFillMyDayRow(selectedDate)),
     hydration: () => isPlateLook() ? renderPlateHydration(selectedDate, store.getWaterGlasses(selectedDate), goals.waterTarget, true, !state.hiddenDashboardWidgets.includes('macros')) : renderHydrationCard(selectedDate, store.getWaterGlasses(selectedDate), goals.waterTarget),
-    coach: () => renderCoachCard(coachMessage),
-    meals: () => renderMealsCard(dayMeals, mealTitle, renderMealCheckInRow(selectedDate) + renderMealPrepReminder(state.mealPrepBatches)),
+    coach: () => isPlateLook() ? renderPlateCoach() : renderCoachCard(coachMessage),
+    meals: () => (isPlateLook() ? renderPlateMeals : renderMealsCard)(dayMeals, mealTitle, renderMealCheckInRow(selectedDate) + renderMealPrepReminder(state.mealPrepBatches)),
   };
   const visibleWidgets = (isPlateLook() ? plateWidgetOrder(state.dashboardWidgetOrder) : state.dashboardWidgetOrder).filter(id => !state.hiddenDashboardWidgets.includes(id));
 

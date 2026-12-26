@@ -19,6 +19,17 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    version: '1.13.2',
+    date: '2026-12-26',
+    build: 232,
+    title: 'Easier to see what belongs to what',
+    highlights: [
+      'Every topic has its own tray, and long explanations wait behind one line',
+      'Insights shows a plate for every day of 7, 30 or 90 days',
+      'Insights is split into summary, food, training and vitamins',
+    ]
+  },
+  {
     version: '1.13.1',
     date: '2026-12-26',
     build: 231,

@@ -11,7 +11,7 @@
 
 /* diary */
 .fill-disc { position: relative; display: grid; place-items: center; width: 38px; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, #fff 0 60%, #eef2df 68%, #fff 76%); box-shadow: 0 2px 5px rgb(40 60 10 / 0.28); }
-.fill-disc > i { display: block; aspect-ratio: 1; max-width: 78%; border-radius: 50%; background: #1e7a4e; }
+.fill-disc > i { display: block; aspect-ratio: 1; scale: 0.78; border-radius: 50%; background: #1e7a4e; }
 .fill-disc.is-over > i { background: #c0361f; } .fill-disc.is-today > i { background: #86a63a; }
 .dark .fill-disc { background: radial-gradient(circle, #f3f8e4 0 60%, #d6e0c2 68%, #f3f8e4 76%); }
 [data-look="plate"] .diary-day { gap: 5px; border-radius: 24px; }

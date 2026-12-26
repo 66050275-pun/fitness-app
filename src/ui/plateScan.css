@@ -19,13 +19,16 @@
 
 /* the photos that wait */
 .plate-queue { display: flex; flex-direction: column; gap: 10px; } .plate-queue .plate-title-row h2 { font-size: 20px; }
-.plate-photo.plate-row > * { padding-bottom: 0; } .plate-photo.plate-row > .plate-action { padding-bottom: 10px; } .plate-photo { display: flex; flex-direction: column; gap: 12px; padding: 14px 0; } .plate-photo:last-child { padding-bottom: 4px; }
+.plate-photo.plate-row > * { padding-bottom: 0; } .plate-photo.plate-row > .plate-action { padding-bottom: 10px; } .plate-photo { display: flex; flex-direction: column; gap: 12px; } .plate-photo.plate-row { padding: 14px; border: 0; border-radius: 22px; background: var(--plate-box); }
 .plate-photo-top { display: grid; grid-template-columns: 78px minmax(0, 1fr) 46px; align-items: center; gap: 12px; } .plate-photo h3 { font: 700 17px/1.35 var(--ui-font-heading); } .plate-photo-dish { font: 600 16px/1.4 var(--ui-font-heading); overflow-wrap: anywhere; }
 .plate-photo-status { display: flex; align-items: center; gap: 5px; font-size: 14px; line-height: 1.45; color: var(--ui-muted); } .plate-photo-status > .material-symbols-outlined { font-size: 18px; } .plate-photo-status:is([data-status="review"], [data-status="saved"]) { color: var(--ui-primary); font-weight: 700; } .plate-photo-status[data-status="error"] { color: var(--ui-error); font-weight: 700; } .plate-photo-status[data-status="needs_choice"] { color: var(--ui-caution); font-weight: 700; }
 .plate-photo-ways { display: flex; flex-wrap: wrap; gap: 8px; } .plate-photo-ways > .plate-pill { flex: 1 1 auto; } .plate-error { color: var(--ui-error); font-weight: 600; }
 .plate-photo .scan-side-photo img { width: 64px; height: 64px; border: 3px solid #fff; border-radius: 50%; box-shadow: 0 4px 9px rgb(40 60 10 / 0.26); } .plate-photo .scan-side-photo { width: 64px; }
 .plate-picks { display: flex; flex-direction: column; gap: 6px; } .plate-picks h4 { font: 700 17px/1.4 var(--ui-font-heading); }
 .plate-pick { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 60px; padding: 8px 0; border-top: 1px solid var(--plate-hair); text-align: left; font-size: 13.5px; line-height: 1.45; } .plate-pick > span:first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; } .plate-pick :is(b, span > span) { display: block; } .plate-pick b { font: 600 16px/1.4 var(--ui-font-heading); } .plate-pick:disabled { opacity: 0.5; }
+
+/* with one photo, its own bar says all: the bar of the queue is there for a screen reader only */
+.plate-queue:has(> article:only-of-type .plate-progress) > .plate-progress { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
 /* what it costs, and what a cancel has cost */
 [data-look="plate"] .plate-camera-sheet .scan-help { font-size: 13px; line-height: 1.5; }

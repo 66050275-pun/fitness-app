@@ -16,6 +16,7 @@ import { store } from '../../store/appState';
 import { getFoodAnalysisBackend } from '../../services/foodAnalysisBackend.ts';
 import { escapeHtml } from '../../utils/sanitize.ts';
 import { isPlateLook } from '../../utils/look.ts';
+import { foldNote } from '../../components/Plate/plateFold.ts';
 
 export function renderDataPrivacyScreen(): string {
   const state = store.getState();
@@ -60,10 +61,10 @@ export function renderDataPrivacyScreen(): string {
 
         <section class="bg-surface-container-lowest dark:bg-dark-surface-card rounded-2xl p-5 border border-outline-variant/30 shadow-ambient flex flex-col gap-3">
           <h2 class="font-heading font-bold text-sm text-on-surface dark:text-white">${trHtml('Food photo AI processing')}</h2>
-          <p class="text-sm text-ui-muted leading-relaxed">${analysisBackend?.library
+          ${foldNote(`<p class="text-sm text-ui-muted leading-relaxed">${analysisBackend?.library
             ? `${escapeHtml(analysisBackend.photoProcessingNotice[getLanguage()])} ${trHtml('Reviewed nutrition stays in your encrypted browser vault; your profile and vault PIN are not sent for analysis.')}`
             : trHtml('When you approve AI analysis, the selected food photo passes through NutriAI’s server to Maxplus and its model service. The server does not save food photos. Provider processing and retention follow their own policies. Reviewed nutrition stays in your encrypted browser vault; your profile and vault PIN are not sent for analysis.')}</p>
-          <p class="text-sm text-ui-muted leading-relaxed">${trHtml('Meal photos you add, and the photo of a scan you log, are kept encrypted on this device only.')}</p>
+          <p class="text-sm text-ui-muted leading-relaxed">${trHtml('Meal photos you add, and the photo of a scan you log, are kept encrypted on this device only.')}</p>`, 'What happens to a photo you scan')}
         </section>
 
         <!-- Local Storage Architecture Card -->
@@ -82,12 +83,12 @@ export function renderDataPrivacyScreen(): string {
             </div>
           </div>
 
-          <p class="text-xs text-ui-muted leading-relaxed pt-1 border-t border-outline-variant/20">
+          ${foldNote(`<p class="text-xs text-ui-muted leading-relaxed pt-1 border-t border-outline-variant/20">
             ${trHtml("Your profile, health records, feedback drafts and photo are encrypted before they are saved in this browser. The passphrase is not saved or sent to a server. While unlocked, this app and anyone using your device can access your data. Use Lock when finished. Hosting providers still receive normal page requests and network metadata.")}
           </p>
           <p class="text-xs text-ui-muted leading-relaxed">
             ${trHtml("An account is optional and only for AI credits.")} ${trHtml("With an account, the server holds your email, the sign-in method and its ID, your credit balance, and for each scan the time, a random job number, the credits used and how it ended. That shows when you used AI, not what you ate. No photo, dish or body data is kept with it.")}
-          </p>
+          </p>`, 'What is kept here, and what the server holds')}
 
           <!-- Storage Statistics Matrix -->
           <div class="grid grid-cols-2 gap-2 pt-1">
@@ -126,9 +127,9 @@ export function renderDataPrivacyScreen(): string {
             </div>
           </div>
 
-          <p class="text-xs text-ui-muted leading-relaxed">
+          ${foldNote(`<p class="text-xs text-ui-muted leading-relaxed">
             ${trHtml("The backup stays encrypted with your current passphrase. Keep the passphrase separately: there is no password recovery. Restore from the unlock screen on a browser without an existing vault. Clearing browser storage, private browsing or changing the app URL can make local data unavailable.")}
-          </p>
+          </p>`, 'No password recovery: read this before you export')}
 
           <label class="flex items-start gap-3 text-xs text-ui-text" for="backup-full-photos">
             <input id="backup-full-photos" type="checkbox" class="h-5 w-5 shrink-0">

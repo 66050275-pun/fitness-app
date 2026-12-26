@@ -191,11 +191,11 @@ test('the photos of a scan, its countdown, the pill, a question and the settings
 test('the plate style sheets come last, and only style the plate look', () => {
   const read = (file: string) => readFileSync(new URL(`../src/${file}`, import.meta.url), 'utf8');
   const main = read('main.ts');
-  const order = ['liquidGlass', 'plate', 'plateFood', 'platePages', 'plateLayout', 'plateForms', 'plateScan'].map(name => main.indexOf(`import './ui/${name}.css'`));
+  const order = ['liquidGlass', 'plate', 'plateFood', 'platePages', 'plateLayout', 'plateForms', 'plateScan', 'plateTrays'].map(name => main.indexOf(`import './ui/${name}.css'`));
   assert.ok(order.every((at, i) => at > (order[i - 1] ?? 0)));
   // Every selector asks for the plate look, or for a class that only plate components write.
-  const own = /plate|scan-|fill-disc|add-wheel|share-|prep-box|day-plates|weight-dial|weight-needle|set-|coach-ideas|welcome-table|settings-look|checkin-fullness/;
-  for (const file of ['plate', 'plateFood', 'platePages', 'plateLayout', 'plateForms', 'plateScan']) {
+  const own = /plate|scan-|fill-disc|add-wheel|share-|prep-box|day-plates|weight-dial|weight-needle|set-|coach-ideas|welcome-table|settings-look|checkin-fullness|tray-group/;
+  for (const file of ['plate', 'plateFood', 'platePages', 'plateLayout', 'plateForms', 'plateScan', 'plateTrays']) {
     const css = read(`ui/${file}.css`).replace(/\/\*[\s\S]*?\*\//g, '');
     // A rule in another rule belongs to that one's selector.
     const around: string[] = [];
@@ -206,4 +206,40 @@ test('the plate style sheets come last, and only style the plate look', () => {
       if (isRule) around.push(selector!); else around.push(...(around.length ? ['@'] : []));
     }
   }
+});
+
+test('Insights has one plate for every day of the range, and its four categories are all on the page', async () => {
+  const { applyLook } = await import('../src/utils/look.ts');
+  const { renderDayPlates, renderPlateInsightsParts, setPlateInsightsSection } = await import('../src/components/Plate/plateInsights.ts');
+  applyLook('plate');
+  const days = (count: number) => Array.from({ length: count }, (_, i) => {
+    const date = new Date(Date.UTC(2026, 8, 28 + i));
+    return { dateKey: date.toISOString().slice(0, 10), calories: i % 3 ? 1900 : 0, mealCount: i % 3 ? 2 : 0, targets: null };
+  });
+  for (const count of [7, 30, 90]) assert.equal(renderDayPlates(days(count), 1200, 3).match(/class="fill-disc/g)?.length, count, `${count} days`);
+  // 30 days is a calendar: the first plate stands under its own weekday. September 28, 2026 is a Monday, so it needs no offset.
+  assert.doesNotMatch(renderDayPlates(days(30), 1200, 3), /grid-column-start/);
+  assert.match(renderDayPlates(days(31).slice(1), 1200, 3), /grid-column-start:2"/);
+  const none = { workoutCount: 0, completedWorkoutCount: 0, totalDurationMinutes: 0, totalVolumeKg: 0, totalCompletedSets: 0, workouts: [] };
+  const page = () => renderPlateInsightsParts({ range: 7, chart: '', tab: 'calories', unknownEntries: 0, averages: { calories: 0, protein: 0 },
+    deltas: { calories: null, protein: null, minutes: null, workouts: null }, workouts: none, records: [], streaks: { logging: 0, workouts: 0 },
+    adherence: { proteinGoalMetDays: 0, hydrationGoalMetDays: 0, calorieTargetAdherenceDays: 0, workoutGoalMetDays: 0 } as never,
+    micro: { totalLoggedMeals: 0, mealsWithMicronutrientData: 0 } as never, nutrients: [], category: 'all', messages: [] }, 'STORY', 'FEELINGS');
+  setPlateInsightsSection('training');
+  assert.equal(page().match(/class="plate-category"/g)?.length, 4);
+  assert.equal(page().match(/class="plate-category"[^>]* hidden/g)?.length, 3);
+  assert.match(page(), /id="insight-section-training" aria-pressed="true"/);
+  assert.match(page(), /STORY[\s\S]*FEELINGS/);
+  setPlateInsightsSection('summary');
+  applyLook(null);
+});
+
+test('a long explanation folds in the plate look and stays as it is in the classic look', async () => {
+  const { applyLook } = await import('../src/utils/look.ts');
+  const { foldNote } = await import('../src/components/Plate/plateFold.ts');
+  applyLook('classic');
+  assert.equal(foldNote('<p>Why</p>'), '<p>Why</p>');
+  applyLook('plate');
+  assert.match(foldNote('<p>Why</p>'), /^<details class="plate-fold"><summary>[\s\S]*<div><p>Why<\/p><\/div><\/details>$/);
+  applyLook(null);
 });

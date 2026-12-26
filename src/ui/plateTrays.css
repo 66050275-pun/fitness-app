@@ -1,0 +1,93 @@
+/*
+ * The plate look, part 7: which line belongs to what.
+ * One thing is one tray with the leaf around it. In a tray come a title, then numbers, then at most one short line; explanations fold.
+ */
+:root:root[data-look="plate"] .plate-part { display: flex; flex-direction: column; gap: 14px; padding: 18px; border-radius: 28px; }
+.plate-part > p { font-size: 15px; line-height: 1.55; }
+.plate-part-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; } .plate-part-head h2 { min-width: 0; font: 700 18.5px/1.35 var(--ui-font-heading); }
+.plate-tag { flex: none; padding: 3px 11px; border-radius: 14px; background: var(--plate-box); font-size: 13px; font-weight: 600; line-height: 1.5; }
+.plate-part-action { display: inline-flex; align-items: center; gap: 4px; flex: none; min-height: 44px; margin: -8px -4px -8px 0; padding: 0 14px 0 10px; border-radius: 22px; font: 700 15px var(--ui-font-heading); background: var(--plate-box); } .plate-part-action .material-symbols-outlined { font-size: 20px; }
+:root:root[data-look="plate"] .plate-part .plate-segments { min-height: 44px; background: var(--plate-box); box-shadow: none; } :root:root[data-look="plate"] .plate-part .plate-segments button { min-height: 36px; }
+
+/* numbers with their names, two by two */
+.plate-facts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .plate-facts.is-three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.plate-facts > div { min-width: 0; padding: 11px 14px 12px; border-radius: 18px; background: var(--plate-box); } .plate-facts.is-three > div { padding: 10px 11px; }
+.plate-facts dt { font-size: 13px; line-height: 1.45; color: var(--ui-muted); } .plate-facts dd { font-size: 13.5px; line-height: 1.5; } .plate-facts b { font: 700 23px/1.3 var(--ui-font-heading); } .plate-facts.is-three b { font-size: 19px; }
+.plate-change { display: flex; align-items: center; gap: 4px; font-weight: 600; } .plate-change .material-symbols-outlined { font-size: 18px; }
+
+/* things in a list: one line of words under a name, the number on the right */
+.plate-lines { display: flex; flex-direction: column; } .plate-lines > li + li { border-top: 1px solid var(--plate-hair); }
+.plate-lines > li > button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 8px 0; text-align: left; } .plate-lines > li:last-child > button { padding-bottom: 0; }
+.plate-lines button > span:not(.material-symbols-outlined, .plate-line-dish) { flex: 1; min-width: 0; font-size: 13.5px; line-height: 1.45; color: var(--ui-muted); } .plate-lines button strong { display: block; font: 600 16px/1.4 var(--ui-font-heading); color: var(--ui-text); overflow-wrap: anywhere; }
+.plate-lines button > b { font: 700 18px/1.3 var(--ui-font-heading); white-space: nowrap; } .plate-lines button > .material-symbols-outlined:last-child { margin: 0 -6px 0 -8px; font-size: 20px; }
+.plate-line-dish { flex: 0 0 54px; } .plate-line-dish > .plate-dish { width: 54px; }
+
+/* explanations and the parts of a longer list */
+:root:root[data-look="plate"] .plate-part > .plate-fold { margin: -6px 0 -8px; border-top: 1px solid var(--plate-hair); } .plate-part > .plate-fold + .plate-fold { margin-top: -4px; }
+.plate-unknown { display: grid; gap: 0; } .plate-unknown li { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; }
+.plate-nutrient > summary { display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 7px 0; cursor: pointer; list-style: none; } .plate-nutrient > summary::-webkit-details-marker { display: none; }
+.plate-nutrient > summary > span:first-child { flex: 1; min-width: 0; font-size: 13.5px; line-height: 1.45; color: var(--ui-muted); } .plate-nutrient > summary b { display: block; font: 600 15.5px/1.4 var(--ui-font-body); color: var(--ui-text); } .plate-nutrient > summary > .material-symbols-outlined { font-size: 20px; margin-left: -4px; } .plate-nutrient[open] > summary > .material-symbols-outlined { transform: rotate(180deg); }
+.plate-nutrient em { padding: 2px 10px; border-radius: 13px; font-style: normal; font-weight: 600; font-size: 13px; background: var(--plate-box); } .plate-nutrient em.is-good { background: var(--ui-action); color: var(--ui-on-action); } .plate-nutrient em.is-watch { box-shadow: inset 0 0 0 1.5px var(--plate-hot); }
+.plate-nutrient > p { padding-bottom: 8px; font-size: 13.5px; line-height: 1.55; color: var(--ui-muted); }
+.plate-messages { display: grid; gap: 14px; } .plate-message { display: flex; gap: 12px; } .plate-message > .material-symbols-outlined { flex: none; font-size: 23px; } .plate-message h3 { font: 600 16px/1.4 var(--ui-font-heading); color: var(--ui-text); } .plate-message p { font-size: 14px; line-height: 1.55; color: var(--ui-muted); }
+.plate-more-link { min-height: 44px; font-weight: 700; font-size: 14px; text-align: left; text-decoration: underline; text-underline-offset: 4px; color: var(--ui-text); }
+
+/* a tray with a plate half over its edge: diary, search and workouts */
+.plate-half-tray { position: relative; } .plate-half-tray::before { content: ''; position: absolute; inset: 5px 0 5px 62px; border-radius: 28px; background: var(--plate-pane); box-shadow: var(--plate-tray-edge); pointer-events: none; }
+.plate-half-tray > * { position: relative; }
+.plate-meals, .plate-workouts { gap: 6px; } :root:root[data-look="plate"] .plate-meal.plate-half-tray { min-height: 124px; padding: 14px 16px 14px 0; }
+.plate-meal-text > strong { font-size: 17.5px; } .plate-meal-text .plate-meal-kcal { color: var(--ui-text); } .plate-meal-text > span { color: var(--ui-muted); }
+.plate-food.plate-half-tray > button { padding: 14px 14px 14px 0; } .plate-food.plate-half-tray .plate-round { background: var(--ui-action); color: var(--ui-on-action); box-shadow: none; } .plate-food.plate-half-tray .plate-food-more { margin: -14px 12px 0 132px; padding-bottom: 12px; }
+.plate-workouts > .plate-half-tray > button { min-height: 132px; padding: 14px 12px 14px 0; } .plate-workout-text span { font-size: 14px; color: var(--ui-muted); } .plate-workout-text strong { font-size: 18.5px; }
+
+/* Home */
+:root:root[data-look="plate"] .plate-tabs { padding: 4px; } :root:root[data-look="plate"] .plate-tabs button { min-height: 38px; padding: 0 11px; border-radius: 19px; }
+:root:root[data-look="plate"] .plate-tabs button[aria-current="page"] { background: var(--ui-action); color: var(--ui-on-action); }
+.plate-coach-row { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 66px; text-align: left; } .plate-coach-row > span:nth-child(2) { flex: 1; min-width: 0; font-size: 13.5px; color: var(--ui-muted); } .plate-coach-row strong { display: block; font: 600 16.5px/1.4 var(--ui-font-heading); color: var(--ui-text); }
+
+/* Insights: a plate for every day, then one category at a time */
+.day-plates li > button { display: flex; flex-direction: column; align-items: center; width: 100%; border-radius: 20px; }
+.day-plates-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 0 6px; } .day-plates-head h2 { font: 700 20px/1.35 var(--ui-font-heading); text-wrap: balance; } .day-plates-head p { display: flex; flex-direction: column; align-items: flex-end; flex: none; font-size: 13px; } .day-plates-head p strong { margin: 0; font-size: 25px; line-height: 1.15; }
+.day-plates-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); margin-top: 12px; text-align: center; font-size: 13px; font-weight: 600; }
+.day-plates.is-month > ul { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px 0; margin-top: 4px; } .day-plates.is-month .fill-disc { width: 86%; max-width: 46px; }
+.day-plates.is-month li > button { gap: 3px; min-height: 62px; padding: 4px 0; border-radius: 22px; } .day-plates.is-month li b { font: 700 13.5px/1.3 var(--ui-font-heading); white-space: nowrap; } .day-plates.is-month .is-today b { padding: 0 8px; border-radius: 10px; background: var(--ui-action); color: var(--ui-on-action); }
+.day-plates-month { margin-top: 14px; } .day-plates-month h3 { display: flex; align-items: baseline; justify-content: space-between; padding: 0 6px; font: 700 16px/1.4 var(--ui-font-heading); } .day-plates-month h3 span { font: 500 13px var(--ui-font-body); }
+.day-plates-month ul { display: grid; grid-template-columns: repeat(11, minmax(0, 1fr)); gap: 5px 3px; margin-top: 6px; } .day-plates.is-quarter .fill-disc { width: 100%; max-width: 32px; }
+.day-plates-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 18px; margin-top: 12px; font-size: 13px; } .day-plates-legend span::before { content: ''; display: inline-block; width: 11px; height: 11px; margin-right: 6px; border-radius: 50%; background: #1e7a4e; box-shadow: 0 0 0 2px #f3f8e4; } .day-plates-legend .is-over::before { background: #c0361f; }
+.plate-insights { padding-top: 16px; } .plate-category { display: flex; flex-direction: column; gap: 12px; } .plate-category[hidden] { display: none; }
+:root:root[data-look="plate"] .plate-category > :is(.dashboard-card, .meal-feelings) { display: flex; flex-direction: column; gap: 12px; padding: 18px; border-radius: 28px; background: var(--plate-pane); box-shadow: var(--plate-tray-edge); }
+.plate-categories { min-height: 50px; border-radius: 25px; } .plate-categories button { min-height: 42px; border-radius: 21px; padding-inline: 4px; }
+.plate-story .plate-story-line { align-items: flex-start; } .plate-story .plate-story-line > .plate-action { align-self: center; } .plate-story-line b { display: block; font: 600 16px/1.4 var(--ui-font-heading); } .plate-story-line > p { font-size: 14px; color: var(--ui-muted); } .plate-story-line b { color: var(--ui-text); }
+.day-plates:not(:has(.day-plate)) li:has(.fill-disc > i[style="width:0%"]) .fill-disc { background: rgb(255 255 255 / 0.30); box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / 0.75); } .dark .day-plates:not(:has(.day-plate)) li:has(.fill-disc > i[style="width:0%"]) .fill-disc { background: rgb(255 255 255 / 0.05); box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / 0.30); }
+
+/* Profile: the name of a group stands on the leaf, its rows in one tray */
+.plate-group > h2 { padding: 4px 8px 8px; font: 700 18px/1.35 var(--ui-font-heading); }
+
+/* a group of fields: no box of its own in the classic look, a tray in the plate look */
+.tray-group { display: contents; }
+
+/* a workout that is over */
+:root:root[data-look="plate"] #app main.px-screen-gutter { .workout-history-exercise-heading { flex-wrap: nowrap; padding-bottom: 0; border: 0; } .workout-history-exercise-heading > .text-right { flex: none; } .workout-history-exercise-heading .w-6 { flex: none; }
+  section > .flex > .p-3.rounded-xl { padding: 14px 18px; border: 0; border-radius: 26px; background: var(--plate-pane); box-shadow: var(--plate-tray-edge); } .plate-skipped { align-self: center; padding: 3px 4px; font-size: 13.5px; color: var(--ui-muted); } }
+/* the portion window: four numbers, two by two */
+:root:root[data-look="plate"] #app .ui-dialog-panel .ui-stat-grid.grid-cols-4 { grid-template-columns: 1fr 1fr; gap: 10px; text-align: left; } :root:root[data-look="plate"] #app .ui-dialog-panel .ui-stat-grid .ui-number { font-size: 20px; }
+/* a title gives way to the button beside it */
+:root:root[data-look="plate"] #app header.sticky > div:first-child { min-width: 0; } :root:root[data-look="plate"] #app header.sticky > button { flex: none; } :root:root[data-look="plate"] #app header.sticky h1 { text-wrap: balance; }
+:root:root[data-look="plate"] #app main.px-screen-gutter .rounded-2xl > .justify-between:has(> button.rounded-full) { flex-wrap: wrap; row-gap: 6px; }
+
+/* the fridge: a dish, its boxes and its button on one tray, with the shelf across it */
+.plate-prep > ul { gap: 14px; } .plate-shelf { padding: 16px 18px; border-radius: 28px; background: var(--plate-pane); box-shadow: var(--plate-tray-edge); } .plate-shelf-top { padding: 0 0 12px; } .plate-shelf-top p, .plate-shelf-eat p { color: var(--ui-muted); } .plate-shelf-top b, .plate-shelf-eat b { color: var(--ui-text); } .plate-shelf-eat { padding-left: 0; }
+.plate-prep .prep-boxes { margin: 0 -18px; padding: 0 18px 6px; border-bottom-width: 10px; border-color: var(--plate-leaf-soft); box-shadow: none; }
+/* earlier releases: the version and the day in one line under the title */
+:root:root[data-look="plate"] #app main.px-screen-gutter details.group > summary > span:first-child:has(> .rounded-full) { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 4px 10px; > .font-heading { order: -1; grid-column: 1 / -1; } }
+/* two buttons beside each other keep their words on one line, or stand on two rows */
+:root:root[data-look="plate"] #app .todays-workout .flex:has(> button + button) { flex-wrap: wrap; } :root:root[data-look="plate"] #app .todays-workout .flex:has(> button + button) > button { flex: 1 1 auto; white-space: nowrap; }
+:root:root[data-look="plate"] #app .choice-bar > :is(button, label) span { text-wrap: balance; }
+:root:root[data-look="plate"] #app .training-place-form > .ui-dialog-body { gap: 12px; padding: 4px 12px 18px; } :root:root[data-look="plate"] #app .training-place-form > .ui-dialog-body > div { padding: 16px 18px; border-radius: 26px; background: var(--plate-pane); box-shadow: var(--plate-tray-edge); }
+.plate-shelf-eat .plate-action { min-width: 104px; padding-inline: 16px; } .plate-prep .prep-box:not(:has(img)) { box-shadow: inset 0 0 0 1.2px var(--plate-hair); }
+.plate-scan-start:not(:has(> :not(:empty))) { display: none; }
+.plate-when { text-transform: capitalize; }
+@media (max-width: 359px) {
+  .plate-half-tray::before { left: 44px; } .plate-food.plate-half-tray > button { grid-template-columns: 84px minmax(0, 1fr) 42px; gap: 10px; min-height: 108px; } .plate-food.plate-half-tray .plate-dish { width: 84px; } .plate-food.plate-half-tray .plate-round { width: 42px; height: 42px; } .plate-food.plate-half-tray .plate-food-more { margin-left: 94px; }
+  :root:root[data-look="plate"] .plate-meal.plate-half-tray { grid-template-columns: 104px minmax(0, 1fr); gap: 10px; } .plate-meal.plate-half-tray .plate-dish { width: min(100%, var(--dish)); }
+}

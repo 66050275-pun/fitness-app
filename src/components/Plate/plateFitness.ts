@@ -31,10 +31,10 @@ export function renderPlateFitnessHome(state: AppState): string {
       ], 'Fitness planning')}
       ${program ? `${renderTodaysWorkoutCard(state)}${renderMonthlyFitnessCalendar(state)}${renderTrainingPlaceBar(state)}` : `
       <h2 class="plate-h2 is-large">${trHtml('What to train today')}</h2>
-      <ul class="plate-workouts">${WORKOUT_PRESETS.map(preset => `<li><button type="button" onclick="window.selectWorkoutType(${htmlJsArg(preset.id)})">
+      <ul class="plate-workouts">${WORKOUT_PRESETS.map(preset => `<li class="plate-half-tray"><button type="button" onclick="window.selectWorkoutType(${htmlJsArg(preset.id)})">
         <span class="plate-workout-disc">${renderWorkoutDisc(preset.id, preset.estimatedMinutes, preset.intensity)}</span>
         <span class="plate-workout-text"><strong>${trHtml(preset.title)}</strong><span>${trHtml(preset.subtitle)}</span>
-          <span>${preset.exercises.length} ${trHtml('plate-exercises')} ${escapeHtml(translatedMuscles(preset.primaryMuscles).replace(/,/g, ''))}</span><b>${trHtml(`plate-${preset.intensity}`)}</b>
+          <span>${preset.exercises.length} ${trHtml('plate-exercises').replace(/,$/, '')}, ${trHtml(`plate-${preset.intensity}`)}</span>
           ${place ? `<span>${trHtml('{0} of {1} exercises fit {2}', preset.exercises.filter(exercise => canDoAt(place, exercise.name)).length, preset.exercises.length, place.name)}</span>` : ''}</span>
         ${icon('chevron_right')}</button></li>`).join('')}</ul>
       ${renderTrainingPlaceBar(state)}

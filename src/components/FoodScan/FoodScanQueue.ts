@@ -10,6 +10,7 @@ import { renderAtStake, renderCreditsNote, renderCreditsWay, renderPriceHint } f
 import { icon } from '../Plate/plateParts.ts';
 import { isPlateLook } from '../../utils/look.ts';
 import type { FoodScanItem } from '../../types/index.ts';
+import { renderFold } from '../Plate/plateFold.ts';
 
 /** Under choices that are still there after a pick failed or was stopped. */
 export const PICK_AGAIN = 'Could not finish this dish. Pick it again: no new photo is needed.';
@@ -144,10 +145,10 @@ export function renderFoodScanQueue(): string {
     <div class="plate-title-row"><h2 id="scan-queue-title" tabindex="-1">${trHtml('Food photo queue')}</h2><p>${trHtml('{0} / 5 photos', countScanPhotos(scan.items))}</p></div>
     ${scan.started ? `<div class="plate-progress"><p id="scan-queue-label" ${scan.countdown ? '' : 'role="status"'}>${escapeHtml(scanActivityLabel(scan))}</p><b id="scan-queue-percent" class="ui-number" aria-hidden="true">${percent}%</b>
       ${progressBar('scan-queue', percent, 'Food analysis workflow progress', 'plate-bar', '')}</div>
-      ${detailed ? `<p id="scan-queue-detail" class="plate-small">${escapeHtml(scanActivityDetail(scan))}</p>
-      <p class="plate-small">${trHtml('Progress counts handled steps, including errors and skipped photos. Review each result before logging.')}</p>` : ''}`
+      ${detailed ? `<p id="scan-queue-detail" class="plate-small">${escapeHtml(scanActivityDetail(scan))}</p>` : ''}`
       : `<p class="plate-small">${trHtml('Add a dish clue to help AI identify an unclear photo.')}</p>`}
     ${scan.items.map((item, index) => renderPlateItem(item, optionsOf(item, index))).join('')}
+    ${scan.started && detailed ? renderFold(`<p>${trHtml('Progress counts handled steps, including errors and skipped photos. Review each result before logging.')}</p>`, 'How progress is counted') : ''}
   </section>`;
   return `<section class="flex flex-col gap-3" aria-label="${trHtml('Food photo queue')}">
     <div class="scan-queue-summary">

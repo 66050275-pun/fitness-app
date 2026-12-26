@@ -1,15 +1,16 @@
 import { tr, trHtml } from '../../i18n/index.ts';
-import { foodLabel } from '../../i18n/foodLabels.ts';
+import { foodLabel, mealLabel } from '../../i18n/foodLabels.ts';
 import { store } from '../../store/appState.ts';
-import type { DashboardWidgetId } from '../../types/index.ts';
+import type { DashboardWidgetId, MealItem } from '../../types/index.ts';
 import { getTodayKey, mealTypeForTime } from '../../utils/dateUtils.ts';
+import { getMealNutrientForDisplay } from '../../utils/mealNutritionDisplay.ts';
 import { clampProgressRatio } from '../../utils/safeNumbers.ts';
 import { escapeHtml, htmlJsArg } from '../../utils/sanitize.ts';
 import type { DashboardMacro } from '../Dashboard/DashboardWidgets.ts';
 import { icon, whole } from './plateParts.ts';
 import { renderFilledIcon } from './plateIcons.ts';
 import { renderSuggestionDish } from '../Food/PlateBits.ts';
-
+import { renderPlateDish } from '../Food/PlateDish.ts';
 
 /** Until someone moves the cards, the plate look shows them in its own order: what is left first, then what to add. */
 const APP_ORDER: readonly DashboardWidgetId[] = ['energy', 'dayContext', 'macros', 'hydration', 'coach', 'meals'];
@@ -63,4 +64,25 @@ export function renderPlateHydration(date: string, glasses: number, targetMl: nu
         ${renderSuggestionDish(item)}<span>${escapeHtml(food ? foodLabel(food, item.name) : item.name)}</span><small class="ui-number">${whole(kcal)} ${trHtml('kcal')}</small></button></li>`;
     }).join('')}</ul>` : ''}
   </section>`;
+}
+
+/** The day's meals, one line each: the dish, its name and time, and its calories. A tap opens the meal, where it can be changed or deleted. */
+export function renderPlateMeals(meals: readonly MealItem[], title: string, footerHtml: string): string {
+  return `<section class="plate-pane plate-part plate-home-meals" aria-labelledby="dashboard-meals-title">
+    <div class="plate-part-head"><h2 id="dashboard-meals-title" tabindex="-1">${escapeHtml(title)}</h2>
+      <button id="dashboard-log-meal" type="button" class="plate-part-action" onclick="window.toggleQuickActions(true)">${icon('add')}${trHtml('Add')}</button></div>
+    ${meals.length ? `<ul class="plate-lines">${meals.map(meal => {
+      const name = mealLabel(meal, meal.name);
+      return `<li><button id="dashboard-meal-${escapeHtml(meal.id)}" type="button" onclick="window.openMealDetail(${htmlJsArg(meal.id)})" aria-label="${trHtml('View meal {0}', name)}">
+        <span class="plate-line-dish" aria-hidden="true">${renderPlateDish(meal)}</span>
+        <span><strong>${escapeHtml(name)}</strong><span class="plate-when">${trHtml(`plate-${meal.mealType}`)} ${escapeHtml(meal.time)}</span></span>
+        <b class="ui-number">${whole(getMealNutrientForDisplay(meal, 'calories'))}</b>${icon('chevron_right')}</button></li>`;
+    }).join('')}</ul>` : `<p>${trHtml('No meals recorded yet')}</p>`}${footerHtml}
+  </section>`;
+}
+
+/** The coach in one row. What it would say about protein is already the title of the macros. */
+export function renderPlateCoach(): string {
+  return `<button id="dashboard-open-coach" type="button" class="plate-pane plate-coach-row" onclick="window.navigateApp('coach')">${icon('chat')}
+    <span><strong>${trHtml('Ask Coach for dinner ideas')}</strong><span>${trHtml('Demo Coach')}</span></span>${icon('chevron_right')}</button>`;
 }

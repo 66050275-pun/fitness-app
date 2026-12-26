@@ -39,7 +39,7 @@ function week({ weekStart, date }: PlateDiaryData): string {
   }).join('')}</div>`;
 }
 
-/** A meal stands on the leaf by itself: no card, and the plate is as large as the meal. */
+/** A meal is a tray with its plate half over the edge. The plate is as large as the meal, and the words stay on the tray. */
 function row(meal: MealItem): string {
   const name = mealLabel(meal, meal.name);
   const kcal = getMealNutrientForDisplay(meal, 'calories');
@@ -47,11 +47,11 @@ function row(meal: MealItem): string {
   const checkIn = store.getState().mealCheckIns[meal.id];
   const felt = checkIn ? [checkIn.fullness && tr(FULLNESS_LABELS[checkIn.fullness]), checkIn.energy && tr(ENERGY_LABELS[checkIn.energy])].filter(Boolean).join(' · ') : '';
   const tag = meal.mealPrepRef ? icon('kitchen') : meal.foodSource === 'shared_table' ? icon('groups') : '';
-  return `<li><button id="diary-meal-${escapeHtml(meal.id)}" type="button" class="plate-meal" style="--dish:${dishSize(kcal)}px" onclick="window.openMealDetail(${htmlJsArg(meal.id)})" aria-label="${trHtml('View meal {0}', name)}">
+  return `<li><button id="diary-meal-${escapeHtml(meal.id)}" type="button" class="plate-meal plate-half-tray" style="--dish:${dishSize(kcal)}px" onclick="window.openMealDetail(${htmlJsArg(meal.id)})" aria-label="${trHtml('View meal {0}', name)}">
     <span class="plate-meal-dish" aria-hidden="true">${renderPlateDish(meal, true)}</span>
-    <span class="plate-meal-text"><span>${trHtml(`plate-${meal.mealType}`)} ${escapeHtml(meal.time)}</span><strong>${tag}${escapeHtml(name)}</strong>
+    <span class="plate-meal-text"><strong>${tag}${escapeHtml(name)}</strong>
       <span class="plate-meal-kcal"><b class="ui-number">${whole(kcal)}</b> ${trHtml('kcal')}</span>
-      <span>${trHtml('Protein')} ${protein === null ? '—' : `${formatDisplayNumber(protein, 0)} ${trHtml('g-short')}`}${felt ? `<em>${escapeHtml(felt)}</em>` : ''}</span></span></button></li>`;
+      <span class="plate-when">${trHtml(`plate-${meal.mealType}`)} ${escapeHtml(meal.time)}</span><span>${trHtml('Protein')} ${protein === null ? '—' : `${formatDisplayNumber(protein, 0)} ${trHtml('g-short')}`}${felt ? `, ${escapeHtml(felt)}` : ''}</span></span></button></li>`;
 }
 
 export function renderPlateDiary(data: PlateDiaryData): string {

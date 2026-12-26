@@ -10,6 +10,7 @@ import { store } from '../../store/appState.ts';
 import { renderMealThumbnail } from './MealPhoto.ts';
 import { renderCalorieProgressRing } from '../Nutrition/CalorieProgressRing.ts';
 import type { MealItem } from '../../types/index.ts';
+import { foldNote } from '../Plate/plateFold.ts';
 
 export function renderDiaryWeek(weekStart: string, selectedDate: string, calories: Record<string, number>, targetFor: (date: string) => number): string {
   const days = getWeekDates(weekStart);
@@ -44,7 +45,7 @@ export function renderDiaryMicros(meals: MealItem[]): string {
     <span class="nutrition-badge">${trHtml('{0} of {1} meals with nutrient data', summary.mealsWithMicronutrients, summary.totalMealsInDay)}</span></div>
     ${items.length ? `<div class="diary-micro-grid">${items.slice(0, 6).join('')}</div>${items.length > 6 ? `<details class="diary-more-micros"><summary>${trHtml('Show {0} more nutrients', items.length - 6)}</summary><div class="diary-micro-grid">${items.slice(6).join('')}</div></details>` : ''}`
       : `<p class="nutrition-help">${trHtml(meals.length ? 'No nutrient values recorded for this date.' : 'No meals logged for this date. Log meals to view trace minerals and vitamins.')}</p>`}
-    <p class="nutrition-help">${trHtml('Values come from logged portions and may include AI estimates. Missing values are not counted as zero.')}</p>
+    ${foldNote(`<p class="nutrition-help">${trHtml('Values come from logged portions and may include AI estimates. Missing values are not counted as zero.')}</p>`, 'Where these numbers come from')}
   </section>`;
 }
 

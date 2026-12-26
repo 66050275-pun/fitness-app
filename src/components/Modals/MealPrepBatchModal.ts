@@ -100,11 +100,11 @@ export function renderMealPrepBatchModal(): string {
         <button type="button" id="meal-prep-close" class="ui-icon-button" onclick="window.cancelMealPrepEditor()" aria-label="${trHtml('Close')}"><span class="material-symbols-outlined" aria-hidden="true">close</span></button>
       </div>
       <div class="ui-dialog-body meal-prep-dialog-body">
-        <div class="nutrition-field-group"><label for="meal-prep-name">${trHtml('Dish name')}</label>
+        <div class="tray-group"><div class="nutrition-field-group"><label for="meal-prep-name">${trHtml('Dish name')}</label>
           <input id="meal-prep-name" type="text" class="ui-field" maxlength="${MAX_MEAL_PREP_NAME}" autocomplete="off" value="${escapeHtml(draft.name)}" oninput="window.setMealPrepField('name', this.value)"></div>
         <div class="nutrition-field-group"><label for="meal-prep-date">${trHtml('Cooked on')}</label>
           <input id="meal-prep-date" type="date" class="ui-field" max="${getTodayKey()}" value="${escapeHtml(draft.cookedOn)}" oninput="window.setMealPrepField('cookedOn', this.value)"></div>
-        ${renderPhotoRow('mealPrep')}
+        ${renderPhotoRow('mealPrep')}</div>
         ${ingredientSection(draft)}
         ${boxSection(draft)}
         <section class="meal-prep-section" id="meal-prep-summary">${renderMealPrepSummary(draft)}</section>

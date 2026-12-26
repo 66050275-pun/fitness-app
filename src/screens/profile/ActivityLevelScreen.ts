@@ -15,6 +15,7 @@ import { formatDisplayNumber } from '../../utils/safeNumbers.ts';
 import { renderSubjectPlate } from '../../components/Plate/platePages.ts';
 import { isPlateLook } from '../../utils/look.ts';
 import type { ActivityLevel } from '../../types/index.ts';
+import { foldNote } from '../../components/Plate/plateFold.ts';
 
 interface ActivityOption {
   level: ActivityLevel;
@@ -92,12 +93,12 @@ export function renderActivityLevelScreen(): string {
       <main class="px-screen-gutter flex flex-col gap-4 pt-4">
 
         <!-- Explanation Banner -->
-        <div class="p-3.5 rounded-2xl bg-surface-container-lowest dark:bg-dark-surface-card border border-outline-variant/30 flex items-start gap-3 shadow-ambient">
+        ${foldNote(`<div class="p-3.5 rounded-2xl bg-surface-container-lowest dark:bg-dark-surface-card border border-outline-variant/30 flex items-start gap-3 shadow-ambient">
           <span class="material-symbols-outlined text-[20px] text-primary shrink-0 mt-0.5">fitness_center</span>
           <p class="text-xs text-ui-muted leading-relaxed">
             ${trHtml("Choose the tier that best matches your typical weekly routine. Saving a new level updates your daily targets unless you choose Keep Current.")}
           </p>
-        </div>
+        </div>`, 'What changes when you save')}
 
         ${incomplete ? `<p class="px-1 text-xs text-ui-muted leading-relaxed">${trHtml('Automatic estimates need your age, height, weight and a female or male calculation profile.')}</p>` : ''}
 
@@ -131,7 +132,7 @@ export function renderActivityLevelScreen(): string {
                   </div>
 
                   <span class="max-w-[35%] text-right text-xs font-mono font-bold text-ui-muted shrink-0">
-                    ${suggestedCalories === null ? trHtml('Manual target') : `~${suggestedCalories} ${trHtml("kcal")}`}
+                    ${suggestedCalories === null ? isPlateLook() ? '' : trHtml('Manual target') : `~${suggestedCalories} ${trHtml("kcal")}`}
                   </span>
                 </div>
 

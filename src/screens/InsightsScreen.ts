@@ -27,7 +27,7 @@ import { checkInInsights } from '../utils/mealCheckIn.ts';
 import { renderMealFeelings } from '../components/Insights/MealFeelings.ts';
 import { isDetailedMode } from '../utils/displayMode.ts';
 import { buildWeeklyStory } from '../utils/weeklyStory.ts';
-import { renderDayPlates, renderPlateInsightsHead, renderPlateStory } from '../components/Plate/plateInsights.ts';
+import { renderDayPlates, renderPlateInsightsHead, renderPlateInsightsParts, renderPlateStory } from '../components/Plate/plateInsights.ts';
 import { isPlateLook } from '../utils/look.ts';
 import { renderWeeklyStory } from '../components/Insights/WeeklyStory.ts';
 import { getWeekStartKey } from '../utils/dateUtils.ts';
@@ -107,24 +107,35 @@ export function renderInsightsScreen(): string {
   const weekStartKey = getWeekStartKey(getTodayKey());
   const weeklyStory = buildWeeklyStory({ meals: state.meals, waterByDate: state.waterByDate, workoutHistory: state.workoutHistory,
     dayContextByDate: state.dayContextByDate, goalsForDate, dateKeys: getDateRangeKeys(7, 0) });
+  if (isPlateLook()) return `<div class="insights-screen plate-screen flex flex-col min-h-screen">
+    ${renderPlateInsightsHead(range, curDateKeys)}
+    ${renderDayPlates(curDailyTotals, curNutritionAvg.avgCalories, adherence.calorieTargetAdherenceDays)}
+    <main class="insights-content plate-main plate-insights">
+      ${renderPlateInsightsParts({
+        range, tab: activeTab, unknownEntries,
+        chart: activeTab === 'calories' ? renderCaloriesChart(curDailyTotals, state.nutritionGoals.calorieTarget) : renderMacrosChart(curDailyTotals, todayGoals),
+        averages: { calories: curNutritionAvg.avgCalories, protein: curNutritionAvg.avgProtein },
+        deltas: { calories: deltaCalories, protein: deltaProtein, minutes: deltaDuration, workouts: deltaWorkouts },
+        workouts: curWorkoutTotals, records: prs, streaks: { logging: loggingStreak, workouts: workoutStreak }, adherence,
+        micro: microTrends, nutrients: filteredNutrients, category: selectedNutrientCategory, messages: insightMessages,
+      }, renderPlateStory(weeklyStory, weekStartKey, store.getWeeklyFocus(weekStartKey)), renderMealFeelings(checkInInsights(state.meals, state.mealCheckIns, curDateKeys), state.meals, state.mealCheckIns, isDetailedMode()))}
+    </main>
+  </div>`;
   return `
     <div class="insights-screen flex flex-col min-h-screen bg-surface dark:bg-dark-surface transition-colors">
       
-      ${isPlateLook() ? renderPlateInsightsHead(range, curDateKeys) : renderAppHeader({
+      ${renderAppHeader({
         state,
         subtitleType: 'default',
         showQuickAdd: true,
         quickAddAriaLabel: tr("Quick add"),
       })}
 
-      <!-- Dishes stand on the leaf, the rest is on the sheet below them. -->
-      ${isPlateLook() ? renderDayPlates(curDailyTotals, curNutritionAvg.avgCalories, adherence.calorieTargetAdherenceDays) : ''}
-
       <!-- Main Canvas -->
       <main class="insights-content px-screen-gutter flex flex-col gap-4 pt-3">
         
         <!-- Timeframe Range Selector (7 / 30 / 90 Days) -->
-        ${isPlateLook() ? '' : `<div class="insights-range w-full bg-surface-container-low dark:bg-dark-surface-card p-1 rounded-2xl flex items-center border border-outline-variant/30 shadow-sm" role="group" aria-label="${trHtml('Insight date range')}">
+        <div class="insights-range w-full bg-surface-container-low dark:bg-dark-surface-card p-1 rounded-2xl flex items-center border border-outline-variant/30 shadow-sm" role="group" aria-label="${trHtml('Insight date range')}">
           ${([7, 30, 90] as (7 | 30 | 90)[]).map(r => `
             <button 
               id="insight-range-${r}" type="button" aria-pressed="${range === r}" onclick="window.setInsightRange(${r})"
@@ -135,9 +146,9 @@ export function renderInsightsScreen(): string {
               ${r} ${trHtml("Days")}
             </button>
           `).join('')}
-        </div>`}
+        </div>
 
-        ${(isPlateLook() ? renderPlateStory : renderWeeklyStory)(weeklyStory, weekStartKey, store.getWeeklyFocus(weekStartKey))}
+        ${renderWeeklyStory(weeklyStory, weekStartKey, store.getWeeklyFocus(weekStartKey))}
 
         ${renderMealFeelings(checkInInsights(state.meals, state.mealCheckIns, curDateKeys), state.meals, state.mealCheckIns, isDetailedMode())}
 
@@ -555,6 +566,10 @@ function renderOverviewCard(
   `;
 }
 
+/** A Thai vowel can stand before its consonant, so the first letter of เสาร์ says nothing. The plate look asks for the short name of the day. */
+const dayLetter = (day: DailyNutritionSummary): string => isPlateLook()
+  ? escapeHtml(parseLocalDateKey(day.dateKey).toLocaleDateString(getLocale(), { weekday: 'narrow' })) : day.dayLabel.charAt(0);
+
 function renderCaloriesChart(dailyTotals: DailyNutritionSummary[], targetCal: number): string {
   const dayTargets = dailyTotals.map(day => day.targets?.calorieTarget ?? targetCal);
   const maxCal = Math.max(...dayTargets.map(target => target * 1.25), ...dailyTotals.map(d => d.calories), 1000);
@@ -607,7 +622,7 @@ function renderCaloriesChart(dailyTotals: DailyNutritionSummary[], targetCal: nu
 
               <!-- Label underneath -->
               <span class="text-xs text-ui-muted mt-1 font-semibold truncate ${isDense && idx % Math.ceil(colCount / 7) !== 0 ? 'opacity-0' : 'opacity-100'}">
-                ${day.dayLabel.charAt(0)}
+                ${dayLetter(day)}
               </span>
             </button>
           `;
@@ -682,7 +697,7 @@ function renderMacrosChart(dailyTotals: DailyNutritionSummary[], goals: Nutritio
               </div>
 
               <span class="text-xs text-ui-muted mt-1 font-semibold truncate ${isDense && idx % Math.ceil(colCount / 7) !== 0 ? 'opacity-0' : 'opacity-100'}">
-                ${day.dayLabel.charAt(0)}
+                ${dayLetter(day)}
               </span>
             </button>
           `;

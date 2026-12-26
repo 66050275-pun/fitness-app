@@ -759,13 +759,13 @@ function renderWorkoutSummaryView(summary: WorkoutHistoryEntry | null): string {
                   <span class="text-xs text-ui-muted">${escapeHtml(translatedMuscles(ex.muscleGroups))}</span>
                 </div>
                 <div class="flex flex-wrap gap-1.5">
-                  ${ex.sets.map(s => `
+                  ${(isPlateLook() ? ex.sets.filter(s => s.completed) : ex.sets).map(s => `
                     <span class="ui-number px-2 py-1 rounded-md text-xs ${s.completed
                         ? 'bg-primary/10 text-primary dark:text-primary-container font-semibold' 
                         : 'bg-surface-container dark:bg-dark-surface-card-high text-on-surface-variant line-through'}">
                       ${trHtml("Set")} ${s.setNumber}: ${s.weightKg > 0 ? tr("{0}kg &times;", formatDisplayNumber(s.weightKg)) : ''}${s.reps} ${trHtml("reps")}
                     </span>
-                  `).join('')}
+                  `).join('')}${isPlateLook() && ex.sets.some(s => !s.completed) ? `<span class="plate-skipped">${trHtml('Skipped {0} sets', ex.sets.filter(s => !s.completed).length)}</span>` : ''}
                 </div>
               </div>
             `).join('')}

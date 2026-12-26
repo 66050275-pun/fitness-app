@@ -4,6 +4,7 @@ import { store } from '../store/appState';
 import { renderFoodEntryHeader } from '../components/Food/FoodEntryHeader.ts';
 import { renderPhotoRow } from '../components/Food/MealPhoto.ts';
 import { QUICK_LOG_UNITS } from './quickLogController.ts';
+import { isPlateLook } from '../utils/look.ts';
 
 function field(id: string, label: string, type: string, value = '', required = false): string {
   const numeric = type === 'number';
@@ -18,16 +19,16 @@ export function renderQuickLogScreen(): string {
   const date = store.getState().selectedDate;
   const time = new Date().toTimeString().slice(0, 5);
   return `<div class="nutrition-screen flex flex-col min-h-screen">
-    ${renderFoodEntryHeader('Quick Food Log', 'Enter custom calories and macronutrients', `<span class="nutrition-badge">${trHtml('Manual Entry')}</span>`)}
+    ${renderFoodEntryHeader('Quick Food Log', 'Enter custom calories and macronutrients', isPlateLook() ? '' : `<span class="nutrition-badge">${trHtml('Manual Entry')}</span>`)}
     <main class="nutrition-main">
       <form id="quicklog-form" data-preserve-draft novalidate onsubmit="event.preventDefault(); window.submitQuickLog();" class="nutrition-card quicklog-form">
         <section id="quicklog-error-banner" class="nutrition-error-summary" tabindex="-1" aria-labelledby="quicklog-error-message" hidden>
           <h2 id="quicklog-error-message">${trHtml('Check your details')}</h2><ul id="quicklog-error-list"></ul>
         </section>
-        ${field('ql-food-name', tr('Food Name'), 'text', '', true)}
+        <div class="tray-group">${field('ql-food-name', tr('Food Name'), 'text', '', true)}
         <fieldset><legend>${trHtml('Meal Category')}</legend><div class="nutrition-meal-options">
-          ${(['breakfast','lunch','dinner','snack'] as const).map(type => `<label><input id="ql-meal-${type}" type="radio" name="ql-meal-type" value="${type}" ${type === 'lunch' ? 'checked' : ''} class="sr-only"><span>${trHtml(type)}</span></label>`).join('')}
-        </div></fieldset>
+          ${(['breakfast','lunch','dinner','snack'] as const).map(type => `<label><input id="ql-meal-${type}" type="radio" name="ql-meal-type" value="${type}" ${type === 'lunch' ? 'checked' : ''} class="sr-only"><span>${trHtml(isPlateLook() ? `plate-${type}` : type)}</span></label>`).join('')}
+        </div></fieldset></div>
         <section class="nutrition-form-section"><h2>${trHtml('Portion Size')}</h2>
           <div class="nutrition-field-grid">${field('ql-quantity', tr('Quantity'), 'number', '1', true)}
             <div class="nutrition-field-group"><label for="ql-unit">${trHtml('Unit')}</label><select id="ql-unit" class="ui-field" aria-describedby="ql-unit-error">${QUICK_LOG_UNITS.map(unit => `<option value="${unit}">${trHtml(unit)}</option>`).join('')}</select><p id="ql-unit-error" class="nutrition-field-error" role="alert"></p></div>

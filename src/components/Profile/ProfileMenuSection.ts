@@ -15,7 +15,8 @@ export interface ProfileMenuSectionOptions {
 
 export function renderProfileMenuSection(options: ProfileMenuSectionOptions): string {
   const { id, title, rowsHtml, description } = options;
-  if (isPlateLook()) return `<section ${id ? `id="${escapeHtml(id)}"` : ''} class="plate-pane plate-menu"${title ? ` aria-label="${escapeHtml(title)}"` : ''}>${rowsHtml}</section>`;
+  if (isPlateLook()) return `<section ${id ? `id="${escapeHtml(id)}"` : ''} class="plate-group">${title ? `<h2>${escapeHtml(title)}</h2>` : ''}
+    <div class="plate-pane plate-menu">${rowsHtml}</div></section>`;
 
   return `
     <section ${id ? `id="${escapeHtml(id)}"` : ''} class="profile-menu-section flex flex-col gap-2">

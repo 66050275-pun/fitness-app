@@ -4,6 +4,8 @@ import { translatedMuscles, exerciseLabel, workoutTitleLabel } from '../i18n/fit
 import { tr, trHtml, getLocale } from '../i18n/index.ts';
 import { store } from '../store/appState';
 import { htmlJsArg, escapeHtml } from '../utils/sanitize';
+import { isPlateLook } from '../utils/look.ts';
+import { renderFold } from '../components/Plate/plateFold.ts';
 
 export function renderWorkoutDetailScreen(): string {
   const state = store.getState();
@@ -145,6 +147,32 @@ export function renderWorkoutDetailScreen(): string {
               // Reps are the whole result of a bodyweight movement; "0 kg" would read like a missing entry.
               const repsOnly = exerciseVolume === 0 && !tracksWeight(ex.exerciseName);
               const totalReps = completedSets.reduce((sum, s) => sum + s.reps, 0);
+              const skipped = ex.sets.filter(s => !s.completed);
+              const setRow = (s: typeof ex.sets[number]) => {
+                const setVol = s.weightKg * s.reps;
+                return `
+                  <div class="workout-history-set flex flex-wrap items-center justify-between gap-2 py-2 px-3 rounded-xl text-xs ${s.completed
+                      ? 'bg-surface-container-low dark:bg-dark-surface-card-high text-ui-text' 
+                      : 'bg-surface-container-low/50 dark:bg-dark-surface-card-high/40 text-on-surface-variant line-through'}">
+                    <div class="flex items-center gap-2">
+                      <span class="font-heading font-bold text-on-surface-variant text-xs">${trHtml("Set")} ${s.setNumber}</span>
+                      <span class="ui-number font-medium">${s.weightKg > 0 ? tr("{0} kg &times;", formatDisplayNumber(s.weightKg)) : ''}${s.reps} ${trHtml("reps")}</span>
+                    </div>
+
+                    <div class="flex items-center gap-2">
+                      <span class="ui-number text-xs font-semibold text-ui-muted">
+                        ${!s.completed ? tr("Skipped") : repsOnly ? '' : tr("{0} kg", formatDisplayNumber(setVol))}
+                      </span>
+                      ${s.isPersonalRecord ? `
+                        <span class="px-1.5 py-0.2 rounded-md bg-amber-500/15 text-amber-600 dark:text-amber-400 font-extrabold text-[11px] border border-amber-500/30 flex items-center gap-0.5">
+                          <span class="material-symbols-outlined text-[11px]" aria-hidden="true">emoji_events</span>
+                          ${trHtml("PR")}
+                        </span>
+                      ` : ''}
+                    </div>
+                  </div>
+                `;
+              };
 
               return `
                 <div class="bg-surface-container-lowest dark:bg-dark-surface-card rounded-2xl p-4 border border-outline-variant/30 shadow-sm flex flex-col gap-3">
@@ -168,31 +196,7 @@ export function renderWorkoutDetailScreen(): string {
 
                   <!-- Sets Detailed List -->
                   <div class="flex flex-col gap-1.5">
-                    ${ex.sets.map(s => {
-                      const setVol = s.weightKg * s.reps;
-                      return `
-                        <div class="workout-history-set flex flex-wrap items-center justify-between gap-2 py-2 px-3 rounded-xl text-xs ${s.completed
-                            ? 'bg-surface-container-low dark:bg-dark-surface-card-high text-ui-text' 
-                            : 'bg-surface-container-low/50 dark:bg-dark-surface-card-high/40 text-on-surface-variant line-through'}">
-                          <div class="flex items-center gap-2">
-                            <span class="font-heading font-bold text-on-surface-variant text-xs">${trHtml("Set")} ${s.setNumber}</span>
-                            <span class="ui-number font-medium">${s.weightKg > 0 ? tr("{0} kg &times;", formatDisplayNumber(s.weightKg)) : ''}${s.reps} ${trHtml("reps")}</span>
-                          </div>
-
-                          <div class="flex items-center gap-2">
-                            <span class="ui-number text-xs font-semibold text-ui-muted">
-                              ${!s.completed ? tr("Skipped") : repsOnly ? '' : tr("{0} kg", formatDisplayNumber(setVol))}
-                            </span>
-                            ${s.isPersonalRecord ? `
-                              <span class="px-1.5 py-0.2 rounded-md bg-amber-500/15 text-amber-600 dark:text-amber-400 font-extrabold text-[11px] border border-amber-500/30 flex items-center gap-0.5">
-                                <span class="material-symbols-outlined text-[11px]" aria-hidden="true">emoji_events</span>
-                                ${trHtml("PR")}
-                              </span>
-                            ` : ''}
-                          </div>
-                        </div>
-                      `;
-                    }).join('')}
+                    ${isPlateLook() ? completedSets.map(setRow).join('') + (skipped.length ? renderFold(skipped.map(setRow).join(''), 'Skipped {0} sets', skipped.length) : '') : ex.sets.map(setRow).join('')}
                   </div>
 
                 </div>

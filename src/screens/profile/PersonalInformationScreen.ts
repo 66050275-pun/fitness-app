@@ -15,6 +15,7 @@ import { tr, trHtml } from '../../i18n/index.ts';
 import { store } from '../../store/appState';
 import { cmToFtIn, kgToLb } from '../../utils/unitConversions';
 import { escapeHtml } from '../../utils/sanitize';
+import { foldNote } from '../../components/Plate/plateFold.ts';
 
 export function renderPersonalInformationScreen(): string {
   const state = store.getState();
@@ -81,12 +82,12 @@ export function renderPersonalInformationScreen(): string {
       <main class="px-screen-gutter flex flex-col gap-4 pt-4">
         
         <!-- Explanatory Banner -->
-        <div class="p-3.5 rounded-2xl bg-surface-container-lowest dark:bg-dark-surface-card border border-outline-variant/30 flex items-start gap-3 shadow-ambient">
+        ${foldNote(`<div class="p-3.5 rounded-2xl bg-surface-container-lowest dark:bg-dark-surface-card border border-outline-variant/30 flex items-start gap-3 shadow-ambient">
           <span class="material-symbols-outlined text-[20px] text-primary shrink-0 mt-0.5">info</span>
           <p class="text-xs text-ui-muted leading-relaxed">
             ${trHtml("Height, weight, and biological sex help NutriAI compute accurate daily metabolic targets. This information is stored only on your device and is not used for medical diagnosis.")}
           </p>
-        </div>
+        </div>`, 'What this is used for')}
 
         <!-- Form -->
         <form id="personal-info-form" onsubmit="event.preventDefault(); window.submitPersonalInfo();" class="flex flex-col gap-4">

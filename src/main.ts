@@ -54,6 +54,7 @@ import './ui/platePages.css';
 import './ui/plateLayout.css';
 import './ui/plateForms.css';
 import './ui/plateScan.css';
+import './ui/plateTrays.css';
 import './ui/plateMotion.css';
 import { initPlateMotion, syncPlateMotion } from './ui/plateMotion.ts';
 import { store, initializeStore, disposeStore } from './store/appState';
@@ -128,6 +129,7 @@ import { bindAICreditsHandlers, forgetCredits, refreshAICredits, syncAICredits }
 import { renderProfileConfirmationModal } from './components/Modals/ProfileConfirmationModal';
 import { renderWeightEntryModal } from './components/Modals/WeightEntryModal';
 import { renderInsightsScreen } from './screens/InsightsScreen';
+import { setPlateInsightsSection, type PlateInsightsSection } from './components/Plate/plateInsights.ts';
 import { renderFoodInfoDialog } from './components/Food/FoodSourceNote.ts';
 import { renderFoodSearchScreen, updateFoodSearchContent } from './screens/FoodSearchScreen';
 import { renderQuickLogScreen } from './screens/QuickLogScreen';
@@ -267,6 +269,7 @@ declare global {
     // Insights Screen handlers
     setInsightRange: (range: 7 | 30 | 90) => void;
     setInsightTab: (tab: 'calories' | 'macros') => void;
+    setInsightSection: (section: PlateInsightsSection) => void;
     showDayDetailToast: (title: string, text: string) => void;
     closeInsightDayDetail: () => void;
 
@@ -988,6 +991,13 @@ window.setInsightRange = (range: 7 | 30 | 90) => {
 
 window.setInsightTab = (tab: 'calories' | 'macros') => {
   store.setInsightTab(tab);
+};
+
+/** The categories of Insights in the plate look. All of them are on the page, so this only shows one and hides the others. */
+window.setInsightSection = (section: PlateInsightsSection) => {
+  setPlateInsightsSection(section);
+  document.querySelectorAll<HTMLElement>('.plate-category').forEach(part => { part.hidden = part.id !== `insight-part-${section}`; });
+  document.querySelectorAll<HTMLElement>('.plate-categories button').forEach(tab => tab.setAttribute('aria-pressed', String(tab.id === `insight-section-${section}`)));
 };
 
 window.showDayDetailToast = (title: string, text: string) => {

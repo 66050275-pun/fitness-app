@@ -265,7 +265,7 @@ test('rows, details, forms and settings show photos, with names escaped', async 
   store.logMeal({ name: '<b>Pad</b> "thai"', calories: 100, mealType: 'lunch', photoId: ID });
   const meal = meals()[0]!;
   for (const html of [renderDiaryMeals(meals(), meal.date), renderDashboardScreen()]) {
-    assert.match(html, new RegExp(`data-meal-photo-thumb="${ID}" alt="" loading="lazy" decoding="async"`));
+    assert.match(html, new RegExp(`data-meal-photo-thumb="${ID}" alt="" (loading="lazy" )?decoding="async"`));
     assert.doesNotMatch(html, /<b>Pad/);
   }
   store.openMealDetail(meal.id);

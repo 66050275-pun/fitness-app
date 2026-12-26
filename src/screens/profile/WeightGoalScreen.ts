@@ -21,6 +21,7 @@ import { formatWeightChange } from '../../utils/safeNumbers';
 import { getTodayKey } from '../../utils/dateUtils';
 import { renderSubjectPlate } from '../../components/Plate/platePages.ts';
 import { isPlateLook } from '../../utils/look.ts';
+import { foldNote } from '../../components/Plate/plateFold.ts';
 
 export function renderWeightGoalScreen(): string {
   const state = store.getState();
@@ -282,11 +283,11 @@ export function renderWeightGoalScreen(): string {
           ` : ''}
 
           <!-- Non-Guarantee Disclaimer -->
-          <p class="text-xs text-ui-muted leading-relaxed px-1">
+          ${foldNote(`<p class="text-xs text-ui-muted leading-relaxed px-1">
             ${trHtml("NutriAI provides general nutritional tracking tools. Weight progression varies based on individual metabolism, body composition, and genetics. No specific outcome is guaranteed.")}
           </p>
 
-          <p class="text-xs leading-relaxed text-ui-muted px-1">${trHtml('Saving updates your daily calories and macros to match this goal.')}</p>
+          <p class="text-xs leading-relaxed text-ui-muted px-1">${trHtml('Saving updates your daily calories and macros to match this goal.')}</p>`, 'What changes when you save')}
 
           <!-- Save Button -->
           <button 

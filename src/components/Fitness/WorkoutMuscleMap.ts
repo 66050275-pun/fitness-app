@@ -2,6 +2,7 @@ import { exerciseLabel } from '../../i18n/fitnessLabels.ts';
 import { tr, trHtml } from '../../i18n/index.ts';
 import { muscleLabels, musclesForExercise, type Muscle } from '../../data/exerciseMuscles';
 import { escapeHtml } from '../../utils/sanitize';
+import { foldNote } from '../Plate/plateFold.ts';
 
 // Original schematic SVG: symmetric regions, with space between each muscle group.
 function body(view: 'front' | 'back', active: Set<Muscle>): string {
@@ -50,6 +51,6 @@ export function renderWorkoutMuscleMap(exercises: readonly { name: string }[]): 
     <div class="muscle-map-tags">${[...active].map(m => `<span>${trHtml(muscleLabels[m])}</span>`).join('') || `<span>${trHtml("เพิ่มท่าเพื่อแสดงกล้ามเนื้อ")}</span>`}</div>
     ${unknown.length ? `<p class="muscle-map-description">${trHtml("ยังไม่รวมท่าที่ไม่มีข้อมูล:")} ${unknown.map(escapeHtml).join(', ')}</p>` : ''}
     <details><summary>${trHtml("ดูว่าแต่ละท่าใช้กล้ามเนื้อส่วนไหน")}</summary><ul>${rows}</ul></details>
-    <p class="muscle-map-note">${trHtml("ภาพแผนผัง 2 มิติแบบย่อ ไม่แสดงระดับความหนักหรือกล้ามเนื้อพยุงทั้งหมด การใช้งานจริงขึ้นอยู่กับท่า เทคนิค และช่วงการเคลื่อนไหว")}</p>
+    ${foldNote(`<p class="muscle-map-note">${trHtml("ภาพแผนผัง 2 มิติแบบย่อ ไม่แสดงระดับความหนักหรือกล้ามเนื้อพยุงทั้งหมด การใช้งานจริงขึ้นอยู่กับท่า เทคนิค และช่วงการเคลื่อนไหว")}</p>`, 'About this picture')}
   </section>`;
 }

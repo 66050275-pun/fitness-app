@@ -33,7 +33,7 @@ export function renderScannerScreen(): string {
   const needsConsent = !!backend && !scan.consent && scan.items.some(item => (item.photoUrl || item.isResumed) && ['error', 'needs_choice'].includes(item.status));
   const canAdd = !busy && countScanPhotos(scan.items) < MAX_SCAN_PHOTOS;
 
-  if (isPlateLook()) return renderPlateScanner({ barcode, busy, disabled, canAdd, readyCount, needsConsent, detailed });
+  if (isPlateLook()) return renderPlateScanner({ barcode, busy, disabled, canAdd, readyCount, needsConsent });
 
   return `<div class="food-scan-screen food-scan-layout nutrition-screen min-h-screen flex flex-col">
     ${renderFoodScanHeader('Scan Food', trHtml('Review your meal before logging it.'))}
@@ -97,8 +97,8 @@ export function renderScannerScreen(): string {
 }
 
 /** The plate look: a dark camera page with a glass ring. The phone's own camera opens from the round button, so nothing is claimed about a live picture. */
-function renderPlateScanner({ barcode, busy, disabled, canAdd, readyCount, needsConsent, detailed }: {
-  barcode: boolean; busy: boolean; disabled: string; canAdd: boolean; readyCount: number; needsConsent: boolean; detailed: boolean;
+function renderPlateScanner({ barcode, busy, disabled, canAdd, readyCount, needsConsent }: {
+  barcode: boolean; busy: boolean; disabled: string; canAdd: boolean; readyCount: number; needsConsent: boolean;
 }): string {
   const scan = store.getState().foodScan;
   const backend = getFoodAnalysisBackend();
@@ -123,7 +123,7 @@ function renderPlateScanner({ barcode, busy, disabled, canAdd, readyCount, needs
         <button type="button" id="scan-choose-photos" onclick="window.scanChoosePhoto(false)" ${canAdd ? '' : 'disabled'}>${icon('photo_library')}<span>${trHtml('Choose photos')}</span></button>
         <button type="button" id="scan-take-photo" onclick="window.scanChoosePhoto(true)" aria-label="${trHtml('Take photo')}" ${canAdd ? '' : 'disabled'}><i></i></button>
         <button type="button" onclick="window.scanManualReview()" ${scan.status === 'preparing' ? 'disabled' : ''}>${icon('edit_square')}<span>${trHtml('Type it in')}</span></button></div>
-      <section class="plate-camera-sheet" aria-labelledby="scan-analysis-title">
+      <section class="plate-camera-sheet plate-scan-start" aria-label="${trHtml('AI analysis')}">
         <p id="scan-queue-error" class="phasic-tool-error text-sm empty:hidden" role="alert">${scan.error ? trHtml(scan.error) : ''}</p>
         ${renderScanNotice(scan)}
         ${backend ? `${isFoodAnalysisAccessCodeRequired() ? `<label for="scan-ai-service-code">${trHtml('AI access code')}<input id="scan-ai-service-code" type="password" autocomplete="off" maxlength="256" class="ui-field w-full" value="${escapeHtml(getFoodAnalysisAccessCode())}" oninput="window.scanAIServiceCode(this.value)" ${disabled} />
@@ -135,9 +135,11 @@ function renderPlateScanner({ barcode, busy, disabled, canAdd, readyCount, needs
         ${(readyCount && !scan.countdown) || needsConsent ? `<p id="scan-analysis-explanation" class="plate-small">${trHtml(!backend ? 'AI analysis is awaiting backend setup.' : !scan.consent ? 'Agree to photo analysis above to enable AI scanning.' : 'Analysis opens Home; tap the activity card to return to this queue.')}</p>` : ''}
         ${scan.started ? `<button type="button" class="plate-pill" onclick="window.navigateApp('dashboard')">${trHtml('Continue on Home')}</button>` : ''}
         ${canStopAnalysis(scan) ? `<button id="scan-stop-analysis" type="button" class="plate-pill" onclick="window.scanCancelAnalysis()">${trHtml('Stop food analysis')}</button>` : ''}
-        ${renderFoodScanQueue()}
+      </section>
+      ${scan.items.length ? `<div class="plate-camera-sheet">${renderFoodScanQueue()}</div>` : ''}
+      <section class="plate-camera-sheet" aria-labelledby="scan-analysis-title">
         ${pays ? `<p class="plate-small">${trHtml(continuesText(pays))}</p>` : ''}
-        <details class="scan-privacy plate-details plate-row"${detailed ? ' open' : ''}><summary>${icon('info')}<span id="scan-analysis-title">${trHtml(backend ? 'Photo privacy' : 'AI analysis is awaiting backend setup.')}</span>${icon('expand_more')}</summary><div class="plate-small">
+        <details class="scan-privacy plate-details plate-row"><summary>${icon('info')}<span id="scan-analysis-title">${trHtml(backend ? 'Photo privacy' : 'AI analysis is awaiting backend setup.')}</span>${icon('expand_more')}</summary><div class="plate-small">
           <p>${backend ? trHtml(backend.library ? 'NutriAI checks its food library first. Only photos that need AI go to {0}.' : 'Your photos will be processed by {0}.', backend.label) : trHtml('You can prepare a photo and enter nutrition yourself. AI results will become available when the service is connected.')}</p>
           ${pays ? '' : `<p>${trHtml(continuesText(pays))}</p>`}
           <p>${trHtml('Photos and unfinished results stay in memory until you clear this queue, close or lock the app. When you log a meal, its photo is kept encrypted on this device only.')}</p>

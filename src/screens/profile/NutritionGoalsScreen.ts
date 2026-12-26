@@ -16,6 +16,7 @@ import { store } from '../../store/appState';
 import { formatDisplayNumber } from '../../utils/safeNumbers.ts';
 import { renderSubjectPlate } from '../../components/Plate/platePages.ts';
 import { isPlateLook } from '../../utils/look.ts';
+import { foldNote } from '../../components/Plate/plateFold.ts';
 
 export function renderNutritionGoalsScreen(): string {
   const state = store.getState();
@@ -59,12 +60,12 @@ export function renderNutritionGoalsScreen(): string {
       <main class="px-screen-gutter flex flex-col gap-4 pt-4">
 
         <!-- Informational Banner -->
-        <div class="p-3.5 rounded-2xl bg-surface-container-lowest dark:bg-dark-surface-card border border-outline-variant/30 flex items-start gap-3 shadow-ambient">
+        ${foldNote(`<div class="p-3.5 rounded-2xl bg-surface-container-lowest dark:bg-dark-surface-card border border-outline-variant/30 flex items-start gap-3 shadow-ambient">
           <span class="material-symbols-outlined text-[20px] text-primary shrink-0 mt-0.5">track_changes</span>
           <p class="text-xs text-ui-muted leading-relaxed">
             ${trHtml("Targets entered here update your Home dashboard, Diary calorie progress rings, and Insights compliance trends immediately. Saving Goal Settings or a new Activity Level recalculates them.")}
           </p>
-        </div>
+        </div>`, 'What changes when you save')}
 
         <form id="nutrition-goals-form" onsubmit="event.preventDefault(); window.submitNutritionGoals();" class="flex flex-col gap-4">
           
