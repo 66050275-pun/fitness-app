@@ -532,7 +532,7 @@ flowchart TD
   summary -->|"Not answered yet"| wo_draft
   summary -->|"Discard"| f_home(["Back to Fitness"])
   summary -->|"Save"| save_wo["Core: Persist workout history; Personal Records are recalculated from it (src/store/appState.ts)"]
-  save_wo --> burn_est["Core: Add estimated burned kcal to that day's energy budget"]
+  save_wo --> burn_est["Core: Add estimated burned kcal to that day's energy budget (no estimate under 30 seconds)"]
   burn_est --> wo_done(["History & trends in Fitness / Insights; one workout in src/screens/WorkoutDetailScreen.ts"])
   wo_done -->|"Delete a workout / clear history"| del_wo["Removed from history and its estimated burned kcal is subtracted from that day (clamped at 0)"]
 

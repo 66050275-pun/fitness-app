@@ -457,6 +457,73 @@ test('a workout that went on after a lock adds its calories once, and deleting i
   }
 });
 
+// Two ways to delete, and the app is opened again between the save and the delete.
+const REMOVALS: [string, (id: string) => void][] = [
+  ['deleting it', id => { app.store.openDeleteModal(id); app.store.confirmDeleteWorkout(); }],
+  ['clearing the history', () => app.store.deleteSelectedLocalData('workouts')],
+];
+
+for (const [how, remove] of REMOVALS) {
+  test(`a workout under 30 seconds never has calories, so ${how} takes none away`, async t => {
+    const day = '2026-12-26';
+    for (const [seconds, calories] of [[29, null], [30, 23]] as const) {
+      const store = train(t);
+      store.updateActiveSetData(0, 0, 100, 10);
+      store.completeActiveSet(0, 0);
+      t.mock.timers.tick(seconds * 1000);
+      store.finishActiveWorkout();
+      state().burnedByDate[day] = 100; // Another activity that day.
+      store.saveWorkoutSummary();
+      assert.equal(state().workoutHistory[0].estimatedCalories, calories, `${seconds} s, saved`);
+      assert.equal(state().burnedByDate[day], 100 + (calories ?? 0));
+      await lockAndUnlock(t);
+      assert.equal(state().workoutHistory[0].estimatedCalories, calories, `${seconds} s, opened again`);
+      remove(state().workoutHistory[0].id);
+      assert.equal(state().burnedByDate[day], 100, `${seconds} s, removed`);
+      t.mock.timers.reset();
+    }
+  });
+
+  test(`a workout done for another day: ${how} takes its calories from the day that got them`, async t => {
+    const store = train(t);
+    store.cancelActiveWorkout(true);
+    store.startWorkoutFromPlan('2026-12-24', 'push-day');
+    store.startWorkout();
+    store.updateActiveSetData(0, 0, 40, 8);
+    store.completeActiveSet(0, 0);
+    t.mock.timers.tick(10 * MINUTE);
+    store.finishActiveWorkout();
+    Object.assign(state().burnedByDate, { '2026-12-24': 50, '2026-12-26': 100 });
+    store.saveWorkoutSummary();
+    assert.deepEqual(state().burnedByDate, { '2026-12-24': 111, '2026-12-26': 100 });
+    await lockAndUnlock(t);
+    assert.equal(state().workoutHistory[0].scheduledDate, '2026-12-24');
+    remove(state().workoutHistory[0].id);
+    assert.deepEqual(state().burnedByDate, { '2026-12-24': 50, '2026-12-26': 100 });
+  });
+}
+
+test('calories that an earlier version made up for a short workout are gone when the app opens', t => {
+  setClock(t);
+  open();
+  const workout = (id: string, more: object) => ({
+    id, name: 'Push Day', workoutType: 'Push Day', status: 'completed', startedAt: new Date(START).toISOString(), finishedAt: new Date(START).toISOString(),
+    exercises: [], completedSetCount: 1, totalVolume: 1000, ...more,
+  });
+  app.disposeStore();
+  vault.privateStorage.setItem(HISTORY, JSON.stringify([
+    workout('made-up', { durationSeconds: 20, estimatedCalories: 22 }),
+    workout('never-added', { durationSeconds: 600, estimatedCalories: null }),
+    workout('kept', { durationSeconds: 600, estimatedCalories: 90 }),
+    workout('from-before-estimates', { durationSeconds: 600 }),
+    workout('odd-day', { durationSeconds: 600, estimatedCalories: 90, scheduledDate: '<b>' }),
+  ]));
+  app.initializeStore();
+  assert.deepEqual(state().workoutHistory.map(item => [item.id, item.estimatedCalories]),
+    [['made-up', null], ['never-added', null], ['kept', 90], ['from-before-estimates', 75], ['odd-day', 90]]);
+  assert.equal(state().workoutHistory[4].scheduledDate, undefined);
+});
+
 test('a summary that is in the history already is not offered again', t => {
   const store = train(t);
   store.completeActiveSet(0, 0);

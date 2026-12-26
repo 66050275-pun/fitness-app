@@ -19,6 +19,16 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    version: '1.15.3',
+    date: '2026-12-26',
+    build: 253,
+    title: 'Workout calories add up',
+    highlights: [
+      'Deleting a workout shorter than 30 seconds no longer takes calories away from that day',
+      'A workout you did for another day stays on that day after you reopen the app, and deleting it corrects that day',
+    ]
+  },
+  {
     version: '1.15.2',
     date: '2026-12-26',
     build: 252,
