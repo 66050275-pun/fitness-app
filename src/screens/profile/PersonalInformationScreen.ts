@@ -266,7 +266,7 @@ export function renderPersonalInformationScreen(): string {
                   placeholder="${trHtml("e.g. 70.0")}"
                   class="w-full px-3.5 py-2.5 rounded-xl bg-surface-container-low dark:bg-dark-surface-card-high border border-outline-variant/40 text-xs font-semibold text-on-surface dark:text-white focus:border-primary focus:outline-none"
                 />
-                <span class="absolute right-3.5 top-2.5 text-xs text-ui-muted font-bold">${weightUnit}</span>
+                <span class="absolute right-3.5 top-2.5 text-xs text-ui-muted font-bold">${trHtml(weightUnit)}</span>
               </div>
             </div>
 
