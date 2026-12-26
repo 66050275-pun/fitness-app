@@ -277,7 +277,7 @@ The bridge sends two lists. `cancel` means that the user pressed it, or that the
 - **Another scan of a photo with choices** (Retry, None of these) keeps the choices until the new photo really goes out. A free cancel, too few credits or a silent service give them back.
 - **The balance** is read when the scanner opens, before a press while it is not known or too low, and after every scan that went out, every cancel and every result that was fetched.
 
-Tests of the app's part: `tests/scan-countdown.test.ts`, `tests/paid-scan-records.test.ts`, `tests/paid-scan-queue.test.ts`.
+Tests of the app's part: `tests/scan-countdown.test.ts`, `tests/paid-scan-records.test.ts`, `tests/paid-scan-queue.test.ts`. The last one runs in both looks (`tests/paid-scan-queue-classic.test.ts` is the second run): each look draws the scanner itself, and nobody may pay without seeing the price, the countdown and what a cancel costs.
 
 Tests of the server's part: `tests/test_billing_settings.py`, `tests/test_ai_usage.py`, `tests/test_billing.py`, `tests/test_paid_scan_store.py`, `tests/test_paid_scan.py`, with `tests/fake_billing.py` in place of the service.
 
