@@ -77,7 +77,7 @@ export function renderWeightGoalScreen(): string {
         <button 
           type="submit" 
           form="weight-goal-form"
-          class="text-xs font-bold text-white px-4 py-1.5 rounded-full bg-primary hover:brightness-105 active:scale-95 transition-all shadow-xs"
+          class="min-h-11 text-xs font-bold text-white px-4 rounded-full bg-primary hover:brightness-105 active:scale-95 transition-all shadow-xs"
         >
           ${trHtml("Save")}
         </button>
@@ -100,7 +100,7 @@ export function renderWeightGoalScreen(): string {
           <button 
             type="button" 
             onclick="window.openWeightModal()"
-            class="px-3 py-1.5 rounded-xl bg-surface-container-low dark:bg-dark-surface-card-high border border-outline-variant/30 text-xs font-bold text-primary dark:text-primary-container hover:bg-surface-container transition-all"
+            class="min-h-11 px-3 rounded-xl bg-surface-container-low dark:bg-dark-surface-card-high border border-outline-variant/30 text-xs font-bold text-primary dark:text-primary-container hover:bg-surface-container transition-all"
           >
             ${trHtml("Update Weight")}
           </button>
@@ -198,7 +198,7 @@ export function renderWeightGoalScreen(): string {
                   value="${escapeHtml(targetDisplay)}"
                   placeholder="${currentKg ? (unit === 'lb' ? String(kgToLb(currentKg)) : String(currentKg)) : trHtml('e.g. 70.0')}"
                   oninput="window.updateWeightGoalPreview()"
-                  class="w-full px-3.5 py-2.5 rounded-xl bg-surface-container-low dark:bg-dark-surface-card-high border border-outline-variant/40 text-sm font-heading font-extrabold text-on-surface dark:text-white focus:border-primary focus:outline-none"
+                  class="w-full pl-3.5 pr-12 py-2.5 rounded-xl bg-surface-container-low dark:bg-dark-surface-card-high border border-outline-variant/40 text-sm font-heading font-extrabold text-on-surface dark:text-white focus:border-primary focus:outline-none"
                 />
                 <span class="absolute right-3.5 top-2.5 text-xs text-ui-muted font-bold">${trHtml(unit)}</span>
               </div>
@@ -254,7 +254,7 @@ export function renderWeightGoalScreen(): string {
           <!-- Aggressive Rate Warning Notice -->
           ${isAggressive ? `
             <div class="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-start gap-2.5">
-              <span class="material-symbols-outlined text-amber-600 dark:text-amber-400 text-[20px] shrink-0 mt-0.5">warning</span>
+              <span class="material-symbols-outlined text-ui-caution text-[20px] shrink-0 mt-0.5">warning</span>
               <p class="text-xs text-amber-800 dark:text-amber-200 leading-relaxed">
                 ${trHtml("Pacing greater than 1.0 kg (2.2 lb) per week is aggressive and may be difficult to sustain. We advise consulting a healthcare professional before pursuing rapid weight changes.")}
               </p>

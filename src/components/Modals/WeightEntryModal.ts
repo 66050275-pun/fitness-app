@@ -15,6 +15,10 @@ import { kgToLb } from '../../utils/unitConversions';
 import { getTodayKey } from '../../utils/dateUtils';
 import { escapeHtml } from '../../utils/sanitize';
 
+/** The switch between kg and lb changes in place, so that a weight being typed is kept. */
+export const weightUnitClass = (on: boolean): string =>
+  `min-h-11 min-w-11 px-3 rounded-lg text-xs font-bold transition-all ${on ? 'bg-primary text-white shadow-xs' : 'text-on-surface-variant hover:text-on-surface'}`;
+
 export function renderWeightEntryModal(): string {
   const state = store.getState();
   if (!state.weightModalOpen) return '';
@@ -100,7 +104,7 @@ export function renderWeightEntryModal(): string {
                   type="button"
                   id="weight-unit-kg-btn"
                   onclick="window.setWeightModalUnit('kg')"
-                  class="px-3 py-2 rounded-lg text-xs font-bold transition-all ${userUnit === 'kg' ? 'bg-primary text-white shadow-xs' : 'text-on-surface-variant hover:text-on-surface'}"
+                  class="${weightUnitClass(userUnit === 'kg')}"
                 >
                   ${trHtml("kg")}
                 </button>
@@ -108,7 +112,7 @@ export function renderWeightEntryModal(): string {
                   type="button"
                   id="weight-unit-lb-btn"
                   onclick="window.setWeightModalUnit('lb')"
-                  class="px-3 py-2 rounded-lg text-xs font-bold transition-all ${userUnit === 'lb' ? 'bg-primary text-white shadow-xs' : 'text-on-surface-variant hover:text-on-surface'}"
+                  class="${weightUnitClass(userUnit === 'lb')}"
                 >
                   ${trHtml("lb")}
                 </button>

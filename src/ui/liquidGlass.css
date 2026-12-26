@@ -164,6 +164,9 @@
   -webkit-backdrop-filter: var(--lg-blur-strong);
   backdrop-filter: var(--lg-blur-strong);
 }
+/* The page is darker behind a window and shows through it, so the weaker colours of words go one step darker there. */
+:root:not(.dark):not(.no-glass):not([data-look="plate"]) .ui-dialog-panel { --ui-caution: #704b00; --ui-error: #93000a; }
+:root:not(.dark):not(.no-glass) .ui-dialog-panel :where(.text-error) { color: var(--ui-error); }
 :root:not(.no-glass) :is(.ui-bottom-sheet-layer, .rest-timer-layer) { background: rgb(8 20 13 / 0.38); }
 :root:not(.no-glass) .food-scan-activity {
   background: var(--lg-sheen), var(--lg-card-strong);

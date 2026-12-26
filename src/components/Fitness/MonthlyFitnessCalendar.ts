@@ -148,7 +148,7 @@ export function renderMonthlyFitnessCalendar(passedState?: any): string {
             } else if (status === 'rest') {
               cellBg = 'bg-amber-500/10 dark:bg-amber-500/15 border-amber-500/20 hover:bg-amber-500/20';
               badgeHtml = `
-                <div class="flex items-center justify-center gap-0.5 mt-0.5 text-amber-600 dark:text-amber-400">
+                <div class="flex items-center justify-center gap-0.5 mt-0.5 text-ui-caution">
                   <span class="material-symbols-outlined text-[12px]">spa</span>
                   <span class="text-[11px] font-bold leading-none">${trHtml("Rest")}</span>
                 </div>
@@ -203,7 +203,7 @@ export function renderMonthlyFitnessCalendar(passedState?: any): string {
         <div class="planner-summary-header flex items-center justify-between">
           <div>
             <h4 class="font-heading font-bold text-xs uppercase tracking-wider text-ui-muted">
-              ${monthName} ${trHtml("Summary")}
+              ${trHtml('{0} Summary', monthName)}
             </h4>
             <p class="text-xs text-ui-text mt-0.5 font-medium">
               ${summary.completedCount} ${trHtml("completed ·")} ${summary.plannedCount} ${trHtml("upcoming ·")} ${summary.restCount} ${trHtml("rest days")}

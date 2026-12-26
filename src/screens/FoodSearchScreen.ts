@@ -86,7 +86,7 @@ export function renderFoodSearchScreen(): string {
             autocomplete="off"
             placeholder="${trHtml("Search by name, brand, barcode, category...")}"
             oninput="window.handleFoodSearchInput(this.value)"
-            class="ui-field food-search-input w-full pl-10 pr-16 py-3 rounded-2xl bg-surface-container-lowest dark:bg-dark-surface-card border border-outline-variant/40 text-xs font-medium text-on-surface dark:text-white focus:outline-none focus:ring-2 focus:ring-primary shadow-sm placeholder:text-on-surface-variant/60"
+            class="ui-field food-search-input w-full pl-10 pr-16 py-3 rounded-2xl bg-surface-container-lowest dark:bg-dark-surface-card border border-outline-variant/40 text-xs font-medium text-on-surface dark:text-white focus:outline-none focus:ring-2 focus:ring-primary shadow-sm"
           />
           <button 
             type="button" 

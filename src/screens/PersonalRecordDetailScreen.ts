@@ -46,7 +46,7 @@ export function renderPersonalRecordDetailScreen(): string {
           </div>
         </div>
 
-        <span class="px-2.5 py-1 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 text-xs font-extrabold flex items-center gap-1 border border-amber-500/20">
+        <span class="px-2.5 py-1 rounded-full bg-amber-500/10 text-ui-caution text-xs font-extrabold flex items-center gap-1 border border-amber-500/20">
           <span class="material-symbols-outlined text-[14px]" aria-hidden="true">emoji_events</span>
           ${trHtml("Personal Record")}
         </span>
@@ -62,7 +62,7 @@ export function renderPersonalRecordDetailScreen(): string {
             <span class="material-symbols-outlined text-[28px]" aria-hidden="true" style="font-variation-settings: 'FILL' 1;">emoji_events</span>
           </div>
 
-          <span class="text-[11px] font-extrabold uppercase tracking-widest text-amber-600 dark:text-amber-400">${trHtml("Current All-Time Record")}</span>
+          <span class="text-[11px] font-extrabold uppercase tracking-widest text-ui-caution">${trHtml("Current All-Time Record")}</span>
           <div class="flex flex-wrap items-baseline gap-1.5 my-1">
             <span class="ui-number font-display font-extrabold text-3xl text-on-surface dark:text-white">${formatDisplayNumber(pr.weightKg)}</span>
             <span class="text-base font-bold text-ui-text">${trHtml("kg")}</span>
@@ -97,7 +97,7 @@ export function renderPersonalRecordDetailScreen(): string {
               ${deltaKg !== null ? tr("{0} kg", deltaKg > 0 ? `+${formatDisplayNumber(deltaKg)}` : formatDisplayNumber(deltaKg)) : tr("Baseline")}
             </span>
             <span class="text-xs text-ui-muted mt-0.5">
-              ${pr.previousRecordValue ? tr("Prev: {0} kg", formatDisplayNumber(pr.previousRecordValue)) : tr("Baseline")}
+              ${pr.previousRecordValue ? tr("Prev: {0} kg", formatDisplayNumber(pr.previousRecordValue)) : tr("No earlier record")}
             </span>
           </div>
 
@@ -107,7 +107,7 @@ export function renderPersonalRecordDetailScreen(): string {
               <span class="text-[11px] font-bold uppercase">${trHtml("Training Frequency")}</span>
               <span class="material-symbols-outlined text-[14px]" aria-hidden="true">event_repeat</span>
             </div>
-            <span class="font-heading font-extrabold text-lg text-on-surface dark:text-white">${pr.totalTimesPerformed} <span class="text-xs font-normal">${trHtml("sessions")}</span></span>
+            <span class="font-heading font-extrabold text-lg text-on-surface dark:text-white">${pr.totalTimesPerformed} <span class="text-xs font-normal">${trHtml(pr.totalTimesPerformed === 1 ? 'session' : 'sessions')}</span></span>
             <span class="text-xs text-ui-muted mt-0.5">${trHtml("Recorded in workout logs")}</span>
           </div>
 
@@ -138,7 +138,7 @@ export function renderPersonalRecordDetailScreen(): string {
                     <span class="flex flex-wrap items-center gap-1.5">
                       <span class="font-heading font-bold text-sm text-on-surface dark:text-white group-hover:text-primary transition-colors">${escapeHtml(translatedLabel(occ.workoutName))}</span>
                       ${occ.hasPR ? `
-                        <span class="px-1.5 py-0.2 rounded-md bg-amber-500/15 text-amber-600 dark:text-amber-400 font-extrabold text-[11px] border border-amber-500/30 flex items-center gap-0.5">
+                        <span class="px-1.5 py-0.2 rounded-md bg-amber-500/15 text-ui-caution font-extrabold text-[11px] border border-amber-500/30 flex items-center gap-0.5">
                           <span class="material-symbols-outlined text-[11px]" aria-hidden="true">emoji_events</span>
                           ${trHtml("PR")}
                         </span>
@@ -158,12 +158,12 @@ export function renderPersonalRecordDetailScreen(): string {
                   ${occ.sets.map(s => `
                     <span class="ui-number px-1.5 py-0.5 rounded text-[11px] ${
                       s.isPersonalRecord 
-                        ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400 font-bold' 
+                        ? 'bg-amber-500/15 text-ui-caution font-bold'
                         : s.completed 
                           ? 'bg-surface-container-low dark:bg-dark-surface-card-high text-ui-text' 
                           : 'bg-surface-container/40 text-on-surface-variant line-through'
                     }">
-                      ${s.weightKg > 0 ? tr("{0}k &times;", formatDisplayNumber(s.weightKg)) : ''}${s.reps}
+                      ${s.weightKg > 0 ? `${formatDisplayNumber(s.weightKg)} ${trHtml('kg &times;')} ` : ''}${s.reps}
                     </span>
                   `).join('')}
                 </span>

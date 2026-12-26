@@ -28,7 +28,7 @@ export function mealLabel(meal: MealItem, text: string): string {
 /** Translate generated quantity/unit prefixes while preserving custom serving descriptions. */
 export function portionLabel(portion: LoggedFoodPortion, appOwned = false): string {
   const text = portion.servingDescription;
-  if (appOwned) return appFoodText(text);
+  if (appOwned) return text.split(' • ').map(appFoodText).join(' • ');
   const quantity = Math.round(portion.quantity * 100) / 100;
   const prefix = `${quantity} ${portion.unit}`;
   return text.startsWith(prefix) ? `${quantity} ${tr(portion.unit)}${translateSize(text.slice(prefix.length))}` : text;

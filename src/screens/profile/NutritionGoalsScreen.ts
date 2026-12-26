@@ -48,7 +48,7 @@ export function renderNutritionGoalsScreen(): string {
         <button 
           type="submit" 
           form="nutrition-goals-form"
-          class="text-xs font-bold text-white px-4 py-1.5 rounded-full bg-primary hover:brightness-105 active:scale-95 transition-all shadow-xs"
+          class="min-h-11 text-xs font-bold text-white px-4 rounded-full bg-primary hover:brightness-105 active:scale-95 transition-all shadow-xs"
         >
           ${trHtml("Save")}
         </button>
@@ -78,7 +78,7 @@ export function renderNutritionGoalsScreen(): string {
               <button 
                 type="button"
                 onclick="window.syncCaloriesFromMacroTargets()"
-                class="px-2.5 py-1 rounded-full bg-primary/10 hover:bg-primary/20 text-primary dark:text-primary-container text-xs font-bold transition-all flex items-center gap-1"
+                class="min-h-11 px-3 rounded-full bg-primary/10 hover:bg-primary/20 text-primary dark:text-primary-container text-xs font-bold transition-all flex items-center gap-1"
                 title="${trHtml("Calculate calories using 4 kcal/g protein, 4 kcal/g carbs, 9 kcal/g fat")}"
               >
                 <span class="material-symbols-outlined text-[14px]">calculate</span>
@@ -94,7 +94,7 @@ export function renderNutritionGoalsScreen(): string {
                 min="500"
                 max="10000"
                 value="${escapeHtml(goals.calorieTarget)}"
-                class="w-full px-4 py-3 rounded-xl bg-surface-container-low dark:bg-dark-surface-card-high border border-outline-variant/40 text-lg font-heading font-extrabold text-primary dark:text-primary-container focus:border-primary focus:outline-none"
+                class="w-full pl-4 pr-28 py-3 rounded-xl bg-surface-container-low dark:bg-dark-surface-card-high border border-outline-variant/40 text-lg font-heading font-extrabold text-primary dark:text-primary-container focus:border-primary focus:outline-none"
               />
               <span class="absolute right-4 top-3 text-xs text-ui-muted font-bold">${trHtml("kcal / day")}</span>
             </div>
@@ -123,7 +123,7 @@ export function renderNutritionGoalsScreen(): string {
                   min="0"
                   max="1000"
                   value="${escapeHtml(goals.proteinTarget)}"
-                  class="w-full px-3.5 py-2.5 rounded-xl bg-surface-container-low dark:bg-dark-surface-card-high border border-outline-variant/40 text-xs font-semibold text-on-surface dark:text-white focus:border-primary focus:outline-none"
+                  class="w-full pl-3.5 pr-12 py-2.5 rounded-xl bg-surface-container-low dark:bg-dark-surface-card-high border border-outline-variant/40 text-xs font-semibold text-on-surface dark:text-white focus:border-primary focus:outline-none"
                 />
                 <span class="absolute right-3.5 top-2.5 text-xs text-ui-muted font-bold">${trHtml("g")}</span>
               </div>
@@ -146,7 +146,7 @@ export function renderNutritionGoalsScreen(): string {
                   min="0"
                   max="1000"
                   value="${escapeHtml(goals.carbsTarget)}"
-                  class="w-full px-3.5 py-2.5 rounded-xl bg-surface-container-low dark:bg-dark-surface-card-high border border-outline-variant/40 text-xs font-semibold text-on-surface dark:text-white focus:border-primary focus:outline-none"
+                  class="w-full pl-3.5 pr-12 py-2.5 rounded-xl bg-surface-container-low dark:bg-dark-surface-card-high border border-outline-variant/40 text-xs font-semibold text-on-surface dark:text-white focus:border-primary focus:outline-none"
                 />
                 <span class="absolute right-3.5 top-2.5 text-xs text-ui-muted font-bold">${trHtml("g")}</span>
               </div>
@@ -169,7 +169,7 @@ export function renderNutritionGoalsScreen(): string {
                   min="0"
                   max="1000"
                   value="${escapeHtml(goals.fatTarget)}"
-                  class="w-full px-3.5 py-2.5 rounded-xl bg-surface-container-low dark:bg-dark-surface-card-high border border-outline-variant/40 text-xs font-semibold text-on-surface dark:text-white focus:border-primary focus:outline-none"
+                  class="w-full pl-3.5 pr-12 py-2.5 rounded-xl bg-surface-container-low dark:bg-dark-surface-card-high border border-outline-variant/40 text-xs font-semibold text-on-surface dark:text-white focus:border-primary focus:outline-none"
                 />
                 <span class="absolute right-3.5 top-2.5 text-xs text-ui-muted font-bold">${trHtml("g")}</span>
               </div>
@@ -188,7 +188,7 @@ export function renderNutritionGoalsScreen(): string {
                 <label for="goal-water-input" class="text-xs font-semibold text-ui-text">
                   ${trHtml("Daily Water Volume")}
                 </label>
-                <span class="text-xs text-blue-500 font-semibold" id="water-glasses-preview">
+                <span class="text-xs text-blue-700 dark:text-blue-300 font-semibold" id="water-glasses-preview">
                   ~${Math.round(goals.waterTarget / 250)} ${trHtml("standard glasses")}
                 </span>
               </div>
@@ -201,8 +201,9 @@ export function renderNutritionGoalsScreen(): string {
                   max="10000"
                   step="50"
                   value="${escapeHtml(goals.waterTarget)}"
-                  oninput="document.getElementById('water-glasses-preview').textContent = '~' + Math.round(Number(this.value)/250) + ' standard glasses'"
-                  class="w-full px-3.5 py-2.5 rounded-xl bg-surface-container-low dark:bg-dark-surface-card-high border border-outline-variant/40 text-xs font-semibold text-on-surface dark:text-white focus:border-primary focus:outline-none"
+                  data-glasses="${trHtml('standard glasses')}"
+                  oninput="document.getElementById('water-glasses-preview').textContent = '~' + Math.round(Number(this.value)/250) + ' ' + this.dataset.glasses"
+                  class="w-full pl-3.5 pr-12 py-2.5 rounded-xl bg-surface-container-low dark:bg-dark-surface-card-high border border-outline-variant/40 text-xs font-semibold text-on-surface dark:text-white focus:border-primary focus:outline-none"
                 />
                 <span class="absolute right-3.5 top-2.5 text-xs text-ui-muted font-bold">${trHtml("ml")}</span>
               </div>

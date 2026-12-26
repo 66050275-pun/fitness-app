@@ -69,7 +69,7 @@ export function renderMarketingConsentScreen(): string {
               type="button"
               onclick="window.toggleMarketingConsent()"
               role="switch" aria-checked="${!!consent}" aria-label="${trHtml('Promotional Communications')}"
-              class="w-12 h-7 rounded-full transition-colors p-1 flex items-center ${consent ? 'bg-primary justify-end' : 'bg-gray-300 dark:bg-gray-700 justify-start'}"
+              class="shrink-0 w-12 h-7 rounded-full transition-colors p-1 flex items-center ${consent ? 'bg-primary justify-end' : 'bg-gray-300 dark:bg-gray-700 justify-start'}"
             >
               <div class="w-5 h-5 rounded-full bg-white shadow-sm"></div>
             </button>

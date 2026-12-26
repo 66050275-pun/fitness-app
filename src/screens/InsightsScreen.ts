@@ -438,7 +438,7 @@ export function renderInsightsScreen(): string {
                 : isNear 
                   ? 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20' 
                   : isAlert 
-                    ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20' 
+                    ? 'bg-amber-500/10 text-ui-caution border-amber-500/20'
                     : 'bg-surface-container-low dark:bg-dark-surface-card-high text-on-surface-variant border-outline-variant/30';
 
               return `
@@ -498,7 +498,7 @@ export function renderInsightsScreen(): string {
                   msg.status === 'positive' 
                     ? 'bg-primary/10 text-primary dark:text-primary-container' 
                     : msg.status === 'attention' 
-                      ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400' 
+                      ? 'bg-amber-500/10 text-ui-caution'
                       : 'bg-surface-container-low dark:bg-dark-surface-card-high text-on-surface-variant'
                 } flex items-center justify-center shrink-0 mt-0.5">
                   <span class="material-symbols-outlined text-[18px]">${msg.icon}</span>
@@ -574,9 +574,9 @@ function renderOverviewCard(
   `;
 }
 
-/** A Thai vowel can stand before its consonant, so the first letter of เสาร์ says nothing. The plate look asks for the short name of the day. */
-const dayLetter = (day: DailyNutritionSummary): string => isPlateLook()
-  ? escapeHtml(parseLocalDateKey(day.dateKey).toLocaleDateString(getLocale(), { weekday: 'narrow' })) : day.dayLabel.charAt(0);
+/** A Thai vowel can stand before its consonant, so the first letter of เสาร์ says nothing. The narrow name of a day is made to be read alone. */
+const dayLetter = (day: DailyNutritionSummary): string =>
+  escapeHtml(parseLocalDateKey(day.dateKey).toLocaleDateString(getLocale(), { weekday: 'narrow' }));
 
 /** A plus sign means the known total is partial, not a measured daily total. */
 function dailyValue(day: DailyNutritionSummary, metric: NutritionMetric): string {
@@ -606,7 +606,7 @@ function renderCaloriesChart(dailyTotals: DailyNutritionSummary[], targetCal: nu
           <span class="w-3 h-0.5 bg-primary/80 rounded-full inline-block"></span>
           <span>${trHtml("Target:")} <strong>${varyingTargets ? trHtml('Varies by day (refeed included)') : `${formatDisplayNumber(targetCal, 0)} ${trHtml('kcal')}`}</strong></span>
         </div>
-        <span class="text-xs text-on-surface-variant/70">${trHtml("Tap bar to inspect day")}</span>
+        <span class="text-xs text-ui-muted">${trHtml("Tap bar to inspect day")}</span>
       </div>
 
       <!-- Accessible Bar Representation -->

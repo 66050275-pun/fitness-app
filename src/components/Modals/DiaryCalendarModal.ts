@@ -81,7 +81,7 @@ export function renderDiaryCalendarModal(): string {
             <button 
               type="button" 
               onclick="window.goToToday()"
-              class="px-2.5 py-1 rounded-full bg-primary/10 hover:bg-primary/20 text-primary dark:text-primary-container text-xs font-bold transition-all"
+              class="min-h-11 px-3.5 rounded-full bg-primary/10 hover:bg-primary/20 text-primary dark:text-primary-container text-xs font-bold transition-all"
             >
               ${trHtml("Today")}
             </button>
@@ -97,7 +97,7 @@ export function renderDiaryCalendarModal(): string {
           <button 
             type="button" 
             onclick="window.setCalendarPickerMode(${htmlJsArg(mode === 'days' ? 'monthYear' : 'days')})"
-            class="flex items-center gap-1 px-2.5 py-1 rounded-xl bg-surface-container-lowest dark:bg-dark-surface-card border border-outline-variant/30 text-xs font-bold text-on-surface dark:text-white hover:border-primary transition-all"
+            class="flex min-h-11 items-center gap-1 px-3 rounded-xl bg-surface-container-lowest dark:bg-dark-surface-card border border-outline-variant/30 text-xs font-bold text-on-surface dark:text-white hover:border-primary transition-all"
             aria-label="${mode === 'days' ? tr("Switch to month and year picker") : tr("Switch to days view")}"
           >
             <span>${monthName} ${viewYear}</span>
@@ -112,7 +112,7 @@ export function renderDiaryCalendarModal(): string {
               type="button" 
               onclick="window.changeCalendarMonth(-1)"
               aria-label="${trHtml("Previous month")}"
-              class="w-8 h-8 rounded-lg bg-surface-container-lowest dark:bg-dark-surface-card border border-outline-variant/30 text-on-surface dark:text-white hover:bg-surface-container flex items-center justify-center active:scale-95 transition-all"
+              class="w-11 h-11 rounded-lg bg-surface-container-lowest dark:bg-dark-surface-card border border-outline-variant/30 text-on-surface dark:text-white hover:bg-surface-container flex items-center justify-center active:scale-95 transition-all"
             >
               <span class="material-symbols-outlined text-[18px]">chevron_left</span>
             </button>
@@ -120,7 +120,7 @@ export function renderDiaryCalendarModal(): string {
               type="button" 
               onclick="window.changeCalendarMonth(1)"
               aria-label="${trHtml("Next month")}"
-              class="w-8 h-8 rounded-lg bg-surface-container-lowest dark:bg-dark-surface-card border border-outline-variant/30 text-on-surface dark:text-white hover:bg-surface-container flex items-center justify-center active:scale-95 transition-all"
+              class="w-11 h-11 rounded-lg bg-surface-container-lowest dark:bg-dark-surface-card border border-outline-variant/30 text-on-surface dark:text-white hover:bg-surface-container flex items-center justify-center active:scale-95 transition-all"
             >
               <span class="material-symbols-outlined text-[18px]">chevron_right</span>
             </button>
@@ -142,7 +142,7 @@ export function renderDiaryCalendarModal(): string {
                     <button 
                       type="button" 
                       onclick="window.setCalendarViewYear(${yr})"
-                      class="px-3 py-1.5 rounded-xl text-xs font-bold shrink-0 transition-all ${
+                      class="min-h-11 px-3 rounded-xl text-xs font-bold shrink-0 transition-all ${
                         yr === viewYear
                           ? 'bg-primary text-white shadow-xs'
                           : 'bg-surface-container dark:bg-dark-surface-card-high text-ui-text hover:bg-surface-container-high'

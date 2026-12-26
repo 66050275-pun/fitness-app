@@ -72,7 +72,7 @@ export function renderPersonalInformationScreen(): string {
         <button 
           type="submit" 
           form="personal-info-form"
-          class="text-xs font-bold text-white px-4 py-1.5 rounded-full bg-primary hover:brightness-105 active:scale-95 transition-all shadow-xs"
+          class="min-h-11 text-xs font-bold text-white px-4 rounded-full bg-primary hover:brightness-105 active:scale-95 transition-all shadow-xs"
         >
           ${trHtml("Save")}
         </button>
@@ -175,14 +175,14 @@ export function renderPersonalInformationScreen(): string {
                   <button 
                     type="button"
                     onclick="window.setPersonalHeightUnit('cm')"
-                    class="px-2 py-1 rounded-md text-xs font-bold transition-all ${heightUnit === 'cm' ? 'bg-primary text-white shadow-xs' : 'text-on-surface-variant'}"
+                    class="min-h-10 min-w-11 px-2 rounded-md text-xs font-bold transition-all ${heightUnit === 'cm' ? 'bg-primary text-white shadow-xs' : 'text-on-surface-variant'}"
                   >
                     ${trHtml("cm")}
                   </button>
                   <button 
                     type="button"
                     onclick="window.setPersonalHeightUnit('ft_in')"
-                    class="px-2 py-1 rounded-md text-xs font-bold transition-all ${heightUnit === 'ft_in' ? 'bg-primary text-white shadow-xs' : 'text-on-surface-variant'}"
+                    class="min-h-10 min-w-11 px-2 rounded-md text-xs font-bold transition-all ${heightUnit === 'ft_in' ? 'bg-primary text-white shadow-xs' : 'text-on-surface-variant'}"
                   >
                     ${trHtml("ft / in")}
                   </button>
@@ -198,7 +198,7 @@ export function renderPersonalInformationScreen(): string {
                     min="50" 
                     max="280"
                     placeholder="${trHtml("e.g. 175")}"
-                    class="w-full px-3.5 py-2.5 rounded-xl bg-surface-container-low dark:bg-dark-surface-card-high border border-outline-variant/40 text-xs font-semibold text-on-surface dark:text-white focus:border-primary focus:outline-none"
+                    class="w-full pl-3.5 pr-12 py-2.5 rounded-xl bg-surface-container-low dark:bg-dark-surface-card-high border border-outline-variant/40 text-xs font-semibold text-on-surface dark:text-white focus:border-primary focus:outline-none"
                   />
                   <span class="absolute right-3.5 top-2.5 text-xs text-ui-muted font-bold">${trHtml("cm")}</span>
                 </div>
@@ -212,7 +212,7 @@ export function renderPersonalInformationScreen(): string {
                       min="2" 
                       max="8"
                       placeholder="5"
-                      class="w-full px-3.5 py-2.5 rounded-xl bg-surface-container-low dark:bg-dark-surface-card-high border border-outline-variant/40 text-xs font-semibold text-on-surface dark:text-white focus:border-primary focus:outline-none"
+                      class="w-full pl-3.5 pr-12 py-2.5 rounded-xl bg-surface-container-low dark:bg-dark-surface-card-high border border-outline-variant/40 text-xs font-semibold text-on-surface dark:text-white focus:border-primary focus:outline-none"
                     />
                     <span class="absolute right-3.5 top-2.5 text-xs text-ui-muted font-bold">${trHtml("ft")}</span>
                   </div>
@@ -224,7 +224,7 @@ export function renderPersonalInformationScreen(): string {
                       min="0" 
                       max="11"
                       placeholder="9"
-                      class="w-full px-3.5 py-2.5 rounded-xl bg-surface-container-low dark:bg-dark-surface-card-high border border-outline-variant/40 text-xs font-semibold text-on-surface dark:text-white focus:border-primary focus:outline-none"
+                      class="w-full pl-3.5 pr-12 py-2.5 rounded-xl bg-surface-container-low dark:bg-dark-surface-card-high border border-outline-variant/40 text-xs font-semibold text-on-surface dark:text-white focus:border-primary focus:outline-none"
                     />
                     <span class="absolute right-3.5 top-2.5 text-xs text-ui-muted font-bold">${trHtml("in")}</span>
                   </div>
@@ -242,14 +242,14 @@ export function renderPersonalInformationScreen(): string {
                   <button 
                     type="button"
                     onclick="window.setPersonalWeightUnit('kg')"
-                    class="px-2 py-1 rounded-md text-xs font-bold transition-all ${weightUnit === 'kg' ? 'bg-primary text-white shadow-xs' : 'text-on-surface-variant'}"
+                    class="min-h-10 min-w-11 px-2 rounded-md text-xs font-bold transition-all ${weightUnit === 'kg' ? 'bg-primary text-white shadow-xs' : 'text-on-surface-variant'}"
                   >
                     ${trHtml("kg")}
                   </button>
                   <button 
                     type="button"
                     onclick="window.setPersonalWeightUnit('lb')"
-                    class="px-2 py-1 rounded-md text-xs font-bold transition-all ${weightUnit === 'lb' ? 'bg-primary text-white shadow-xs' : 'text-on-surface-variant'}"
+                    class="min-h-10 min-w-11 px-2 rounded-md text-xs font-bold transition-all ${weightUnit === 'lb' ? 'bg-primary text-white shadow-xs' : 'text-on-surface-variant'}"
                   >
                     ${trHtml("lb")}
                   </button>
@@ -265,7 +265,7 @@ export function renderPersonalInformationScreen(): string {
                   id="profile-weight-input"
                   value="${escapeHtml(weightDisplay)}"
                   placeholder="${trHtml("e.g. 70.0")}"
-                  class="w-full px-3.5 py-2.5 rounded-xl bg-surface-container-low dark:bg-dark-surface-card-high border border-outline-variant/40 text-xs font-semibold text-on-surface dark:text-white focus:border-primary focus:outline-none"
+                  class="w-full pl-3.5 pr-12 py-2.5 rounded-xl bg-surface-container-low dark:bg-dark-surface-card-high border border-outline-variant/40 text-xs font-semibold text-on-surface dark:text-white focus:border-primary focus:outline-none"
                 />
                 <span class="absolute right-3.5 top-2.5 text-xs text-ui-muted font-bold">${trHtml(weightUnit)}</span>
               </div>

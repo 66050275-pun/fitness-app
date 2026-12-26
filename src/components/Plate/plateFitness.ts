@@ -76,6 +76,8 @@ function renderHistory(state: AppState): string {
 }
 
 const WEIGHT_STEP = 2.5;
+/** How wide a number is, in letter heights, so that 51.25 can be drawn on one line where 50 fits. */
+const numberWidth = (text: string): string => [...text].reduce((sum, letter) => sum + (/\d/.test(letter) ? 0.67 : 0.3), 0).toFixed(2);
 
 /** A workout under way: what to put on the bar, the sets as chips, and one bar at the bottom for the next thing to do. */
 export function renderPlateActiveWorkout(workout: ActiveWorkoutSessionState): string {
@@ -92,6 +94,7 @@ export function renderPlateActiveWorkout(workout: ActiveWorkoutSessionState): st
   const setTo = (kg: number) => `window.updateActiveSetInput(${at}, ${setIndex}, '${Math.max(0, kg)}', null)`;
   const setReps = (count: number) => `window.updateActiveSetInput(${at}, ${setIndex}, null, '${Math.max(0, count)}')`;
   const kg = (value: number) => formatDisplayNumber(value, 2);
+  const shown = weighted && set.weightKg > 0 ? kg(set.weightKg) : String(reps);
   const step = (id: string, onclick: string, label: string, sign: string) => `<button type="button" id="${id}" class="plate-round" onclick="${onclick}" aria-label="${escapeHtml(label)}">${icon(sign)}</button>`;
   const others = exercises.map((item, index) => ({ item, index })).filter(({ index }) => index !== at);
   const resting = restTimerSeconds !== null;
@@ -106,7 +109,7 @@ export function renderPlateActiveWorkout(workout: ActiveWorkoutSessionState): st
       <h1 class="plate-h2 is-large" tabindex="-1">${escapeHtml(exerciseLabel(exercise.name))}</h1>
       ${timed ? renderTimedSetControls(workout) : `<section class="set-stage" data-set="${at}-${setIndex}" data-weight="${weighted ? set.weightKg : 0}" aria-label="${trHtml('Set {0} of {1}', set.setNumber, exercise.sets.length)}">
         ${renderSetDiscs(weighted && set.weightKg > 0 ? set.weightKg : null, reps, barbell)}
-        <p><strong class="ui-number">${weighted && set.weightKg > 0 ? kg(set.weightKg) : reps}</strong> <span>${trHtml(weighted && set.weightKg > 0 ? 'kg' : 'reps')}</span>
+        <p><strong class="ui-number" style="--wide:${numberWidth(shown)}">${shown}</strong> <span>${trHtml(weighted && set.weightKg > 0 ? 'kg' : 'reps')}</span>
           ${side ? `<small>${trHtml('{0} kg on each side', side.map(kg).join(' + '))}</small>` : ''}</p>
         <div>${weighted ? `${step('active-weight-down', setTo(set.weightKg - WEIGHT_STEP), tr('Less weight'), 'remove')}${step('active-weight-up', setTo(set.weightKg + WEIGHT_STEP), tr('More weight'), 'add')}`
           : `${step('active-reps-down', setReps(reps - 1), tr('Fewer reps'), 'remove')}${step('active-reps-up', setReps(reps + 1), tr('More reps'), 'add')}`}</div>

@@ -69,7 +69,7 @@ export function renderNutrientDetailModal(): string {
                   ${escapeHtml(modalData.title)}
                 </h2>
                 <span class="px-2 py-0.5 rounded-full text-[11px] font-extrabold tracking-wider uppercase border ${isDemo
-                    ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30' 
+                    ? 'bg-amber-500/10 text-ui-caution border-amber-500/30'
                     : 'bg-primary/10 text-primary dark:text-primary-container border-primary/20'}">
                   ${trHtml(modalData.sourceBadge)}
                 </span>
@@ -95,7 +95,7 @@ export function renderNutrientDetailModal(): string {
           ` : ''}
 
           <!-- Search & Filter Bar -->
-          <label for="nutrient-modal-search" class="font-bold text-sm">${trHtml("Search nutrients")}</label>
+          <label for="nutrient-modal-search" class="font-bold text-sm text-ui-text">${trHtml("Search nutrients")}</label>
           <div class="relative mt-1">
             <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-[18px] text-on-surface-variant" aria-hidden="true">search</span>
             <input 
@@ -103,12 +103,12 @@ export function renderNutrientDetailModal(): string {
               id="nutrient-modal-search" data-dialog-draft data-dialog-draft-effect="filterNutrientList"
               placeholder="${trHtml("Search vitamins, minerals, fiber...")}"
               oninput="window.filterNutrientList(this.value)"
-              class="ui-field w-full pl-9 pr-14 py-2 rounded-xl bg-surface-container-low dark:bg-dark-surface-card-high border border-outline-variant/30 text-xs text-on-surface dark:text-white placeholder:text-on-surface-variant/60 focus:outline-none focus:ring-2 focus:ring-primary"
+              class="ui-field w-full pl-9 pr-14 py-2 rounded-xl bg-surface-container-low dark:bg-dark-surface-card-high border border-outline-variant/30 text-xs text-on-surface dark:text-white focus:outline-none focus:ring-2 focus:ring-primary"
             />
             <button 
               type="button"
               onclick="const inp = document.getElementById('nutrient-modal-search'); if(inp){ inp.value = ''; window.filterNutrientList(''); inp.focus(); }"
-              id="nutrient-search-clear" aria-label="${trHtml("Clear search")}" class="ui-icon-button absolute right-0 top-1/2 -translate-y-1/2"
+              id="nutrient-search-clear" aria-label="${trHtml("Clear search")}" style="display: none" class="ui-icon-button absolute right-1 top-1/2 -translate-y-1/2"
             >
               <span class="material-symbols-outlined" aria-hidden="true">close</span>
             </button>
@@ -162,7 +162,7 @@ export function renderNutrientDetailModal(): string {
                   <span class="ui-number font-heading font-extrabold text-sm text-on-surface dark:text-white">${formatDisplayNumber(modalData.carbs)} ${trHtml("g")}</span>
                 </div>
                 <div class="p-2.5 rounded-xl bg-surface-container-low dark:bg-dark-surface-card-high text-center">
-                  <span class="text-[11px] font-bold text-amber-500 block uppercase">${trHtml("Fat")}</span>
+                  <span class="text-[11px] font-bold text-ui-caution block uppercase">${trHtml("Fat")}</span>
                   <span class="ui-number font-heading font-extrabold text-sm text-on-surface dark:text-white">${formatDisplayNumber(modalData.fat)} ${trHtml("g")}</span>
                 </div>
               </div>
@@ -237,7 +237,7 @@ function renderNutrientRow(item: NutrientValue): string {
     if (dv > 100) {
       statusBadgeHtml = `<span class="px-1.5 py-0.2 rounded-full bg-error/10 text-error text-[11px] font-extrabold">${trHtml("Above Limit")}</span>`;
     } else if (dv >= 80) {
-      statusBadgeHtml = `<span class="px-1.5 py-0.2 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 text-[11px] font-extrabold">${trHtml("Near Limit")}</span>`;
+      statusBadgeHtml = `<span class="px-1.5 py-0.2 rounded-full bg-amber-500/10 text-ui-caution text-[11px] font-extrabold">${trHtml("Near Limit")}</span>`;
     }
   }
 

@@ -193,7 +193,7 @@ export function renderTodaysWorkoutCard(passedState?: TodaysWorkoutCardState): s
 
     case 'rest': {
       statusBadge = `
-        <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 text-xs font-extrabold uppercase tracking-wider border border-amber-500/20">
+        <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-500/10 text-ui-caution text-xs font-extrabold uppercase tracking-wider border border-amber-500/20">
           <span class="material-symbols-outlined text-[14px]">spa</span>
           ${trHtml("Rest Day")}
         </span>
@@ -201,7 +201,7 @@ export function renderTodaysWorkoutCard(passedState?: TodaysWorkoutCardState): s
 
       cardContent = `
         <div class="flex items-start gap-3 min-w-0">
-          <div class="w-11 h-11 rounded-2xl bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0 border border-amber-500/20 shadow-sm">
+          <div class="w-11 h-11 rounded-2xl bg-amber-500/15 text-ui-caution flex items-center justify-center shrink-0 border border-amber-500/20 shadow-sm">
             <span class="material-symbols-outlined text-[24px]">spa</span>
           </div>
           <div class="min-w-0">

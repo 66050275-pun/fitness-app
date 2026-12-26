@@ -364,10 +364,6 @@
     "en": "Missed",
     "th": "พลาดนัด"
   },
-  "Summary": {
-    "en": "Summary",
-    "th": "สรุป"
-  },
   "completed ·": {
     "en": "completed ·",
     "th": "เสร็จแล้ว ·"
@@ -5612,10 +5608,6 @@
     "en": "Appearance Theme",
     "th": "ธีมการแสดงผล"
   },
-  "Mode": {
-    "en": "Mode",
-    "th": "โหมด"
-  },
   "Preferred Units": {
     "en": "Preferred Units",
     "th": "หน่วยที่ต้องการ"
@@ -6672,13 +6664,13 @@
     "en": "Above Recommended Limit",
     "th": "เกินขีดจำกัดที่แนะนำ"
   },
-  "Intake exceeds the recommended maximum reference of {0}{1}.": {
-    "en": "Intake exceeds the recommended maximum reference of {0}{1}.",
-    "th": "ปริมาณเกินค่าอ้างอิงสูงสุดที่แนะนำ {0}{1}"
+  "Intake exceeds the recommended maximum reference of {0} {1}.": {
+    "en": "Intake exceeds the recommended maximum reference of {0} {1}.",
+    "th": "ปริมาณเกินค่าอ้างอิงสูงสุดที่แนะนำ {0} {1}"
   },
-  "Intake is approaching the upper boundary of {0}{1}.": {
-    "en": "Intake is approaching the upper boundary of {0}{1}.",
-    "th": "ปริมาณใกล้ขีดจำกัดสูงสุด {0}{1}"
+  "Intake is approaching the upper boundary of {0} {1}.": {
+    "en": "Intake is approaching the upper boundary of {0} {1}.",
+    "th": "ปริมาณใกล้ขีดจำกัดสูงสุด {0} {1}"
   },
   "Within Limit": {
     "en": "Within Limit",
@@ -6692,9 +6684,9 @@
     "en": "Target Met",
     "th": "ถึงเป้าหมาย"
   },
-  "Daily reference intake target ({0}{1}) was achieved.": {
-    "en": "Daily reference intake target ({0}{1}) was achieved.",
-    "th": "ถึงค่าอ้างอิงรายวัน ({0}{1}) แล้ว"
+  "Daily reference intake target ({0} {1}) was achieved.": {
+    "en": "Daily reference intake target ({0} {1}) was achieved.",
+    "th": "ถึงค่าอ้างอิงรายวัน ({0} {1}) แล้ว"
   },
   "Near Target": {
     "en": "Near Target",
@@ -11901,5 +11893,24 @@
   "Deleting a workout or clearing workout history removes its burned calories from that day": { "en": "Deleting a workout or clearing workout history removes its burned calories from that day", "th": "ลบการออกกำลังกายหรือล้างประวัติแล้วจะหักแคลอรีที่เผาผลาญออกจากวันนั้น" },
   "Scanned meals remember your selected date, let you change it on the review screen, and open the diary on that day": { "en": "Scanned meals remember your selected date, let you change it on the review screen, and open the diary on that day", "th": "มื้อจากการสแกนจะจำวันที่ที่เลือกไว้ แก้ไขในหน้าตรวจสอบได้ และเปิดบันทึกอาหารที่วันนั้น" },
   "Hidden the eating window reminder switch until real reminders are available; your saved choice is kept": { "en": "Hidden the eating window reminder switch until real reminders are available; your saved choice is kept", "th": "ซ่อนสวิตช์แจ้งเตือนช่วงเวลากินจนกว่าจะมีระบบแจ้งเตือนจริง โดยยังเก็บค่าที่ตั้งไว้เดิม" },
-  "Going back from food screens returns to the screen you opened them from": { "en": "Going back from food screens returns to the screen you opened them from", "th": "ปุ่มย้อนกลับจากหน้าอาหารจะกลับไปยังหน้าที่เปิดมา" }
+  "Going back from food screens returns to the screen you opened them from": { "en": "Going back from food screens returns to the screen you opened them from", "th": "ปุ่มย้อนกลับจากหน้าอาหารจะกลับไปยังหน้าที่เปิดมา" },
+  "mcg_DFE": { "en": "µg DFE", "th": "ไมโครกรัม DFE" },
+  "session": { "en": "session", "th": "ครั้ง" },
+  "No earlier record": { "en": "No earlier record", "th": "ยังไม่มีสถิติก่อนหน้า" },
+  "{0} Summary": { "en": "{0} Summary", "th": "สรุปเดือน{0}" },
+  "{0} Mode": { "en": "{0} Mode", "th": "โหมด{0}" },
+  "No calorie estimate for a workout shorter than 30 seconds.": { "en": "No calorie estimate for a workout shorter than 30 seconds.", "th": "ไม่ประมาณแคลอรีให้การออกกำลังกายที่สั้นกว่า 30 วินาที" },
+  "Open Database License (ODbL)": { "en": "Open Database License (ODbL)", "th": "สัญญาอนุญาตฐานข้อมูลเปิด (ODbL)" },
+  "NutriAI Whole Grains": { "en": "NutriAI Whole Grains", "th": "NutriAI ธัญพืชเต็มเมล็ด" },
+  "NutriAI Dairy": { "en": "NutriAI Dairy", "th": "NutriAI ผลิตภัณฑ์นม" },
+  "Whole Grains": { "en": "Whole Grains", "th": "ธัญพืชเต็มเมล็ด" },
+  "Easier to read and to press": { "en": "Easier to read and to press", "th": "อ่านง่ายขึ้น กดง่ายขึ้น" },
+  "Clear Draft on the feedback page empties every field": { "en": "Clear Draft on the feedback page empties every field", "th": "ปุ่ม “ล้างร่าง” ในหน้าส่งความคิดเห็นล้างทุกช่องจริงแล้ว" },
+  "The tip for your next set shows in full while you rest": { "en": "The tip for your next set shows in full while you rest", "th": "เห็นคำแนะนำสำหรับเซ็ตถัดไปครบในหน้าจับเวลาพัก" },
+  "Quick Food Log shows what is missing below the header, and the whole date": { "en": "Quick Food Log shows what is missing below the header, and the whole date", "th": "บันทึกอาหารด่วนแสดงรายการที่ต้องแก้ใต้หัวข้อ และเห็นวันที่ครบ" },
+  "Small buttons, on/off switches and unit switches are easier to press": { "en": "Small buttons, on/off switches and unit switches are easier to press", "th": "ปุ่มเล็ก สวิตช์เปิดปิด และปุ่มสลับหน่วยกดง่ายขึ้น" },
+  "Faint text in the classic look is clearer in light and dark": { "en": "Faint text in the classic look is clearer in light and dark", "th": "ข้อความจางในหน้าตาแบบเดิมชัดขึ้นทั้งโหมดสว่างและมืด" },
+  "Long notes, exercise names, food units and weights are no longer cut off": { "en": "Long notes, exercise names, food units and weights are no longer cut off", "th": "โน้ตยาว ชื่อท่า หน่วยอาหาร และตัวเลขน้ำหนักไม่ถูกตัดแล้ว" },
+  "Personal records show the weight in kg, not with a stray k": { "en": "Personal records show the weight in kg, not with a stray k", "th": "สถิติส่วนบุคคลแสดงน้ำหนักเป็นกก. ไม่ขึ้นเป็นพันแล้ว" },
+  "Units, food makers and names of days are complete in Thai": { "en": "Units, food makers and names of days are complete in Thai", "th": "หน่วยสารอาหาร ชื่อผู้ผลิตอาหาร และชื่อย่อวันเป็นภาษาไทยครบ" }
 }

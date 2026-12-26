@@ -150,9 +150,9 @@ function renderWorkoutHomeView(state: AppState): string {
                     aria-label="${trHtml("View")} ${safeName} ${trHtml("personal record")}"
                     class="w-full text-left bg-surface-container-low dark:bg-dark-surface-card-high p-3 rounded-xl border border-outline-variant/20 hover:border-primary/40 active:scale-[0.97] transition-all min-h-[88px] flex flex-col justify-between group cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary"
                   >
-                    <div class="flex items-center justify-between text-ui-muted mb-1 w-full">
-                      <span class="text-[11px] font-bold uppercase truncate max-w-[95px] text-ui-text group-hover:text-primary transition-colors">${safeName}</span>
-                      <div class="flex items-center text-amber-500">
+                    <div class="flex items-start justify-between gap-1 text-ui-muted mb-1 w-full">
+                      <span class="min-w-0 text-[11px] font-bold uppercase break-words text-ui-text group-hover:text-primary transition-colors">${safeName}</span>
+                      <div class="flex shrink-0 items-center text-amber-500">
                         <span class="material-symbols-outlined text-[14px]">emoji_events</span>
                         <span class="material-symbols-outlined text-[14px] text-on-surface-variant/40 group-hover:text-primary transition-colors ml-0.5">chevron_right</span>
                       </div>
@@ -190,7 +190,7 @@ function renderWorkoutHomeView(state: AppState): string {
               <button 
                 type="button"
                 onclick="window.scrollTo({ top: 120, behavior: 'smooth' })"
-                class="mt-3 px-4 py-2 rounded-xl bg-primary text-white text-xs font-bold active:scale-95 transition-all shadow-sm"
+                class="mt-3 min-h-11 px-4 rounded-xl bg-primary text-white text-xs font-bold active:scale-95 transition-all shadow-sm"
               >
                 ${trHtml("Choose a Workout")}
               </button>
@@ -213,14 +213,14 @@ function renderWorkoutHomeView(state: AppState): string {
                     class="w-full text-left bg-surface-container-lowest dark:bg-dark-surface-card p-3.5 rounded-2xl border border-outline-variant/30 shadow-sm hover:border-primary/40 active:scale-[0.99] transition-all flex items-center justify-between group cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary min-h-[64px]"
                   >
                     <div class="flex items-center gap-3">
-                      <div class="w-10 h-10 rounded-xl ${isIncomplete ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400' : 'bg-primary/10 text-primary dark:text-primary-container'} flex items-center justify-center shrink-0">
+                      <div class="w-10 h-10 rounded-xl ${isIncomplete ? 'bg-amber-500/10 text-ui-caution' : 'bg-primary/10 text-primary dark:text-primary-container'} flex items-center justify-center shrink-0">
                         <span class="material-symbols-outlined text-[20px]">fitness_center</span>
                       </div>
                       <div>
                         <div class="flex items-center gap-1.5 flex-wrap">
                           <h4 class="font-heading font-bold text-xs text-on-surface dark:text-white group-hover:text-primary transition-colors">${safeName}</h4>
                           ${isIncomplete ? `
-                            <span class="px-1.5 py-0.2 rounded text-[11px] font-extrabold uppercase bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30">
+                            <span class="px-1.5 py-0.2 rounded text-[11px] font-extrabold uppercase bg-amber-500/15 text-ui-caution border border-amber-500/30">
                               ${trHtml("Incomplete")}
                             </span>
                           ` : ''}
@@ -756,7 +756,7 @@ function renderWorkoutSummaryView(summary: WorkoutHistoryEntry | null): string {
             <p class="ui-number text-sm text-ui-muted mt-0.5 leading-relaxed">
               ${summary.estimatedCalories 
                 ? trHtml("Estimated from lifted volume ({0} kg) and workout duration.", formatDisplayNumber(summary.totalVolume))
-                : tr("No calories recorded as this workout did not complete weighted volume.")}
+                : trHtml(summary.totalVolume > 0 ? 'No calorie estimate for a workout shorter than 30 seconds.' : 'No calories recorded as this workout did not complete weighted volume.')}
             </p>
           </div>
         </div>

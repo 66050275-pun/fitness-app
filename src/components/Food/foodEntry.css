@@ -21,6 +21,8 @@
 .nutrition-field-group label, .quicklog-form legend { font-size: 14px; line-height: 1.5; font-weight: 700; }
 .nutrition-field-group .ui-field { width: 100%; max-width: 100%; padding: 12px; }
 .nutrition-field-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 12px; }
+/* A date and a time stand side by side only where a whole date fits next to the sign of its calendar. */
+.quicklog-when { grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); }
 .quicklog-form { display: flex; flex-direction: column; gap: 20px; }
 .quicklog-form fieldset { min-width: 0; }
 .quicklog-form legend { margin-bottom: 8px; }

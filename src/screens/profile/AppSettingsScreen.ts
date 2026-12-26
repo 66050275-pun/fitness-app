@@ -147,7 +147,7 @@ export function renderAppSettingsScreen(): string {
               ${trHtml("Appearance Theme")}
             </span>
             <span class="text-xs font-semibold text-primary capitalize">
-              ${trHtml(prefs.theme.charAt(0).toUpperCase() + prefs.theme.slice(1))} ${trHtml("Mode")}
+              ${trHtml('{0} Mode', tr(prefs.theme.charAt(0).toUpperCase() + prefs.theme.slice(1)))}
             </span>
           </div>
 

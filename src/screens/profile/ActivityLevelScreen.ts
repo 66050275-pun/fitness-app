@@ -82,7 +82,7 @@ export function renderActivityLevelScreen(): string {
         <button 
           type="button" 
           onclick="window.saveActivityLevel()"
-          class="text-xs font-bold text-white px-4 py-1.5 rounded-full bg-primary hover:brightness-105 active:scale-95 transition-all shadow-xs"
+          class="min-h-11 text-xs font-bold text-white px-4 rounded-full bg-primary hover:brightness-105 active:scale-95 transition-all shadow-xs"
         >
           ${trHtml("Save")}
         </button>
@@ -163,7 +163,7 @@ export function renderActivityLevelScreen(): string {
             <button 
               type="button"
               onclick="window.dismissActivitySuggestion()"
-              class="px-3 py-1.5 rounded-xl border border-outline-variant/30 text-xs font-semibold text-on-surface-variant hover:bg-surface-container"
+              class="min-h-11 px-3 rounded-xl border border-outline-variant/30 text-xs font-semibold text-on-surface-variant hover:bg-surface-container"
             >
               ${trHtml("Keep Current (")}${currentTarget} ${trHtml("kcal)")}
             </button>
@@ -171,7 +171,7 @@ export function renderActivityLevelScreen(): string {
               type="button"
               id="apply-suggested-calorie-btn"
               onclick="window.applySuggestedCalorieTarget()"
-              class="px-3 py-1.5 rounded-xl bg-primary text-white text-xs font-bold shadow-xs active:scale-95 transition-all"
+              class="min-h-11 px-3 rounded-xl bg-primary text-white text-xs font-bold shadow-xs active:scale-95 transition-all"
             >
               ${trHtml("Apply Suggestion")}
             </button>
