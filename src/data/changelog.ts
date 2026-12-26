@@ -24,6 +24,7 @@ export const CHANGELOG: readonly ChangelogEntry[] = [
     build: 230,
     title: 'A closer look at your plate',
     highlights: [
+      'Try the glass plate demo on the NutriAI website before logging your own meals.',
       'Hold a dish on Home to see its name, protein, carbs and fat.',
       'Watch plates, water and weights respond as you log meals, drinks and sets.',
     ]

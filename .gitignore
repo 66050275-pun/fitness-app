@@ -28,3 +28,5 @@ off-thailand*
 # Keys of the service account. Google names them <project>-<12 characters>.json.
 *service-account*.json
 *-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f].json
+
+dist-landing/

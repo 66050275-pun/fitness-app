@@ -25,6 +25,16 @@ streamlit run streamlit_app.py
 
 To run the regular Vite development server instead, use `npm run dev`.
 
+## NutriAI landing page
+
+Run `npm run dev:landing` for the bilingual demo on port 5174. In a second terminal run `npm run dev` for the app on port 5173. Set `VITE_APP_URL` to an absolute HTTPS address in the root environment to point Open App to an existing deployment instead.
+
+- `npm run build:landing` creates a separate static site in `dist-landing/`. With no app URL configured it builds the app under `app/` inside that folder. Serve the whole folder over HTTPS. The linked app uses that origin’s local vault. It has no Streamlit photo analysis backend.
+- `npm run preview:landing` serves the build on port 4174. Run `npm run test:landing` after building to test with Playwright Chromium on a separate port.
+- Serving estimates come from the Thai catalog at build time. Only the language preference is persisted by the demo. The screenshots in `landing/screens/` show sample records.
+
+The existing `npm run build` still produces only the app in `dist/` for Streamlit and Capacitor.
+
 ## Personal data in the public test build
 
 Before entering profile or health details, create a local six-digit PIN. The frontend encrypts the profile, health logs, settings, feedback draft and profile photo with AES-256-GCM before saving them in IndexedDB. Neither the PIN nor the encryption key is saved or sent to an app server. Existing NutriAI plaintext browser data is migrated before its old copies are removed. Confirmed AI food scans send the food photo through NutriAI's server to Maxplus; saved nutrition results use the same encrypted browser vault.

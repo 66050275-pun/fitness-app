@@ -10,7 +10,11 @@
     "test": "node --test tests/*.test.ts",
     "cap:add": "cap add android",
     "cap:sync": "cap sync android",
-    "test:privacy": "npm run build && python scripts/prepare_privacy_preview.py && playwright test"
+    "test:privacy": "npm run build && python scripts/prepare_privacy_preview.py && playwright test",
+    "dev:landing": "vite --config landing/vite.config.ts",
+    "build:landing": "tsc -p landing && vite build --config landing/vite.config.ts",
+    "preview:landing": "vite preview --config landing/vite.config.ts",
+    "test:landing": "playwright test --config landing/playwright.config.ts"
   },
   "dependencies": {
     "@bryllim/workout-guide": "1.0.0",
