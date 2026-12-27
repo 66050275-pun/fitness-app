@@ -9,6 +9,7 @@ import { renderFoodInfoButton, renderFoodSourceNote, renderListInfoButton, rende
 import { isOffLibraryOn, offCopyDate } from '../services/streamlitFoodAnalysis.ts';
 import { renderFoodThumbnail } from '../components/Food/FoodThumbnail.ts';
 import { renderAdjustChip, renderVariantChips, renderVariantTag } from '../components/Food/VariantBits.ts';
+import { renderTypeMealEntry } from '../components/Food/TypeMealEntry.ts';
 import { isPlateLook } from '../utils/look.ts';
 import { renderPlateFoodRow } from '../components/Plate/plateFoodRow.ts';
 import { renderFilledIcon } from '../components/Plate/plateIcons.ts';
@@ -71,6 +72,8 @@ export function renderFoodSearchScreen(): string {
       <!-- Main Canvas -->
       <main class="nutrition-main">
         
+        ${renderTypeMealEntry('food-search-type-meal')}
+
         <!-- Live Search Input -->
         <label for="food-search-input" class="nutrition-search-label">${trHtml("Search foods")}</label>
         <div class="relative">
@@ -169,6 +172,7 @@ function renderPlateSearch(query: string, activeTab: 'recent' | 'myFoods' | 'all
   return `<div class="nutrition-screen food-search-screen plate-screen flex flex-col min-h-screen">
     ${renderPlateHead({ title: tr('Search Food'), back: { onclick: 'window.goBackFromScreen()', label: 'Back', id: 'food-entry-back' } })}
     <main class="plate-main plate-search">
+      ${renderTypeMealEntry('food-search-type-meal')}
       <div class="plate-search-field plate-pill"><span class="material-symbols-outlined" aria-hidden="true">search</span>
         <input type="text" id="food-search-input" maxlength="120" value="${escapeHtml(query)}" aria-label="${trHtml('Search foods')}" aria-describedby="food-search-hint" enterkeyhint="search" autocomplete="off"
           placeholder="${trHtml('Name, brand or barcode')}" oninput="window.handleFoodSearchInput(this.value)">

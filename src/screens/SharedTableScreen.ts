@@ -152,6 +152,7 @@ export function renderSharedDishSheet(): string {
 export function renderSharedTableToast(): string {
   const toast = store.getState().sharedTableToast;
   if (!toast) return '';
+  if (toast.typed) return `<div class="shared-toast" role="status"><p>${trHtml(toast.count === 1 ? 'Saved 1 item' : 'Saved {0} items', toast.count)}</p></div>`;
   const meal = tr(toast.mealType);
   return `<div class="shared-toast" role="status">
     <p>${escapeHtml(toast.count === 1 ? tr('Logged 1 dish to {0}', meal) : tr('Logged {0} dishes to {1}', toast.count, meal))}</p>

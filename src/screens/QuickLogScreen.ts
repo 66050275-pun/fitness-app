@@ -18,6 +18,8 @@ function field(id: string, label: string, type: string, value = '', required = f
 export function renderQuickLogScreen(): string {
   const date = store.getState().selectedDate;
   const time = new Date().toTimeString().slice(0, 5);
+  const typed = store.getTypeMealHandOver();
+  const mealType = typed?.mealType ?? 'lunch';
   return `<div class="nutrition-screen flex flex-col min-h-screen">
     ${renderFoodEntryHeader('Quick Food Log', 'Enter custom calories and macronutrients', isPlateLook() ? '' : `<span class="nutrition-badge">${trHtml('Manual Entry')}</span>`)}
     <main class="nutrition-main">
@@ -25,9 +27,9 @@ export function renderQuickLogScreen(): string {
         <section id="quicklog-error-banner" class="nutrition-error-summary" tabindex="-1" aria-labelledby="quicklog-error-message" hidden>
           <h2 id="quicklog-error-message">${trHtml('Check your details')}</h2><ul id="quicklog-error-list"></ul>
         </section>
-        <div class="tray-group">${field('ql-food-name', tr('Food Name'), 'text', '', true)}
+        <div class="tray-group">${field('ql-food-name', tr('Food Name'), 'text', typed?.name ?? '', true)}
         <fieldset><legend>${trHtml('Meal Category')}</legend><div class="nutrition-meal-options">
-          ${(['breakfast','lunch','dinner','snack'] as const).map(type => `<label><input id="ql-meal-${type}" type="radio" name="ql-meal-type" value="${type}" ${type === 'lunch' ? 'checked' : ''} class="sr-only"><span>${trHtml(isPlateLook() ? `plate-${type}` : type)}</span></label>`).join('')}
+          ${(['breakfast','lunch','dinner','snack'] as const).map(type => `<label><input id="ql-meal-${type}" type="radio" name="ql-meal-type" value="${type}" ${type === mealType ? 'checked' : ''} class="sr-only"><span>${trHtml(isPlateLook() ? `plate-${type}` : type)}</span></label>`).join('')}
         </div></fieldset></div>
         <section class="nutrition-form-section"><h2>${trHtml('Portion Size')}</h2>
           <div class="nutrition-field-grid">${field('ql-quantity', tr('Quantity'), 'number', '1', true)}

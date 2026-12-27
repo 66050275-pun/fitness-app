@@ -9,12 +9,13 @@ import { formatDisplayNumber } from '../../utils/safeNumbers.ts';
 import { escapeHtml, htmlJsArg } from '../../utils/sanitize.ts';
 import { renderOffShortCredit } from './FoodSourceNote.ts';
 
-export type FoodForm = 'mealPrep' | 'sharedDish';
+export type FoodForm = 'mealPrep' | 'sharedDish' | 'typeMeal';
 const OWN_ROWS = 6;
 const PRODUCT_ROWS = 8;
 const FORMS: Record<FoodForm, { results: string; row: string; pick: string }> = {
   mealPrep: { results: 'meal-prep-results', row: 'meal-prep-result', pick: 'pickMealPrepFood' },
   sharedDish: { results: 'shared-results', row: 'shared-result', pick: 'pickSharedFood' },
+  typeMeal: { results: 'type-meal-results', row: 'type-meal-result', pick: 'pickTypeMealFood' },
 };
 export const pickerResultsId = (form: FoodForm): string => FORMS[form].results;
 
@@ -36,6 +37,8 @@ export function renderFoodPicker(query: string, form: FoodForm): string {
   if (!text) return '';
   const { copy, online } = store.foodPicker;
   const own = searchFoodDefinitions([...store.getCustomFoods(), ...BUILT_IN_FOOD_DEFINITIONS], text).slice(0, OWN_ROWS);
+  // The typed meal is read and searched on the device only. Food Search is where products are looked up.
+  if (form === 'typeMeal') return own.length ? renderRows(own, form) : `<p class="nutrition-help">${trHtml('No food found. Try other words.')}</p>`;
   const listed = new Set(own.map(food => food.id));
   const others = (foods: readonly FoodDefinition[]) => foods.filter(food => !listed.has(food.id) && !!listed.add(food.id)).slice(0, PRODUCT_ROWS);
   const isOnlineShown = online.query === text && online.status === 'loaded';

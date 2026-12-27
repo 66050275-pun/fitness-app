@@ -143,7 +143,7 @@ export function submitQuickLog(): void {
     });
     store.commitPhotoDraft('quickLog');
     store.selectDate(date);
-    store.setScreen('diary');
+    store.showLoggedMeal();
   } catch {
     showErrors([{ id: 'ql-food-name', message: tr('Could not complete the log. Check your diary and My Foods before retrying.') }], true);
   } finally {

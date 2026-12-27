@@ -1,0 +1,39 @@
+/* "Type how you ate". Both looks use these rules; colours come from the look's own variables. */
+.type-meal-screen main { display: flex; flex-direction: column; gap: 14px; }
+.type-meal-card { display: flex; flex-direction: column; gap: 10px; }
+.type-meal-card :is(legend, label[for]) { font-size: 15px; font-weight: 700; }
+.type-meal-card legend { margin-bottom: 8px; }
+#type-meal-text { width: 100%; min-height: 104px; padding: 12px 14px; font-size: 17px; line-height: 1.6; resize: vertical; }
+#type-meal-read { align-self: flex-start; min-height: 44px; padding: 0 16px; }
+.type-meal-small { font-size: 13px; line-height: 1.6; color: var(--ui-muted); }
+.type-meal-note { padding: 4px 8px; font-size: 15px; line-height: 1.6; }
+.type-meal-note.is-error { color: var(--ui-error); font-weight: 700; }
+.type-meal-rows { display: flex; flex-direction: column; gap: 10px; }
+.type-meal-row { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border: 1px solid var(--ui-border); border-radius: 20px; background: var(--ui-panel); }
+[data-look="plate"] .type-meal-row { border-color: transparent; background: var(--plate-pane); box-shadow: var(--plate-tray-edge); }
+.type-meal-row:is(.is-asking, .is-missing) { border: 1.5px dashed var(--ui-primary); }
+[data-look="plate"] .type-meal-row:is(.is-asking, .is-missing) { border-color: var(--ui-primary); }
+.type-meal-line { display: flex; align-items: flex-start; gap: 6px; }
+.type-meal-name { flex: 1; min-width: 0; padding-top: 6px; }
+.type-meal-name h3 { font-size: 16px; font-weight: 700; line-height: 1.45; overflow-wrap: anywhere; }
+.type-meal-name p { font-size: 13px; line-height: 1.5; color: var(--ui-muted); overflow-wrap: anywhere; }
+.type-meal-change { flex: none; min-width: 44px; min-height: 44px; padding: 0 10px; border-radius: 999px; color: var(--ui-primary-label); font-size: 14px; font-weight: 700; }
+.type-meal-round { display: grid; place-items: center; flex: 0 0 44px; height: 44px; border-radius: 50%; color: var(--ui-muted); }
+.type-meal-numbers { display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: 14px; line-height: 1.6; }
+.type-meal-ask { font-weight: 700; color: var(--ui-primary-label); }
+.type-meal-amount, .type-meal-chips, .type-meal-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.type-meal-amount label { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; }
+.type-meal-amount input { width: 96px; min-height: 44px; padding: 8px 12px; font-size: 16px; }
+.type-meal-chip { min-height: 44px; padding: 6px 14px; border: 1px solid var(--ui-control-border); border-radius: 22px; color: var(--ui-text); font-size: 14px; font-weight: 600; line-height: 1.4; text-align: left; }
+.type-meal-chip[aria-pressed="true"] { border-color: transparent; background: var(--ui-action); color: var(--ui-on-action); }
+.type-meal-buttons > button { flex: 1 1 130px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 46px; }
+#type-meal-search, #type-meal-date { width: 100%; min-height: 48px; padding: 10px 14px; font-size: 16px; }
+.type-meal-end { display: flex; flex-direction: column; gap: 8px; }
+.type-meal-total { font-size: 15px; line-height: 1.6; } .type-meal-total b { font-size: 22px; color: var(--ui-primary); }
+#type-meal-save { width: 100%; min-height: 50px; } #type-meal-save:disabled { opacity: 0.5; cursor: not-allowed; }
+/* the ways in: above Food Search, and under the tools of More */
+.type-meal-entry { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 8px 16px; border: 1px solid var(--ui-control-border); border-radius: 18px; background: var(--ui-panel); color: var(--ui-text); text-align: left; }
+.type-meal-entry > span:nth-child(2) { flex: 1; min-width: 0; } .type-meal-entry b { display: block; font-size: 15px; line-height: 1.5; } .type-meal-entry small { display: block; font-size: 13px; line-height: 1.5; color: var(--ui-muted); }
+[data-look="plate"] .type-meal-entry { border-color: transparent; border-radius: 26px; background: var(--plate-pane); box-shadow: var(--plate-tray-edge); }
+#quick-add-type-meal { margin-bottom: 14px; }
+[data-look="plate"] #quick-add-type-meal { margin: 14px 0 0; }

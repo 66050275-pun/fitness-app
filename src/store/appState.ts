@@ -5,7 +5,8 @@ import { MAX_MEAL_PREP_BATCHES, MAX_MEAL_PREP_NAME, buildMealPrepBatch, sanitize
 import { boxNutrition, nextOpenBox, validateShares } from '../utils/mealPrep.ts';
 import { MAX_DISH_NAME, myShare, shareFraction, shareLabel, shortShare, validateDraft } from '../utils/sharedTable.ts';
 import { MAX_AMOUNT_LABEL, MAX_SHARED_DISHES, cleanSharedDish, clampPeople, sanitizeSharedTableDraft } from '../services/sharedTableDraft.ts';
-import type { SharedDish, SharedDishSheet, SharedTableDraft } from '../types/index.ts';
+import { amountOf, knowsFood, matchParsedItem, parseMealSentence, toMealDraft, type SentenceItem } from '../utils/mealSentence.ts';
+import type { SharedDish, SharedDishSheet, SharedTableDraft, TypeMealRow } from '../types/index.ts';
 import { MAX_DISMISSED_CHECK_INS, sanitizeDismissedCheckIns, sanitizeMealCheckIns } from '../services/mealCheckInStorage.ts';
 import { MealPhotoDrafts, photoErrorText, type PhotoSlot } from '../services/mealPhotoDrafts.ts';
 import type { PreparedMealPhoto } from '../services/mealPhotoImage.ts';
@@ -95,6 +96,7 @@ import { FOOD_CATEGORIES } from '../data/foodCategories';
 import { 
   getTodayKey, 
   mealTypeForTime, 
+  addDays,
   formatLocalDateKey, 
   parseLocalDateKey, 
   getStartOfWeek, 
@@ -145,7 +147,7 @@ import { isFormScanOpen } from '../utils/foodScanQueue.ts';
 import { buildScanMealAnalysis, clampScanDate, createScanReview, resolveCookingFatDraft, reviewedNutrition, sanitizeScanMealAnalysis, validateScanReview } from '../services/foodScanService.ts';
 
 const SCAN_NOT_FINISHED = 'The scan is not finished. Wait for it, or cancel it first.';
-const FOOD_SCREENS = new Set<ActiveScreen>(['foodSearch', 'quickLog', 'mealPrep', 'sharedTable', 'scanner', 'foodResult']);
+const FOOD_SCREENS = new Set<ActiveScreen>(['foodSearch', 'quickLog', 'mealPrep', 'sharedTable', 'scanner', 'foodResult', 'typeMeal']);
 const RETURNABLE_NON_FOOD_SCREENS = new Set<ActiveScreen>(['dashboard', 'diary', 'fitness', 'coach', 'profile', 'insights']);
 
 /** What saving a goal or activity level did to the daily targets. */
@@ -633,6 +635,7 @@ class Store {
       sharedTableDraft: sanitizeSharedTableDraft(persisted.sharedTableDraft),
       sharedDishSheet: null,
       dishVariantDraft: null,
+      typeMealDraft: null,
       sharedTableToast: null,
       mealCheckIns: sanitizeMealCheckIns(persisted.mealCheckIns),
       dismissedCheckInMealIds: sanitizeDismissedCheckIns(persisted.dismissedCheckInMealIds),
@@ -809,6 +812,7 @@ class Store {
   }
 
   public getFoodReturnScreen(): ActiveScreen {
+    if (this.state.typeMealDraft?.handedOver && this.state.currentScreen !== 'typeMeal') return 'typeMeal';
     return this.isValidFoodOrigin(this.state.foodReturnScreen) ? this.state.foodReturnScreen : 'dashboard';
   }
 
@@ -842,6 +846,7 @@ class Store {
     this.state.sharedDishSheet = null;
     this.foodPicker.reset();
     if (screen !== 'dishVariant') this.state.dishVariantDraft = null;
+    if (this.state.typeMealDraft && !['foodSearch', 'quickLog', 'dishVariant'].includes(screen)) this.state.typeMealDraft.handedOver = null;
     this.state.sharedTableToast = null;
     this.state.foodInfo = null;
     this.state.mealPhotoViewer = null;
@@ -1482,6 +1487,7 @@ class Store {
       this.state.mealPrepBatches = [];
       this.state.sharedTableDraft = null;
       this.state.sharedDishSheet = null;
+      this.state.typeMealDraft = null;
       this.clearAllCheckIns();
       this.state.fillMyDayDismissedOn = null;
       this.state.fillMyDayOpen = false;
@@ -1501,6 +1507,7 @@ class Store {
       this.state.sharedTableDraft = null;
       this.state.sharedDishSheet = null;
       this.state.sharedTableToast = null;
+      this.state.typeMealDraft = null;
       this.clearAllCheckIns();
       void this.erasePhotos();
       this.state.waterByDate = {};
@@ -1804,7 +1811,8 @@ class Store {
       micronutrients: meal.micronutrients,
       hiddenFatEstimate: sanitizeHiddenFatEstimate(meal.hiddenFatEstimate),
       scanAnalysis: sanitizeScanMealAnalysis(meal.scanAnalysis, nutritionSnapshot.fat),
-      photoId: meal.photoId
+      photoId: meal.photoId,
+      ...(meal.offProductIds ? { offProductIds: meal.offProductIds } : {})
     };
 
     this.state.meals.unshift(newMeal);
@@ -2987,6 +2995,203 @@ class Store {
   public showSharedTableToast(toast: AppState['sharedTableToast']): void {
     this.state.sharedTableToast = toast;
     this.notify();
+  }
+
+  // --- Type how you ate: the whole meal as one sentence, read on this device ---
+
+  /** Goes on with the text that was left, if there is one. */
+  public openTypeMeal(): void {
+    this.state.typeMealDraft ??= { text: '', readText: '', refused: null, rows: [], removed: [], chosen: {}, mealType: null, sentenceMeal: null,
+      date: null, dayOffset: 0, editing: null, handedOver: null, error: null };
+    this.setScreen('typeMeal');
+  }
+
+  /** The user's own foods first, then what they log often. */
+  private typeMealFoods(): { all: FoodDefinition[]; preferred: FoodDefinition[] } {
+    const often = [...this.state.recentFoods].sort((a, b) => b.useCount - a.useCount).flatMap(entry => this.getFoodDefinitionById(entry.foodId) ?? []);
+    const byUse = new Map(often.map((food, index) => [food.id, index]));
+    const mine = [...this.state.customFoods].sort((a, b) => (byUse.get(a.id) ?? Infinity) - (byUse.get(b.id) ?? Infinity) || 0);
+    const preferred = [...new Map([...mine, ...often].map(food => [food.id, food])).values()];
+    return { preferred, all: [...preferred, ...BUILT_IN_FOOD_DEFINITIONS.filter(food => !preferred.some(item => item.id === food.id))] };
+  }
+
+  /** Without a notification, so that drawing the page again never takes a letter away. */
+  public setTypeMealText(text: string): void {
+    if (this.state.typeMealDraft) this.state.typeMealDraft.text = text;
+  }
+
+  /** Makes the rows. What was chosen or removed for a food that is still in the text stays. */
+  public readTypeMeal(): void {
+    const draft = this.state.typeMealDraft;
+    if (!draft || draft.readText === draft.text) return;
+    const { all, preferred } = this.typeMealFoods();
+    const parsed = parseMealSentence(draft.text, knowsFood(all));
+    const seen = new Map<string, number>();
+    const rows = parsed.items.map((item): TypeMealRow => {
+      const words = JSON.stringify([item.text, item.quantity, item.unit, item.vague]);
+      const count = (seen.get(words) ?? 0) + 1;
+      seen.set(words, count);
+      const key = `${words}#${count}`;
+      const match = matchParsedItem(item, all, preferred);
+      const chosen = draft.chosen[key] ?? { foodId: match.food?.id ?? null, amount: match.food ? amountOf(item, match.food) : null };
+      return { key, item, alternativeIds: match.alternatives.map(food => food.id), ...chosen };
+    });
+    const isHere = (key: string) => rows.some(row => row.key === key);
+    const removed = draft.removed.filter(isHere);
+    this.state.typeMealDraft = { ...draft, readText: draft.text, refused: parsed.refused, sentenceMeal: parsed.mealType, dayOffset: parsed.dayOffset, removed, error: null,
+      chosen: Object.fromEntries(Object.entries(draft.chosen).filter(([key]) => isHere(key))),
+      rows: rows.filter(row => !removed.includes(row.key)), editing: draft.editing && isHere(draft.editing.key) ? draft.editing : null };
+  }
+
+  /** The food or the amount the user picked for a row. Another food starts with the amount of the sentence, if it fits. */
+  public chooseTypeMeal(key: string, choice: { foodId?: string; amount?: TypeMealRow['amount'] }, notify = true): void {
+    const draft = this.state.typeMealDraft, row = draft?.rows.find(item => item.key === key);
+    if (!draft || !row) return;
+    if (choice.foodId && choice.foodId !== row.foodId) {
+      const food = this.getFoodDefinitionById(choice.foodId);
+      if (!food) return;
+      if (row.foodId) row.alternativeIds = [row.foodId, ...row.alternativeIds.filter(id => id !== food.id && id !== row.foodId)].slice(0, 3);
+      row.foodId = food.id;
+      row.amount = amountOf(row.item, food);
+      draft.editing = null;
+    }
+    if (choice.amount !== undefined) row.amount = choice.amount;
+    draft.chosen[key] = { foodId: row.foodId, amount: row.amount };
+    draft.error = null;
+    if (notify) this.notify();
+  }
+
+  public editTypeMealRow(key: string | null, query = ''): void {
+    const draft = this.state.typeMealDraft;
+    if (!draft) return;
+    draft.editing = key === null ? null : { key, query };
+    this.notify();
+  }
+
+  /** Without a notification: only the results below the field are drawn again. */
+  public searchTypeMealFood(query: string): void {
+    const editing = this.state.typeMealDraft?.editing;
+    if (editing) editing.query = query.slice(0, 120);
+  }
+
+  public removeTypeMealRow(key: string): void {
+    const draft = this.state.typeMealDraft;
+    if (!draft) return;
+    draft.rows = draft.rows.filter(row => row.key !== key);
+    if (!draft.removed.includes(key)) draft.removed.push(key);
+    if (draft.editing?.key === key) draft.editing = null;
+    draft.error = null;
+    this.notify();
+  }
+
+  public setTypeMealWhen(patch: { mealType?: MealType; date?: string }): void {
+    if (!this.state.typeMealDraft) return;
+    Object.assign(this.state.typeMealDraft, patch);
+    this.notify();
+  }
+
+  public getTypeMealWhen(): { mealType: MealType; date: string } {
+    const draft = this.state.typeMealDraft;
+    return { mealType: draft?.mealType ?? draft?.sentenceMeal ?? mealTypeForTime(),
+      date: draft?.date ?? formatLocalDateKey(addDays(parseLocalDateKey(this.state.selectedDate), draft?.dayOffset ?? 0)) };
+  }
+
+  /** A food the app does not know is found or typed in on the usual page, for the same meal and day. */
+  public handOverTypeMealRow(key: string, screen: 'foodSearch' | 'quickLog'): void {
+    const draft = this.state.typeMealDraft, row = draft?.rows.find(item => item.key === key);
+    if (!draft || !row) return;
+    const { mealType, date } = this.getTypeMealWhen();
+    // The day is kept as it is now: "yesterday" must not be counted again from the day chosen here.
+    draft.mealType = mealType; draft.date = date;
+    this.selectDate(date);
+    this.state.foodSearchMealType = mealType;
+    if (screen === 'foodSearch') this.setFoodSearchQuery(row.item.text);
+    draft.handedOver = key;
+    this.setScreen(screen);
+  }
+
+  public getTypeMealHandOver(): { name: string; mealType: MealType } | null {
+    const draft = this.state.typeMealDraft, row = draft?.handedOver ? draft.rows.find(item => item.key === draft.handedOver) : undefined;
+    return row ? { name: row.item.text, mealType: this.getTypeMealWhen().mealType } : null;
+  }
+
+  /** After a food was logged: the diary, or the rest of the typed meal it came from. */
+  public showLoggedMeal(): void {
+    const draft = this.state.typeMealDraft;
+    if (!draft?.handedOver) { this.setScreen('diary'); return; }
+    draft.removed.push(draft.handedOver);
+    draft.rows = draft.rows.filter(row => row.key !== draft.handedOver);
+    if (!draft.rows.length) this.state.typeMealDraft = null;
+    this.setScreen(draft.rows.length ? 'typeMeal' : 'diary');
+  }
+
+  private loggedSentenceItems = new WeakSet<object>();
+  private isLoggingSentence = false;
+
+  /** Logs each food once, however often it is called with the same items. Stops at the first one that cannot be saved. */
+  public logSentenceItems(items: readonly SentenceItem[], mealType: MealType, date: string): { logged: number; saved: string[]; failed: string | null } {
+    const saved: string[] = [];
+    if (this.isLoggingSentence || this.disposed) return { logged: 0, saved, failed: null };
+    this.isLoggingSentence = true;
+    try {
+      for (const item of items) {
+        if (this.loggedSentenceItems.has(item)) continue;
+        const { food } = item;
+        const draft = toMealDraft(food, item.amount);
+        const before = { meals: this.state.meals, recentFoods: this.state.recentFoods };
+        // Copies, so that a meal that could not be saved leaves nothing behind.
+        this.state.meals = [...before.meals]; this.state.recentFoods = [...before.recentFoods];
+        let isSaved = false;
+        try {
+          isSaved = !!draft && this.logMeal({ date, mealType, foodId: food.id, name: food.name, portion: draft.portion, nutritionSnapshot: draft.nutrition, foodSource: food.source,
+            category: food.brand ? `${food.brand} • ${draft.portion.servingDescription}` : draft.portion.servingDescription,
+            calories: draft.nutrition.calories ?? 0, protein: draft.nutrition.protein ?? undefined, carbs: draft.nutrition.carbs ?? undefined, fat: draft.nutrition.fat ?? undefined,
+            icon: food.icon, micronutrients: draft.nutrition.micronutrients, photoId: food.photoId, offProductIds: food.variantOf ? offProductIds([food.variantOf]) : undefined });
+        } catch { /* Counts as not saved. */ }
+        if (!isSaved) {
+          Object.assign(this.state, before);
+          this.persistState();
+          this.notify();
+          return { logged: saved.length, saved, failed: food.name };
+        }
+        this.loggedSentenceItems.add(item);
+        saved.push(food.name);
+      }
+      return { logged: saved.length, saved, failed: null };
+    } finally {
+      this.isLoggingSentence = false;
+    }
+  }
+
+  /** Null when something is still missing, or nothing is left to save. */
+  public saveTypeMeal(): { logged: number; failed: string | null } | null {
+    const draft = this.state.typeMealDraft;
+    if (!draft || this.isLoggingSentence) return null;
+    // Words typed a moment ago were not reviewed yet: they are shown first.
+    if (draft.text !== draft.readText) { this.readTypeMeal(); this.notify(); return null; }
+    if (!draft.rows.length) return null;
+    const items = draft.rows.flatMap(({ foodId, amount }) => {
+      const food = foodId ? this.getFoodDefinitionById(foodId) : undefined;
+      return food && amount && toMealDraft(food, amount) ? [{ food, amount }] : [];
+    });
+    if (items.length !== draft.rows.length) return null;
+    const { mealType, date } = this.getTypeMealWhen();
+    const { logged, saved, failed } = this.logSentenceItems(items, mealType, date);
+    if (failed !== null) {
+      const done = draft.rows.slice(0, logged).map(row => row.key);
+      draft.removed.push(...done);
+      draft.rows = draft.rows.slice(logged);
+      draft.mealType = mealType; draft.date = date;
+      const label = (name: string) => foodLabel(items.find(item => item.food.name === name)!.food, name);
+      draft.error = saved.length ? tr('Saved: {0}. Could not save {1}. Try again.', saved.map(label).join(', '), label(failed)) : tr('Could not save {0}. Try again.', label(failed));
+      this.notify();
+      return { logged, failed };
+    }
+    this.state.typeMealDraft = null;
+    this.selectDate(date);
+    this.setScreen('diary');
+    this.showSharedTableToast({ count: logged, mealType, date, typed: true });
+    return { logged, failed };
   }
 
   // --- Training places ---
@@ -5205,7 +5410,7 @@ class Store {
     this.persistState();
 
     this.closeSetPortion();
-    this.setScreen('diary');
+    this.showLoggedMeal();
     return newMeal;
   }
 

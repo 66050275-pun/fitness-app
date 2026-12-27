@@ -6,6 +6,7 @@ import { isPlateLook } from '../../utils/look.ts';
 import { tr } from '../../i18n/index.ts';
 import { getTodayKey } from '../../utils/dateUtils.ts';
 import { whole } from '../Plate/plateParts.ts';
+import { renderTypeMealEntry } from '../Food/TypeMealEntry.ts';
 import { renderAddWheel } from './addWheel.ts';
 import { QUICK_ADD_ACTIONS, type QuickAddAction } from './quickAddActions';
 import {
@@ -99,6 +100,8 @@ export function renderQuickAddBottomSheet(): string {
       ? renderPhasicRecompTool(tool.id, state.specialProgramToolError)
       : renderSpecialProgramMenu(isUnlocked);
 
+  const typeMeal = view === 'special' ? renderTypeMealEntry('quick-add-type-meal') : '';
+
   return `
     <div
       id="quick-add-backdrop"
@@ -138,7 +141,9 @@ export function renderQuickAddBottomSheet(): string {
           </button>
         </div>
         <div id="quick-add-menu-content" class="ui-dialog-body quick-add-menu-body">
+          ${wheel ? '' : typeMeal}
           ${content}
+          ${wheel ? typeMeal : ''}
         </div>
         ${isSpecialView && !wheel && !isUnlocked ? renderSpecialProgramActivationFooter() : ''}
       </div>

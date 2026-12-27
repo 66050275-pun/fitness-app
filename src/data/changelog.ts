@@ -19,6 +19,16 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    version: '1.16.0',
+    date: '2026-12-27',
+    build: 260,
+    title: 'Type a whole meal as one sentence',
+    highlights: [
+      'Type what you ate in one sentence, check the items, and save them all at once',
+      'When an amount is not clear, such as “a bit”, you choose how much it was',
+    ]
+  },
+  {
     version: '1.15.3',
     date: '2026-12-26',
     build: 253,

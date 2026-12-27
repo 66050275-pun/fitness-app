@@ -43,6 +43,7 @@ import './components/Fitness/trainingPlaces.css';
 import './components/Food/mealPrep.css';
 import './components/Food/sharedTable.css';
 import './components/Food/dishVariant.css';
+import './components/Food/typeMeal.css';
 import './components/PhasicTools/phasicTools.css';
 import './components/Insights/insightsProfile.css';
 import './components/Coach/coach.css';
@@ -87,6 +88,8 @@ import { bindFoodPicker, paintFoodPicker } from './screens/foodPickerController.
 import { bindSharedTable } from './screens/sharedTableController.ts';
 import { renderDishVariantScreen } from './screens/DishVariantScreen.ts';
 import { bindDishVariant } from './screens/dishVariantController.ts';
+import { renderTypeMealScreen } from './screens/TypeMealScreen.ts';
+import { bindTypeMeal } from './screens/typeMealController.ts';
 import { renderMealPrepBatchModal, renderMealPrepLogSheet } from './components/Modals/MealPrepBatchModal.ts';
 import { renderDashboardScreen } from './screens/DashboardScreen';
 import { renderScannerScreen } from './screens/ScannerScreen';
@@ -342,6 +345,7 @@ declare global {
 
     // Quick Log Form handler
     submitQuickLog: () => void;
+    openTypeMeal: () => void;
 
     // Meal Detail & Micronutrient Detail handlers
     openMealDetail: (mealId: string) => void;
@@ -950,6 +954,12 @@ window.selectQuickAddAction = (actionId: QuickAddActionId) => {
       case 'shared-table': store.openSharedTable(); break;
     }
   });
+};
+
+window.openTypeMeal = () => {
+  if (!isVaultUnlocked()) return;
+  if (!store.getState().quickAddOpen) { store.openTypeMeal(); return; }
+  screenTransitions.dismissDialog('quick-add-backdrop', () => { store.closeQuickAdd(); store.openTypeMeal(); });
 };
 
 /** Exit and reopen through the shared dialog lifecycle, keeping one active sheet. */
@@ -2069,6 +2079,7 @@ bindFillMyDay();
 bindSharedTable();
 bindFoodPicker();
 bindDishVariant();
+bindTypeMeal();
 bindMealPhotos();
 
 // ==========================================
@@ -2086,7 +2097,7 @@ function goBackFromScreen(): boolean {
     return true;
   }
   if (state.currentScreen === 'dishVariant') { store.closeDishVariant(); return true; }
-  if (['foodSearch', 'quickLog', 'mealPrep', 'sharedTable', 'scanner', 'foodResult'].includes(state.currentScreen)) {
+  if (['foodSearch', 'quickLog', 'mealPrep', 'sharedTable', 'scanner', 'foodResult', 'typeMeal'].includes(state.currentScreen)) {
     store.setScreen(store.getFoodReturnScreen()); return true;
   }
   return false;
@@ -2330,6 +2341,9 @@ function renderApp() {
       break;
     case 'dishVariant':
       screenHtml = renderDishVariantScreen();
+      break;
+    case 'typeMeal':
+      screenHtml = renderTypeMealScreen();
       break;
     default:
       screenHtml = renderDashboardScreen();
