@@ -16,6 +16,7 @@ export type ActiveScreen =
   | 'mealPrep'
   | 'sharedTable'
   | 'dishVariant'
+  | 'typeMeal'
   | 'onboarding';
 
 export type MealType = 'breakfast' | 'lunch' | 'dinner' | 'snack';
@@ -172,6 +173,48 @@ export interface DishVariantDraft {
   returnScreen: ActiveScreen;
   /** What the portion sheet was set to when it was left for this screen. */
   log: { mealType: MealType; date: string; time: string } | null;
+}
+
+/** One food of a typed sentence, as the user wrote it. */
+export interface ParsedMealItem {
+  /** The user's words for the food, without the amount. */
+  text: string;
+  quantity: number | null;
+  /** The unit word that was typed. */
+  unit: string | null;
+  /** "นิดหน่อย", "a lot": the user has to say how much that is. */
+  vague: string | null;
+}
+
+export interface TypeMealRow {
+  /** The words, and which one of the same words it is. What the user chose for a row stays while they type on. */
+  key: string;
+  item: ParsedMealItem;
+  foodId: string | null;
+  alternativeIds: string[];
+  amount: { quantity: number; unit: FoodUnit } | null;
+}
+
+/** The typed meal being reviewed. In memory only: it goes when it is saved or the app locks. */
+export interface TypeMealDraft {
+  text: string;
+  /** What the rows were made from. */
+  readText: string;
+  refused: 'text' | 'items' | null;
+  rows: TypeMealRow[];
+  removed: string[];
+  /** What the user chose themselves for a row. */
+  chosen: Record<string, Pick<TypeMealRow, 'foodId' | 'amount'>>;
+  /** Null: the meal of the sentence, else that of this time of day. */
+  mealType: MealType | null;
+  date: string | null;
+  sentenceMeal: MealType | null;
+  dayOffset: 0 | -1;
+  /** The row whose food is being changed, and the words in its search field. */
+  editing: { key: string; query: string } | null;
+  /** The row that is being logged on another page. */
+  handedOver: string | null;
+  error: string | null;
 }
 
 /** What the info dialog of a product, a meal or a list of products tells. */
@@ -934,7 +977,9 @@ export interface AppState {
   homeCheckIn: { mealId: string; done: boolean } | null;
   sharedDishSheet: SharedDishSheet | null;
   dishVariantDraft: DishVariantDraft | null;
-  sharedTableToast: { count: number; mealType: MealType; date: string } | null;
+  typeMealDraft: TypeMealDraft | null;
+  /** `typed`: from "Type how you ate", which shows the diary itself. */
+  sharedTableToast: { count: number; mealType: MealType; date: string; typed?: true } | null;
   trainingPlaceEditorOpen: boolean;
   editingTrainingPlaceId: string | null; // null while adding a new place
   recommendationFocus: RecommendationFocus;
