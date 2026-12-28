@@ -11969,5 +11969,20 @@
   "sentence-piece": { "en": "piece", "th": "ชิ้น" },
   "sentence-slice": { "en": "slice", "th": "แผ่น" },
   "sentence-scoop": { "en": "scoop", "th": "ช้อนตวง" },
-  "sentence-serving": { "en": "serving", "th": "หน่วยบริโภค" }
+  "sentence-serving": { "en": "serving", "th": "หน่วยบริโภค" },
+  "Log the same meal as before in one press": { "en": "Log the same meal as before in one press", "th": "ลงมื้อเดิมซ้ำได้ในกดเดียว" },
+  "Open a breakfast, lunch, dinner or snack from the last 7 days, untick what you did not eat, and save the rest at once": { "en": "Open a breakfast, lunch, dinner or snack from the last 7 days, untick what you did not eat, and save the rest at once", "th": "เปิดมื้อเช้า กลางวัน เย็น หรือของว่างจาก 7 วันที่ผ่านมา ติ๊กออกสิ่งที่ไม่ได้กิน แล้วบันทึกที่เหลือทีเดียว" },
+  "Home asks if this meal is the same as before while it is still empty": { "en": "Home asks if this meal is the same as before while it is still empty", "th": "หน้าหลักถามว่ามื้อนี้เหมือนเดิมไหม ตอนที่มื้อนั้นยังว่าง" },
+  "Same as before": { "en": "Same as before", "th": "กินเหมือนเดิม" },
+  "Same as before: {0}": { "en": "Same as before: {0}", "th": "กินเหมือนเดิม: {0}" },
+  "Same as yesterday's {0}?": { "en": "Same as yesterday's {0}?", "th": "เหมือน{0}เมื่อวานไหม" },
+  "Same {0} as {1}?": { "en": "Same {0} as {1}?", "th": "เหมือน{0}ของ{1}ไหม" },
+  "Hide this for today": { "en": "Hide this for today", "th": "ซ่อนของวันนี้" },
+  "×{0} in 7 days": { "en": "×{0} in 7 days", "th": "×{0} ใน 7 วัน" },
+  "Logged as a normal meal. No box is taken from the fridge.": { "en": "Logged as a normal meal. No box is taken from the fridge.", "th": "ลงเป็นมื้อปกติ ไม่หักกล่องในตู้เย็น" },
+  "Choose a meal above.": { "en": "Choose a meal above.", "th": "เลือกชุดมื้อด้านบนก่อน" },
+  "Tick at least one item.": { "en": "Tick at least one item.", "th": "ติ๊กอย่างน้อย 1 รายการ" },
+  "Save 1 item": { "en": "Save 1 item", "th": "บันทึก 1 รายการ" },
+  "Save {0} items": { "en": "Save {0} items", "th": "บันทึก {0} รายการ" },
+  "Meal": { "en": "Meal", "th": "มื้อ" }
 }

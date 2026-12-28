@@ -8,6 +8,7 @@ import { getMealNutrientForDisplay } from '../../utils/mealNutritionDisplay.ts';
 import { formatDisplayNumber } from '../../utils/safeNumbers.ts';
 import { escapeHtml, htmlJsArg } from '../../utils/sanitize.ts';
 import { renderDiaryMicros } from '../Food/DiarySections.ts';
+import { renderPlateRepeatRow } from '../Food/RepeatMealSheet.ts';
 import { renderFillDisc } from '../Food/PlateBits.ts';
 import { renderPlateDish } from '../Food/PlateDish.ts';
 import { renderPlateHead } from '../Navigation/PlateHeader.ts';
@@ -72,6 +73,7 @@ export function renderPlateDiary(data: PlateDiaryData): string {
         : `<section class="plate-empty"><div class="plate-empty-plate"><span class="plate-glass"></span><p><b>${trHtml('An empty plate')}</b><span>${trHtml('No meals recorded for {0}', formatDiaryDate(date))}</span></p></div>
           <button type="button" class="plate-action" onclick="window.toggleQuickActions(true)">${trHtml('Add Food')}</button>
           <button type="button" class="plate-pill" onclick="window.selectDate(${htmlJsArg(date)});window.navigateApp('quickLog')">${trHtml('Quick Log')}</button></section>`}
+      ${renderPlateRepeatRow(date)}
       <div class="plate-diary-more">${ordered.length ? `<button id="diary-scan-food" type="button" class="plate-link" onclick="window.navigateApp('scanner')">${icon('photo_camera')}${trHtml('Scan Food')}</button>` : '<span></span>'}
         ${beforeKcal > 0 ? `<button id="diary-day-before" type="button" class="plate-link" onclick="window.selectDate(${htmlJsArg(before)})">${date === today ? trHtml('Yesterday {0}', whole(beforeKcal)) : trHtml('The day before {0}', whole(beforeKcal))}</button>` : ''}</div>
       <section class="plate-pane plate-day-sum" aria-labelledby="diary-summary-title">

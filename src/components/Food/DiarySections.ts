@@ -7,6 +7,7 @@ import { formatDiaryDate, getTodayKey, getWeekDates, getYesterdayKey, parseLocal
 import { aggregateDailyMicronutrients } from '../../utils/nutrientCalculations.ts';
 import { ENERGY_LABELS, FULLNESS_LABELS } from '../../utils/mealCheckIn.ts';
 import { store } from '../../store/appState.ts';
+import { renderRepeatDiaryButton } from './RepeatMealSheet.ts';
 import { renderMealThumbnail } from './MealPhoto.ts';
 import { renderCalorieProgressRing } from '../Nutrition/CalorieProgressRing.ts';
 import type { MealItem } from '../../types/index.ts';
@@ -51,14 +52,17 @@ export function renderDiaryMicros(meals: MealItem[]): string {
 }
 
 export function renderDiaryMeals(meals: MealItem[], date: string): string {
-  const groups = (['breakfast', 'lunch', 'dinner', 'snack'] as const).filter(type => meals.some(meal => meal.mealType === type));
+  // A meal with nothing yet still gets its heading when an earlier one can be repeated.
+  const groups = (['breakfast', 'lunch', 'dinner', 'snack'] as const)
+    .map(type => ({ type, again: renderRepeatDiaryButton(type, date), logged: meals.filter(meal => meal.mealType === type) }))
+    .filter(group => group.again || group.logged.length);
   return `<section class="diary-meals" aria-labelledby="diary-meals-title"><div class="nutrition-section-heading"><h2 id="diary-meals-title" tabindex="-1">${trHtml('Logged meals: {0}', meals.length)}</h2>
     <button id="diary-scan-food" type="button" class="nutrition-secondary-button ui-secondary-button" onclick="window.navigateApp('scanner')"><span class="material-symbols-outlined" aria-hidden="true">photo_camera</span>${trHtml('Scan Food')}</button></div>
     ${!meals.length ? `<div class="nutrition-card nutrition-empty"><span class="material-symbols-outlined" aria-hidden="true">restaurant</span><h3>${trHtml('No meals recorded for {0}', formatDiaryDate(date))}</h3><p>${trHtml('Log your meals or scan food to track calories and macros for this day.')}</p>
       <button type="button" class="ui-primary-button" onclick="window.selectDate(${htmlJsArg(date)});window.navigateApp('quickLog')">${trHtml('Quick Log')}</button><button type="button" class="nutrition-secondary-button ui-secondary-button" onclick="window.toggleQuickActions(true)">${trHtml('Add Food')}</button></div>`
-      : groups.map(type => `<section class="diary-meal-group" aria-labelledby="diary-group-${type}"><div class="nutrition-section-heading"><h3 id="diary-group-${type}">${trHtml(type)}</h3>
-        <button type="button" class="nutrition-secondary-button ui-secondary-button" onclick="window.setFoodSearchMealType('${type}');window.navigateApp('foodSearch')" aria-label="${trHtml('Add food to {0}', tr(type))}"><span class="material-symbols-outlined" aria-hidden="true">add</span>${trHtml('Add Food')}</button></div>
-        <ul class="diary-meal-list">${meals.filter(meal => meal.mealType === type).map(renderDiaryMeal).join('')}</ul>
+      : ''}${groups.map(({ type, again, logged }) => `<section class="diary-meal-group" aria-labelledby="diary-group-${type}"><div class="nutrition-section-heading"><h3 id="diary-group-${type}">${trHtml(type)}</h3>
+        <div class="diary-meal-actions">${again}<button type="button" class="nutrition-secondary-button ui-secondary-button" onclick="window.setFoodSearchMealType('${type}');window.navigateApp('foodSearch')" aria-label="${trHtml('Add food to {0}', tr(type))}"><span class="material-symbols-outlined" aria-hidden="true">add</span>${trHtml('Add Food')}</button></div></div>
+        ${logged.length ? `<ul class="diary-meal-list">${logged.map(renderDiaryMeal).join('')}</ul>` : ''}
       </section>`).join('')}
   </section>`;
 }

@@ -980,6 +980,16 @@ export interface AppState {
   typeMealDraft: TypeMealDraft | null;
   /** `typed`: from "Type how you ate", which shows the diary itself. */
   sharedTableToast: { count: number; mealType: MealType; date: string; typed?: true } | null;
+  /** The open "Same as before" sheet. Never persisted. */
+  repeatSheet: {
+    /** The day the copies go to. */
+    date: string;
+    sourceMealType: MealType;
+    mealType: MealType;
+    openKey: string | null;
+    unticked: string[];
+    error: string | null;
+  } | null;
   trainingPlaceEditorOpen: boolean;
   editingTrainingPlaceId: string | null; // null while adding a new place
   recommendationFocus: RecommendationFocus;

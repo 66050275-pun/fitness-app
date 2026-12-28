@@ -19,6 +19,16 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    version: '1.17.0',
+    date: '2026-12-28',
+    build: 270,
+    title: 'Log the same meal as before in one press',
+    highlights: [
+      'Open a breakfast, lunch, dinner or snack from the last 7 days, untick what you did not eat, and save the rest at once',
+      'Home asks if this meal is the same as before while it is still empty',
+    ]
+  },
+  {
     version: '1.16.0',
     date: '2026-12-27',
     build: 260,

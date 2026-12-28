@@ -44,6 +44,7 @@ import './components/Food/mealPrep.css';
 import './components/Food/sharedTable.css';
 import './components/Food/dishVariant.css';
 import './components/Food/typeMeal.css';
+import './components/Food/repeatMeal.css';
 import './components/PhasicTools/phasicTools.css';
 import './components/Insights/insightsProfile.css';
 import './components/Coach/coach.css';
@@ -90,6 +91,8 @@ import { renderDishVariantScreen } from './screens/DishVariantScreen.ts';
 import { bindDishVariant } from './screens/dishVariantController.ts';
 import { renderTypeMealScreen } from './screens/TypeMealScreen.ts';
 import { bindTypeMeal } from './screens/typeMealController.ts';
+import { renderRepeatMealSheet } from './components/Food/RepeatMealSheet.ts';
+import { bindRepeatMeal } from './screens/repeatMealController.ts';
 import { renderMealPrepBatchModal, renderMealPrepLogSheet } from './components/Modals/MealPrepBatchModal.ts';
 import { renderDashboardScreen } from './screens/DashboardScreen';
 import { renderScannerScreen } from './screens/ScannerScreen';
@@ -2080,6 +2083,7 @@ bindSharedTable();
 bindFoodPicker();
 bindDishVariant();
 bindTypeMeal();
+bindRepeatMeal();
 bindMealPhotos();
 
 // ==========================================
@@ -2362,6 +2366,7 @@ function renderApp() {
     ${renderFoodScanActivity()}
     ${renderQuickAddBottomSheet()}
     ${renderFillMyDaySheet()}
+    ${renderRepeatMealSheet()}
     ${renderDashboardWidgetDrawer()}
     ${renderWeeklyProgramEditorModal()}
     ${renderPlannerDateDetailModal()}

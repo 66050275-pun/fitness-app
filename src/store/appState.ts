@@ -18,6 +18,7 @@ import { offProductIds } from '../utils/offProductIds.ts';
 import { loadProductPhoto } from '../services/productPhoto.ts';
 import { pendingCheckIn } from '../utils/mealCheckIn.ts';
 import { getFatGauge } from '../services/phasicRecompService.ts';
+import { findRepeatableSets, toRepeatDraft, type RepeatSet } from '../utils/repeatMeals.ts';
 import { roomLeft, suggestFill, type FillRoom, type FillSuggestion } from '../utils/fillMyDay.ts';
 import { THAI_SINGLE_DISH_CATALOG } from '../data/thaiFoodCatalog.ts';
 import { mergeWidgetOrder, sanitizeDayContextMap, withDayContext } from '../services/dayContext.ts';
@@ -637,6 +638,7 @@ class Store {
       dishVariantDraft: null,
       typeMealDraft: null,
       sharedTableToast: null,
+      repeatSheet: null,
       mealCheckIns: sanitizeMealCheckIns(persisted.mealCheckIns),
       dismissedCheckInMealIds: sanitizeDismissedCheckIns(persisted.dismissedCheckInMealIds),
       fillMyDayDismissedOn: persisted.fillMyDayDismissedOn ?? null,
@@ -848,6 +850,7 @@ class Store {
     if (screen !== 'dishVariant') this.state.dishVariantDraft = null;
     if (this.state.typeMealDraft && !['foodSearch', 'quickLog', 'dishVariant'].includes(screen)) this.state.typeMealDraft.handedOver = null;
     this.state.sharedTableToast = null;
+    this.state.repeatSheet = null;
     this.state.foodInfo = null;
     this.state.mealPhotoViewer = null;
     this.state.mealPhotoEdit = null;
@@ -1488,6 +1491,7 @@ class Store {
       this.state.sharedTableDraft = null;
       this.state.sharedDishSheet = null;
       this.state.typeMealDraft = null;
+      this.state.repeatSheet = null;
       this.clearAllCheckIns();
       this.state.fillMyDayDismissedOn = null;
       this.state.fillMyDayOpen = false;
@@ -1508,6 +1512,7 @@ class Store {
       this.state.sharedDishSheet = null;
       this.state.sharedTableToast = null;
       this.state.typeMealDraft = null;
+      this.state.repeatSheet = null;
       this.clearAllCheckIns();
       void this.erasePhotos();
       this.state.waterByDate = {};
@@ -3192,6 +3197,117 @@ class Store {
     this.setScreen('diary');
     this.showSharedTableToast({ count: logged, mealType, date, typed: true });
     return { logged, failed };
+  }
+
+  // --- Same as before ---
+
+  /** Items already copied since the sheet was opened, so that a second press adds nothing. */
+  private loggedRepeats = new Set<string>();
+  private isLoggingRepeat = false;
+  /** "date:mealType" of the Home chips closed today. Memory only. */
+  private hiddenRepeatChips = new Set<string>();
+
+  public getRepeatableSets(mealType: MealType, date: string): RepeatSet[] {
+    return findRepeatableSets(this.state.meals, date, mealType);
+  }
+
+  public openRepeatSheet(mealType: MealType, date: string, openKey: string | null = null): void {
+    if (this.disposed || !this.getRepeatableSets(mealType, date).length) return;
+    this.loggedRepeats.clear();
+    this.state.repeatSheet = { date, sourceMealType: mealType, mealType, openKey, unticked: [], error: null };
+    this.notify();
+  }
+
+  public closeRepeatSheet(): void {
+    this.state.repeatSheet = null;
+    this.notify();
+  }
+
+  public toggleRepeatSet(key: string): void {
+    const sheet = this.state.repeatSheet;
+    if (!sheet) return;
+    this.state.repeatSheet = { ...sheet, openKey: sheet.openKey === key ? null : key, unticked: [], error: null };
+    this.notify();
+  }
+
+  public toggleRepeatItem(id: string): void {
+    const sheet = this.state.repeatSheet;
+    if (!sheet) return;
+    sheet.unticked = sheet.unticked.includes(id) ? sheet.unticked.filter(item => item !== id) : [...sheet.unticked, id];
+    this.notify();
+  }
+
+  public setRepeatMealType(mealType: MealType): void {
+    if (!this.state.repeatSheet) return;
+    this.state.repeatSheet.mealType = mealType;
+    this.notify();
+  }
+
+  /** Copies the chosen meals of one set. Stops at the first one that cannot be saved. */
+  public logRepeatSet(sourceKey: string, itemIds: readonly string[], mealType: MealType, date: string): { logged: number; saved: string[]; failed: string | null } {
+    const saved: string[] = [];
+    if (this.isLoggingRepeat || this.disposed) return { logged: 0, saved, failed: null };
+    this.isLoggingRepeat = true;
+    try {
+      const [sourceDate, sourceMeal] = sourceKey.split(':');
+      // Taken before the first copy, so that the copies never join what is being copied.
+      const items = this.state.meals.filter(meal => meal.date === sourceDate && meal.mealType === sourceMeal && meal.foodSource !== 'demo')
+        .reverse().sort((a, b) => (a.loggedAt ?? '').localeCompare(b.loggedAt ?? ''));
+      for (const item of items) {
+        const once = [item.id, mealType, date].join('|');
+        if (!itemIds.includes(item.id) || this.loggedRepeats.has(once)) continue;
+        const before = { meals: this.state.meals, recentFoods: this.state.recentFoods };
+        // Copies, so that a meal that could not be saved leaves nothing behind.
+        this.state.meals = [...before.meals]; this.state.recentFoods = [...before.recentFoods];
+        let isSaved = false;
+        try {
+          isSaved = this.logMeal(toRepeatDraft(item, date, mealType, new Date()));
+        } catch { /* Counts as not saved. */ }
+        if (!isSaved) {
+          Object.assign(this.state, before);
+          this.persistState();
+          this.notify();
+          return { logged: saved.length, saved, failed: item.name };
+        }
+        this.loggedRepeats.add(once);
+        saved.push(item.name);
+      }
+      return { logged: saved.length, saved, failed: null };
+    } finally {
+      this.isLoggingRepeat = false;
+    }
+  }
+
+  /** The sheet's button. Null when there is nothing to save. */
+  public saveRepeatMeal(): { logged: number; failed: string | null } | null {
+    const sheet = this.state.repeatSheet;
+    if (!sheet?.openKey) return null;
+    const set = this.getRepeatableSets(sheet.sourceMealType, sheet.date).find(entry => entry.key === sheet.openKey);
+    const ids = set?.items.filter(item => !sheet.unticked.includes(item.id)).map(item => item.id) ?? [];
+    if (!ids.length) return null;
+    const { mealType, date } = sheet;
+    const { logged, saved, failed } = this.logRepeatSet(sheet.openKey, ids, mealType, date);
+    if (failed !== null) {
+      // What was saved is unticked, so that trying again adds only the rest.
+      sheet.unticked = [...sheet.unticked, ...ids.slice(0, logged)];
+      sheet.error = saved.length ? tr('Saved: {0}. Could not save {1}. Try again.', saved.join(', '), failed) : tr('Could not save {0}. Try again.', failed);
+      this.notify();
+      return { logged, failed };
+    }
+    this.state.repeatSheet = null;
+    this.selectDate(date);
+    this.setScreen('diary');
+    this.showSharedTableToast({ count: logged, mealType, date, typed: true });
+    return { logged, failed };
+  }
+
+  public isRepeatChipHidden(mealType: MealType): boolean {
+    return this.hiddenRepeatChips.has(`${getTodayKey()}:${mealType}`);
+  }
+
+  public hideRepeatChip(mealType: MealType): void {
+    this.hiddenRepeatChips.add(`${getTodayKey()}:${mealType}`);
+    this.notify();
   }
 
   // --- Training places ---
